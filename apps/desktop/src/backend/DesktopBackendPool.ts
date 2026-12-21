@@ -27,6 +27,7 @@ import { ChildProcessSpawner } from "effect/process";
 import * as DesktopBackendConfiguration from "./DesktopBackendConfiguration.ts";
 import * as DesktopBackendManager from "./DesktopBackendManager.ts";
 import * as DesktopBackendRecoveryProcess from "./DesktopBackendRecoveryProcess.ts";
+import * as DesktopServerExposure from "./DesktopServerExposure.ts";
 import * as DesktopHomeOwner from "./DesktopHomeOwner.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopObservability from "../app/DesktopObservability.ts";
@@ -249,11 +250,38 @@ export const layer = Layer.effect(
       },
     );
 
+    const exposure = yield* DesktopServerExposure.DesktopServerExposure;
+    const net = yield* NetService.NetService;
+    // Startup probes release the socket before the child binds. Another profile can win
+    // that race. Only retry an automatic local port before the first successful connection.
+    const startup = yield* Ref.make<"first" | "retry" | "ready">("first");
+    const retryPort = Effect.gen(function* () {
+      if (Option.isSome(environment.configuredBackendPort)) return;
+      const settings = yield* appSettings.get;
+      if (
+        (settings.wslOnly && settings.wslBackendEnabled) ||
+        settings.serverExposureMode !== "local-only" ||
+        settings.tailscaleServeEnabled
+      )
+        return;
+      const { port, bindHost, tailscaleServeEnabled } = yield* exposure.backendConfig;
+      if (bindHost !== "127.0.0.1" || tailscaleServeEnabled) return;
+      // Only EADDRINUSE returns false. Leave other errors to normal startup recovery.
+      if (yield* net.probeListenOnHost(port, bindHost)) return;
+      const next = yield* net.reserveLoopbackPort(bindHost);
+      yield* exposure.configureFromSettings({ port: next });
+      yield* logBackendPoolInfo("retrying startup on a free local port", { port, next });
+    }).pipe(Effect.ignore);
     const primary = yield* DesktopBackendManager.makeBackendInstance({
       id: DesktopBackendManager.PRIMARY_INSTANCE_ID,
       // Resolve lazily: startup loads persisted settings after pool initialization.
       label: configuration.resolvePrimaryLabel,
-      configResolve: configuration.resolvePrimary,
+      configResolve: Effect.gen(function* () {
+        const phase = yield* Ref.get(startup);
+        if (phase === "first") yield* Ref.set(startup, "retry");
+        if (phase === "retry") yield* retryPort;
+        return yield* configuration.resolvePrimary;
+      }),
       ...(recovery === undefined
         ? {}
         : {
@@ -266,7 +294,8 @@ export const layer = Layer.effect(
           }),
       // Absorb window errors so readiness can reset restartAttempt.
       onReady: (httpBaseUrl, pid) =>
-        FiberHandle.run(updateMarkerWait, releaseUpdateMarker(httpBaseUrl, pid)).pipe(
+        Ref.set(startup, "ready").pipe(
+          Effect.andThen(FiberHandle.run(updateMarkerWait, releaseUpdateMarker(httpBaseUrl, pid))),
           Effect.andThen(reloadStaleMain),
           Effect.andThen(desktopWindow.handleBackendReady(httpBaseUrl)),
           // Only once the main window exists, so the recovery window never closes into nothing.

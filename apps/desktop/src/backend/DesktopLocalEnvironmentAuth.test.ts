@@ -6,6 +6,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as HttpClient from "effect/http/HttpClient";
@@ -41,15 +42,18 @@ const config = {
 };
 
 describe("DesktopLocalEnvironmentAuth", () => {
-  it.effect("exchanges the desktop bootstrap credential only once", () =>
+  it.effect("exchanges the desktop bootstrap credential once on the port that becomes ready", () =>
     Effect.gen(function* () {
       const requestCount = yield* Ref.make(0);
+      const selectedPort = yield* Ref.make(49111);
+      const destinations: string[] = [];
       const waiting = yield* Deferred.make<void>();
       const ready = yield* Deferred.make<boolean>();
       const layerHttpClient = Layer.succeed(
         HttpClient.HttpClient,
         HttpClient.make((request) =>
           Ref.update(requestCount, (count) => count + 1).pipe(
+            Effect.tap(() => Effect.sync(() => destinations.push(request.url))),
             Effect.as(
               HttpClientResponse.fromWeb(
                 request,
@@ -73,7 +77,15 @@ describe("DesktopLocalEnvironmentAuth", () => {
           {
             id: PRIMARY_LOCAL_ENVIRONMENT_ID,
             label: Effect.succeed("Windows"),
-            currentConfig: Effect.succeedSome(config),
+            currentConfig: Ref.get(selectedPort).pipe(
+              Effect.map((port) =>
+                Option.some({
+                  ...config,
+                  bootstrap: { ...config.bootstrap, port },
+                  httpBaseUrl: new URL("http://127.0.0.1:" + port),
+                }),
+              ),
+            ),
             waitForReady: (timeout: Duration.Duration) =>
               Deferred.succeed(waiting, undefined).pipe(
                 Effect.andThen(Deferred.await(ready)),
@@ -94,6 +106,8 @@ describe("DesktopLocalEnvironmentAuth", () => {
         yield* Deferred.await(waiting);
         yield* TestClock.adjust(Duration.seconds(16));
         assert.strictEqual(yield* Ref.get(requestCount), 0);
+        // The first child's port was taken. The retry becomes ready at a new address.
+        yield* Ref.set(selectedPort, 49112);
         yield* Deferred.succeed(ready, true);
         return yield* Fiber.join(tokens);
       }).pipe(Effect.provide(layerTest));
@@ -101,6 +115,7 @@ describe("DesktopLocalEnvironmentAuth", () => {
       assert.strictEqual(first, "desktop-bearer-token");
       assert.strictEqual(second, "desktop-bearer-token");
       assert.strictEqual(yield* Ref.get(requestCount), 1);
+      assert.deepEqual(destinations, ["http://127.0.0.1:49112/oauth/token"]);
     }).pipe(Effect.provide(TestClock.layer())),
   );
 

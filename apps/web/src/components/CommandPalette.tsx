@@ -3439,6 +3439,7 @@ function OpenCommandPaletteDialog(props: {
         initialIdea={initialIdea}
         attachingDraft={addProjectDraftId !== null}
         projectsRoot={newProjectsRoot}
+        projects={projects}
         targets={newProjectPublishTargets}
         environments={initialIdea === undefined ? newProjectEnvironmentOptions : []}
         onEnvironmentChange={switchNewProjectEnvironment}

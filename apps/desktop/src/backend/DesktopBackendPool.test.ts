@@ -28,6 +28,7 @@ import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
 import * as DesktopWslEnvironment from "../wsl/DesktopWslEnvironment.ts";
 import * as DesktopBackendConfiguration from "./DesktopBackendConfiguration.ts";
+import * as DesktopServerExposure from "./DesktopServerExposure.ts";
 import * as DesktopBackendPool from "./DesktopBackendPool.ts";
 import type { DesktopBackendStartConfig } from "./DesktopBackendManager.ts";
 
@@ -121,6 +122,14 @@ function layerPool(
   labelRef: Ref.Ref<string>,
   options: {
     readonly config?: DesktopBackendStartConfig;
+    readonly portFixture?: {
+      port: number;
+      readonly pinned: boolean;
+      readonly occupied: boolean;
+      readonly host: string;
+      readonly serve: boolean;
+      readonly wsl: boolean;
+    };
     readonly resolvePrimary?: Effect.Effect<DesktopBackendStartConfig>;
     readonly onMainContentsCommand?: (
       command: DesktopWindow.MainWindowContentsCommand,
@@ -132,6 +141,7 @@ function layerPool(
     readonly backend?: Effect.Success<ReturnType<typeof makeFakeBackendProcess>>;
   } = {},
 ): Layer.Layer<DesktopBackendPool.DesktopBackendPool> {
+  const fixture = options.portFixture;
   return DesktopBackendPool.layer.pipe(
     Layer.provideMerge(
       Layer.mergeAll(
@@ -147,7 +157,13 @@ function layerPool(
           runningUnderArm64Translation: false,
         }).pipe(
           Layer.provide(
-            Layer.mergeAll(Path.layer, DesktopConfig.layerTest({ T3CODE_HOME: "/test-home" })),
+            Layer.mergeAll(
+              Path.layer,
+              DesktopConfig.layerTest({
+                GLITCHLESS_BUILD_DESKTOP_HOME: "/test-home",
+                ...(fixture?.pinned ? { T3CODE_PORT: String(fixture.port) } : {}),
+              }),
+            ),
           ),
           Layer.orDie,
         ),
@@ -192,7 +208,34 @@ function layerPool(
           updateCancellations: Stream.empty,
         }),
         DesktopBrowserHost.layer,
-        Layer.mock(NetService.NetService, {}),
+        Layer.mock(NetService.NetService, {
+          probeListenOnHost: () => Effect.succeed(!fixture?.occupied),
+          reserveLoopbackPort: () => Effect.succeed(49112),
+        }),
+        Layer.mock(DesktopServerExposure.DesktopServerExposure, {
+          backendConfig: Effect.sync(() => {
+            assert.isDefined(fixture);
+            return {
+              port: fixture.port,
+              bindHost: fixture.host,
+              httpBaseUrl: new URL("http://127.0.0.1:" + fixture.port),
+              tailscaleServeEnabled: fixture.serve,
+              tailscaleServePort: 443,
+            };
+          }),
+          configureFromSettings: ({ port }) =>
+            Effect.sync(() => {
+              assert.isDefined(fixture);
+              fixture.port = port;
+              return {
+                mode: "local-only" as const,
+                endpointUrl: null,
+                advertisedHost: null,
+                tailscaleServeEnabled: false,
+                tailscaleServePort: 443,
+              };
+            }),
+        }),
         Layer.succeed(DesktopBackendConfiguration.DesktopBackendConfiguration, {
           resolvePrimary:
             options.resolvePrimary ??
@@ -203,7 +246,11 @@ function layerPool(
           resolveWsl: () => Effect.die("unexpected WSL config resolve"),
           currentBootstrapToken: Effect.die("unexpected bootstrap token read"),
         } satisfies DesktopBackendConfiguration.DesktopBackendConfiguration["Service"]),
-        DesktopAppSettings.layerTest(),
+        DesktopAppSettings.layerTest({
+          ...DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS,
+          wslOnly: fixture?.wsl ?? false,
+          wslBackendEnabled: fixture?.wsl ?? false,
+        }),
         DesktopState.layer,
         DesktopWslEnvironment.layerTest(),
         Layer.succeed(ElectronDialog.ElectronDialog, {
@@ -351,6 +398,66 @@ const makeUpdateMarkerFixture = () =>
   });
 
 describe("DesktopBackendPool", () => {
+  it.effect.each([
+    ["reselects a loopback port lost to another profile", {}, 49112],
+    ["keeps an explicitly configured port", { pinned: true }, 49111],
+    ["keeps an available port after unrelated startup failure", { occupied: false }, 49111],
+    ["keeps an advertised LAN port", { host: "0.0.0.0" }, 49111],
+    ["keeps a Tailscale endpoint", { serve: true }, 49111],
+    ["keeps a WSL endpoint", { wsl: true }, 49111],
+  ] as const)("%s", ([, overrides, expected]) =>
+    Effect.gen(function* () {
+      const ports: number[] = [];
+      const fixture = {
+        port: 49111,
+        host: "127.0.0.1",
+        occupied: true,
+        pinned: false,
+        serve: false,
+        wsl: false,
+        ...overrides,
+      };
+      const layer = layerPool(Ref.makeUnsafe("Local"), {
+        portFixture: fixture,
+        resolvePrimary: Effect.sync(() => {
+          ports.push(fixture.port);
+          return {
+            ...runningConfig,
+            bootstrap: { ...runningConfig.bootstrap, port: fixture.port },
+            httpBaseUrl: new URL("http://127.0.0.1:" + fixture.port),
+            // Force the real pre-ready retry path without opening a port or starting a child.
+            preflightFailure: Option.some({ reason: "synthetic startup failure", fatal: false }),
+          };
+        }),
+      });
+      yield* Effect.gen(function* () {
+        const primary = yield* (yield* DesktopBackendPool.DesktopBackendPool).primary;
+        yield* primary.start;
+        assert.deepEqual(ports, [49111]);
+        yield* TestClock.adjust(Duration.millis(510));
+        assert.deepEqual(ports, [49111, expected]);
+        yield* primary.stop();
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("never rescans after the first successful connection", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeUpdateMarkerFixture();
+      yield* Effect.gen(function* () {
+        const primary = yield* (yield* DesktopBackendPool.DesktopBackendPool).primary;
+        yield* primary.start;
+        yield* Deferred.succeed(fixture.allowReady, undefined);
+        yield* Queue.take(fixture.readyRuns);
+        yield* primary.stop();
+        // The exposure mock fails any probe without an explicit port fixture.
+        yield* primary.start;
+        yield* Queue.take(fixture.readyRuns);
+        assert.isTrue((yield* primary.snapshot).ready);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
   it.effect(
     "keeps the update marker after HTTP readiness until the backend publishes its runtime",
     () =>

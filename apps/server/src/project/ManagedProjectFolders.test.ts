@@ -21,6 +21,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -572,6 +573,66 @@ it.effect("starts a named project as a committed repository, and suffixes a take
     ),
   ),
 );
+
+it.effect("starts a local game with its SDK on an empty PATH without Git", () =>
+  withScratch(({ baseDir }) =>
+    Effect.gen(function* () {
+      const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const projects = yield* ProjectService.ProjectService;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const game = yield* folders.createNamedProject({ name: "First game", gameEngine: "web" });
+      assert.include(game.commitError ?? "", "Install Git");
+      assert.isTrue(Option.isSome(yield* projects.getById(game.projectId)));
+      assert.isFalse(yield* fs.exists(path.join(game.workspaceRoot, ".git")));
+      for (const file of ["index.html", "assets/glitchless.js", "glitchless.build.js"]) {
+        assert.isTrue(yield* fs.exists(path.join(game.workspaceRoot, file)));
+      }
+      const generic = yield* Effect.flip(
+        folders.createNamedProject({ name: "Generic", includeGlitchless: false }),
+      );
+      assert.include(generic.message, "Install Git");
+      assert.isFalse(yield* fs.exists(path.join(baseDir, "projects", "generic")));
+    }).pipe(Effect.provideService(HostProcess.Environment, { PATH: baseDir })),
+  ),
+);
+
+it.effect("recognizes the Mac Git launcher without hiding other initialization errors", () => {
+  let stderr = "xcode-select: note: No developer tools were found, requesting install.";
+  return withScratch(
+    ({ baseDir }) =>
+      Effect.gen(function* () {
+        const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const game = yield* folders.createNamedProject({ name: "Moon", gameEngine: "web" });
+        assert.include(game.commitError ?? "", "Command Line Tools");
+        assert.isTrue(yield* fs.exists(path.join(game.workspaceRoot, "index.html")));
+        stderr = "fatal: Invalid initial branch name";
+        const error = yield* Effect.flip(
+          folders.createNamedProject({ name: "Star", gameEngine: "web" }),
+        );
+        assert.equal(error._tag, "NamedProjectFolderError");
+        assert.include(error.message, "Git installation");
+        assert.isFalse(yield* fs.exists(path.join(baseDir, "projects", "star")));
+      }),
+    {
+      git: Layer.mock(GitVcsDriver.GitVcsDriver)({
+        readConfigValue: () => Effect.succeed(null),
+        execute: (input) => {
+          assert.equal(input.operation, "ManagedProjectFolders.init");
+          return Effect.succeed({
+            exitCode: ChildProcessSpawner.ExitCode(1),
+            stdout: "",
+            stderr,
+            stdoutTruncated: false,
+            stderrTruncated: false,
+          });
+        },
+      }),
+    },
+  );
+});
 
 it.effect("makes a first local save without a Git account, preferences or global changes", () =>
   withScratch(() =>

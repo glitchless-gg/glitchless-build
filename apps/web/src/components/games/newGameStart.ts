@@ -19,24 +19,74 @@ export function suggestedEngine(idea: string): GameEngine {
   return engines.find(([, pattern]) => pattern.test(idea))?.[0] ?? "web";
 }
 
-// Keep this suggestion local. The idea should never go to a name generator
-// or become an entire sentence in a project's folder name.
+// The suggestion becomes a folder and a README heading. Check the original text before
+// splitting on punctuation, which can turn a path, email or phone number into ordinary words.
+function hasPrivateReference(text: string) {
+  const normalized = text.normalize("NFKC");
+  return (
+    /@|\\|\/\S|\bwww\.|\.(?!js\b)[a-z]{2,63}\b/iu.test(normalized) ||
+    /(?:\p{Nd}[\s().‐–-]*){6}\p{Nd}/u.test(normalized)
+  );
+}
+
+function explicitGameName(title: string) {
+  const name = title.trim();
+  if (name.length > 60 || /[\p{Cc}\p{Bidi_Control}<>[\]]/u.test(name)) return "";
+  return /[\p{L}\p{N}]/u.test(name) && !hasPrivateReference(name) ? name : "";
+}
+
+// An empty suggestion lets the dialog use its localized fallback. Manual names bypass this.
 export function suggestedGameName(idea: string) {
-  const named = idea.match(/\b(?:called|named)\s+["“]([^"”\n]{1,60})["”]/i)?.[1];
-  const subject =
-    named ??
-    idea
-      .trim()
-      // A spoken lead-in is not the name. Leave titles like “All Right Racing” intact.
-      .replace(
-        /^(?:(?:all\s*right|ok(?:ay)?|so|well|hey(?: glitchy)?)[\s,!.…:–—-]+)+(?=(?:i(?:['’]d)?|let['’]?s|make|build|create|please|can|could|we|give)\s)/i,
-        "",
-      )
-      .replace(
-        /^(?:(?:please|i(?:['’]d)? (?:want|like)(?: to)?|could you|can you|let['’]?s|create|make|build|me|a|an|the|game about|game where)\s+)+/i,
-        "",
-      )
-      .split(/[,.!?;\n]|\s+(?:in|using|with|for|on|where|that)\s+/i)[0]!;
+  const text = idea.trim();
+  const marker =
+    /(?:^|\s)(?:(call|name) (?:it|this game)|called|named|titled|llamad[ao])(?:\s*[:：]\s*|\s+)/iu.exec(
+      text,
+    );
+  const prefix = marker ? text.slice(0, marker.index).trim() : text;
+  if (marker && /(?:\bnot|\bnever|n['’]t)\s*$/i.test(prefix)) return "";
+
+  // "A game about a frog named Sam" names the frog. Keep the subject for the fallback.
+  const subjectBeforeName = prefix
+    .replace(/[,;:.!?…]+$/u, "")
+    .replace(
+      /\s+(?:in|using|for|with)\s+(?:godot|unity|unreal(?: engine)?|roblox(?: studio)?|the browser)(?:\s+\d+(?:\.\d+)*)?$/iu,
+      "",
+    );
+  const namesGame =
+    marker &&
+    (marker[1] ||
+      !prefix ||
+      /\b(?:game|racer|platformer|runner|shooter|project|adventure|simulator|puzzle|pinball|rpg|fps|roguelike|juego)$/iu.test(
+        subjectBeforeName,
+      ));
+  const candidate = namesGame ? text.slice(marker.index + marker[0].length) : text;
+  const quoted =
+    /^(?:"([^"]+)"|“([^”]+)”|'(.+?)'(?!\p{L})|‘(.+?)’(?!\p{L})|「([^」]+)」|«([^»]+)»)/u.exec(
+      candidate,
+    );
+  const title = quoted?.slice(1).find(Boolean);
+  if (title) return explicitGameName(title);
+
+  if (/^["“'‘「«]/u.test(candidate) || hasPrivateReference(text)) return "";
+  if (namesGame) {
+    // Preserve prepositions in titles like "Lost in Space" while dropping an engine hint.
+    const name = candidate.split(
+      /[,.!?;\n]|\s+(?:in (?:godot|unity|unreal|roblox|the browser)|using|with|where|that|and make)\b/iu,
+    )[0]!;
+    return name.split(/\s+/).length <= 7 ? explicitGameName(name) : "";
+  }
+  const subject = prefix
+    // Only discard speech fillers before a request. "All Right Racing" is a valid title.
+    .replace(
+      /^(?:(?:um+|uh+|erm+|yeah|bro|chat|all\s*right|ok(?:ay)?|so|well|hey(?: glitchy)?)[\s,!.…:–—-]+)+(?=(?:i(?:['’]d)?|let['’]?s|make|build|create|please|can|could|we|give)\s)/i,
+      "",
+    )
+    .replace(
+      /^(?:(?:please|i(?:['’]d)? (?:want|like)(?: to)?|could you|can you|let['’]?s|create|make|build|me|a|an|the|game about|game where(?: you)?)\s+)+/i,
+      "",
+    )
+    .split(/[,.!?;\n]|\s+(?:in|using|with|for|on|where|that)\s+/i)[0]!;
+  if (/^(?:game|make|build|create|please|can you)$/i.test(subject.trim())) return "";
   const words = subject.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}_'’-]*/gu)?.slice(0, 5) ?? [];
   return words
     .map((word) => word.replace(/^\p{Ll}/u, (c) => c.toUpperCase()))

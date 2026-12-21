@@ -225,7 +225,7 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
     onNone: () =>
       m(
         msg(
-          "Another Glitchless Build server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's data folder to each command. Then reopen Glitchless Build. You can also set a separate T3CODE_HOME and pair with the running server.",
+          "Another copy of Glitchless Build or its background service is using this data folder. Close the other copy or stop its service, then reopen Build. If you want to keep it running, connect to that server instead.",
         ),
       ),
     onSome: (owner) => {

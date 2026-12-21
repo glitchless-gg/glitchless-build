@@ -16151,23 +16151,12 @@
     "."
   ],
   "5ddd22b70b76ed3e": "Abrir en el panel lateral",
-  "8d739f39efade9eb": [
-    "No se pudo copiar. Escribe ",
-    [
-      "command"
-    ],
-    " en su lugar."
-  ],
   "5d3ec9d6b326fe06": "No se pudo iniciar el análisis",
-  "39c2d2c7b54388eb": [
+  "66cf090b77cc02c0": [
     [
       "description"
     ],
-    " Ejecuta ",
-    [
-      "command"
-    ],
-    " en una terminal de esa máquina en su lugar."
+    " Vuelve a intentarlo o escribe a support@glitchless.gg. Elimina los datos privados antes de compartir los registros."
   ],
   "45f224b48b0449a4": "Glitchless Build no pudo abrir un hilo nuevo.",
   "6e01e12de3f3f856": "Esta máquina no puede iniciar hilos sin un proyecto.",
@@ -20268,19 +20257,7 @@
   "a772b49a38a3db40": "¿Qué salió mal?",
   "7d75849b3bd19672": "Aquí el agente lee los registros y el código fuente de Glitchless Build, y pregunta antes de aplicar una corrección o publicar nada.",
   "b29e1856c4aab31f": "Esta máquina",
-  "275a97b4af3c6482": "Copiar comando, para una terminal",
-  "e7588632064e0364": "Copiado",
-  "b5d49146d29126c6": [
-    "o ejecuta",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
+  "2e80409ce6ccc82f": "Describe lo que pasó. Oculta los datos privados en las capturas de pantalla que adjuntes.",
   "46119b67f9a0235a": [
     "Se reanuda ",
     [
@@ -26126,6 +26103,7 @@
   "23185f14edb9c8ae": "Descartar los comentarios de línea pendientes",
   "9864e63ca4ff358a": "Cerrar el cuadro de mensaje",
   "29fb3b6df867952f": "Comentario",
+  "e7588632064e0364": "Copiado",
   "3b15f9504d621ef8": "No se pudo enviar la revisión",
   "30f9faf608c0b074": [
     [

@@ -71,7 +71,7 @@
   "a6f138e561e47497": "Przy tym uruchomieniu Glitchless Build użyje backendu Windows i spróbuje ponownie z WSL przy następnym starcie aplikacji.",
   "1d2cdba7f33a334f": "Nie udało się uruchomić backendu WSL",
   "1ee7352c5419c340": "Przechodzimy na backend Windows, aby Glitchless Build mógł się otworzyć. Po naprawieniu dystrybucji WSL włącz ponownie backend WSL w Ustawienia > Udostępnianie i dostęp.",
-  "49e126d13b6cae7a": "Inny serwer Glitchless Build, na przykład usługa w tle, korzysta z tego katalogu danych albo jest dla niego skonfigurowana starsza usługa w tle. Zatrzymaj ten serwer lub wykonaj `t3 update`. Jeśli starszy program uruchamiający nie może się zaktualizować, wykonaj `t3 service uninstall`, a opcjonalnie zainstaluj ponownie poleceniem `t3 service install` z aktualnego interfejsu CLI. Użyj `npx t3@latest`, jeśli polecenie `t3` nie istnieje lub jest nieaktualne, i do każdego polecenia przekaż `--base-dir` z katalogiem danych usługi. Następnie otwórz Glitchless Build ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem.",
+  "029aee1f7dd80eca": "Inna instancja Glitchless Build lub jej usługa w tle używa tego folderu danych. Zamknij tę instancję lub zatrzymaj jej usługę, a następnie ponownie otwórz Build. Jeśli chcesz pozostawić ją uruchomioną, połącz się z tym serwerem.",
   "fa2413495a50eb00": [
     "Usługa w tle Glitchless Build korzysta z tego katalogu danych (PID ",
     [

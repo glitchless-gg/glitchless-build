@@ -92,9 +92,15 @@ export class NamedProjectFolderError extends Schema.TaggedError<NamedProjectFold
   },
 ) {
   override get message(): string {
-    return isGitCommandError(this.cause) && isMissingExecutable(this.cause.cause)
-      ? "Git isn't installed on this machine. Install Git to create a project."
-      : "Failed to create the project folder.";
+    if (isGitCommandError(this.cause)) {
+      if (isMissingExecutable(this.cause.cause)) {
+        return "Git isn't installed on this machine. Install Git to create a project.";
+      }
+      if (this.cause.operation === "ManagedProjectFolders.init") {
+        return "Git couldn't create the repository. Check your Git installation and folder permissions.";
+      }
+    }
+    return "Failed to create the project folder.";
   }
 }
 
@@ -455,12 +461,29 @@ const make = Effect.gen(function* () {
       (yield* git
         .readConfigValue(cwd, "init.defaultBranch")
         .pipe(Effect.orElseSucceed(() => null))) ?? "main";
-    yield* git.execute({
-      operation: "ManagedProjectFolders.init",
-      cwd,
-      args: ["init", `--initial-branch=${branch}`],
-      timeoutMs: 10_000,
-    });
+    const init = yield* git
+      .execute({
+        operation: "ManagedProjectFolders.init",
+        cwd,
+        args: ["init", `--initial-branch=${branch}`],
+        timeoutMs: 10_000,
+        allowNonZeroExit: game,
+      })
+      .pipe(
+        Effect.catchIf(
+          (error) => game && isMissingExecutable(error.cause),
+          () => Effect.succeed(null),
+        ),
+      );
+    if (init && init.exitCode !== 0 && (!game || !GitVcsDriver.missingMacGitTools(init.stderr))) {
+      return yield* new GitCommandError({
+        operation: "ManagedProjectFolders.init",
+        command: "git init",
+        cwd,
+        detail: "Could not initialize Git.",
+        exitCode: init.exitCode,
+      });
+    }
     // Unity owns Assets. Keep one spelling on case-sensitive and insensitive volumes.
     const assets = game && engine === "unity" ? "Assets" : "assets";
     yield* fileSystem.writeFileString(
@@ -488,6 +511,11 @@ const make = Effect.gen(function* () {
     const gameFiles = game
       ? yield* createStarter(fileSystem, path, cwd, engine, includeGlitchless)
       : [];
+    if (!init || init.exitCode !== 0) {
+      return init
+        ? "Install the Command Line Tools for Git. You can keep building and playing."
+        : "Install Git for version history. You can keep building and playing.";
+    }
     // Force explicit filenames so global ignore rules cannot drop them, and keep
     // core.safecrlf=true from refusing the LF files under CRLF conversion.
     yield* git.execute({

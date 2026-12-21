@@ -15993,23 +15993,12 @@
     "."
   ],
   "5ddd22b70b76ed3e": "Ouvrir dans le panneau latéral",
-  "8d739f39efade9eb": [
-    "Copie impossible. Saisissez plutôt ",
-    [
-      "command"
-    ],
-    "."
-  ],
   "5d3ec9d6b326fe06": "Impossible de lancer le tri",
-  "39c2d2c7b54388eb": [
+  "66cf090b77cc02c0": [
     [
       "description"
     ],
-    " Exécutez plutôt ",
-    [
-      "command"
-    ],
-    " dans un terminal sur cette machine."
+    " Réessayez ou écrivez à support@glitchless.gg. Supprimez les informations privées avant de partager les journaux."
   ],
   "45f224b48b0449a4": "Glitchless Build n’a pas pu ouvrir de nouveau fil.",
   "6e01e12de3f3f856": "Cette machine ne peut pas démarrer de fils sans projet.",
@@ -20101,19 +20090,7 @@
   "a772b49a38a3db40": "Qu’est-ce qui n’a pas marché ?",
   "7d75849b3bd19672": "L’agent lit ici les journaux et le code source de Glitchless Build, et demande avant d’appliquer un correctif ou de publier quoi que ce soit.",
   "b29e1856c4aab31f": "Cette machine",
-  "275a97b4af3c6482": "Copier la commande, pour un terminal",
-  "e7588632064e0364": "Copié",
-  "b5d49146d29126c6": [
-    "ou exécutez",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
+  "2e80409ce6ccc82f": "Décrivez ce qui s’est passé. Masquez les informations privées sur les captures d’écran jointes.",
   "46119b67f9a0235a": [
     "Reprise ",
     [
@@ -25943,6 +25920,7 @@
   "23185f14edb9c8ae": "Abandonner les commentaires de ligne en attente",
   "9864e63ca4ff358a": "Fermer la zone de saisie",
   "29fb3b6df867952f": "Commentaire",
+  "e7588632064e0364": "Copié",
   "3b15f9504d621ef8": "Impossible de soumettre la revue",
   "30f9faf608c0b074": [
     [

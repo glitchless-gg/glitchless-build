@@ -273,12 +273,14 @@ it.effect.each(["interrupt", "timeout", "success"] as const)(
           ),
         ),
       );
-      const packs = (yield* fs.readDirectory(path.join(objectDirectory, "pack"))).filter(
-        (name) => name.startsWith("tmp_pack_") && name !== "tmp_pack_other_operation",
+      // Git with batched fsync puts the unfinished pack one level deeper in its private store.
+      assert.notStrictEqual(objectDirectory, path.join(cwd, ".git/objects"));
+      const packs = (yield* fs.readDirectory(objectDirectory, { recursive: true })).filter((name) =>
+        path.basename(name).startsWith("tmp_pack_"),
       );
       assert.strictEqual(packs.length, 1);
       assert.isAbove(
-        Number((yield* fs.stat(path.join(objectDirectory, "pack", packs[0]!))).size),
+        Number((yield* fs.stat(path.join(objectDirectory, packs[0]!))).size),
         1024 * 1024,
       );
       // An overlapping capture publishes the same large blob while the first
@@ -322,7 +324,7 @@ it.effect.each(["interrupt", "timeout", "success"] as const)(
         sharedPackBytes,
       );
       assert.strictEqual((yield* git(["rev-parse", concurrentRef])).stdout, concurrentOid);
-      assert.isFalse(yield* fs.exists(path.join(objectDirectory, "pack", packs[0]!)));
+      assert.isFalse(yield* fs.exists(path.join(objectDirectory, packs[0]!)));
       assert.isFalse(yield* fs.exists(objectDirectory));
       assert.strictEqual(yield* fs.readFileString(sharedPack), "owned by another Git operation");
       if (stop !== "success")
@@ -1589,6 +1591,7 @@ it.effect("restores empty checkpoints without changing paths outside the workspa
     for (const nested of [false, true]) {
       const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-empty-checkpoint-" });
       yield* runGit(root, ["init"]);
+      if (nested) yield* runGit(root, ["config", "core.ignorecase", "true"]);
       yield* runGit(root, ["config", "user.email", "test@test.com"]);
       yield* runGit(root, ["config", "user.name", "Test"]);
       if (nested) {
@@ -2136,6 +2139,25 @@ const makeStubbedDriver = Effect.fn("test.makeStubbedDriver")(function* (output:
     Effect.provideService(VcsProcess.VcsProcess, process),
   );
 });
+
+it.effect("GitVcsDriver treats a missing Mac toolchain like a missing Git executable", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const cwd = yield* fs.makeTempDirectoryScoped();
+    const driver = yield* makeStubbedDriver({
+      code: 1,
+      stdout: "",
+      stderr: "xcrun: error: invalid active developer path (/Library/Developer/CommandLineTools)",
+    });
+    assert.strictEqual(yield* driver.detectRepository(cwd), null);
+    const broken = yield* makeStubbedDriver({
+      code: 128,
+      stdout: "",
+      stderr: "fatal: bad config line 1 in file .git/config",
+    });
+    assert.equal((yield* Effect.flip(broken.detectRepository(cwd)))._tag, "VcsProcessExitError");
+  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
 
 it.effect("GitVcsDriver fails a checkpoint ref lookup when git cannot read its object", () =>
   Effect.gen(function* () {

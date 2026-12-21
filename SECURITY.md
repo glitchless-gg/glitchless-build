@@ -1,9 +1,8 @@
 # Glitchless Build security
 
-Report vulnerabilities privately through **Security → Report a vulnerability**
-on the Glitchless Build GitHub repository. If the button is unavailable, contact
-[Glitchless support](https://www.glitchless.gg/support.html) and ask for a private
-reporting channel. Keep sensitive details out of public issues and stream chats.
+Report suspected vulnerabilities privately to
+[support@glitchless.gg](mailto:support@glitchless.gg). Keep sensitive details out
+of public issues, discussions, pull requests and stream chats.
 
 Include the Build version, operating system, type of connection, permissions
 already granted, and steps to reproduce in a disposable project. Describe the
@@ -16,8 +15,9 @@ URLs, gameplay captures and private project data from any examples.
   access. A full-access agent can run commands as your account.
 - Keep sign-in returns, OBS source links and pairing URLs private. Check what
   your stream actually captures before entering credentials.
-- Keep games and account data separate from the app checkout. For tests use
-  a temporary `GLITCHLESS_BUILD_HOME`, a disposable game and mock services.
+- Keep games and account data separate from the app checkout. For tests set
+  `GLITCHLESS_BUILD_HOME` and `GLITCHLESS_BUILD_DESKTOP_HOME` to temporary
+  directories and use a disposable game and mock services.
   A separate profile alone cannot restrict a tool's filesystem access.
 
 ## Trust boundaries
@@ -132,8 +132,8 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
   requires, or has its values treated as anything but untrusted data. Tokens in
   or around the request remain covered by 6.
 - The machine owner's own configuration. Whoever sets a provider's launch
-  arguments, an environment variable, a binary path, or the endpoint or file T3
-  Code points at already holds the OS account, so a value weakening their own
+  arguments, an environment variable, a binary path, or the endpoint or file
+  Glitchless Build uses already holds the OS account. Weakening their own
   setup is their choice. It is a finding when a narrower principal can set it
   for them (a narrow client, an MCP client, an agent below full access,
   repository content), when [managed policy](apps/server/src/policy) locks
@@ -145,8 +145,8 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
   Loading a frontend without that choice, or accepting a different server
   identity at a saved address without approval, crosses that boundary.
 - An attacker already running code as the same OS user. That includes one whose
-  only move is to rewrite files that user owns outside a workspace: T3 Code's
-  data directory, its installed helpers, the user's own config. Another OS
+  only move is to rewrite files that user owns outside a workspace, including
+  Glitchless Build's data directory, installed helpers and user settings. Another OS
   account on the same machine is not this attacker; neither is repository
   content or an agent below full access, which write inside a workspace without
   holding the OS account.
@@ -189,8 +189,8 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
   credential, or code execution above the actor's grant, keeps its severity.
 - Check the reported commit against `main`. Reports often trail fixes.
 - Prove a finding with a failing test at the lowest layer that shows it, as
-  [Verifying](CONTRIBUTING.md#verifying) describes. Do not run a PoC against
-  `~/.t3/userdata` or any live environment; use a dev server on seeded data.
+  [Verifying](CONTRIBUTING.md#verifying) describes. Use a dev server with seeded
+  data. Never run a proof of concept against a live profile or service.
 - Treat report attachments as untrusted. Extract them into an empty directory
   outside the worktree and read PoCs before running anything.
 - Fix confirmed findings rather than filing them. Keep advisory details out of

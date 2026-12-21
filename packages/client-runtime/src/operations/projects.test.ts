@@ -8,12 +8,31 @@ import {
   getCloneDirectoryLeafName,
   getCloneDirectoryName,
   getCloneDirectoryPath,
+  getNewProjectPathPreview,
   normalizePastedCloneUrl,
   resolveAddProjectEnvironment,
 } from "./projects.ts";
 import type { EnvironmentProject } from "../state/models.ts";
 
 describe("add project shared logic", () => {
+  it("previews the first unused game folder on the selected machine", () => {
+    const environmentId = EnvironmentId.make("home");
+    const projects = ["C:/Games/Neon-Train", "c:/games/neon-train-2/", "C:/Games/neon-train-4"].map(
+      (workspaceRoot) => ({ environmentId, workspaceRoot }),
+    );
+    const known = {
+      environmentId,
+      projects: [
+        ...projects,
+        { environmentId: EnvironmentId.make("remote"), workspaceRoot: "C:/Games/neon-train-3" },
+      ],
+    };
+    expect(getNewProjectPathPreview("C:\\Games", "Neon Train", known)).toBe(
+      "C:\\Games\\neon-train-3",
+    );
+    expect(getNewProjectPathPreview("/games", "Neon Train", known)).toBe("/games/neon-train");
+  });
+
   it("routes owner/repository shorthand to GitHub over HTTPS", () => {
     expect(normalizePastedCloneUrl("imputnet/helium")).toBe(
       "https://github.com/imputnet/helium.git",

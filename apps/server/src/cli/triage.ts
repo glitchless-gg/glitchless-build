@@ -21,7 +21,6 @@ import { buildTriageLaunchPrompt } from "../triage/triagePrompt.ts";
 import { describeServerProcess, writeTriageSession } from "../triage/triageSession.ts";
 import { baseDirFlag } from "./config.ts";
 import { interactiveStdin } from "./consoleStdin.ts";
-import { resolveCliCommand } from "./invocation.ts";
 
 interface TriageAgent {
   readonly id: "claude" | "codex" | "antigravity";
@@ -206,14 +205,19 @@ export const triageCommand = Command.make("triage", {
   model: modelFlag,
 }).pipe(
   Command.withDescription(
-    "Investigate a T3 Code problem on this machine with Claude Code, Codex, or Antigravity, and help file a good issue.",
+    "Investigate a Glitchless Build problem with Claude Code, Codex or Antigravity and draft a report.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
-      // Triage is a user-facing feature: always the userdata state, never dev.
       const explicitBaseDir = Option.getOrUndefined(flags.baseDir);
-      const envHome = yield* Config.String("T3CODE_HOME").pipe(Config.option);
-      const baseDir = yield* resolveBaseDir(explicitBaseDir ?? Option.getOrUndefined(envHome));
+      const buildHome = yield* Config.String("GLITCHLESS_BUILD_HOME").pipe(Config.option);
+      const launcherHome = yield* Config.String("T3CODE_HOME").pipe(Config.option);
+      const baseDir = yield* resolveBaseDir(
+        explicitBaseDir?.trim() ||
+          Option.getOrUndefined(buildHome)?.trim() ||
+          Option.getOrUndefined(launcherHome)?.trim() ||
+          "~/.glitchless-build",
+      );
       const paths = yield* ServerConfig.deriveServerPaths(baseDir, undefined, {});
 
       const session = yield* writeTriageSession({
@@ -222,7 +226,6 @@ export const triageCommand = Command.make("triage", {
         entry: {
           kind: "cli",
           cliVersion: packageJson.version,
-          launchedAs: yield* resolveCliCommand("triage"),
         },
         server: yield* describeServerProcess(paths.serverRuntimeStatePath),
       });

@@ -16132,23 +16132,12 @@
     "."
   ],
   "5ddd22b70b76ed3e": "Abrir no painel lateral",
-  "8d739f39efade9eb": [
-    "Não foi possível copiar. Digite ",
-    [
-      "command"
-    ],
-    "."
-  ],
   "5d3ec9d6b326fe06": "Não foi possível iniciar a triagem",
-  "39c2d2c7b54388eb": [
+  "66cf090b77cc02c0": [
     [
       "description"
     ],
-    " Execute ",
-    [
-      "command"
-    ],
-    " em um terminal naquela máquina."
+    " Tente de novo ou escreva para support@glitchless.gg. Remova os dados privados antes de compartilhar os logs."
   ],
   "45f224b48b0449a4": "O Glitchless Build não conseguiu abrir uma nova thread.",
   "6e01e12de3f3f856": "Esta máquina não pode iniciar threads sem projeto.",
@@ -20234,19 +20223,7 @@
   "a772b49a38a3db40": "O que deu errado?",
   "7d75849b3bd19672": "O agente lê os logs e o código-fonte do Glitchless Build aqui e pergunta antes de aplicar uma correção ou publicar qualquer coisa.",
   "b29e1856c4aab31f": "Esta máquina",
-  "275a97b4af3c6482": "Copiar comando para um terminal",
-  "e7588632064e0364": "Copiado",
-  "b5d49146d29126c6": [
-    "ou execute",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
+  "2e80409ce6ccc82f": "Descreva o que aconteceu. Oculte os dados privados nas capturas de tela que anexar.",
   "46119b67f9a0235a": [
     "Retoma ",
     [
@@ -26086,6 +26063,7 @@
   "23185f14edb9c8ae": "Descartar comentários de linha pendentes",
   "9864e63ca4ff358a": "Fechar o editor",
   "29fb3b6df867952f": "Comentário",
+  "e7588632064e0364": "Copiado",
   "3b15f9504d621ef8": "Não foi possível enviar a revisão",
   "30f9faf608c0b074": [
     [

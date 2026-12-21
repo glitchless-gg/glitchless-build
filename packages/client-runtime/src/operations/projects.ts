@@ -22,6 +22,7 @@ import {
   isExplicitRelativePath,
   isHostPath,
   newProjectFolderName,
+  normalizeProjectPathForComparison,
 } from "@t3tools/shared/path";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
@@ -348,8 +349,29 @@ export function getCloneDestinationPath(
   return `${base}${base.endsWith("\\") ? name.replaceAll("/", "\\") : name}`;
 }
 
-export function getNewProjectPathPreview(newProjectsRoot: string, name: string): string {
-  return getCloneDestinationPath(newProjectsRoot, newProjectFolderName(name));
+export function getNewProjectPathPreview(
+  newProjectsRoot: string,
+  name: string,
+  known?: {
+    readonly environmentId: EnvironmentId;
+    readonly projects: ReadonlyArray<Pick<EnvironmentProject, "environmentId" | "workspaceRoot">>;
+  },
+): string {
+  const base = getCloneDestinationPath(newProjectsRoot, newProjectFolderName(name));
+  if (!known?.projects.length) return base;
+  // Mirror claimNamedFolder for games the client knows about. Only the server can
+  // claim a path or account for folders outside the library and concurrent creates.
+  const occupied = new Set<string>();
+  for (const project of known.projects) {
+    if (project.environmentId === known.environmentId) {
+      occupied.add(normalizeProjectPathForComparison(project.workspaceRoot));
+    }
+  }
+  const key = normalizeProjectPathForComparison(base);
+  if (!occupied.has(key)) return base;
+  let suffix = 2;
+  while (occupied.has(`${key}-${suffix}`)) suffix++;
+  return `${base}-${suffix}`;
 }
 
 export interface NewProjectPublishTarget {

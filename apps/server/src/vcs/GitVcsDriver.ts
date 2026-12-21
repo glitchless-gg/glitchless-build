@@ -706,6 +706,14 @@ function parseGitRemoteVerboseOutput(
 const hasStderrLine = (stderr: string, prefixes: ReadonlyArray<string>) =>
   stderr.split("\n").some((line) => prefixes.some((prefix) => line.startsWith(prefix)));
 
+// macOS ships a Git launcher even when the Command Line Tools are absent.
+export const missingMacGitTools = (stderr: string) =>
+  hasStderrLine(stderr, [
+    "xcode-select: note: No developer tools were found",
+    "xcode-select: error: command line tools are not installed",
+    "xcrun: error: invalid active developer path",
+  ]);
+
 /** Operation of the error raised when Git cannot say whether a cwd is a work tree. */
 export const WORK_TREE_PROBE_OPERATION = "GitVcsDriver.probeWorkTree";
 
@@ -785,6 +793,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     // Match line prefixes only: a path inside a diagnostic may contain the same words.
     if (
       result.stdout.startsWith("false") ||
+      missingMacGitTools(result.stderr) ||
       hasStderrLine(result.stderr, [
         "fatal: not a git repository",
         "fatal: cannot use bare repository",
@@ -2489,6 +2498,8 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           onSpawn,
         });
         yield* restoreAll;
+        // Restoring the last staged file away can remove a nested cwd before these probes.
+        if (ignoreCase || sparseCheckout) yield* recreateWorkspace;
         // restore writes and removes in one pass in index order, so on a case-insensitive volume
         // removing `components/a` deletes the `Components/a` it just wrote. The index now matches
         // the checkpoint, so a second pass only writes back what is missing.

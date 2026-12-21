@@ -49,14 +49,14 @@ const makeTriage = (
 ) =>
   Effect.gen(function* () {
     const git = yield* GitVcsDriver.GitVcsDriver;
-    const commands: string[] = [];
+    const commands: ReadonlyArray<string>[] = [];
     const triage = yield* Layer.build(TriageService.layer).pipe(
       Effect.map(Context.get(TriageService.TriageService)),
       Effect.provideService(GitVcsDriver.GitVcsDriver, {
         ...git,
         execute: (input) => {
           const command = input.args[0] ?? "";
-          commands.push(command);
+          commands.push(input.args);
           return answer(command).pipe(
             Effect.map((stdout) => ({
               exitCode: ChildProcessSpawner.ExitCode(0),
@@ -91,8 +91,15 @@ it.effect("reuses a finished clone without fetching", () =>
 
     yield* triage.prepare({ client: {} });
 
-    assert.deepEqual(commands, ["ls-remote", "rev-parse"]);
-    assert.include(yield* readContext, "The server cloned the source for its own version");
+    assert.deepEqual(
+      commands.map(([command]) => command),
+      ["ls-remote", "rev-parse"],
+    );
+    const repo = "https://github.com/glitchless-gg/glitchless-build";
+    assert.equal(commands[0]?.[1], repo);
+    const context = yield* readContext;
+    assert.include(context, `- Repo: ${repo}`);
+    assert.include(context, "The server cloned the source for its own version");
   }).pipe(Effect.provide(TestLayer)),
 );
 

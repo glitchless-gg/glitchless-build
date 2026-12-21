@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Feature requests
+    url: https://github.com/glitchless-gg/glitchless-build/discussions
+    about: Suggest an improvement to Glitchless Build.
+  - name: Show your game
+    url: https://github.com/glitchless-gg/glitchless-build/discussions
+    about: Share a game you made with Glitchless Build and ask for feedback.

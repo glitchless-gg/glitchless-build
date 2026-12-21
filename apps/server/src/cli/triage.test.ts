@@ -14,7 +14,9 @@ import { matchAgentAnswer, pickAgent } from "./triage.ts";
 const cliPath = NodeURL.fileURLToPath(new URL("../bin.ts", import.meta.url));
 
 async function fixture(commands: ReadonlyArray<string>) {
-  const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-triage-"));
+  const root = await NodeFSP.realpath(
+    await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "build-triage-")),
+  );
   const bin = NodePath.join(root, "bin");
   const record = NodePath.join(root, "launch.json");
   await NodeFSP.mkdir(bin);
@@ -40,18 +42,16 @@ async function fixture(commands: ReadonlyArray<string>) {
     record,
     run: (args: ReadonlyArray<string>) =>
       new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
-        const child = NodeChildProcess.spawn(
-          process.execPath,
-          [cliPath, "triage", "--base-dir", NodePath.join(root, "home with spaces"), ...args],
-          {
-            env: {
-              ...process.env,
-              PATH: bin,
-              TRIAGE_TEST_RECORD: record,
-            },
-            stdio: ["ignore", "pipe", "pipe"],
+        const child = NodeChildProcess.spawn(process.execPath, [cliPath, "triage", ...args], {
+          env: {
+            ...process.env,
+            PATH: bin,
+            GLITCHLESS_BUILD_HOME: NodePath.join(root, "build home"),
+            T3CODE_HOME: NodePath.join(root, "other install"),
+            TRIAGE_TEST_RECORD: record,
           },
-        );
+          stdio: ["ignore", "pipe", "pipe"],
+        });
         let stdout = "";
         let stderr = "";
         child.stdout.on("data", (data) => (stdout += String(data)));
@@ -66,14 +66,22 @@ async function fixture(commands: ReadonlyArray<string>) {
 }
 
 it.live.each([
-  { commands: ["agy"], agent: undefined, command: "agy", model: undefined },
-  { commands: ["agy", "codex"], agent: "codex", command: "codex", model: "test-model" },
+  { commands: ["agy"], agent: undefined, command: "agy", model: undefined, baseDir: undefined },
+  {
+    commands: ["agy", "codex"],
+    agent: "codex",
+    command: "codex",
+    model: "test-model",
+    baseDir: "home with spaces",
+  },
 ])(
   "launches $command with the triage prompt (agent=$agent, model=$model)",
-  ({ commands, agent, command, model }) =>
+  ({ commands, agent, command, model, baseDir }) =>
     Effect.promise(async () => {
       await using setup = await fixture(commands);
+      const expectedHome = NodePath.join(setup.root, baseDir ?? "build home");
       const result = await setup.run([
+        ...(baseDir === undefined ? [] : ["--base-dir", expectedHome]),
         ...(agent === undefined ? [] : ["--agent", agent]),
         ...(model === undefined ? [] : ["--model", model]),
       ]);
@@ -84,6 +92,7 @@ it.live.each([
         cwd: string;
       };
       expect(launch.command).toBe(command);
+      expect(launch.cwd).toContain(NodePath.join(expectedHome, "userdata", "triage"));
       expect(launch.args.slice(0, -1)).toEqual([
         ...(model === undefined ? [] : ["--model", model]),
         ...(command === "agy" ? ["--prompt-interactive"] : []),

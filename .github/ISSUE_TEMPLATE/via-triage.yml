@@ -1,0 +1,76 @@
+name: Triage report
+description: Share findings from a Glitchless Build triage session.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Review the agent's findings before posting. For a new problem, use the [bug report form](https://github.com/glitchless-gg/glitchless-build/issues/new?template=bug_report.yml).
+        This report is public. Send suspected vulnerabilities privately to [support@glitchless.gg](mailto:support@glitchless.gg).
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Describe what you expected and what happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnosis
+    attributes:
+      label: Diagnosis
+      description: Summarize what the agent confirmed and what remains uncertain.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the shortest steps that triggered the problem, or describe what you tried.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Glitchless Build version
+      description: Enter the affected app version, source commit or "unknown".
+      placeholder: "0.1.90"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the operating system, CPU architecture, coding agent and game engine.
+      placeholder: macOS 15.3, ARM64, Claude Code, Godot 4
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Redacted logs or screenshots
+      description: Remove API keys, tokens, pairing links, account details, personal paths and private game content. Keep full transcripts and diagnostics private.
+
+  - type: input
+    id: related
+    attributes:
+      label: Related issues
+      description: Link similar issues and explain what differs.
+
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Fix or workaround
+      description: What did you try and did it help?
+
+  - type: input
+    id: agent
+    attributes:
+      label: Triage agent and model
+      description: Which agent and model helped investigate this report?

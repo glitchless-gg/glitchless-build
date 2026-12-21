@@ -6,6 +6,7 @@ import {
   type NewProjectPublishTarget,
 } from "@t3tools/client-runtime/operations/projects";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, GameEngine, SourceControlProviderKind } from "@t3tools/contracts";
 import {
   ArrowLeftIcon,
@@ -155,6 +156,7 @@ export function NewProjectSummary(props: {
   readonly environments: readonly { environmentId: EnvironmentId; label: string }[];
   readonly onEnvironmentChange: (environmentId: EnvironmentId) => void;
   readonly projectsRoot: string | null;
+  readonly projects?: ReadonlyArray<Pick<EnvironmentProject, "environmentId" | "workspaceRoot">>;
   readonly attachingDraft?: boolean;
   readonly targets: readonly NewProjectPublishTarget[];
   readonly disabled: boolean;
@@ -175,7 +177,12 @@ export function NewProjectSummary(props: {
   const name =
     nameOverride ?? (props.attachingDraft ? idea.trim() : suggestedGameName(idea) || gt`New game`);
   const engine = engineOverride ?? suggestedEngine(idea);
-  const folder = props.projectsRoot && getNewProjectPathPreview(props.projectsRoot, name.trim());
+  const folder =
+    props.projectsRoot &&
+    getNewProjectPathPreview(props.projectsRoot, name.trim(), {
+      environmentId: props.environmentId,
+      projects: props.projects ?? [],
+    });
   const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   const label = props.attachingDraft ? gt`Name this game` : gt`What do you want to make?`;

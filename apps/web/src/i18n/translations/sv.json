@@ -16115,23 +16115,12 @@
     "."
   ],
   "5ddd22b70b76ed3e": "Öppna i sidopanelen",
-  "8d739f39efade9eb": [
-    "Kunde inte kopiera. Skriv ",
-    [
-      "command"
-    ],
-    " i stället."
-  ],
   "5d3ec9d6b326fe06": "Kunde inte starta felsökningen",
-  "39c2d2c7b54388eb": [
+  "66cf090b77cc02c0": [
     [
       "description"
     ],
-    " Kör ",
-    [
-      "command"
-    ],
-    " i en terminal på den datorn i stället."
+    " Försök igen eller kontakta support@glitchless.gg. Ta bort privata uppgifter innan du delar loggar."
   ],
   "45f224b48b0449a4": "Glitchless Build kunde inte öppna en ny tråd.",
   "6e01e12de3f3f856": "Den här datorn kan inte starta trådar utan ett projekt.",
@@ -20227,19 +20216,7 @@
   "a772b49a38a3db40": "Vad gick fel?",
   "7d75849b3bd19672": "Agenten läser Glitchless Builds loggar och källkod här och frågar innan den tillämpar en åtgärd eller publicerar något.",
   "b29e1856c4aab31f": "Den här datorn",
-  "275a97b4af3c6482": "Kopiera kommando, för en terminal",
-  "e7588632064e0364": "Kopierat",
-  "b5d49146d29126c6": [
-    "eller kör",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
+  "2e80409ce6ccc82f": "Beskriv vad som hände. Dölj privata uppgifter i de skärmbilder du bifogar.",
   "46119b67f9a0235a": [
     "Återupptas ",
     [
@@ -26086,6 +26063,7 @@
   "23185f14edb9c8ae": "Kasta väntande radkommentarer",
   "9864e63ca4ff358a": "Stäng inmatningsfältet",
   "29fb3b6df867952f": "Kommentar",
+  "e7588632064e0364": "Kopierat",
   "3b15f9504d621ef8": "Granskningen kunde inte skickas",
   "30f9faf608c0b074": [
     [

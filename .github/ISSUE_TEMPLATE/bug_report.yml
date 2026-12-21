@@ -1,0 +1,104 @@
+name: Bug report
+description: Report a crash or something that went wrong in Glitchless Build.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues first and report one problem at a time.
+        Use [Discussions](https://github.com/glitchless-gg/glitchless-build/discussions) for feature requests and to show your game.
+        This report is public. Send suspected vulnerabilities privately to [support@glitchless.gg](mailto:support@glitchless.gg).
+
+  - type: input
+    id: version
+    attributes:
+      label: Glitchless Build version
+      description: Enter the app version or the commit you ran from source. Enter "unknown" if Build won't open and you can't check.
+      placeholder: "0.1.90"
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and version
+      placeholder: macOS 15.3, Windows 11, or Ubuntu 24.04
+    validations:
+      required: true
+
+  - type: dropdown
+    id: architecture
+    attributes:
+      label: CPU architecture
+      options:
+        - ARM64 (Apple silicon or other ARM64)
+        - x64 (Intel or AMD)
+        - Other or unknown
+    validations:
+      required: true
+
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Coding agent
+      description: Select all agents involved.
+      multiple: true
+      options:
+        - Claude Code
+        - Codex
+        - Antigravity
+        - Grok Build
+        - Other
+        - No agent or unsure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Game engine
+      options:
+        - Three.js / Browser
+        - Godot
+        - Unity
+        - Unreal Engine
+        - Roblox
+        - Other
+        - No game open or unsure
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start with a small example we can try. Include the engine and agent versions if relevant.
+      placeholder: |
+        1. Open a new Godot game.
+        2. Choose Play.
+        3. Stop the game and choose Play again.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      placeholder: The game starts again.
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      placeholder: The play window stays blank until I restart Build.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs or screenshots
+      description: Paste only relevant lines or drag in a screenshot. Remove API keys, tokens, pairing links, account details, personal paths and private game content first.

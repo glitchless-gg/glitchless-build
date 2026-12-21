@@ -16128,23 +16128,12 @@
     "."
   ],
   "5ddd22b70b76ed3e": "Open in side panel",
-  "8d739f39efade9eb": [
-    "Could not copy. Type ",
-    [
-      "command"
-    ],
-    " instead."
-  ],
   "5d3ec9d6b326fe06": "Could not start triage",
-  "39c2d2c7b54388eb": [
+  "66cf090b77cc02c0": [
     [
       "description"
     ],
-    " Run ",
-    [
-      "command"
-    ],
-    " in a terminal on that machine instead."
+    " Try again or contact support@glitchless.gg. Remove private details before sharing logs."
   ],
   "45f224b48b0449a4": "Glitchless Build could not open a new thread.",
   "6e01e12de3f3f856": "This machine cannot start threads without a project.",
@@ -20252,19 +20241,7 @@
   "a772b49a38a3db40": "What went wrong?",
   "7d75849b3bd19672": "The agent reads Glitchless Build's logs and source here, and asks before it applies a fix or posts anything.",
   "b29e1856c4aab31f": "This machine",
-  "275a97b4af3c6482": "Copy command, for a terminal",
-  "e7588632064e0364": "Copied",
-  "b5d49146d29126c6": [
-    "or run",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
+  "2e80409ce6ccc82f": "Describe what happened. Hide private details in any screenshots you attach.",
   "46119b67f9a0235a": [
     "Resumes ",
     [
@@ -26115,6 +26092,7 @@
   "23185f14edb9c8ae": "Discard pending line comments",
   "9864e63ca4ff358a": "Close composer",
   "29fb3b6df867952f": "Comment",
+  "e7588632064e0364": "Copied",
   "3b15f9504d621ef8": "The review could not be submitted",
   "30f9faf608c0b074": [
     [

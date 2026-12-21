@@ -71,7 +71,7 @@
   "a6f138e561e47497": "Glitchless Build utilisera le backend Windows pour ce lancement et réessaiera WSL au prochain démarrage de l’app.",
   "1d2cdba7f33a334f": "Le backend WSL n’a pas pu démarrer",
   "1ee7352c5419c340": "Retour au backend Windows pour que Glitchless Build puisse s’ouvrir. Réactivez le backend WSL depuis Paramètres > Partage et accès une fois la distribution WSL réparée.",
-  "49e126d13b6cae7a": "Un autre serveur Glitchless Build, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `t3 update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `t3 service uninstall` puis, si besoin, réinstallez avec `t3 service install` depuis une CLI à jour. Utilisez `npx t3@latest` si `t3` est absent ou obsolète, et passez `--base-dir` avec le dossier de données du service à chaque commande. Rouvrez ensuite Glitchless Build. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution.",
+  "029aee1f7dd80eca": "Une autre instance de Glitchless Build ou son service en arrière-plan utilise ce dossier de données. Fermez cette instance ou arrêtez son service, puis rouvrez Build. Pour la laisser fonctionner, connectez-vous à ce serveur.",
   "fa2413495a50eb00": [
     "Le service en arrière-plan de Glitchless Build utilise ce dossier de données (PID ",
     [

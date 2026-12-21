@@ -128,7 +128,7 @@ export const layer = Layer.effect(
                 Ref.set(
                   preflightErrorRef,
                   Option.some(
-                    "Another Glitchless Build server is using this distro's data folder, or an older background service is set up for it. Stop that server or pair with it, or try `t3 update` in the distro. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI in the distro. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's data folder to each command.",
+                    "Another Glitchless Build server or service is using this Linux distribution’s data folder. Connect to the running server or stop it in that distribution and try again.",
                   ),
                 ),
               ),

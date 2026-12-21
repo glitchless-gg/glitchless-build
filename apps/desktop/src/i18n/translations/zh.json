@@ -71,7 +71,7 @@
   "a6f138e561e47497": "本次启动 Glitchless Build 将使用 Windows 后端，并在下次启动应用时重试 WSL。",
   "1d2cdba7f33a334f": "WSL 后端无法启动",
   "1ee7352c5419c340": "正在回退到 Windows 后端，以便打开 Glitchless Build。修复 WSL 发行版后，请在“设置 > 共享与访问”中重新启用 WSL 后端。",
-  "49e126d13b6cae7a": "另一个 Glitchless Build 服务器（例如后台服务）正在使用此数据目录，或此目录已配置旧版后台服务。请停止该服务器，或尝试 `t3 update`。如果旧版启动器无法更新，请运行 `t3 service uninstall`，并可使用当前 CLI 运行 `t3 service install` 重新安装。如果 `t3` 缺失或过旧，请使用 `npx t3@latest`，并在每条命令中通过 `--base-dir` 指定该服务的 数据文件夹。然后重新打开 Glitchless Build。你也可以设置单独的 T3CODE_HOME，并与正在运行的服务器配对。",
+  "029aee1f7dd80eca": "另一个 Glitchless Build 实例或其后台服务正在使用此数据文件夹。请关闭该实例或停止其服务，然后重新打开 Build。如需让它继续运行，请连接到该服务器。",
   "fa2413495a50eb00": [
     "Glitchless Build 后台服务正在使用此 数据文件夹（PID ",
     [
