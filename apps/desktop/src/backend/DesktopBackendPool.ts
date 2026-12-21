@@ -198,8 +198,8 @@ export const layer = Layer.effect(
     // One wait at a time: each run's shutdown or readiness ends the previous run's wait.
     const updateMarkerWait = yield* FiberHandle.make<void>();
 
-    // The main window loads during startup and reads the primary endpoint once; a Windows fallback
-    // before the first readiness replaces the WSL endpoint it read.
+    // The main window reads its endpoint during startup. Refresh once after a WSL fallback
+    // or port change, when the new endpoint is ready to accept the first session request.
     let primaryWasReady = false;
     let reloadMainOnReady = false;
     const reloadStaleMain = Effect.suspend(() => {
@@ -270,6 +270,7 @@ export const layer = Layer.effect(
       if (yield* net.probeListenOnHost(port, bindHost)) return;
       const next = yield* net.reserveLoopbackPort(bindHost);
       yield* exposure.configureFromSettings({ port: next });
+      reloadMainOnReady = true;
       yield* logBackendPoolInfo("retrying startup on a free local port", { port, next });
     }).pipe(Effect.ignore);
     const primary = yield* DesktopBackendManager.makeBackendInstance({

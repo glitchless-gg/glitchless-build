@@ -1,4 +1,4 @@
-import type { DesktopBridge } from "@t3tools/contracts";
+import { type DesktopBridge, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts";
 import { afterEach, describe, expect, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -20,6 +20,7 @@ describe("primary environment HTTP layer", { concurrent: false }, () => {
     __resetDesktopPrimaryAuthForTests();
     Reflect.deleteProperty(globalThis, "window");
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it.effect("uses cookie credentials for browser primary environments", () => {
@@ -54,12 +55,15 @@ describe("primary environment HTTP layer", { concurrent: false }, () => {
       value: {
         location: { origin: "t3code://app" },
         desktopBridge: {
-          getLocalEnvironmentBootstrap: () => ({
-            label: "Local environment",
-            httpBaseUrl: "http://127.0.0.1:3773",
-            wsBaseUrl: "ws://127.0.0.1:3773",
-            bootstrapToken: "desktop-bootstrap-token",
-          }),
+          getLocalEnvironmentEnabled: () => true,
+          getLocalEnvironmentBootstraps: () => [
+            {
+              id: PRIMARY_LOCAL_ENVIRONMENT_ID,
+              label: "Local environment",
+              httpBaseUrl: "http://127.0.0.1:3773",
+              wsBaseUrl: "ws://127.0.0.1:3773",
+            },
+          ],
           getLocalEnvironmentBearerToken: () => {
             requested.resolve(undefined);
             return bearerToken.promise;
@@ -80,6 +84,79 @@ describe("primary environment HTTP layer", { concurrent: false }, () => {
       const request = new Request(fetchMock.mock.calls[0]?.[0], fetchMock.mock.calls[0]?.[1]);
       expect(request.credentials).not.toBe("include");
       expect(request.headers.get("authorization")).toBe("Bearer desktop-bearer-token");
+    }).pipe(Effect.provide(PrimaryEnvironmentHttpLayer.layerForCurrentOrigin()));
+  });
+
+  it.effect("never sends a desktop credential to a port lost during startup", () => {
+    const requested = createSignal<void>();
+    const token = createSignal<string>();
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    let port = 3774;
+    const getLocalEnvironmentBootstraps = vi.fn(() => [
+      {
+        id: PRIMARY_LOCAL_ENVIRONMENT_ID,
+        label: "Local environment",
+        httpBaseUrl: "http://127.0.0.1:" + port,
+        wsBaseUrl: "ws://127.0.0.1:" + port,
+      },
+    ]);
+    vi.stubGlobal("window", {
+      location: { origin: "t3code://app" },
+      desktopBridge: {
+        getLocalEnvironmentEnabled: () => true,
+        getLocalEnvironmentBootstraps,
+        getLocalEnvironmentBearerToken: () => {
+          requested.resolve(undefined);
+          return token.promise;
+        },
+      },
+    });
+    return Effect.gen(function* () {
+      const stale = HttpClient.get("http://127.0.0.1:3774/api/auth/session");
+      const pending = yield* stale.pipe(Effect.flip, Effect.forkChild);
+      yield* Effect.promise(() => requested.promise);
+      port = 49111;
+      token.resolve("desktop-bearer-token");
+      yield* Fiber.join(pending);
+      yield* Effect.flip(stale);
+      yield* Effect.flip(HttpClient.get("https://remote.example.com/api/auth/session"));
+      expect(fetchMock).not.toHaveBeenCalled();
+      yield* HttpClient.get("http://127.0.0.1:49111/api/auth/session");
+      const request = new Request(fetchMock.mock.calls[0]?.[0], fetchMock.mock.calls[0]?.[1]);
+      expect(request.headers.get("authorization")).toBe("Bearer desktop-bearer-token");
+      expect(getLocalEnvironmentBootstraps).toHaveBeenCalledOnce();
+    }).pipe(Effect.provide(PrimaryEnvironmentHttpLayer.layerForCurrentOrigin()));
+  });
+
+  it.effect("keeps the configured local development proxy and descriptor endpoint usable", () => {
+    const origin = "http://localhost:5173";
+    vi.stubEnv("VITE_DEV_SERVER_URL", origin);
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("window", {
+      location: { origin, href: origin + "/" },
+      desktopBridge: {
+        getLocalEnvironmentEnabled: () => true,
+        getLocalEnvironmentBootstraps: () => [
+          {
+            id: PRIMARY_LOCAL_ENVIRONMENT_ID,
+            httpBaseUrl: "http://127.0.0.1:49111",
+            wsBaseUrl: "ws://127.0.0.1:49111",
+          },
+        ],
+        getLocalEnvironmentBearerToken: () => Promise.resolve("desktop-bearer-token"),
+      },
+    });
+    return Effect.gen(function* () {
+      yield* HttpClient.get(origin + "/api/auth/session");
+      yield* HttpClient.get("http://127.0.0.1:49111/.well-known/t3/environment");
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      for (const [url, init] of fetchMock.mock.calls) {
+        expect(new Request(url, init).headers.get("authorization")).toBe(
+          "Bearer desktop-bearer-token",
+        );
+      }
     }).pipe(Effect.provide(PrimaryEnvironmentHttpLayer.layerForCurrentOrigin()));
   });
 });

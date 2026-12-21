@@ -444,7 +444,7 @@ const layerCapabilities = Layer.effectContext(
     });
     const primaryAuth = ClientCapabilities.PrimaryEnvironmentAuth.of({
       bearerToken: Effect.tryPromise({
-        try: readDesktopPrimaryBearerToken,
+        try: () => readDesktopPrimaryBearerToken(),
         catch: (cause) =>
           new ConnectionTransientError({
             reason: "remote-unavailable",

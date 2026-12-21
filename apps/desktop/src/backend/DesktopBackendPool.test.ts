@@ -290,7 +290,12 @@ function layerPool(
 const markerPath = "/test-home/runtime/desktop-update-in-progress";
 const runtimePath = "/test-home/userdata/server-runtime.json";
 
-const makeUpdateMarkerFixture = () =>
+const makePrimaryFixture = (
+  overrides: Pick<
+    NonNullable<Parameters<typeof layerPool>[1]>,
+    "portFixture" | "resolvePrimary" | "onMainContentsCommand"
+  > = {},
+) =>
   Effect.gen(function* () {
     const allowReady = yield* Deferred.make<void>();
     const runtimeChecked = yield* Deferred.make<void>();
@@ -323,6 +328,7 @@ const makeUpdateMarkerFixture = () =>
     };
     const layer = layerPool(Ref.makeUnsafe("Local"), {
       config,
+      ...overrides,
       fileSystem: {
         exists: (path) => Effect.succeed(files.has(path) || path === config.entryPath),
         readFileString: (path) =>
@@ -417,16 +423,24 @@ describe("DesktopBackendPool", () => {
         wsl: false,
         ...overrides,
       };
-      const layer = layerPool(Ref.makeUnsafe("Local"), {
+      const commands: DesktopWindow.MainWindowContentsCommand[] = [];
+      const backend = yield* makePrimaryFixture({
         portFixture: fixture,
+        onMainContentsCommand: (command) =>
+          Effect.sync(() => {
+            commands.push(command);
+          }),
         resolvePrimary: Effect.sync(() => {
           ports.push(fixture.port);
           return {
             ...runningConfig,
             bootstrap: { ...runningConfig.bootstrap, port: fixture.port },
             httpBaseUrl: new URL("http://127.0.0.1:" + fixture.port),
-            // Force the real pre-ready retry path without opening a port or starting a child.
-            preflightFailure: Option.some({ reason: "synthetic startup failure", fatal: false }),
+            // Fail before readiness once, then let the replacement backend finish startup.
+            preflightFailure:
+              ports.length === 1
+                ? Option.some({ reason: "synthetic startup failure", fatal: false })
+                : Option.none(),
           };
         }),
       });
@@ -436,14 +450,23 @@ describe("DesktopBackendPool", () => {
         assert.deepEqual(ports, [49111]);
         yield* TestClock.adjust(Duration.millis(510));
         assert.deepEqual(ports, [49111, expected]);
+        assert.deepEqual(commands, []);
+        yield* Deferred.succeed(backend.allowReady, undefined);
+        yield* Queue.take(backend.readyRuns);
+        const expectedCommands = expected === 49111 ? [] : ["reload"];
+        assert.deepEqual(commands, expectedCommands);
         yield* primary.stop();
-      }).pipe(Effect.provide(layer));
+        yield* primary.start;
+        yield* Queue.take(backend.readyRuns);
+        assert.deepEqual(commands, expectedCommands);
+        yield* primary.stop();
+      }).pipe(Effect.provide(backend.layer));
     }),
   );
 
   it.effect("never rescans after the first successful connection", () =>
     Effect.gen(function* () {
-      const fixture = yield* makeUpdateMarkerFixture();
+      const fixture = yield* makePrimaryFixture();
       yield* Effect.gen(function* () {
         const primary = yield* (yield* DesktopBackendPool.DesktopBackendPool).primary;
         yield* primary.start;
@@ -462,7 +485,7 @@ describe("DesktopBackendPool", () => {
     "keeps the update marker after HTTP readiness until the backend publishes its runtime",
     () =>
       Effect.gen(function* () {
-        const fixture = yield* makeUpdateMarkerFixture();
+        const fixture = yield* makePrimaryFixture();
         yield* Effect.gen(function* () {
           const pool = yield* DesktopBackendPool.DesktopBackendPool;
           const primary = yield* pool.primary;
