@@ -24,7 +24,20 @@ These illustrate the design process. Build what this game needs. A color change 
 Run glitchless-human describe for available base cuts. In a recipe set wardrobe.preset and choose outer, under and trim as #RRGGBB, fit as close, regular or relaxed and wear from 0 to 1. Ranger and guild support tails with cloth. Reserve guild for an embroidered waistcoat. Rain and civic also support cloth. Fitted patterns boxing and athletic share one construction with neckDrop 9–19, strapWidth 4–11 and shortsLength 22–48 in template centimetres. Set stripe to plain, twin or chevron and leave cloth and tails off. Adjust from measurements and camera tests. For instance the following is a fragment of a fitted recipe.
 
 ```json
-{"wardrobe":{"preset":"athletic","neckDrop":14,"strapWidth":6.2,"shortsLength":36,"stripe":"plain","fit":"regular","outer":"#1a3849","trim":"#e59d44","under":"#14242c","wear":0.16}}
+{
+  "wardrobe": {
+    "preset": "athletic",
+    "neckDrop": 14,
+    "strapWidth": 6.2,
+    "shortsLength": 36,
+    "stripe": "plain",
+    "fit": "regular",
+    "outer": "#1a3849",
+    "trim": "#e59d44",
+    "under": "#14242c",
+    "wear": 0.16
+  }
+}
 ```
 
 ## Make original geometry
@@ -42,7 +55,13 @@ glitchless-human make --recipe wearer.json --garment panels.json --web --out Fit
 Build accepts game-relative inputs to glitchless_human.
 
 ```json
-{"action":"make","recipe":"wearer.json","garment":"panels.json","web":true,"out":"Fitted"}
+{
+  "action": "make",
+  "recipe": "wearer.json",
+  "garment": "panels.json",
+  "web": true,
+  "out": "Fitted"
+}
 ```
 
 panels.json contains a pieces array with 1–48 objects. Each has name, color, flat positions in bind-space metres (+Y up, +Z forward) and local zero-based triangle indices. Optional uv has two scalars per vertex. Use fiber twill, rib or hide for textile detail, or omit for a plain surface. Roughness and metal use 0–1. Keep under 200,000 vertices and 400,000 triangles total and 16 MiB in Build.

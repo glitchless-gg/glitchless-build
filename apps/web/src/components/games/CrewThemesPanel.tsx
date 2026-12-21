@@ -227,7 +227,7 @@ export function CrewThemeButton({ onDrafted }: DraftAction) {
   );
 }
 
-export function CrewThemesPanel({ close, onDrafted }: { close: () => void } & DraftAction) {
+function CrewThemesPanel({ close, onDrafted }: { close: () => void } & DraftAction) {
   const gt = useGT();
   const game = use(GameContext);
   const library = useCrewLibrary();

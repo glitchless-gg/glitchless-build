@@ -23094,9 +23094,6 @@
   "1435ad11b1e8a56b": "Enjambre",
   "1f10e89dd6e464a1": "Preparando",
   "fa7abddc6635a0c7": "Vista previa",
-  "e64d207a5ad6d66a": "En solitario",
-  "bad8d825cfbc6c4c": "Automático",
-  "879e4616c9c496c7": "Enjambre",
   "1f43815debf2f947": [
     [
       "running"
@@ -23137,12 +23134,14 @@
       "count"
     ]
   ],
+  "bad8d825cfbc6c4c": "Automático",
   "2d16d82400e06669": "Habilidades adjuntas",
   "6bc7d41e095831d3": "Mostrar todo",
   "7d56fa7caeae378e": "Glitchy está trabajando",
   "fb140a574e7e249a": "Recursos",
   "b279f3558e8e53b6": "Glitchy está en la mesa central. Los ayudantes aparecerán aquí al iniciar una tarea.",
   "5b20176f6dde1511": "Cocinando",
+  "879e4616c9c496c7": "Enjambre",
   "eef559e1fd1b2b7a": "Líder",
   "604d4990aac82760": "¡Idea del chat!",
   "9075a26553de83bc": "¡Hora de jugar!",
@@ -29180,48 +29179,6 @@
   "e2965944edd98775": "No se pudo instalar t3",
   "53d25c6a8148e181": "No se pudo quitar t3",
   "c5e4d388ae5d901d": "No se pudo añadir t3 al PATH",
-  "710142dd2dbab918": [
-    "Otro t3 en ",
-    [
-      "path"
-    ],
-    " se ejecuta primero en una terminal nueva. Quítalo para usar el de Glitchless Build."
-  ],
-  "6d74fd72be5895fc": "Ejecuta la CLI de Glitchless Build como `t3` desde cualquier terminal.",
-  "497204e7b2dfae2d": [
-    "Instalado en ",
-    [
-      "path"
-    ],
-    ". Abre una terminal nueva para usarlo."
-  ],
-  "08a21c563e58a6e1": [
-    "Instalado en ",
-    [
-      "path"
-    ],
-    " y añadido al PATH en ",
-    [
-      "file"
-    ],
-    ". Abre una terminal nueva para usarlo."
-  ],
-  "0f4950bf5da43e32": [
-    "Instalado en ",
-    [
-      "path"
-    ],
-    ", que aún no está en tu PATH."
-  ],
-  "06d1d1d6663b2bf2": [
-    "Instalado en ",
-    [
-      "path"
-    ],
-    ", que aún no está en tu PATH. Añade su carpeta a tu PATH para ejecutar `t3`."
-  ],
-  "9fcba6ab75be131d": "Quitar",
-  "5a7141d30e272792": "Instalar",
   "73076e4b1abe7154": "Modelo de OpenRouter",
   "3dd684fce2f7fd48": "Buscar modelos de transcripción",
   "d6a83a50104ff552": "No se pudo guardar este cambio. Comprueba tu conexión y vuelve a intentarlo.",
@@ -31817,15 +31774,6 @@
   "0be6b2546df12f66": "Detener",
   "7dbd7e8943e8931f": "Abriendo micrófono…",
   "efa31f38b611e912": "No se pudo reproducir esta grabación. Vuelve a grabar.",
-  "5e863511e8af63b1": "iPhone y iPad",
-  "9c44d877725e13a7": "Conéctate a tu servidor desde el teléfono o la tableta.",
-  "a70037f5ab490816": [
-    "Enlace de ",
-    [
-      "store"
-    ]
-  ],
-  "cdcdc54a444a3636": "Escanéalo con la cámara del teléfono.",
   "4d8e39af5dac3ee2": "Todos los idiomas",
   "a08041ce01ad26cd": "Buscar modelos",
   "09239b357ef4f844": [
@@ -37271,10 +37219,6 @@
   "d503b7b5c884e329": "títulos de hilos generados prompt estilo personalizado nombres renombrar regenerar",
   "4a586e2689f2d497": "acerca de buscar actualizaciones descargar instalar actualizar versión",
   "44d8a71d6a8af6ff": "canal de versiones estable latest nightly preliminar",
-  "57e546f4a6e5972e": "Comando t3",
-  "53950e7deed2d40e": "cli terminal shell ruta instalar línea de comandos",
-  "91b2507cf21becbe": "App móvil",
-  "9fd00997254ee3c0": "teléfono tableta iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Página de bienvenida",
   "52cc0414cbdbfbcf": "bienvenida configuración primer inicio primeros pasos agentes importar proyectos",
   "013ab3168fd052cc": "Datos y privacidad",

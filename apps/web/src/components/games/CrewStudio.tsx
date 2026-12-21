@@ -25,11 +25,6 @@ import { useAssetBoard } from "./useGameLibrary";
 export { CrewRoom } from "./CrewScene";
 
 type Mode = GlitchlessCrew["mode"];
-export function useModeLabels() {
-  const gt = useGT();
-  return { solo: gt`Solo`, auto: gt`Auto`, swarm: gt`Swarm` };
-}
-
 // Waiting and queued workers still occupy their seats. Describe them separately
 // without changing which workers count as unfinished.
 export function CrewActivity({ workers }: { workers: readonly Pick<Seat, "status">[] }) {

@@ -130,7 +130,7 @@ export function writerContext(saved: GameDirection | undefined) {
     .join("\n");
 }
 
-export const writerBrief = [
+const writerBrief = [
   "You are the Writer. Design an interactive storyboard specific to this game, in the creator’s language. Reply directly in HTML without JSON or Markdown. No tools, files, other agents or external content.",
   "For the first page or a change of direction write a complete <!doctype html><html>…</html>. Aim for 3,500 to 5,500 characters TOTAL. Small, vivid and useful. No boilerplate, long CSS, external libraries, forms, navigation, audio, storage, parent access or network. Inline SVG, styles and short scripts are fine. Respect reduced motion. Fit 300px through desktop.",
   "Make a bespoke art board for THIS game. Give its title a strong type treatment, then one striking scene. In a sentence show the fantasy, who wants what and the stakes. Lead with art, use spare captions. Use the Artist’s supplied art, including Nano Banana or Codex Image work. Name the tool only if the evidence confirms it. Give the viewer a reason to touch it. Connect cast, concepts and a sequence of actual play frames using short notes and arrows. Label concepts versus captures. Let people compare directions, inspect a move or see a decision play out. Use inline SVG for a missing visual, a map or a control.",

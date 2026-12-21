@@ -8,7 +8,7 @@ const requireUndici = NodeModule.createRequire(import.meta.url);
 export const loadUndici = () => requireUndici("undici") as typeof Undici;
 
 /** Node 26 bundles h2-capable undici 8; Node 22/24 and Electron stay on HTTP/1.1 with 6/7. */
-export const builtinFetchUsesHttp2 = (bundledUndiciVersion: string | undefined) =>
+const builtinFetchUsesHttp2 = (bundledUndiciVersion: string | undefined) =>
   Number.parseInt(bundledUndiciVersion ?? "", 10) >= 8;
 
 /**
@@ -36,7 +36,7 @@ export function makeHttp1Dispatcher(
 }
 
 /** Preserves the EnvHttpProxyAgent installed by --use-env-proxy / NODE_USE_ENV_PROXY. */
-export function installHttp1FetchDispatcher(): void {
+function installHttp1FetchDispatcher(): void {
   const undici = loadUndici();
   undici.setGlobalDispatcher(makeHttp1Dispatcher(undici));
 }

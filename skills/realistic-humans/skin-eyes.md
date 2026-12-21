@@ -26,37 +26,50 @@ For each eye read its own blink curve, subtract 0.22 times its eye-wide curve an
 For a Y-up, +Z-forward rig in metres, call this after GLTFLoader. Replace the example material names with the actual ones. Use distinct opaque standard materials for skin and each eye. Clone a shared material before editing it. Keep the existing maps and UVs.
 
 ```js
-import { installPortrait } from './Finish/portrait.mjs'
-import cfg from './Finish/portrait-data.mjs'
-import { createPoseLayer } from './Finish/pose-layer.mjs'
-const pose = createPoseLayer(THREE, character)
-let closure = 0
-const parts = new Map([['Skin','skin'], ['Iris_L','left'], ['Iris_R','right']])
-const undo = []
-const matched = new Set()
-character.traverse(mesh => {
-  if (!mesh.isMesh) return
+import { installPortrait } from "./Finish/portrait.mjs";
+import cfg from "./Finish/portrait-data.mjs";
+import { createPoseLayer } from "./Finish/pose-layer.mjs";
+const pose = createPoseLayer(THREE, character);
+let closure = 0;
+const parts = new Map([
+  ["Skin", "skin"],
+  ["Iris_L", "left"],
+  ["Iris_R", "right"],
+]);
+const undo = [];
+const matched = new Set();
+character.traverse((mesh) => {
+  if (!mesh.isMesh) return;
   for (const material of [mesh.material].flat()) {
-    const part = parts.get(material.name)
-    if (!part) continue
-    const side = part === 'left' ? 'Left' : 'Right'
-    const curve = name => mesh.morphTargetInfluences?.[mesh.morphTargetDictionary?.[name+side]] ?? 0
-    undo.push(installPortrait(material, part, {
-      corneaIOR: cfg.corneaIOR,
-      lidClosure: part === 'skin' ? undefined : () => Math.max(closure, curve('eyeBlink') - .22*curve('eyeWide')),
-      look: cfg.look, eyeHeight: cfg.eyeHeightCm / 100, faceScale: cfg.faceScale,
-      studio: cfg.studio, resolve: 'direct'
-    }))
-    matched.add(part)
+    const part = parts.get(material.name);
+    if (!part) continue;
+    const side = part === "left" ? "Left" : "Right";
+    const curve = (name) =>
+      mesh.morphTargetInfluences?.[mesh.morphTargetDictionary?.[name + side]] ?? 0;
+    undo.push(
+      installPortrait(material, part, {
+        corneaIOR: cfg.corneaIOR,
+        lidClosure:
+          part === "skin"
+            ? undefined
+            : () => Math.max(closure, curve("eyeBlink") - 0.22 * curve("eyeWide")),
+        look: cfg.look,
+        eyeHeight: cfg.eyeHeightCm / 100,
+        faceScale: cfg.faceScale,
+        studio: cfg.studio,
+        resolve: "direct",
+      }),
+    );
+    matched.add(part);
   }
-})
-if (matched.size !== 3) throw Error('Check the three portrait slots')
+});
+if (matched.size !== 3) throw Error("Check the three portrait slots");
 // Call once each frame, including frames where the dialogue owns both eyes.
 function animate(dt, offsets) {
-  pose.restore()
-  mixer.update(dt)
-  closure = pose.apply(offsets) // yaw, pitch and breath in radians, blink in [0,1]
-  character.updateMatrixWorld(true)
+  pose.restore();
+  mixer.update(dt);
+  closure = pose.apply(offsets); // yaw, pitch and breath in radians, blink in [0,1]
+  character.updateMatrixWorld(true);
   // Update cloth, read grip and render here.
 }
 // For a baseline or a new look, call undo.forEach(restore => restore()).

@@ -63,7 +63,7 @@ type Job =
   | { type: "cards"; request: GameCardRequest }
   | { type: "storyboard"; request: Parameters<Artwork>[0] };
 
-export function cardPrompt({ idea, direction, stage, options }: GameCardRequest) {
+function cardPrompt({ idea, direction, stage, options }: GameCardRequest) {
   return JSON.stringify({
     idea,
     direction,

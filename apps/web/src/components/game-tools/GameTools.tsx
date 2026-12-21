@@ -377,34 +377,31 @@ function ConnectionRow({
   const change = async (remove: boolean) => {
     if (busy || readOnly || state === "custom") return;
     setBusy(true);
-    try {
-      // Release even a grant created by another client before removing the server.
-      const logout = remove ? await signOut({ environmentId, input }) : undefined;
-      const result =
-        logout?._tag === "Failure"
-          ? logout
-          : remove || state === "available" || state === "off"
-            ? await save({
-                environmentId,
-                input: {
-                  patch: { mcpServers: { [server]: remove ? null : gameServer(provider) } },
-                },
-              })
-            : undefined;
-      if (result?._tag === "Failure") {
-        toastManager.add({
-          type: "error",
-          title: gt`Couldn't change this connection`,
-          description: formatEnvironmentQueryError(result.cause, messages),
-        });
-      } else if (!remove) {
-        await begin();
-      }
-    } finally {
-      setBusy(false);
-      setConfirm(false);
-      refresh();
+    // Release even a grant created by another client before removing the server.
+    const logout = remove ? await signOut({ environmentId, input }) : undefined;
+    const result =
+      logout?._tag === "Failure"
+        ? logout
+        : remove || state === "available" || state === "off"
+          ? await save({
+              environmentId,
+              input: {
+                patch: { mcpServers: { [server]: remove ? null : gameServer(provider) } },
+              },
+            })
+          : undefined;
+    if (result?._tag === "Failure") {
+      toastManager.add({
+        type: "error",
+        title: gt`Couldn't change this connection`,
+        description: formatEnvironmentQueryError(result.cause, messages),
+      });
+    } else if (!remove) {
+      await begin();
     }
+    setBusy(false);
+    setConfirm(false);
+    refresh();
   };
   const connected = state === "signed-in";
   const label = {

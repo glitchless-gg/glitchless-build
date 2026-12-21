@@ -53,23 +53,20 @@ export function useHistorianEdit({ environmentId, id }: EnvironmentProject, base
       return false;
     }
     setBusy(true);
-    try {
-      const result = await save({
-        environmentId,
-        input: { patch: { projectSettingsOverrides: { [id]: updated } } },
+    const result = await save({
+      environmentId,
+      input: { patch: { projectSettingsOverrides: { [id]: updated } } },
+    });
+    setBusy(false);
+    if (result._tag === "Failure") {
+      toastManager.add({
+        type: "error",
+        title: gt`Couldn’t save the board`,
+        description: formatEnvironmentQueryError(result.cause, messages),
       });
-      if (result._tag === "Failure") {
-        toastManager.add({
-          type: "error",
-          title: gt`Couldn’t save the board`,
-          description: formatEnvironmentQueryError(result.cause, messages),
-        });
-        return false;
-      }
-      return true;
-    } finally {
-      setBusy(false);
+      return false;
     }
+    return true;
   };
   return { edit: allowed && settings ? edit : undefined, busy };
 }

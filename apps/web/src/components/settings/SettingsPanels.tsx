@@ -138,7 +138,10 @@ import { UpdateTrackSwitchDialog } from "./UpdateTrackSwitchDialog";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentSessionStatesAtom } from "~/state/session";
 import { canUpdateServer } from "../ServerUpdateAction";
-import { downloadLocalUpdate } from "../sidebar/SidebarUpdatePill";
+import {
+  downloadLocalUpdate,
+  SidebarUpdateArchitectureWarning,
+} from "../sidebar/SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../sidebar/updateEverythingRun";
 import { awaitsTrackSwitch, channelSwitchLabel } from "../sidebar/updateEverything.logic";
 import { isHostedByThisApp } from "../sidebar/useUpdateEverything";
@@ -377,6 +380,7 @@ function AboutVersionSection() {
           </Tooltip>
         }
       />
+      <SidebarUpdateArchitectureWarning />
       {/* Build ships stable releases. Keep a way back for a saved nightly preference. */}
       {hasDesktopBridge && (selectedUpdateChannel === "nightly" || appOffTrack) ? (
         <SettingsRow

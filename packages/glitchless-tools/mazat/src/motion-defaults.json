@@ -7,7 +7,22 @@
     "walk": { "clip": "studio-215", "rate": 1.07, "armSpread": 0.16 },
     "run": { "clip": "studio-209", "rate": 1, "lift": 0.72 },
     "jump": { "clip": "studio-211", "rate": 1.215, "lift": 1.2, "fadeIn": 0.17, "fadeOut": 0.2 },
-    "jab": { "clip": "studio-229", "rate": 1.093, "fadeIn": 0.17, "fadeOut": 0.25, "legs": 0.27, "movingLegs": 0 },
-    "kick": { "clip": "studio-232", "rate": 1.04, "fadeIn": 0.11, "fadeOut": 0.23, "legs": 1, "movingLegs": 0.64, "ground": true }
+    "jab": {
+      "clip": "studio-229",
+      "rate": 1.093,
+      "fadeIn": 0.17,
+      "fadeOut": 0.25,
+      "legs": 0.27,
+      "movingLegs": 0
+    },
+    "kick": {
+      "clip": "studio-232",
+      "rate": 1.04,
+      "fadeIn": 0.11,
+      "fadeOut": 0.23,
+      "legs": 1,
+      "movingLegs": 0.64,
+      "ground": true
+    }
   }
 }

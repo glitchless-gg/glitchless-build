@@ -29,7 +29,7 @@ import {
 } from "./coverStore";
 import { CoverArt } from "./GameCover";
 
-export function CoverOptions({
+function CoverOptions({
   current,
   onChange,
 }: {
@@ -129,7 +129,10 @@ export function BoxArtEditor({
           { title: title.trim() },
           gt`Couldn’t rename this game`,
         );
-        if (result._tag === "Failure") return;
+        if (result._tag === "Failure") {
+          setBusy(false);
+          return;
+        }
       }
       await saveLook(game.memberProjects, { cover: selected, theme });
       toastManager.add({ type: "success", title: gt`Game details saved` });
@@ -138,9 +141,8 @@ export function BoxArtEditor({
       setFailure(
         gt`Couldn’t save the cover on this device. Check available storage and try again.`,
       );
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   return (
     <>

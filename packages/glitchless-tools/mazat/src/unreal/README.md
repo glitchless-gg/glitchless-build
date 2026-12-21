@@ -23,7 +23,14 @@ Double-click UE/Sword.command on macOS or UE/Sword.cmd on Windows to play with t
 Edit sword in Hero/motion/profile.json, then retune using that file and restart Play. A partial profile also works on make.
 
 ```json
-{"sword":{"spacing":0.125,"roll":-0.45,"slash":{"windup":0.24,"cut":0.16},"parry":{"hold":0.12,"recover":0.39}}}
+{
+  "sword": {
+    "spacing": 0.125,
+    "roll": -0.45,
+    "slash": { "windup": 0.24, "cut": 0.16 },
+    "parry": { "hold": 0.12, "recover": 0.39 }
+  }
+}
 ```
 
 The shared guard and per-move draw, hit and finish arrays use [blade yaw, elevation, torso turn, sink, side, lift, reach]. Angles use radians. Sink, stance and stagger scale with leg length. Side, lift and reach scale with arm length. Adjust grip and spacing in metres. Time windup, cut, hold, follow and recover in seconds. Both moves share a guard for smooth repeats. The Three.js preview exports swordSettings and uses those defaults in swordRig and swordAction. Explicit game overrides win.
@@ -77,16 +84,16 @@ In Build use `glitchless_anime` with these arguments. The motion field on make o
 {"action":"retune","source":"Hero/motion/profile.json"}
 ```
 
-| Setting | What to change |
-| --- | --- |
-| idle, walk, run | Loop clips. Keep matching foot contact at the cuts. Walk and run share stride phase. |
-| jump | Full body. Choose a clip with hip motion. Set lift to scale vertical travel. |
-| jab, kick | Primary and alternate grounded attacks. Names stay the same even when swapping the animation. |
-| movingJab, airAttack | Optional overrides for a moving primary attack and either air attack. Both fall back to jab. The controller chooses at strike start. |
-| walkSpeed, runSpeed | World speed in metres per second. Run must be faster. Tune cycle rate separately if feet slide. |
-| rate, start, end | Rate is a multiplier from 0.1 to 5. Start and end are fractions of the source take. A 2 s clip from 0.25 to 1 at rate 1.5 plays for 1 s. |
-| fadeIn, fadeOut | Fractions of a jump or strike. Use positive values totaling at most one. Shorten the attack fade for faster contact. |
-| legs, movingLegs | Lower-body contribution from 0 to 1 while still or moving. For a running punch set movingLegs to 0. Full jump weight protects the airborne pose. |
+| Setting                      | What to change                                                                                                                                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| idle, walk, run              | Loop clips. Keep matching foot contact at the cuts. Walk and run share stride phase.                                                                                                           |
+| jump                         | Full body. Choose a clip with hip motion. Set lift to scale vertical travel.                                                                                                                   |
+| jab, kick                    | Primary and alternate grounded attacks. Names stay the same even when swapping the animation.                                                                                                  |
+| movingJab, airAttack         | Optional overrides for a moving primary attack and either air attack. Both fall back to jab. The controller chooses at strike start.                                                           |
+| walkSpeed, runSpeed          | World speed in metres per second. Run must be faster. Tune cycle rate separately if feet slide.                                                                                                |
+| rate, start, end             | Rate is a multiplier from 0.1 to 5. Start and end are fractions of the source take. A 2 s clip from 0.25 to 1 at rate 1.5 plays for 1 s.                                                       |
+| fadeIn, fadeOut              | Fractions of a jump or strike. Use positive values totaling at most one. Shorten the attack fade for faster contact.                                                                           |
+| legs, movingLegs             | Lower-body contribution from 0 to 1 while still or moving. For a running punch set movingLegs to 0. Full jump weight protects the airborne pose.                                               |
 | armSpread, relaxLegs, ground | Optional pose corrections. Use radians for shoulder clearance and 0 to 1 for leg relaxation. Ground corrects the lowest recognized shoe during planted actions. Disable it for airborne kicks. |
 
 ## Bring your own animation
@@ -98,7 +105,13 @@ Add a named entry to `custom` and select its ID like any other clip. This exampl
   "custom": {
     "local-nod": {
       "duration": 0.45,
-      "tracks": { "head": [[0,0,0,1],[0.13,0,0,0.9915],[0,0,0,1]] }
+      "tracks": {
+        "head": [
+          [0, 0, 0, 1],
+          [0.13, 0, 0, 0.9915],
+          [0, 0, 0, 1]
+        ]
+      }
     }
   },
   "slots": { "jab": { "clip": "local-nod", "legs": 0, "movingLegs": 0, "rate": 1 } }

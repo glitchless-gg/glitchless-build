@@ -30,7 +30,7 @@ export function designCoverPaths(direction: GameDirection | undefined) {
   return [...new Set(paths.filter((path): path is string => !!path))];
 }
 
-export const coverKey = (game: Game) => JSON.stringify([game.environmentId, game.workspaceRoot]);
+const coverKey = (game: Game) => JSON.stringify([game.environmentId, game.workspaceRoot]);
 
 const storeName = "covers";
 const artwork = new Map<string, Cover | GameTheme | null>();
@@ -123,7 +123,7 @@ export function useSavedCover(game: Game | null | undefined) {
   const automatic = useStored(game ? "historian:" + coverKey(game) : null);
   return typeof saved === "string" ? saved : typeof automatic === "string" ? automatic : null;
 }
-export const storySlots = ["move", "view", "mood", "cover"] as const;
+const storySlots = ["move", "view", "mood", "cover"] as const;
 type StorySlot = (typeof storySlots)[number];
 const storyKey = (game: Game, slot: StorySlot) => "story:" + slot + ":" + coverKey(game);
 export function useStoryImage(game: Game, slot: StorySlot) {

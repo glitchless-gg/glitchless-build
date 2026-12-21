@@ -7,7 +7,13 @@ Use 2 to 6 different photos of one authorized adult. Include a level front view 
 In Glitchless Build use `glitchless_human` with game-relative files.
 
 ```json
-{"action":"make","photos":["front.jpg","turn.jpg"],"out":"Actor01","web":true,"blender":true}
+{
+  "action": "make",
+  "photos": ["front.jpg", "turn.jpg"],
+  "out": "Actor01",
+  "web": true,
+  "blender": true
+}
 ```
 
 For files outside the game use the local CLI. Choose a fresh output folder for each version. Add `--shirt` only with a clear front view down to the waist.
@@ -32,7 +38,12 @@ glitchless-human verify-head --baseline Actor01/character.glb --source Actor02/c
 ```
 
 ```json
-{"action":"verify-head","baseline":"Actor01/character.glb","source":"Actor02/character.glb","out":"HeadReview"}
+{
+  "action": "verify-head",
+  "baseline": "Actor01/character.glb",
+  "source": "Actor02/character.glb",
+  "out": "HeadReview"
+}
 ```
 
 Read `head.json` and view `orbit.png` in angle order. The 36 level views use 10° increments. Six tilted views check above and below. Green indicates a close match, red a surface closer to the camera and blue a surface farther away. Check missing, extra or clipped regions and the measured count. The original fit also includes `geometry.headReview`. Without a scan these compare the candidate to its starting mesh and show only what moved. A score of zero means no change.

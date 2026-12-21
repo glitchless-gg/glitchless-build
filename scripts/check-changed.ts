@@ -42,6 +42,8 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { decide, readWorkspace } from "../.github/scripts/ci-changes.cjs";
 import { vitePlusCommand } from "./check-changed-command.ts";
+import humanManifest from "./lib/glitchless-human.json" with { type: "json" };
+import { humanDirectory, verifyHumanKit } from "./lib/glitchless-human.ts";
 
 const GiB = 1024 ** 3;
 
@@ -631,7 +633,27 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
         ];
   const compilerFiles = compilerApps.reduce((count, app) => count + app.names.length, 0);
 
+  // The source export includes the pinned kit. Models are fetched and
+  // verified separately at packaging time, never by a source check.
+  const hasHumanKit =
+    (yield* fs.exists(inRoot(humanDirectory))) ||
+    files.some((file) => file.startsWith(`${humanDirectory}/`));
+  const checkHumanKit = verifyHumanKit(inRoot(humanDirectory), {
+    ...humanManifest,
+    models: {},
+  }).pipe(
+    Effect.provideService(FileSystem.FileSystem, fs),
+    Effect.provideService(Path.Path, path),
+    Effect.match({
+      onSuccess: () => ({
+        ok: true,
+        output: `Verified Glitchless Human ${humanManifest.version}.`,
+      }),
+      onFailure: (error) => ({ ok: false, output: error.message }),
+    }),
+  );
   const steps: Array<Step<never>> = [
+    ...(hasHumanKit ? [{ name: "human kit", run: checkHumanKit }] : []),
     ...(runPatchCheck ? [{ name: "unused patches", run: checkPatches }] : []),
     ...(preResults.length === 0 && present.length > 0
       ? [command("format", ["fmt", "--check", "--no-error-on-unmatched-pattern", ...present])]

@@ -512,9 +512,8 @@ function Review({
     } catch {
       feedbackDispatched(game.id, id, "Delivery failed");
       setProblem("send");
-    } finally {
-      setSending(false);
     }
+    setSending(false);
   };
   return (
     <div

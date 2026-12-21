@@ -12,22 +12,26 @@ Compare crown height, forward axis and shoulder clearance with the clothed mesh.
 Load the mesh with GLTFLoader. Call this once after loading and before starting animation. Pass the actual skinned card mesh and a fit function calibrated to this character. The example assumes the hair and rig already share bind space and use meters.
 
 ```js
-import * as THREE from 'three'
-import { installGroom, installHairCards } from './HairWeb/groom.mjs'
+import * as THREE from "three";
+import { installGroom, installHairCards } from "./HairWeb/groom.mjs";
 
 async function addHair(cards, fit, mobile) {
-  const response = await fetch(new URL('./HairWeb/strands.bin', import.meta.url))
-  if (!response.ok) throw Error('Could not load the strand data')
-  const center = [0, 1.61, .01] // Replace with your fitted scalp centre.
-  if (cards.geometry.attributes.tangent && cards.material?.isMeshStandardMaterial && cards.material.map)
-    installHairCards(cards, { center, gloss: .33 })
+  const response = await fetch(new URL("./HairWeb/strands.bin", import.meta.url));
+  if (!response.ok) throw Error("Could not load the strand data");
+  const center = [0, 1.61, 0.01]; // Replace with your fitted scalp centre.
+  if (
+    cards.geometry.attributes.tangent &&
+    cards.material?.isMeshStandardMaterial &&
+    cards.material.map
+  )
+    installHairCards(cards, { center, gloss: 0.33 });
   return installGroom(THREE, cards, await response.arrayBuffer(), {
     center,
-    bones: ['c_head', 'c_neck', 'c_spine3'],
+    bones: ["c_head", "c_neck", "c_spine3"],
     maxFibers: mobile ? 4000 : 18000,
     distance: 2,
     fit,
-  })
+  });
 }
 ```
 

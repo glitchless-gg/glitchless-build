@@ -3,7 +3,14 @@ import { defineConfig } from "vite-plus";
 import * as NodeURL from "node:url";
 import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.ts";
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
+import humanManifest from "./scripts/lib/glitchless-human.json" with { type: "json" };
 import legacyMockSoupAllowlist from "./oxlint-plugin-t3code/legacy-mock-soup-allowlist.json" with { type: "json" };
+
+// check:changed verifies these vendored files byte for byte. New code in the
+// same directory still goes through the formatter and linter.
+const humanKitFiles = Object.keys(humanManifest.files).map(
+  (name) => `packages/glitchless-tools/human/${name}`,
+);
 
 const TEST_EXCLUDE = [
   "**/.repos/**",
@@ -14,9 +21,9 @@ const TEST_EXCLUDE = [
   "**/.{idea,git,cache,output,temp}/**",
 ];
 
-// Directories whose tests belong to a package's own test config. desktop also
-// owns the kde-snap-shot tests through its `include`.
+// Directories whose tests belong to a package's own test config.
 const TEST_CONFIG_PACKAGES = [
+  // Desktop also owns the kde-snap-shot tests through its `include`.
   "apps/desktop",
   "apps/server",
   "apps/web",
@@ -349,6 +356,7 @@ export default defineConfig({
   },
   fmt: {
     ignorePatterns: [
+      ...humanKitFiles,
       ".repos/**",
       "infra/task-cache/vendor/**",
       // Macroscope requires one glob per line; Markdown formatting corrupts it.
@@ -362,6 +370,8 @@ export default defineConfig({
       "**/routeTree.gen.ts",
       "**/*.graphql.ts",
       // Keep gt generate's layout so adding a label doesn't reformat every locale.
+      "apps/desktop/src/i18n/translations/*.json",
+      "apps/mobile/src/i18n/translations/*.json",
       "apps/web/src/i18n/translations/*.json",
       "packages/source-control-github/schema/**",
       "apps/server/schema/**",
@@ -388,6 +398,7 @@ export default defineConfig({
   },
   lint: {
     ignorePatterns: [
+      ...humanKitFiles,
       ".repos",
       ".repos/**",
       "infra/task-cache/vendor/**",

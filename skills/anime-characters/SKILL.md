@@ -17,9 +17,7 @@ In Build call glitchless_anime with action status. If missing, explain the one-t
 4. Keep both local SDK scripts. Call game_check with path index.html and testMovement true on the playable entry. Require ready and movement passed. Inspect asset.path, status and hint on failure. Check localPlaytest when enabled. Verify the actual keys and visuals.
 5. For UE 5.9 run `node Hero/UE/launch.mjs --test`, inspect captures, omit --test to play. Follow the template's FRotator::ZeroRotator and ue.CustomInput() examples for custom stages. Report untested targets.
 
-```json
-{"action":"make","recipe":{"template":"akane","name":"Kaede","hair":"White","eyeColor":"#2eada7","shading":{"preset":"Hoyo"}},"out":"Hero"}
-```
+Example `{"action":"make","recipe":{"template":"akane","name":"Kaede","hair":"White","eyeColor":"#2eada7","shading":{"preset":"Hoyo"}},"out":"Hero"}`
 
 ## Change motion
 

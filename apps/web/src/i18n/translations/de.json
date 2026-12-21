@@ -23077,9 +23077,6 @@
   "1435ad11b1e8a56b": "Schwarm",
   "1f10e89dd6e464a1": "In Arbeit",
   "fa7abddc6635a0c7": "Vorschau",
-  "e64d207a5ad6d66a": "Solo",
-  "bad8d825cfbc6c4c": "Auto",
-  "879e4616c9c496c7": "Schwarm",
   "1f43815debf2f947": [
     [
       "running"
@@ -23120,12 +23117,14 @@
     ],
     " gestartet"
   ],
+  "bad8d825cfbc6c4c": "Auto",
   "2d16d82400e06669": "Skills angehängt",
   "6bc7d41e095831d3": "Alle anzeigen",
   "7d56fa7caeae378e": "Glitchy arbeitet",
   "fb140a574e7e249a": "Assets",
   "b279f3558e8e53b6": "Glitchy sitzt am mittleren Tisch. Helfer erscheinen hier, sobald sie eine Aufgabe beginnen.",
   "5b20176f6dde1511": "Los geht’s!",
+  "879e4616c9c496c7": "Schwarm",
   "eef559e1fd1b2b7a": "Teamleitung",
   "604d4990aac82760": "Idee aus dem Chat!",
   "9075a26553de83bc": "Zeit zum Testen!",
@@ -29162,48 +29161,6 @@
   "e2965944edd98775": "t3 konnte nicht installiert werden",
   "53d25c6a8148e181": "t3 konnte nicht entfernt werden",
   "c5e4d388ae5d901d": "t3 konnte nicht zu PATH hinzugefügt werden",
-  "710142dd2dbab918": [
-    "Ein anderes t3 unter ",
-    [
-      "path"
-    ],
-    " wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von Glitchless Build zu verwenden."
-  ],
-  "6d74fd72be5895fc": "Die CLI von Glitchless Build als `t3` in jedem Terminal ausführen.",
-  "497204e7b2dfae2d": [
-    "Installiert unter ",
-    [
-      "path"
-    ],
-    ". Öffne ein neues Terminal, um es zu verwenden."
-  ],
-  "08a21c563e58a6e1": [
-    "Installiert unter ",
-    [
-      "path"
-    ],
-    " und in ",
-    [
-      "file"
-    ],
-    " zu PATH hinzugefügt. Öffne ein neues Terminal, um es zu verwenden."
-  ],
-  "0f4950bf5da43e32": [
-    "Installiert unter ",
-    [
-      "path"
-    ],
-    ", das noch nicht in deinem PATH ist."
-  ],
-  "06d1d1d6663b2bf2": [
-    "Installiert unter ",
-    [
-      "path"
-    ],
-    ", das noch nicht in deinem PATH ist. Füge den Ordner zu deinem PATH hinzu, um `t3` auszuführen."
-  ],
-  "9fcba6ab75be131d": "Entfernen",
-  "5a7141d30e272792": "Installieren",
   "73076e4b1abe7154": "OpenRouter-Modell",
   "3dd684fce2f7fd48": "Transkriptionsmodelle durchsuchen",
   "d6a83a50104ff552": "Diese Änderung konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es erneut.",
@@ -31794,15 +31751,6 @@
   "0be6b2546df12f66": "Stoppen",
   "7dbd7e8943e8931f": "Mikrofon wird geöffnet…",
   "efa31f38b611e912": "Diese Aufnahme konnte nicht abgespielt werden. Versuch erneut aufzunehmen.",
-  "5e863511e8af63b1": "iPhone und iPad",
-  "9c44d877725e13a7": "Verbinde dich von deinem Smartphone oder Tablet mit deinem Server.",
-  "a70037f5ab490816": [
-    [
-      "store"
-    ],
-    "-Link"
-  ],
-  "cdcdc54a444a3636": "Mit der Kamera deines Smartphones scannen.",
   "4d8e39af5dac3ee2": "Alle Sprachen",
   "a08041ce01ad26cd": "Modelle suchen",
   "09239b357ef4f844": [
@@ -37240,10 +37188,6 @@
   "d503b7b5c884e329": "generierte thread-titel prompt benutzerdefiniert stil benennung umbenennen neu generieren",
   "4a586e2689f2d497": "info nach updates suchen herunterladen installieren upgrade version",
   "44d8a71d6a8af6ff": "release-kanal stabil latest nightly vorabversion",
-  "57e546f4a6e5972e": "t3-Befehl",
-  "53950e7deed2d40e": "cli terminal shell pfad installieren kommandozeile",
-  "91b2507cf21becbe": "Mobile App",
-  "9fd00997254ee3c0": "telefon tablet iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Willkommensseite",
   "52cc0414cbdbfbcf": "onboarding einrichtung erster start erste schritte agenten import projekte",
   "013ab3168fd052cc": "Daten und Datenschutz",

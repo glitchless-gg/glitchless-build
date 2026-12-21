@@ -43,7 +43,7 @@ export function remoteProjectSourceIcon(
   return <Icon className={className} />;
 }
 
-export function sourceControlHostIcon(
+function sourceControlHostIcon(
   definition: NewProjectPublishTarget["definition"],
   className: string,
 ): ReactNode {
@@ -94,7 +94,7 @@ export function CommandPaletteSubmitButton(props: {
  * picker keeps its clicks to itself. The row also cancels pointerdown to keep focus in the
  * input, which drops the mousedown Select opens on, so the picker opens on click instead.
  */
-export function NewProjectPublishHostPicker(props: {
+function NewProjectPublishHostPicker(props: {
   readonly disabled: boolean;
   readonly targets: ReadonlyArray<NewProjectPublishTarget>;
   readonly value: SourceControlProviderKind;

@@ -53,36 +53,36 @@ Each `make` or Build live save writes a complete preview folder. The original VR
 Use the game’s actual index.html or registered Play version. Keep both local SDK tags and the game’s controls. Load a local module with `<script type="module" src="./scene.js"></script>`. Place Hero inside that entry folder. A standalone scene.js can use the following loop with a zero-margin body. In an existing game keep its renderer, animation loop, input handling and camera. Use one copy of Three.js.
 
 ```js
-import { THREE as T, loadCharacter, keyboard } from './Hero/preview.mjs'
+import { THREE as T, loadCharacter, keyboard } from "./Hero/preview.mjs";
 
-const renderer = new T.WebGLRenderer({ antialias: true })
-document.body.append(renderer.domElement)
-const scene = new T.Scene()
-scene.background = new T.Color(0xe3e4ef)
-const camera = new T.PerspectiveCamera(36, 1, 0.1, 60)
+const renderer = new T.WebGLRenderer({ antialias: true });
+document.body.append(renderer.domElement);
+const scene = new T.Scene();
+scene.background = new T.Color(0xe3e4ef);
+const camera = new T.PerspectiveCamera(36, 1, 0.1, 60);
 function resize() {
-  camera.aspect = innerWidth / innerHeight
-  camera.updateProjectionMatrix()
-  renderer.setSize(innerWidth, innerHeight)
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
 }
-resize()
-addEventListener('resize', resize)
-const actor = await loadCharacter()
-scene.add(actor.hero, ...actor.lights, new T.GridHelper(16, 24))
-const input = keyboard()
-const clock = new T.Clock()
-let carry = 0
+resize();
+addEventListener("resize", resize);
+const actor = await loadCharacter();
+scene.add(actor.hero, ...actor.lights, new T.GridHelper(16, 24));
+const input = keyboard();
+const clock = new T.Clock();
+let carry = 0;
 renderer.setAnimationLoop(() => {
-  carry += Math.min(0.1, clock.getDelta())
+  carry += Math.min(0.1, clock.getDelta());
   while (carry >= 1 / 60) {
-    actor.advance(input(), 1 / 60)
-    carry -= 1 / 60
+    actor.advance(input(), 1 / 60);
+    carry -= 1 / 60;
   }
-  const { x, z } = actor.hero.position
-  camera.position.set(x, 1.4, z + Math.max(3.6, 2.6 / camera.aspect))
-  camera.lookAt(x, 0.95, z)
-  renderer.render(scene, camera)
-})
+  const { x, z } = actor.hero.position;
+  camera.position.set(x, 1.4, z + Math.max(3.6, 2.6 / camera.aspect));
+  camera.lookAt(x, 0.95, z);
+  renderer.render(scene, camera);
+});
 ```
 
 The module bundles Three.js, the VRM loader, Mazat shading, lights, eye and sleeve handling, and the current Unreal pose bank. Only the adjacent character.vrm is fetched. Keep the export intact. No package installation, manual sync, extra model copy or import map is needed. For an older export run retune first. Keep custom code outside preview.mjs. For additional NPCs call `loadCharacter({ track: false })`. Call `input.dispose()` when removing keyboard listeners. For custom controls use `blank()` from preview.mjs and set x, z, run, jump, attack and kick. The example uses bounded practice movement. Integrate collision and world travel in your controller for larger levels.
@@ -98,29 +98,30 @@ For a stationary fighter, import the helpers from the newly exported preview.mjs
 Fit the weapon before binding. Put the hilt at the local origin with the blade along +Y. Wrap a differently oriented GLB in a group. Keep the handle narrow enough for both palms when scaling an oversized blade. Set the actor's scale and facing once. Bind at rest, then keep its root still through a planted strike. The helper attaches to the raw right hand and solves the support arm, knees and ankles. Use grip for the front palm's local Y offset and spacing for the distance between palms in actor units. Adjust roll in radians. Stance and stagger are fractions of leg length.
 
 ```js
-import { loadCharacter, swordRig, swordAction, swordCheck } from './Hero/preview.mjs'
-const actor = await loadCharacter({ track: false })
-scene.add(actor.hero, ...actor.lights)
-const arms = swordRig(actor, weapon, { grip: 0, spacing: 0.14, roll: 0 })
-const move = swordAction('parry', { cut: 0.19, hold: 0.12 })
-const publish = swordCheck({ start: 'Space', attack: 'Space' })
-let elapsed = -1
-function tryParry() { // call on accepted input inside the game's real timing window
-  arms.reset()
-  elapsed = 0
+import { loadCharacter, swordRig, swordAction, swordCheck } from "./Hero/preview.mjs";
+const actor = await loadCharacter({ track: false });
+scene.add(actor.hero, ...actor.lights);
+const arms = swordRig(actor, weapon, { grip: 0, spacing: 0.14, roll: 0 });
+const move = swordAction("parry", { cut: 0.19, hold: 0.12 });
+const publish = swordCheck({ start: "Space", attack: "Space" });
+let elapsed = -1;
+function tryParry() {
+  // call on accepted input inside the game's real timing window
+  arms.reset();
+  elapsed = 0;
 }
 function pose(dt, onTitle, canParry) {
   if (elapsed < 0) {
-    arms.update(dt, move.sample(-1))
-    publish(onTitle ? 'start' : canParry ? 'ready' : 'wait')
-    return
+    arms.update(dt, move.sample(-1));
+    publish(onTitle ? "start" : canParry ? "ready" : "wait");
+    return;
   }
-  elapsed += dt
-  const metrics = arms.update(dt, move.sample(elapsed), true)
+  elapsed += dt;
+  const metrics = arms.update(dt, move.sample(elapsed), true);
   if (elapsed >= move.duration) {
-    publish('done', metrics)
-    elapsed = -1
-  } else publish('swing')
+    publish("done", metrics);
+    elapsed = -1;
+  } else publish("swing");
 }
 ```
 
@@ -144,7 +145,14 @@ Double-click UE/Sword.command on macOS or UE/Sword.cmd on Windows to play with t
 Edit sword in Hero/motion/profile.json, then retune using that file and restart Play. A partial profile also works on make.
 
 ```json
-{"sword":{"spacing":0.125,"roll":-0.45,"slash":{"windup":0.24,"cut":0.16},"parry":{"hold":0.12,"recover":0.39}}}
+{
+  "sword": {
+    "spacing": 0.125,
+    "roll": -0.45,
+    "slash": { "windup": 0.24, "cut": 0.16 },
+    "parry": { "hold": 0.12, "recover": 0.39 }
+  }
+}
 ```
 
 The shared guard and per-move draw, hit and finish arrays use [blade yaw, elevation, torso turn, sink, side, lift, reach]. Angles use radians. Sink, stance and stagger scale with leg length. Side, lift and reach scale with arm length. Adjust grip and spacing in metres. Time windup, cut, hold, follow and recover in seconds. Both moves share a guard for smooth repeats. The Three.js preview exports swordSettings and uses those defaults in swordRig and swordAction. Explicit game overrides win.
@@ -216,16 +224,16 @@ In Build use `glitchless_anime` with these arguments. The motion field on make o
 {"action":"retune","source":"Hero/motion/profile.json"}
 ```
 
-| Setting | What to change |
-| --- | --- |
-| idle, walk, run | Loop clips. Keep matching foot contact at the cuts. Walk and run share stride phase. |
-| jump | Full body. Choose a clip with hip motion. Set lift to scale vertical travel. |
-| jab, kick | Primary and alternate grounded attacks. Names stay the same even when swapping the animation. |
-| movingJab, airAttack | Optional overrides for a moving primary attack and either air attack. Both fall back to jab. The controller chooses at strike start. |
-| walkSpeed, runSpeed | World speed in metres per second. Run must be faster. Tune cycle rate separately if feet slide. |
-| rate, start, end | Rate is a multiplier from 0.1 to 5. Start and end are fractions of the source take. A 2 s clip from 0.25 to 1 at rate 1.5 plays for 1 s. |
-| fadeIn, fadeOut | Fractions of a jump or strike. Use positive values totaling at most one. Shorten the attack fade for faster contact. |
-| legs, movingLegs | Lower-body contribution from 0 to 1 while still or moving. For a running punch set movingLegs to 0. Full jump weight protects the airborne pose. |
+| Setting                      | What to change                                                                                                                                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| idle, walk, run              | Loop clips. Keep matching foot contact at the cuts. Walk and run share stride phase.                                                                                                           |
+| jump                         | Full body. Choose a clip with hip motion. Set lift to scale vertical travel.                                                                                                                   |
+| jab, kick                    | Primary and alternate grounded attacks. Names stay the same even when swapping the animation.                                                                                                  |
+| movingJab, airAttack         | Optional overrides for a moving primary attack and either air attack. Both fall back to jab. The controller chooses at strike start.                                                           |
+| walkSpeed, runSpeed          | World speed in metres per second. Run must be faster. Tune cycle rate separately if feet slide.                                                                                                |
+| rate, start, end             | Rate is a multiplier from 0.1 to 5. Start and end are fractions of the source take. A 2 s clip from 0.25 to 1 at rate 1.5 plays for 1 s.                                                       |
+| fadeIn, fadeOut              | Fractions of a jump or strike. Use positive values totaling at most one. Shorten the attack fade for faster contact.                                                                           |
+| legs, movingLegs             | Lower-body contribution from 0 to 1 while still or moving. For a running punch set movingLegs to 0. Full jump weight protects the airborne pose.                                               |
 | armSpread, relaxLegs, ground | Optional pose corrections. Use radians for shoulder clearance and 0 to 1 for leg relaxation. Ground corrects the lowest recognized shoe during planted actions. Disable it for airborne kicks. |
 
 ## Bring your own animation
@@ -237,7 +245,13 @@ Add a named entry to `custom` and select its ID like any other clip. This exampl
   "custom": {
     "local-nod": {
       "duration": 0.45,
-      "tracks": { "head": [[0,0,0,1],[0.13,0,0,0.9915],[0,0,0,1]] }
+      "tracks": {
+        "head": [
+          [0, 0, 0, 1],
+          [0.13, 0, 0, 0.9915],
+          [0, 0, 0, 1]
+        ]
+      }
     }
   },
   "slots": { "jab": { "clip": "local-nod", "legs": 0, "movingLegs": 0, "rate": 1 } }

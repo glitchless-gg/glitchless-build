@@ -23079,9 +23079,6 @@
   "1435ad11b1e8a56b": "Swarm",
   "1f10e89dd6e464a1": "Cooking",
   "fa7abddc6635a0c7": "Preview",
-  "e64d207a5ad6d66a": "Solo",
-  "bad8d825cfbc6c4c": "Auto",
-  "879e4616c9c496c7": "Swarm",
   "1f43815debf2f947": [
     [
       "running"
@@ -23122,12 +23119,14 @@
     ],
     " started"
   ],
+  "bad8d825cfbc6c4c": "Auto",
   "2d16d82400e06669": "Skills attached",
   "6bc7d41e095831d3": "Show all",
   "7d56fa7caeae378e": "Glitchy working",
   "fb140a574e7e249a": "Assets",
   "b279f3558e8e53b6": "Glitchy is at the center desk. Helpers appear here when a task starts.",
   "5b20176f6dde1511": "Cooking",
+  "879e4616c9c496c7": "Swarm",
   "eef559e1fd1b2b7a": "Lead",
   "604d4990aac82760": "Chat’s idea!",
   "9075a26553de83bc": "Playtest time!",
@@ -29173,48 +29172,6 @@
   "e2965944edd98775": "Could not install t3",
   "53d25c6a8148e181": "Could not remove t3",
   "c5e4d388ae5d901d": "Could not add t3 to PATH",
-  "710142dd2dbab918": [
-    "Another t3 at ",
-    [
-      "path"
-    ],
-    " runs first in a new terminal. Remove it to use Glitchless Build's."
-  ],
-  "6d74fd72be5895fc": "Run Glitchless Build's CLI as `t3` from any terminal.",
-  "497204e7b2dfae2d": [
-    "Installed at ",
-    [
-      "path"
-    ],
-    ". Open a new terminal to use it."
-  ],
-  "08a21c563e58a6e1": [
-    "Installed at ",
-    [
-      "path"
-    ],
-    " and added to PATH in ",
-    [
-      "file"
-    ],
-    ". Open a new terminal to use it."
-  ],
-  "0f4950bf5da43e32": [
-    "Installed at ",
-    [
-      "path"
-    ],
-    ", which is not on your PATH yet."
-  ],
-  "06d1d1d6663b2bf2": [
-    "Installed at ",
-    [
-      "path"
-    ],
-    ", which is not on your PATH yet. Add its folder to your PATH to run `t3`."
-  ],
-  "9fcba6ab75be131d": "Remove",
-  "5a7141d30e272792": "Install",
   "73076e4b1abe7154": "OpenRouter model",
   "3dd684fce2f7fd48": "Search transcription models",
   "d6a83a50104ff552": "Couldn’t save this change. Check your connection and try again.",
@@ -31802,15 +31759,6 @@
   "0be6b2546df12f66": "Stop",
   "7dbd7e8943e8931f": "Opening microphone…",
   "efa31f38b611e912": "Could not play this recording. Try recording again.",
-  "5e863511e8af63b1": "iPhone and iPad",
-  "9c44d877725e13a7": "Connect to your server from your phone or tablet.",
-  "a70037f5ab490816": [
-    [
-      "store"
-    ],
-    " link"
-  ],
-  "cdcdc54a444a3636": "Scan with your phone camera.",
   "4d8e39af5dac3ee2": "All languages",
   "a08041ce01ad26cd": "Search models",
   "09239b357ef4f844": [
@@ -37276,10 +37224,6 @@
   "d503b7b5c884e329": "generated thread titles prompt custom style naming rename regenerate",
   "4a586e2689f2d497": "about check for updates download install upgrade release",
   "44d8a71d6a8af6ff": "release channel stable latest nightly prerelease",
-  "57e546f4a6e5972e": "t3 command",
-  "53950e7deed2d40e": "cli terminal shell path install command line",
-  "91b2507cf21becbe": "Mobile app",
-  "9fd00997254ee3c0": "phone tablet iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Welcome page",
   "52cc0414cbdbfbcf": "onboarding setup first run getting started agents import projects",
   "013ab3168fd052cc": "Data and privacy",

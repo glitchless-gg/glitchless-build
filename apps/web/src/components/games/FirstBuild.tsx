@@ -168,9 +168,8 @@ function LoadFailure({
       dismiss();
     } catch {
       toastManager.add({ type: "error", title: gt`Couldn’t send feedback. Try again.` });
-    } finally {
-      setSending(false);
     }
+    setSending(false);
   };
   return (
     <ComposerBanner.Root detached variant="warning" className="mx-1 mb-1">
@@ -567,23 +566,20 @@ export function PlayableHistory({
   if (!play || !checkpoint || !history.length) return null;
   const restore = async (commit: string) => {
     working(true);
-    try {
-      const result = await checkpoint({
-        environmentId,
-        input: { projectId, request: { action: "restore", commit } },
-      });
-      if (result._tag === "Success" && result.value?.restored) {
-        close();
-        play.playPage(result.value.restored);
-        return;
-      }
-      toastManager.add({
-        type: "error",
-        title: gt`Couldn’t restore this build. The current game is unchanged.`,
-      });
-    } finally {
-      working(false);
+    const result = await checkpoint({
+      environmentId,
+      input: { projectId, request: { action: "restore", commit } },
+    });
+    working(false);
+    if (result._tag === "Success" && result.value?.restored) {
+      close();
+      play.playPage(result.value.restored);
+      return;
     }
+    toastManager.add({
+      type: "error",
+      title: gt`Couldn’t restore this build. The current game is unchanged.`,
+    });
   };
   return <PlayableHistoryList history={history} disabled={disabled || busy} restore={restore} />;
 }

@@ -313,7 +313,7 @@ export function FrameReadout({
       pending = false;
       misses = 0;
       const now = performance.now();
-      start ??= now;
+      if (start === undefined) start = now;
       const version =
         typeof event.data.version === "string" &&
         /^v?\d{1,5}(?:\.\d{1,5}){1,3}$/.test(event.data.version)
@@ -351,7 +351,8 @@ export function FrameReadout({
     };
     const sampleFrames = () => {
       if (owner.document.hidden || !owner.document.hasFocus()) return;
-      if (++misses > 3) setSample(null);
+      misses += 1;
+      if (misses > 3) setSample(null);
       pending = true;
       frame.current?.contentWindow?.postMessage("glitchless-build:sample", "*");
     };

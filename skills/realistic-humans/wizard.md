@@ -75,14 +75,14 @@ Use authorized supplied views when possible. Publish with humanoit_wizard_publis
 
 After master approval six generation jobs fill ten slots. The editor includes the master and fitting template automatically. For authorized generation use event type generate on previews and the exact job name. Run fronts before backs.
 
-| Job | Outputs |
-| --- | --- |
-| body-front | body-front, body-side |
-| body-back | body-back |
+| Job           | Outputs                     |
+| ------------- | --------------------------- |
+| body-front    | body-front, body-side       |
+| body-back     | body-back                   |
 | dressed-front | dressed-front, dressed-side |
-| dressed-back | dressed-back |
-| face | face-front, face-side |
-| hair | hair-front, hair-side |
+| dressed-back  | dressed-back                |
+| face          | face-front, face-side       |
+| hair          | hair-front, hair-side       |
 
 Check full silhouette, feet, fingers, left profile and matching identity on every output. The tenth slot triggers review. Poll head.nextStep, job, scanId and scanFile immediately after approval. Recover existing work first. Never submit duplicate jobs. Without file access a scan can be hidden.
 

@@ -41,7 +41,17 @@ function feedbackText(path: string, pin: Pin | undefined, note: string) {
 }
 
 /** Each visible review owns a short-lived voice draft, separate from the chat behind it. */
-export function GameFeedbackField(props: {
+export function GameFeedbackField({
+  environmentId,
+  field,
+  label,
+  placeholder,
+  value,
+  offerVoiceSetup,
+  maxLength,
+  onChange,
+  children,
+}: {
   environmentId: EnvironmentId;
   field: RefObject<HTMLInputElement | null>;
   label: string;
@@ -54,34 +64,34 @@ export function GameFeedbackField(props: {
 }) {
   const id = useId();
   const game = use(GameContext)?.game;
-  const full = props.value.length >= props.maxLength;
+  const full = value.length >= maxLength;
   const [dictated, setDictated] = useState(false);
-  if (!props.value && dictated) setDictated(false);
+  if (!value && dictated) setDictated(false);
   const pressedHere = useRef(new Set<string>());
   const speech = useTextFieldSpeech({
-    environmentId: props.environmentId,
-    projectId: game?.environmentId === props.environmentId ? game.id : null,
-    ownerKey: JSON.stringify(["game-feedback", props.environmentId, id]),
-    label: props.label,
-    textareaRef: props.field,
-    text: props.value,
+    environmentId,
+    projectId: game?.environmentId === environmentId ? game.id : null,
+    ownerKey: JSON.stringify(["game-feedback", environmentId, id]),
+    label,
+    textareaRef: field,
+    text: value,
     onTextChange: (text) => {
       setDictated(true);
-      props.onChange(text);
+      onChange(text);
     },
     appendOnly: true,
-    offerSetup: props.offerVoiceSetup ?? false,
+    offerSetup: offerVoiceSetup ?? false,
     disabled: full,
   });
-  return props.children(
+  return children(
     <>
       <div className="relative h-9 min-w-0 flex-1">
         <input
-          ref={props.field}
-          value={props.value}
-          maxLength={props.maxLength}
-          aria-label={props.label}
-          placeholder={props.placeholder}
+          ref={field}
+          value={value}
+          maxLength={maxLength}
+          aria-label={label}
+          placeholder={placeholder}
           readOnly={speech.freezesEditor}
           onBlur={() => pressedHere.current.clear()}
           onKeyUp={(e) => pressedHere.current.delete(e.code)}
@@ -92,7 +102,7 @@ export function GameFeedbackField(props: {
               e.stopPropagation();
             }
           }}
-          onChange={(e) => props.onChange(e.currentTarget.value)}
+          onChange={(e) => onChange(e.currentTarget.value)}
           className="h-full w-full min-w-0 rounded-md border bg-card px-3 text-sm focus-visible:outline-ring"
         />
         <TextFieldSpeechMeter speech={speech} overlay />
@@ -217,9 +227,8 @@ export function FeedbackForm({
           image && !prepared ? "Attachment failed" : "Delivery failed",
         );
       if (current() === snapshot && currentImage() === image) setResult("failed");
-    } finally {
-      setSending(false);
     }
+    setSending(false);
   };
   const sent = (result === "sent" || result === "queued") && !note && !image && !pending;
   const confirmation = result === "queued" ? gt`Queued` : gt`Sent to Glitchy`;

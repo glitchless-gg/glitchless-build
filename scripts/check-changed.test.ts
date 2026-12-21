@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- runs the script with spawnSync against temp git repositories built synchronously
 import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -148,10 +149,19 @@ function launcherFixture() {
   for (const file of [
     "scripts/check-changed.ts",
     "scripts/check-changed-command.ts",
+    "scripts/lib/glitchless-human.ts",
     ".github/scripts/ci-changes.cjs",
   ]) {
     write(file, NodeFS.readFileSync(NodePath.join(import.meta.dirname, "..", file), "utf8"));
   }
+  write(
+    "scripts/lib/glitchless-human.json",
+    JSON.stringify({
+      version: "test",
+      files: { LICENSE: NodeCrypto.createHash("sha256").update("fixture").digest("hex") },
+      models: { "optional.onnx": { bytes: 1, sha256: "", url: "" } },
+    }),
+  );
   write(".gitignore", "node_modules/\nrecords/\n");
   write("pnpm-workspace.yaml", "packages:\n  - packages/*\n");
   write("package.json", JSON.stringify({ type: "module" }));
@@ -265,6 +275,19 @@ function launcherFixture() {
     },
   };
 }
+
+it("checks vendored Human sources offline and rejects a changed file", () => {
+  using project = launcherFixture();
+  const license = "packages/glitchless-tools/human/LICENSE";
+  project.write(license, "fixture");
+  const good = project.run();
+  expect(good.status, good.stdout + good.stderr).toBe(0);
+  expect(good.stdout).toContain("pass  human kit");
+  project.write(license, "changed");
+  const bad = project.run();
+  expect(bad.status).toBe(1);
+  expect(bad.stdout).toContain("Missing or changed Glitchless Human file LICENSE");
+});
 
 it("checks changed source paths through the Windows launcher", () => {
   using project = launcherFixture();

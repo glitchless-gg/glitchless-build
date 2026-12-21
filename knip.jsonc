@@ -31,6 +31,11 @@
       // release-desktop.yml runs the desktop launch check through xvfb-run, which knip
       // does not trace.
       "entry": [
+        // Standalone release commands. Desktop source archives omit upstream CI workflows.
+        "apply-web-brand-assets.ts",
+        "generate-release-notes.ts",
+        "resolve-nightly-release.ts",
+        "smoke-cli-archive.ts",
         // These fixture scripts are injected into a browser page by path.
         "fixtures/*/*.js",
         "knip-schemas.ts",
@@ -76,6 +81,8 @@
         "@effect/platform-node-shared",
         "@t3tools/web",
         "ffi-rs",
+        // NewGame resolves the installed SDK by name to copy the browser script and license.
+        "glitchless",
         "koffi",
         "speech-rule-engine",
         "transcribe-cpp",
@@ -109,7 +116,12 @@
     "apps/web": {
       // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
       // fixtures run under node.
-      "entry": ["src/epubPreviewMain.tsx!", "scripts/warm-dep-cache.ts", "test/fixtures/**/*.mjs"],
+      "entry": [
+        "src/epubPreviewMain.tsx!",
+        "scripts/warm-dep-cache.ts",
+        "scripts/verify-built-boot.ts",
+        "test/fixtures/**/*.mjs",
+      ],
       // UI component modules are copied and adapted as cohesive sets. Keep their
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.
@@ -175,6 +187,11 @@
       // These workspace packages are private to this monorepo.
       "includeEntryExports": true,
     },
+    // Additional consumers of these package entry points live outside the desktop tree.
+    "packages/client-runtime": { "includeEntryExports": false },
+    "packages/contracts": { "includeEntryExports": false },
+    "packages/shared": { "includeEntryExports": false },
+    "packages/source-control-core": { "includeEntryExports": false },
     "packages/effect-acp": {
       "includeEntryExports": true,
       "entry": ["test/fixtures/*.ts"],
@@ -185,6 +202,21 @@
       "includeEntryExports": true,
       "entry": ["test/fixtures/*.ts"],
       "ignoreIssues": { "src/_generated/**": ["exports", "types"] },
+    },
+    "packages/glitchless-tools": {
+      "includeEntryExports": true,
+      // The vendored Human kit is pinned by scripts/lib/glitchless-human.json.
+      // Its adapter human.mjs and the locally maintained Mazat sources stay in the graph.
+      "ignore": ["human/**"],
+      "entry": [
+        // TypeScript resolves this declaration alongside NewGame's dynamic playtest.mjs import.
+        "playtest.d.mts!",
+        // The extensionless bin/glitchless-anime shim loads the CLI.
+        "mazat/src/cli.mjs!",
+        // Generated HTML and the exported Unreal launcher scripts load these by filename.
+        "mazat/src/arena.mjs!",
+        "mazat/src/unreal/launch.mjs!",
+      ],
     },
     "packages/issue-tracker-linear": {
       // graphqlgen reads its config; the generated operations export every selection's class.

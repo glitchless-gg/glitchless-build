@@ -103,9 +103,8 @@ export function DesignChat({
       } else setError(retry);
     } catch {
       setError(retry);
-    } finally {
-      setPending(false);
     }
+    setPending(false);
   };
   return (
     <div className="shrink-0 space-y-2 border-t px-3 py-3 sm:px-6">
@@ -227,36 +226,35 @@ function Review({
       if (draft) {
         if (await onSave(draft)) close();
         else setError(changed);
-        return;
-      }
-      const result = await request(
-        scan && scan.notes.length
-          ? { action: "draft", projectId: game.id, base, writer, ids }
-          : { action: "scan", projectId: game.id, includeLocal: local },
-      );
-      switch (result.type) {
-        case "notes":
-          setScan(result);
-          select(result.notes.map((n) => n.id));
-          break;
-        case "draft":
-          setDraft(result.direction);
-          break;
-        case "unavailable":
-          setError(gt`Check your Writer connection and Game Historian skill.`);
-          break;
-        case "changed":
-          setError(changed);
-          break;
-        case "failed":
-          setError(retry);
-          break;
+      } else {
+        const result = await request(
+          scan && scan.notes.length
+            ? { action: "draft", projectId: game.id, base, writer, ids }
+            : { action: "scan", projectId: game.id, includeLocal: local },
+        );
+        switch (result.type) {
+          case "notes":
+            setScan(result);
+            select(result.notes.map((n) => n.id));
+            break;
+          case "draft":
+            setDraft(result.direction);
+            break;
+          case "unavailable":
+            setError(gt`Check your Writer connection and Game Historian skill.`);
+            break;
+          case "changed":
+            setError(changed);
+            break;
+          case "failed":
+            setError(retry);
+            break;
+        }
       }
     } catch {
       setError(retry);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const reviewing = !!scan?.notes.length;
   return (

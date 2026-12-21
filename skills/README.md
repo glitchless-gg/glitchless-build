@@ -51,7 +51,7 @@ The lead and builders interpret your request. Artists and playtesters can also g
 | `antigravity-image-generation` | Use Antigravity's available image capability and verify the result.         |
 | `game-media`                   | Choose a configured creative service, confirm usage and check the asset.    |
 | `game-asset-production`        | Test a silhouette, rebuild moving parts and check materials in the engine.  |
-| `anime-characters`             | Create, edit and verify a rigged Mazat VRM in Anime, Chibi or PS2 style. |
+| `anime-characters`             | Create, edit and verify a rigged Mazat VRM in Anime, Chibi or PS2 style.    |
 | `realistic-humans`             | Use Humanoit to rig original characters without photos or fit a likeness.   |
 | `photoreal-scenes`             | Walk a scene, compare lighting and reproduce flicker along the same route.  |
 | `motion-reference`             | Turn an authorized clip or movement description into animation decisions.   |
