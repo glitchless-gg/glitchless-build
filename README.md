@@ -29,14 +29,14 @@
 
 ### Get Glitchless Build
 
-**Download Glitchless Build 0.1.91**
+Download the latest version for your system.
 
-- [macOS (Apple silicon)](https://github.com/glitchless-gg/glitchless-build/releases/download/v0.1.91/Glitchless-Build-0.1.91-arm64.dmg)
-- [Windows (64-bit)](https://github.com/glitchless-gg/glitchless-build/releases/download/v0.1.91/Glitchless-Build-0.1.91-x64.exe)
-- [Linux (x64 AppImage)](https://github.com/glitchless-gg/glitchless-build/releases/download/v0.1.91/Glitchless-Build-x86_64.AppImage)
-- [Linux (.deb)](https://github.com/glitchless-gg/glitchless-build/releases/download/v0.1.91/Glitchless-Build-0.1.91-amd64.deb)
+- [macOS (Apple silicon)](https://glitchless.gg/build/download/mac)
+- [Windows (64-bit)](https://glitchless.gg/build/download/windows)
+- [Linux (x64 AppImage)](https://glitchless.gg/build/download/linux)
+- [Linux (.deb)](https://glitchless.gg/build/download/deb)
 
-[All releases](https://github.com/glitchless-gg/glitchless-build/releases) · [SHA256SUMS](https://github.com/glitchless-gg/glitchless-build/releases/download/v0.1.91/SHA256SUMS) · [Run from source](#run-from-source)
+[All releases and checksums](https://github.com/glitchless-gg/glitchless-build/releases) · [Run from source](#run-from-source)
 
 Build is free and open source under the MIT license. You pay only your own AI provider. Glitchless Cloud is optional and separate.
 
