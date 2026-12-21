@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="#run-from-source"><img alt="Run from source" src="https://img.shields.io/badge/run_from_source-2EE6A6?style=flat-square" /></a>
+  <a href="https://github.com/glitchless-gg/glitchless-build/releases/latest"><img alt="Download the latest Glitchless Build release" src="https://img.shields.io/github/v/release/glitchless-gg/glitchless-build?label=download&color=2EE6A6&labelColor=14213D&style=flat-square" /></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/glitchless-gg/glitchless-build?style=flat-square" /></a>
   <a href="https://www.glitchless.gg/build.html"><img alt="Website" src="https://img.shields.io/badge/website-glitchless.gg%2Fbuild-2EE6A6?style=flat-square&labelColor=14213D" /></a>
 </p>
@@ -29,7 +29,14 @@
 
 ### Get Glitchless Build
 
-You can [run Build from source](#run-from-source) today. Desktop downloads for macOS, Windows and Linux will appear on [GitHub Releases](https://github.com/glitchless-gg/glitchless-build/releases) when available.
+**Download Glitchless Build 0.1.91**
+
+- [macOS (Apple silicon)](https://github.com/glitchless-gg/glitchless-build/releases/download/v0.1.91/Glitchless-Build-0.1.91-arm64.dmg)
+- [Windows (64-bit)](https://github.com/glitchless-gg/glitchless-build/releases/download/v0.1.91/Glitchless-Build-0.1.91-x64.exe)
+- [Linux (x64 AppImage)](https://github.com/glitchless-gg/glitchless-build/releases/download/v0.1.91/Glitchless-Build-x86_64.AppImage)
+- [Linux (.deb)](https://github.com/glitchless-gg/glitchless-build/releases/download/v0.1.91/Glitchless-Build-0.1.91-amd64.deb)
+
+[All releases](https://github.com/glitchless-gg/glitchless-build/releases) · [SHA256SUMS](https://github.com/glitchless-gg/glitchless-build/releases/download/v0.1.91/SHA256SUMS) · [Run from source](#run-from-source)
 
 Want to see how it works before downloading? Try the interactive **Potato Bowling** web demo at [glitchless.gg/build#demo](https://www.glitchless.gg/build.html#demo).
 
