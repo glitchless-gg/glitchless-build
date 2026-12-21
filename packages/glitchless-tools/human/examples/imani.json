@@ -1,0 +1,7 @@
+{
+  "name": "Imani", "look": "imani",
+  "body": { "height": 173, "frame": -62, "shoulders": -15, "muscle": 22, "neckWidth": -16, "waist": -18, "hips": 14 },
+  "features": { "jaw": -0.52, "cheeks": 0.44, "noseWidth": 0.70, "noseDepth": -0.47, "lips": 0.64 },
+  "skin": "#995333", "hair": "#211817", "iris": "#402415",
+  "cut": "buzz", "stubble": 0, "suit": "#262937", "accent": "#16999b"
+}

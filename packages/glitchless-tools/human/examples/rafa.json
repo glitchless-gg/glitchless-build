@@ -1,0 +1,37 @@
+{
+  "name": "Boxer",
+  "look": "ren",
+  "features": {
+    "jaw": -0.06,
+    "cheeks": 0.31,
+    "noseWidth": -0.15,
+    "noseDepth": 0.25,
+    "lips": 0.05
+  },
+  "body": {
+    "height": 184,
+    "frame": 56,
+    "shoulders": 38,
+    "muscle": 54,
+    "neckWidth": 28,
+    "waist": -24
+  },
+  "skin": "#b87d58",
+  "hair": "#1b1614",
+  "iris": "#674527",
+  "suit": "#171a20",
+  "accent": "#9e1f1f",
+  "cut": "crop",
+  "stubble": 0.65,
+  "clips": [
+    "Idle",
+    "Reach"
+  ],
+  "wardrobe": {
+    "preset": "boxing",
+    "outer": "#a41b2f",
+    "under": "#310f20",
+    "trim": "#ffedce",
+    "fit": "regular"
+  }
+}

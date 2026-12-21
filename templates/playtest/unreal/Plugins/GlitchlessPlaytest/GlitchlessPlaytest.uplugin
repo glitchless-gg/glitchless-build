@@ -1,0 +1,13 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "1.0",
+  "FriendlyName": "Glitchless Playtest",
+  "Description": "Live tuning and local feedback in Play in Editor and standalone editor games.",
+  "Category": "Development",
+  "EnabledByDefault": true,
+  "CanContainContent": false,
+  "Modules": [
+    { "Name": "GlitchlessPlaytest", "Type": "Runtime", "LoadingPhase": "Default" }
+  ]
+}

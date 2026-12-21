@@ -1,0 +1,6 @@
+{
+  "name": "Imani",
+  "body": { "height": 168, "frame": -46, "muscle": 18, "waist": -20, "legLength": 22, "hips": 16 },
+  "skin": "#895038", "hair": "#241813", "iris": "#503127",
+  "cut": "buzz", "stubble": 0, "suit": "#075553", "accent": "#e0ef78"
+}

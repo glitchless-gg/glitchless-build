@@ -1,0 +1,7 @@
+Glitchless Human uses Humanoit d808f7e7489907dcfe56f89d9ce6b816b25e8b45 (MIT).
+The local posing module imports a portable Three.js 0.181.2 build (MIT).
+The offline portrait fitter adapts Humanoit auto-align, brow tracing and hair envelope fitting.
+Optional fitted clothing uses Humanoit clothing modules with local Three.js imports.
+Meta Momentum Human Rig v1.2.2 was repacked by Humanoit. Exported models adapt
+the body proportions, geometry, weights and pose, adding materials, eyes and motion.
+See NOTICE.txt and LICENSE.txt for attribution and the Apache 2.0 license.

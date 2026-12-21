@@ -1,0 +1,43 @@
+/* Cover all page portals immediately. The native dialog opens in the browser's top layer. */
+html[data-broadcast-curtain] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  pointer-events: auto;
+  background: #08142a;
+  -webkit-app-region: no-drag;
+}
+
+dialog[data-broadcast-cover],
+dialog[data-broadcast-cover]::backdrop {
+  pointer-events: auto;
+  background: #08142a;
+  -webkit-app-region: no-drag;
+}
+
+/* Canvas terminals and browser guests cannot be scanned. Keep the live surface mounted
+   and sized while hiding its pixels, pointer targets and keyboard focus. */
+html[data-broadcast-mode] webview[data-broadcast-loading],
+html[data-broadcast-mode] [data-broadcast-private] > :not([data-broadcast-chrome]) {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  interactivity: inert;
+}
+
+html[data-broadcast-mode] [data-broadcast-private]::after {
+  content: attr(data-broadcast-private);
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0.5rem;
+  text-align: center;
+  color: var(--muted-foreground);
+  background: var(--background);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  overflow: hidden;
+}

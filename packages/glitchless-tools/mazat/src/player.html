@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Character study · Mazat</title><style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;color:#1f2937;font:14px ui-sans-serif,system-ui,sans-serif;background:radial-gradient(ellipse at 53% 32%,#faf8f2 12%,#e8e9e8 53%,#bccad4)}
+canvas{display:block;width:100%;height:100dvh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header{position:fixed;top:5%;left:4%;pointer-events:none;max-width:29%;text-shadow:0 0 8px #fffa}
+h1{margin:7px 0 0;font:italic 500 clamp(38px,5.3vw,96px)/1.04 Georgia,serif;letter-spacing:-.055em;overflow-wrap:anywhere}
+small{font-weight:650;font-size:11px;letter-spacing:.15em;text-transform:uppercase;white-space:pre}
+#status{position:fixed;top:46%;width:100%;text-align:center}
+nav{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#fffffff2;display:flex;align-items:center;gap:3px;max-width:96vw;padding:5px;box-shadow:0 4px 25px #121b2b14;border-radius:34px}
+button,select{color:inherit;background:transparent;cursor:pointer;font:600 13px system-ui;border:0;padding:9px 14px;border-radius:24px}select{padding-inline:7px;max-width:124px}
+button:hover,select:hover{background:#dfe7ed}button[aria-pressed=true]:not(#play){background:#24323d;color:white}#turn{margin-left:8px}button:focus-visible,select:focus-visible{outline:2px solid #058}
+@media(max-width:680px){header{top:2%;left:4%}h1{font-size:26px}small{font-size:9px}nav{gap:0;padding:4px;bottom:10px}button,select{font-size:11px;padding:10px 6px}#turn{margin-left:0}select{max-width:78px}}
+@media(max-width:345px){button,select{font-size:10px;padding-inline:4px}}
+.practice{position:fixed;top:4%;right:4%;background:#24323d;color:white;padding:10px 16px;font:600 13px system-ui;text-decoration:none;border-radius:24px}.practice:hover{background:#7a3440}@media(max-width:680px){.practice{top:2%;font-size:12px}}
+</style></head>
+<body><canvas id="stage" aria-label="3D character. Drag to rotate and pinch or scroll to zoom."></canvas>
+<header><small id="labels"></small><h1 id="name"></h1></header><p id="status" role="status">Loading character…</p>
+<a class="practice" href="play.html">Try movement</a><nav aria-label="Character controls"><button data-frame="full">Full</button><button data-frame="torso">Torso</button><button data-frame="face">Face</button><select id="expression" aria-label="Expression"><option value="">Neutral</option></select><button id="turn" aria-pressed="false">Turn</button><button id="play">Pause</button></nav>
+<script id="settings" type="application/json">__SETTINGS__</script><script id="vrm" type="application/octet-stream">__MODEL__</script><script>__PLAYER__</script></body></html>

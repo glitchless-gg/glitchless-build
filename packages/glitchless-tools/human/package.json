@@ -1,0 +1,16 @@
+{
+  "name": "glitchless-human",
+  "version": "0.28.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "glitchless-human": "./bin/glitchless-human"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

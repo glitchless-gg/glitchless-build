@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Return to Glitchless Build</title>
+    <style>
+      body {
+        margin: 0;
+        background: #0b1427;
+        color: #f4f8ff;
+        font: 16px/1.5 system-ui;
+      }
+      main {
+        max-width: 26rem;
+        margin: 18vh auto;
+        padding: 1.5rem;
+      }
+      h1 {
+        font-size: 1.6rem;
+      }
+      button {
+        background: #2ee6a6;
+        color: #0b1933;
+        padding: 0.8rem 1rem;
+        font: inherit;
+        font-weight: 600;
+        border: 0;
+        border-radius: 0.75rem;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/glitchless/mark.svg" width="48" height="48" alt="" />
+      <h1>Return to Glitchless Build</h1>
+      <p id="status" role="status">Start a new connection from Game tools.</p>
+      <button id="copy" hidden>Copy return address</button>
+    </main>
+    <script>
+      const address = new URL(location.href);
+      history.replaceState(null, "", location.pathname);
+      const state = address.searchParams.get("state");
+      if (state && (address.searchParams.has("code") || address.searchParams.has("error"))) {
+        const status = document.getElementById("status");
+        const copy = document.getElementById("copy");
+        status.textContent =
+          "If Build is open in a different browser, copy the return address and paste it into the sign-in window. Keep it private.";
+        copy.hidden = false;
+        copy.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(address.href);
+            copy.textContent = "Copied";
+          } catch {
+            status.textContent = "Allow clipboard access to copy the return address.";
+          }
+        };
+        if (typeof BroadcastChannel === "function") {
+          const channel = new BroadcastChannel("glitchless-oauth-" + state);
+          channel.onmessage = ({ data }) => {
+            if (data !== "received") return;
+            copy.hidden = true;
+            status.textContent =
+              "Build received the response. Go back to Game tools to check the connection.";
+            channel.close();
+          };
+          channel.postMessage(address.href);
+        }
+      }
+    </script>
+  </body>
+</html>

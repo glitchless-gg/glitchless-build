@@ -1,0 +1,3 @@
+Google MediaPipe SelfieMulticlass 256x256. ONNX conversion by senty-au.
+https://huggingface.co/senty-au/selfie_multiclass_256x256-ONNX/tree/6db8421a7150ac20558f2c24675078eb3a1a04d0
+Apache-2.0, see ../notices/LICENSE.txt.

@@ -1,0 +1,3 @@
+Unmodified BlazeFace and Face Landmarker V2 ONNX weights from https://github.com/yakhyo/mediapipe-face-mesh-onnx
+Google MediaPipe, ONNX export by Yakhyokhuja Valikhujaev. Apache-2.0, see ../notices/LICENSE.txt.
+JPEG decoding uses jpeg-js 0.4.4. See JPEG-LICENSE.txt and the notices in jpeg.js.

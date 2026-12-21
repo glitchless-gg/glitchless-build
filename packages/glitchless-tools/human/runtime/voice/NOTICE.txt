@@ -1,0 +1,4 @@
+phones.onnx is the unchanged quantized HuBERT English phoneme model from https://huggingface.co/ron-jo/hubert-base-phoneme-en-onnx/tree/f3bb2cd6e990ec859a9a2f7bb5e29d083893dd41, derived from Peacockery/hubert-base-phoneme-en. Apache-2.0.
+ONNX Runtime Web 1.22.0, Microsoft. See ort-license.txt and ort-notices.txt.
+minimp3-wasm 0.1.0 by bashi, Apache-2.0. The JS module was renamed with an mjs extension.
+See Apache-2.0.txt for the Apache license.

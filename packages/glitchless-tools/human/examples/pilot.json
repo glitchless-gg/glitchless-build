@@ -1,0 +1,6 @@
+{
+  "name": "Ren", "look": "ren",
+  "body": { "height": 183, "frame": 52, "shoulders": 20, "muscle": 28, "neckWidth": 18, "waist": -20 },
+  "skin": "#bc835e", "hair": "#221a18", "iris": "#533420",
+  "cut": "crop", "stubble": 0.55, "suit": "#252d3f", "accent": "#c56534"
+}

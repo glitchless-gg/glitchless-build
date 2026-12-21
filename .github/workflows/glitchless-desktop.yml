@@ -1,0 +1,120 @@
+name: Glitchless Build desktop candidates
+
+# Manual only. No GitHub Releases, tags, external repositories or package registries.
+on:
+  workflow_dispatch:
+    inputs:
+      distribution:
+        description: Sign the primary Mac and Windows builds and prepare updates (submits to Apple and Microsoft)
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    if: >-
+      !inputs.distribution ||
+      (github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, platform: mac, arch: arm64, primary: true }
+          - { runner: windows-2025, platform: win, arch: x64, primary: true }
+          - { runner: ubuntu-24.04, platform: linux, arch: x64, primary: true }
+          - { runner: macos-15-intel, platform: mac, arch: x64, primary: false }
+          - { runner: windows-11-arm, platform: win, arch: arm64, primary: false }
+    name: ${{ matrix.platform }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 100
+    environment: ${{ inputs.distribution && matrix.primary && 'desktop-signing' || 'desktop-checks' }}
+    env:
+      VITE_GLITCHLESS_BUILD: "1"
+      T3CODE_TELEMETRY_ENABLED: "false"
+      RAYON_NUM_THREADS: "2"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - name: Prepare Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libsecret-1-dev imagemagick xvfb xauth libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libnotify4 libxss1 libxtst6 xdg-utils dbus-x11
+      - name: Prepare native dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'if (process.arch !== "${{ matrix.arch }}") throw Error("Incorrect runner architecture")'
+          rustup default stable
+          if [[ "$RUNNER_OS" == Windows && "$RUNNER_ARCH" == ARM64 ]]; then
+            rustup target add aarch64-pc-windows-msvc
+          fi
+          npm install --global "$(node -p 'require("./package.json").packageManager')"
+          pnpm install --frozen-lockfile
+      - name: Check packaging logic
+        shell: bash
+        run: |
+          pnpm exec vp test run scripts/glitchless-release.test.ts scripts/build-desktop-artifact.test.ts
+          node scripts/build-game-skills.mjs
+          node scripts/build-game-sdks.mjs
+      - name: Check Mac compilation without signing credentials
+        if: (!inputs.distribution || !matrix.primary) && runner.os == 'macOS'
+        run: pnpm exec vp run build:desktop
+      - name: Build Windows without credentials
+        if: (!inputs.distribution || !matrix.primary) && runner.os == 'Windows'
+        run: pnpm run studio:release
+      - name: Build Linux and test launch under Xvfb
+        if: runner.os == 'Linux'
+        env:
+          UPDATE_REPO: ${{ inputs.distribution && github.repository || '' }}
+        run: |
+          args=()
+          if [[ -n "$UPDATE_REPO" ]]; then args+=(--repository "$UPDATE_REPO"); fi
+          xvfb-run -a pnpm run studio:release "${args[@]}"
+      - name: Sign and notarize Mac
+        if: inputs.distribution && matrix.primary && runner.os == 'macOS'
+        env:
+          GLITCHLESS_MAC_TEAM_ID: ${{ vars.GLITCHLESS_MAC_TEAM_ID }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          set -euo pipefail
+          : "${GLITCHLESS_MAC_TEAM_ID:?}" "${CSC_LINK:?}" "${CSC_KEY_PASSWORD:?}" "${NOTARY_KEY:?}" "${APPLE_API_KEY_ID:?}" "${APPLE_API_ISSUER:?}"
+          key_dir=$(mktemp -d)
+          trap 'rm -f "$APPLE_API_KEY"; rmdir "$key_dir"' EXIT
+          export APPLE_API_KEY="$key_dir/AuthKey_${APPLE_API_KEY_ID}.p8"
+          (umask 077 && printf '%s' "$NOTARY_KEY" > "$APPLE_API_KEY")
+          unset NOTARY_KEY
+          pnpm run studio:release --signed --repository "$GITHUB_REPOSITORY"
+      - name: Sign Windows
+        if: inputs.distribution && matrix.primary && runner.os == 'Windows'
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_TRUSTED_SIGNING_PUBLISHER_NAME: ${{ secrets.AZURE_TRUSTED_SIGNING_PUBLISHER_NAME }}
+          AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          AZURE_TRUSTED_SIGNING_ACCOUNT_NAME: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT_NAME }}
+          AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME: ${{ secrets.AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME }}
+        run: pnpm run studio:release --signed --repository "$env:GITHUB_REPOSITORY"
+      - name: Retain candidate for review
+        if: (inputs.distribution && matrix.primary) || runner.os != 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.distribution && matrix.primary && 'candidate' || 'test-only' }}-${{ matrix.platform }}-${{ matrix.arch }}
+          path: release/*/${{ matrix.platform }}-${{ matrix.arch }}/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

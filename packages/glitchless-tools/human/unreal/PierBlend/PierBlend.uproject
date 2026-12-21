@@ -1,0 +1,33 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.9",
+  "Category": "Samples",
+  "Description": "A locally generated Glitchless character study.",
+  "Plugins": [
+    {"Name": "EnhancedInput", "Enabled": true},
+    {"Name": "ProceduralMeshComponent", "Enabled": true},
+    {
+      "Name": "Fab",
+      "Enabled": false
+    },
+    {
+      "Name": "AndroidFileServer",
+      "Enabled": false
+    },
+    {
+      "Name": "PythonScriptPlugin",
+      "Enabled": true
+    },
+    {
+      "Name": "EditorScriptingUtilities",
+      "Enabled": true
+    }
+  ],
+  "Modules": [
+    {
+      "Name": "PierBlend",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}

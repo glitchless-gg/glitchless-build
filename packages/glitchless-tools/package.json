@@ -1,0 +1,13 @@
+{
+  "name": "@glitchless/build-tools",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "glitchless-board": "0.1.0",
+    "glitchless-deck": "0.1.2",
+    "glitchless-mcp": "0.25.3",
+    "glitchless-ui": "0.1.0",
+    "zod": "4.6.7"
+  }
+}

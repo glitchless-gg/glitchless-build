@@ -1,0 +1,24 @@
+#!/usr/bin/env node
+import * as NodeURL from "node:url";
+
+// Providers may launch stdio servers from their own directory. Enter the
+// selected checkout before loading packages that read config or write reports.
+if (process.argv.length > 3) {
+  const helper = process.argv.length === 7 && process.argv[2] === "glitchless-local" && process.argv[5] === "--board-root";
+  if ((!helper && process.argv.length !== 5) || process.argv[3] !== "--game-root")
+    throw new Error("Expected a single game folder.");
+  process.chdir(NodeURL.fileURLToPath(process.argv[4]));
+}
+
+if (process.argv[2] === "glitchless-ui") {
+  const { libraryPath, runMcp } = await import("glitchless-ui");
+  const project = process.argv.length === 5 ? process.env.GLITCHLESS_UI_PROJECT : undefined;
+  runMcp({ library: libraryPath(), version: "0.1.0", project });
+} else if (process.argv[2] === "glitchless-local") {
+  await import("../local.mjs");
+} else if (["godot-mcp", "blender-mcp", "aseprite-mcp"].includes(process.argv[2])) {
+  const { serveEditor } = await import("../editors.mjs");
+  await serveEditor(process.argv[2], process.argv.length === 5 ? process.cwd() : undefined);
+} else {
+  throw new Error("Unknown Glitchless Build tool");
+}

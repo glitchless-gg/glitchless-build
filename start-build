@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")"
+# Keep the pinned Node and package manager local to this checkout.
+export PATH="$PWD/node_modules/.bin:$PWD/.t3/tooling/node_modules/.bin:$PATH"
+export ASTRO_TELEMETRY_DISABLED=1
+if [[ "$(node -v)" != v26.14.0 || "$(pnpm --version 2>/dev/null || true)" != 12.26.0 ]]; then
+  npm install --prefix "$PWD/.t3/tooling" --no-fund --no-audit node@26.14.0 pnpm@12.26.0
+  hash -r
+fi
+if [[ ! -x node_modules/.bin/vp || ! -d packages/glitchless-tools/node_modules/glitchless-mcp || ! -d packages/glitchless-tools/node_modules/glitchless-deck || ! -f packages/glitchless-tools/node_modules/glitchless-ui/ui/rank.js ]]; then
+  pnpm install --frozen-lockfile
+fi
+node scripts/build-game-skills.mjs
+exec node scripts/glitchless-dev.mjs "$@"

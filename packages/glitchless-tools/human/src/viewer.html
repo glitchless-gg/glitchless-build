@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Glitchless · Character study</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 53% 45%, #5b6a77 0, #2a3847 36%, #131b25 68%, #0b1017);
+      color: #f7fcff;
+      font:
+        15px/1.4 system-ui,
+        sans-serif;
+    }
+    main {
+      height: 100dvh;
+      min-height: 350px;
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+    }
+    main.marina {
+      background:
+        linear-gradient(to top, #0e161fad, transparent 24%, transparent 86%, #09142055),
+        linear-gradient(90deg, #09122091, transparent 48%),
+        /* marina */ center/cover;
+    }
+    main.clean > *:not(canvas) {
+      display: none;
+    }
+    canvas {
+      display: block;
+      position: absolute;
+      inset: 0;
+      cursor: grab;
+      z-index: -1;
+      touch-action: none;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    header,
+    .title,
+    .tools,
+    .hint {
+      position: absolute;
+      pointer-events: none;
+    }
+    header {
+      inset: 28px 3.6% auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    b {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.6px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    b i {
+      display: inline-block;
+      transform: skewX(-23deg);
+      width: 6px;
+      height: 17px;
+      background: #ff6939;
+      box-shadow:
+        9px 0 #ff6939,
+        18px 0 #ff6939;
+      margin: 0 21px 0 4px;
+    }
+    .title {
+      top: 20%;
+      left: 5%;
+      max-width: 28%;
+    }
+    h1 {
+      font-size: clamp(38px, 6.5vw, 104px);
+      line-height: 1.08;
+      margin: 0.12em 0 0.22em;
+      letter-spacing: -0.06em;
+      font-weight: 550;
+      overflow-wrap: anywhere;
+    }
+    small,
+    .hint {
+      color: #c1ced7;
+      letter-spacing: 0.08em;
+      font:
+        500 12px/1.7 ui-monospace,
+        monospace;
+    }
+    small {
+      display: block;
+    }
+    .tag {
+      text-transform: uppercase;
+      letter-spacing: 0.19em;
+      font-size: 11px;
+      color: #ffa27c;
+    }
+    button,
+    a,
+    .tools {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    button,
+    a {
+      pointer-events: auto;
+      background: transparent;
+      color: #d2dce4;
+      font: inherit;
+      text-decoration: none;
+      font-size: 14px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      border-radius: 8px;
+      min-height: 40px;
+      padding: 0 14px;
+      white-space: nowrap;
+    }
+    button:hover,
+    a:hover {
+      color: white;
+      background: #ffffff1d;
+    }
+    a {
+      gap: 10px;
+      border-color: #ffffff42;
+      background: #111d2888;
+    }
+    button:focus-visible,
+    a:focus-visible {
+      outline: 2px solid #ff965d;
+      outline-offset: 1px;
+    }
+    button[aria-pressed='true'] {
+      background: #e9f0f5;
+      color: #14222e;
+    }
+    .tools {
+      bottom: 45px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(11, 18, 25, 0.88);
+      padding: 6px;
+      border: 1px solid #ffffff26;
+      border-radius: 15px;
+      box-shadow: 0 10px 40px #0004;
+      pointer-events: auto;
+      gap: 2px;
+    }
+    .tools i {
+      width: 1px;
+      height: 24px;
+      background: #fff3;
+      margin: 0 4px;
+    }
+    .hint {
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      font-size: 11px;
+      letter-spacing: 0.02em;
+    }
+    #sound {pointer-events:auto}
+    [hidden] {display:none}
+    .take #clips button {padding-inline:10px}
+    @media(max-width:480px){
+      .take .tools {flex-wrap:wrap;width:calc(100% - 24px);max-width:360px}
+      .take .tools i {display:none}
+      .take .tools button, .take #clips button {padding-inline:6px;font-size:12px}
+      .take .tools #play {min-width:24px}
+      .take .title {top:67px}
+      .take .title small {display:none}
+    }
+    #status {
+      position: absolute;
+      top: 53%;
+      width: 100%;
+      text-align: center;
+      pointer-events: none;
+    }
+    .tools { max-width: calc(100vw - 20px); }
+    @media(max-width:700px) {
+      .tools, .take .tools {flex-wrap:wrap;justify-content:center;width:calc(100% - 24px)}
+      #clips {order:-1;flex:1 0 100%;justify-content:center;flex-wrap:wrap;max-height:120px;overflow-y:auto}
+      #clips button {min-height:34px;padding-inline:7px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+      .tools i{display:none}
+    }
+    #clips {
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      display: flex;
+      gap: 2px;
+    }
+    @media (min-width: 701px) {
+      .many .tools {width: min(1080px, calc(100% - 32px))}
+      .many #clips {flex: 1; justify-content: center; flex-wrap: wrap; max-height: min(160px, 28vh); overflow-y: auto}
+      .many #clips button {padding-inline: 9px; min-height: 34px; font-size: 13px}
+    }
+    @media (max-width: 700px) {
+      .many #clips {max-height: min(180px, 26vh)}
+    }
+    #play {
+      font-size: 17px;
+      min-width: 42px;
+      padding: 0;
+    }
+    @media (max-width: 700px) {
+      header {
+        inset: 16px 5% auto;
+      }
+      .title {
+        top: 85px;
+      }
+      .tag {
+        display: none;
+      }
+      h1 {
+        font-size: 28px;
+      }
+      small {
+        font-size: 10px;
+        letter-spacing: 0;
+      }
+      .tools {
+        gap: 0;
+        padding: 4px;
+        bottom: 38px;
+      }
+      button,
+      a {
+        font-size: 13px;
+        min-height: 40px;
+        padding: 0 9px;
+      }
+      .tools i {
+        margin: 0 3px;
+      }
+      #play {
+        min-width: 31px;
+      }
+      .hint {
+        bottom: 10px;
+      }
+    }
+    @media (max-height: 540px) {
+      header {
+        top: 10px;
+      }
+      .hint {
+        display: none;
+      }
+      .tools {
+        bottom: 10px;
+      }
+      .title {
+        top: 26%;
+      }
+      h1 {
+        font-size: 32px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <b><i></i>Glitchless</b
+      ><button id="sound" hidden aria-pressed="false">Play audio</button><a id="download" download="character.glb"
+        >Save GLB
+        <svg
+          viewBox="0 0 18 18"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+        >
+          <path d="M9 1v11m-5-5 5 5 5-5M2 11v5h14v-5" /></svg
+      ></a>
+    </header>
+    <div class="title">
+      <small class="tag">Three.js / Character study</small>
+      <h1></h1>
+      <small id="detail"></small>
+    </div>
+    <div id="status" role="status">Loading the character…</div>
+    <div class="tools">
+      <button id="play" aria-label="Pause">Ⅱ</button>
+      <div id="clips"></div>
+      <i></i><button id="face" title="Toggle close-up">Face</button><button id="full" title="Toggle full body">Full body</button>
+    </div>
+    <div class="hint">Drag to rotate · Scroll or pinch to zoom</div>
+  </main>
+  <script type="importmap">
+    /* imports */
+  </script>
+  <script type="application/octet-stream" id="binary">
+    /* model */
+  </script>
+  <script type="module">
+    import * as T from 'three'
+    import { GLTFLoader } from 'glb'
+    import { OrbitControls } from 'orbit'
+    const $ = (s) => document.querySelector(s)
+    async function start() {
+      const bytes = Uint8Array.from(atob($('#binary').textContent), (c) => c.charCodeAt(0))
+      $('#binary').remove()
+      $('#download').href = URL.createObjectURL(new Blob([bytes], { type: 'model/gltf-binary' }))
+      const { scene: model, animations } = await new GLTFLoader().parseAsync(bytes.buffer, '')
+      let actor
+      model.traverse((node) => {
+        if (node.isSkinnedMesh) {
+          actor ??= node
+          node.castShadow = node.material.name !== 'Lenses'
+          node.receiveShadow = true
+        }
+      })
+      const spec = model.userData
+      $('h1').textContent = spec.name
+      document.title = spec.name + ' · Glitchless Human'
+      $('#detail').textContent = spec.heightCm + ' cm  /  ' + actor.skeleton.bones.length + ' joints'
+      const renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
+      renderer.setPixelRatio(Math.min(2, devicePixelRatio))
+      const photo = spec.look === 'photo'
+      const marina = !photo && spec.look !== 'sport'
+      if (marina) {
+        renderer.toneMapping = T.ACESFilmicToneMapping
+        renderer.toneMappingExposure = 1.06
+      }
+      if (location.hash === '#clean') $('main').classList.add('clean')
+      renderer.shadowMap.enabled = true
+      renderer.shadowMap.type = T.PCFSoftShadowMap
+      $('main').append(renderer.domElement)
+      renderer.domElement.setAttribute('aria-label', spec.name + ' in 3D. Drag to rotate, scroll to zoom.')
+      const scene = new T.Scene(),
+        camera = new T.PerspectiveCamera(32, 1, 0.01, 30)
+      scene.add(model, new T.HemisphereLight(0xf2f6ff, 0xc0cfec, marina ? 0.62 : 1.03))
+      const controls = new OrbitControls(camera, renderer.domElement)
+      controls.enablePan = false
+      controls.minDistance = 0.24
+      controls.maxDistance = 6
+      controls.maxPolarAngle = Math.PI * 0.73
+      controls.minPolarAngle = Math.PI * 0.19
+      function light(x, y, z, color, intensity, key = false) {
+        const sun = new T.DirectionalLight(color, intensity)
+        sun.position.set(x, y, z)
+        sun.target.position.y = 1.3
+        scene.add(sun, sun.target)
+        // Back lights must stop at the head. Otherwise a grazing rim
+        // lights the tongue and the inner edges of the parted lips.
+        if (key || (z < 0 && animations.some((clip) => clip.name === 'Dialogue'))) {
+          sun.castShadow = true
+          const size=key?2048:1536
+          sun.shadow.mapSize.set(size, size)
+          sun.shadow.normalBias = 0.0013
+          sun.shadow.bias = -0.0001
+          Object.assign(sun.shadow.camera, {
+            top: 1.5,
+            bottom: -1.65,
+            left: -1.45,
+            right: 1.45,
+            near: 0.1,
+            far: 10,
+          })
+          if(!key) {
+            Object.assign(sun.shadow.camera, {top:.75,bottom:-.75,left:-.75,right:.75})
+            sun.shadow.normalBias=.0011
+            sun.shadow.bias=-.000085
+          }
+          sun.shadow.camera.updateProjectionMatrix()
+        }
+      }
+      if (photo) {
+        light(2.2, 3.5, 3.2, 0xfff7ef, 2.6, true)
+        light(-3, 1.8, 2.4, 0xe2efff, .87)
+        light(-1.3, 3.4, -2.36, 0xffecd9, 1.05)
+      } else if (marina) {
+        light(3, 3.55, 2.65, 0xffe0ba, 2.82, true)
+        light(-3, 2.25, 1.8, 0xb1ddff, 0.93)
+        light(1.9, 2.45, -2.55, 0xffbf79, 6.4)
+        light(-2, 1.9, -3, 0x94d9ff, 2.1)
+      } else {
+        light(-2, 3.7, 2.2, 0xffe4d0, 2.55, true)
+        light(3, 1.8, 2.4, 0xb2daff, 1)
+        light(2, 3, -2, 0xc4e6ff, 3.5)
+      }
+      const floor = new T.Mesh(new T.PlaneGeometry(10, 10), new T.ShadowMaterial({ opacity: 0.43 }))
+      floor.rotation.x = -Math.PI / 2
+      floor.position.y = -0.001
+      floor.receiveShadow = true
+      scene.add(floor)
+      const h = spec.heightCm / 100
+      let mode = photo ? 'face' : 'bust'
+      const many = animations.length >= 13
+      $('main').classList.toggle('many', many)
+      function resize() {
+        const w = $('main').clientWidth,
+          v = $('main').clientHeight
+        camera.aspect = w / v
+        renderer.setSize(w, v)
+        camera.updateProjectionMatrix()
+        const action = $('#clips [aria-pressed=true]')?.textContent
+        const reaching = ['Reach','Jump','Leap'].includes(action) || action?.startsWith('Arc')
+        const hover = action === 'Jetpack'
+        const face = mode === 'face',
+          full = mode === 'full'
+        const hero = marina && !face && !full
+        $('main').classList.toggle('marina', marina && !full)
+        const height = h * (face ? 0.919 : full ? (hover ? .75 : reaching ? 0.56 : 0.48) : hero ? 0.874 : 0.803)
+        const span = h * (face ? 0.255 : full ? (hover ? (w<701 ? 2.38 : 2.02) : reaching ? 1.65 : w<701 ? 1.51 : 1.34) : hero ? 0.389 : 0.52)
+        const dist =
+          (span / 2 / Math.tan((camera.fov * Math.PI) / 360)) *
+          Math.max(1, (full ? 0.55 : face ? 0.39 : 0.51) / camera.aspect)
+        controls.target.set(0, height - (full&&w<701?h*.047:0), face ? 0.075 : 0)
+        camera.clearViewOffset()
+        if (many && full) {
+          const bottom = v - $('.tools').getBoundingClientRect().top
+          const top = w < 701 ? 86 : 48
+          camera.setViewOffset(w, v, 0, Math.max(0, (bottom - top) / 2), w, v)
+        }
+        if ((hero || (photo && !full)) && w > 700) camera.setViewOffset(w, v, -w * 0.09, 0, w, v)
+        const angle = photo && face ? .035 : hero ? 0.35 : 0.24
+        camera.position.set(
+          Math.sin(angle) * dist,
+          height + dist * (hero ? 0.062 : 0.043),
+          controls.target.z + dist * Math.cos(angle),
+        )
+        controls.update()
+        for (const name of ['face', 'full']) $('#' + name).setAttribute('aria-pressed', name === mode)
+      }
+      for (const name of ['face', 'full'])
+        $('#' + name).onclick = () => {
+          mode = mode === name ? 'bust' : name
+          resize()
+        }
+      addEventListener('resize', resize)
+      resize()
+      const mixer = new T.AnimationMixer(model)
+      const ground = model.getObjectByName('body_world')
+      const source='/* audio */'
+      const voice=source?new Audio(source):null
+      const sound=$('#sound')
+      let selected,playing=true,enabled=false
+      if(animations.some(clip=>clip.name==='Dialogue'))$('main').classList.add('take')
+      function audioState(){
+        enabled=!!voice && enabled
+        sound.hidden=!voice||selected?.name!=='Dialogue'
+        sound.textContent=enabled?'Mute':'Play audio'
+        sound.setAttribute('aria-pressed',enabled)
+        if(!voice)return
+        if(!enabled||!playing||sound.hidden){voice.pause();return}
+        voice.loop=true
+        voice.play().catch(e=>{
+          if(e.name==='AbortError')return
+          enabled=false
+          audioState()
+          sound.textContent='Retry audio'
+        })
+      }
+      sound.onclick=()=>{
+        enabled=!enabled
+        if(enabled){
+          voice.currentTime=0
+          mixer.setTime(0)
+          setPlaying(true)
+        }else audioState()
+      }
+      function setPlaying(on) {
+        playing = on
+        audioState()
+        $('#play').textContent = on ? 'Ⅱ' : '▶'
+        $('#play').setAttribute('aria-label', on ? 'Pause' : 'Play')
+      }
+      for (const clip of [...animations, null]) {
+        const button = document.createElement('button')
+        button.textContent = clip?.name ?? 'Rig'
+        $('#clips').append(button)
+        button.onclick = () => {
+          mixer.stopAllAction()
+          selected=clip
+          if(voice)voice.currentTime=0
+          if (clip) mixer.clipAction(clip).reset().play()
+          setPlaying(!!clip)
+          $('#play').disabled = !clip
+          for (const el of $('#clips').children) el.setAttribute('aria-pressed', el === button)
+          if (photo && clip?.name === 'Smile') { mode = 'face'; resize() }
+          else if (clip && !['Idle','Dialogue'].includes(clip.name)) mode = 'full'
+          if (mode === 'full') resize()
+        }
+      }
+      $('#clips').firstChild.click()
+      $('#play').onclick = () => setPlaying(!playing)
+      const clock = new T.Clock()
+      renderer.setAnimationLoop(() => {
+        const dt = Math.min(0.08, clock.getDelta())
+        if (playing) {
+          if(voice&&enabled&&selected?.name==='Dialogue')mixer.setTime(voice.currentTime)
+          else mixer.update(dt)
+        }
+        // Hold the actor in the inspection frame even in a root-motion export.
+        if(ground){model.position.x=-ground.position.x;model.position.z=-ground.position.z}
+        renderer.render(scene, camera)
+      })
+      $('#status').remove()
+    }
+    start().catch((e) => {
+      $('#status').textContent = 'Unable to load this model. ' + e.message
+      console.error(e)
+    })
+  </script>
+  <!--
+/* licenses */
+--></html>

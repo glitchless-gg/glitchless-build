@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 144" fill="none">
+  <defs>
+    <linearGradient id="dusk" x2="0" y2="1">
+      <stop stop-color="#253371"/><stop offset=".52" stop-color="#8d69a9"/><stop offset=".85" stop-color="#ffab79"/>
+    </linearGradient>
+    <pattern id="windows" width="19" height="26" patternUnits="userSpaceOnUse">
+      <path fill="#203666" d="M0 0h19v26H0z"/><path stroke="#ffbd80" stroke-width="3" d="M4 6h3m3 9h5"/><path stroke="#6175a4" stroke-width="3" d="M11 6h3M3 19h3"/>
+    </pattern>
+  </defs>
+  <path fill="url(#dusk)" d="M0 0h640v144H0z"/>
+  <circle cx="468" cy="91" r="37" fill="#ffdc88"/>
+  <path stroke="#fed3a0" stroke-width="3" d="M325 62h58m-11-4h41m159 10h48m-38-4h20m-171 24h72m-88 8h65"/>
+  <path stroke="#ffeeb7" stroke-width="2" d="M347 24h2m26 19h3m34-23h2m23 14h3m36-18h2m68 25h3m69-21h2m-31 15h3m-79-4h2"/>
+  <path stroke="#fff" stroke-width="2" d="M454 41h8m-4-4v8m145-34h8m-4-4v8m-203 25h6m-3-3v6"/>
+  <path fill="#514573" d="M255 144v-47h58V79h18v-9h29v25h23V83h31v-9h10v26h29v-4h13v14h51V72h95V60h17v33h11v51Z"/>
+  <path fill="url(#windows)" d="M300 144v-36h68V90h13v21h45V96h22v32h29v-17h34V85h55v25h31V82h15V66h15V48h13v96Z"/>
+  <path fill="#101f42" d="M221 144v-10h91v-12h54v8h25v-17h22v24h58v-11h40v9h65v-12h14v7h26v-29h24v43Z"/>
+</svg>

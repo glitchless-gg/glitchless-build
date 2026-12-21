@@ -1,0 +1,83 @@
+import type { ThreadId } from "@t3tools/contracts";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as HttpServer from "effect/http/HttpServer";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+
+import { issueAssetUrl } from "../assets/AssetAccess.ts";
+import { ProjectionStoreV2 } from "../orchestration-v2/ProjectionStore.ts";
+import { failed, GameCheckBrowser, type Result } from "../preview/GameCheckBrowser.ts";
+import { ServerSettingsService } from "../serverSettings.ts";
+import { loopbackUrlHostForAddress } from "../startupAccess.ts";
+import { ManagedProjectFolders } from "./ManagedProjectFolders.ts";
+import { inspectStarter } from "./NewGame.ts";
+import { webGameEntry } from "./PlayVersions.ts";
+import { ProjectService } from "./ProjectService.ts";
+
+export class GameCheck extends Context.Service<
+  GameCheck,
+  { readonly check: (id: ThreadId, path: string, testMovement?: boolean) => Effect.Effect<Result> }
+>()("t3/project/GameCheck") {}
+
+// Use Play's workspace-file signer, never a project web server or a caller URL.
+// The asset handler scopes relative requests to the selected HTML file's folder.
+const run = Effect.fn("GameCheck.run")(function* (
+  id: ThreadId,
+  path: string,
+  testMovement = false,
+) {
+  const address = (yield* HttpServer.HttpServer).address;
+  if (typeof address === "string" || !("port" in address)) return failed("unavailable");
+  const host = loopbackUrlHostForAddress(address);
+  if (host !== "127.0.0.1" && host !== "[::1]") return failed("unavailable");
+  const thread = yield* (yield* ProjectionStoreV2).getThread(id);
+  if (thread.deletedAt || thread.archivedAt || thread.glitchlessArt) return failed("entry");
+  const project = yield* (yield* ProjectService).getById(thread.projectId);
+  if (Option.isNone(project) || project.value.archivedAt || project.value.deletedAt)
+    return failed("entry");
+  const root = project.value.workspaceRoot;
+  const workspaceRoot = thread.worktreePath ?? root;
+  const entry = yield* Effect.promise(() =>
+    webGameEntry(workspaceRoot, path, thread.glitchlessPrototype),
+  );
+  if (!entry) return failed("entry");
+  const starter = yield* inspectStarter(
+    yield* Path.Path,
+    (yield* ManagedProjectFolders).namedProjectsRoot,
+    root,
+  );
+  const preferred = (yield* (yield* ServerSettingsService).getSettings).projectSettingsOverrides[
+    thread.projectId
+  ]?.gameDirection?.engine;
+  const local =
+    !!starter &&
+    starter.status !== "off" &&
+    (starter.engine === "web" ||
+      starter.engine === "undecided" ||
+      /^(browser|web)$/i.test(preferred ?? ""));
+  const asset = yield* issueAssetUrl({
+    resource: { _tag: "workspace-file", threadId: thread.id, path: entry },
+    workspaceRoot,
+  });
+  const url = new URL(asset.relativeUrl, `http://${host}:${address.port}`);
+  url.searchParams.set("glitchless-play", "probe");
+  if (local) url.searchParams.set("glitchless-local", "1");
+  return yield* (yield* GameCheckBrowser).check(url.href, local, testMovement);
+});
+
+export const layer = Layer.effect(
+  GameCheck,
+  Effect.gen(function* () {
+    const services = yield* Effect.context<Effect.Services<ReturnType<typeof run>>>();
+    return GameCheck.of({
+      check: Effect.fn("GameCheck.check")((id, path, testMovement) =>
+        run(id, path, testMovement).pipe(
+          Effect.provideContext(services),
+          Effect.orElseSucceed(() => failed("unavailable")),
+        ),
+      ),
+    });
+  }),
+);

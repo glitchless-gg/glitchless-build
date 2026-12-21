@@ -1,0 +1,1853 @@
+diff --git a/SKILL.md b/SKILL.md
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -1,11 +1,11 @@
+ ---
+ name: glitchless-ui
+-description: Look up and save game UI screens in the user's glitchless-ui library, a searchable collection of screenshots from the user's games (and other games kept for reference), each with a description of how the screen works, design notes, tags and the code files that draw it. Use when the user asks to make a screen "like we have in <game>", wants to see or reuse a screen from another of their games ("the talking scene in our last game", "our shop UI"), asks to find UI references, is about to design or restyle any game screen (HUD, dialogue, menus, cards, map, shop, results), or asks to add, save, catalogue or describe a screen in the UI library or "UI database".
++description: Look up and save game UI screens in the user's glitchless-ui library, a searchable collection of screenshots and short videos from the user's games (and other games kept for reference), each with a description of how the screen works, design notes, tags and the code files that draw it. Use when the user asks to make a screen "like we have in <game>", wants to see or reuse a screen from another of their games ("the talking scene in our last game", "our shop UI"), asks to find UI references or study animation and transition timing, is about to design or restyle any game screen (HUD, dialogue, menus, cards, map, shop, results), or asks to add, save, catalogue or describe a screen or clip in the UI library or "UI database".
+ ---
+ 
+ # Glitchless UI library
+ 
+-`glitchless-ui` keeps a library of game screens: one picture per screen with its title, kind of screen,
++`glitchless-ui` keeps a library of game screens. Each picture or video has its title, kind of screen,
+ description, notes, tags and the code that draws it. One library holds all of the user's games, so an agent in
+ one project can open a screen from another and port it. Run `glitchless-ui <command>` (Node 20+); when it isn't
+ installed, install it with `npm install -g glitchless-ui`. `glitchless-ui help` lists every command.
+@@ -21,7 +21,7 @@
+    glitchless-ui search "shop with item compare" --json
+    ```
+    With the MCP server, call `ui_search` (`images` sets how many pictures come back, default 1).
+-2. **Look at the picture.** Read the `Preview:` path (960 px wide; `Picture:` is full size) with your image
++2. **Look at the picture or timestamped frames.** Read the `Preview:` or `Picture:` path with your image
+    reader, or use `ui_get`. Never describe or copy a screen you have not seen.
+ 3. **Read the code it lists** before porting. Paths are absolute when the game's repo is on this computer. Take the
+    layout, proportions, behaviour and rules from the code and the description; adapt names, colours and assets to
+@@ -34,6 +34,33 @@
+ `glitchless-ui games` lists the games and how many screens of each kind they have; `glitchless-ui categories`
+ lists the kinds of screen. Nothing found? Say so, and offer to add the screen.
+ 
++## Study motion
++
++- For animations and transitions, search with `ui_search` and `media: "video"` or
++  `glitchless-ui search "battle transition" --media video`. Search shows posters.
++- Use `ui_get` with the clip id to inspect a sequence of labeled frames. For a fast change, request
++  nearby times in seconds, for example `{"id":"my-game/battle-entry","at":[0.40,0.45,0.50]}`.
++  Up to eight times per call. Compare what moves, what stays fixed, what overlaps and when the HUD returns.
++- If MCP shows only a poster or lacks the video fields, run `glitchless-ui show <id> --json` and open
++  each `frames[].image` in time order. For more samples use
++  `glitchless-ui frames <id> --at 0.40,0.45,0.50 --out <temporary-folder> --json` and read those JPEGs.
++  Use `--full` when a small detail needs the original resolution.
++- Report observed times relative to the clip. Frames give bounds on timing. Only claim exact easing or
++  implementation details if the source code supports them. Use the current game's own assets and code.
++
++## Add a video
++
++Use `glitchless-ui add capture.mp4` with the same game, id, title, category, description, notes, tags
++and code options as a picture. H.264 MP4 and VP8/VP9 WebM clips need `ffmpeg` and `ffprobe` to import.
++Keep one interaction per clip where possible. Review the recording for spoilers and private material,
++including audio, before sharing it. Keep other studios' games as references without invented code paths.
++
++Choose up to eight visible moments with repeated `--cue "0.42:Panel appears"` flags in seconds.
++For MCP, `ui_add` takes `video` in place of `image` and optional `cues` such as
++`[{"time":0.42,"label":"Panel appears"}]`. Without cues it samples up to six frames across the clip.
++Include the transition or effect in the tags, then verify the saved frames and timestamps with `ui_get`
++or `glitchless-ui show`. Use Filters → Media → Videos to find clips, play them and jump to individual moments.
++
+ ## Add a screen
+ 
+ 1. **Capture it as players see it**: the whole screen of the running game, from its own capture tool or a
+@@ -55,6 +82,8 @@
+    `glitchless-ui game my-game --name "My Game" --genre "tactics RPG" --style "pixel art" --platforms "PC,Steam Deck" --input "gamepad" --repo /path/to/repo`.
+    Give it its art for the library's home page if the project has store art: `--cover` (a 16:9 capsule with the
+    name), `--hero` (a wide picture with no words) and `--logo` (the name on a clear background).
++   For a known game type, include a source-game tag such as `genre:Tower defense` with `ui_add`.
++   It filters the entire game. Keep the target project and individual screen features in separate tags.
+    Search finds a screen by its kind, title, tags, game and group; the description and notes only count when
+    nothing is named that way. So put what the screen is and its main parts in the title and tags, and leave
+    out tags for things it only mentions (a shop's name on a map is not a `shop` tag).
+diff --git a/bin/glitchless-ui.js b/bin/glitchless-ui.js
+--- a/bin/glitchless-ui.js
++++ b/bin/glitchless-ui.js
+@@ -6,17 +6,19 @@
+ import { fileURLToPath } from 'node:url';
+ import {
+   libraryPath, setGame, addScreen, updateScreen, removeScreen, getScreen, importFolder, search, listGames,
+-  GROUPS, describe, runMcp, serve, exportSite, UI_PORT, Problem,
++  GROUPS, describe, runMcp, serve, exportSite, UI_PORT, Problem, videoFrames,
+ } from '../src/index.js';
+ 
+ const PKG = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8'));
+ 
+ const HELP = `glitchless-ui ${PKG.version}: a library of your games' screens, for you and your coding agent.
+ 
+-  glitchless-ui search <words> [--game G] [--category C] [--tag T] [--limit N] [--json]
++  glitchless-ui search <words> [--game G] [--category C] [--tag T] [--media video|image] [--limit N] [--json]
+   glitchless-ui show <game>/<screen> [--json]
+-  glitchless-ui add <picture> --game G --title T --category C --description D
++  glitchless-ui frames <game>/<screen> --at 0.5,0.6,0.7 --out DIR [--full] [--json]
++  glitchless-ui add <picture-or-clip> --game G --title T --category C --description D
+                     [--notes N] [--tags a,b] [--code path[:what]]... [--id I] [--replace]
++                    [--cue "0.25:Panel settles"]...   MP4 or WebM, requires ffmpeg and ffprobe
+   glitchless-ui update <game>/<screen> [--title] [--category] [--description] [--notes] [--tags] [--code]...
+   glitchless-ui remove <game>/<screen>          (its files go to the library's .trash)
+   glitchless-ui game <id> [--name] [--description] [--own | --reference] [--repo DIR]
+@@ -34,7 +36,7 @@
+ The library is $GLITCHLESS_UI_LIBRARY, or ~/.glitchless-ui; --library DIR uses another.
+ `;
+ 
+-const REPEAT = new Set(['code']);
++const REPEAT = new Set(['code', 'cue']);
+ const FLAGS = new Set(['json', 'replace', 'own', 'reference', 'all', 'full', 'help', 'version']);
+ 
+ function parse(argv) {
+@@ -64,11 +66,11 @@
+   switch (cmd) {
+     case 'where': return out(library);
+     case 'search': {
+-      const r = search(library, { query: rest.join(' '), game: args.game, category: args.category, tag: args.tag, limit: Number(args.limit || 10) });
++      const r = search(library, { query: rest.join(' '), game: args.game, category: args.category, tag: args.tag, media: args.media, limit: Number(args.limit || 10) });
+       if (args.json) return out(r);
+       if (!r.results.length) return out(r.note || 'No screens match.');
+       out(`${r.total} match${r.total === 1 ? '' : 'es'}${r.total > r.results.length ? `, the best ${r.results.length}` : ''}:\n`);
+-      for (const s of r.results) out(`${describe(s, { score: s.score })}\n`);
++      for (const s of r.results) out(`${describe(s, { score: s.score, paths: false })}\n`);
+       return;
+     }
+     case 'show': {
+@@ -76,9 +78,27 @@
+       const s = getScreen(library, rest[0]);
+       return out(args.json ? s : describe(s));
+     }
++    case 'frames': {
++      if (!rest[0] || !args.at || !args.out) throw new Problem('glitchless-ui frames <game>/<screen> --at 0.5,0.6,0.7 --out DIR');
++      const s = getScreen(library, rest[0]);
++      const at = args.at.split(',').map((v) => v.trim() ? Number(v) : NaN);
++      const frames = videoFrames(s, at, { full: args.full });
++      fs.mkdirSync(args.out, { recursive: true });
++      const files = frames.map(({ time, jpeg }) => {
++        const image = path.resolve(args.out, `${s.id.replace('/', '-')}-${time.toFixed(3)}s.jpg`);
++        if (!fs.existsSync(image) || !fs.readFileSync(image).equals(jpeg)) fs.writeFileSync(image, jpeg, { flag: 'wx' });
++        return { time, image };
++      });
++      return out(args.json ? files : files.map((f) => `${f.time.toFixed(3)}s  ${f.image}`).join('\n'));
++    }
+     case 'add': {
+-      if (!rest[0]) throw new Problem('Which picture? glitchless-ui add <picture> --game G --title T --category C --description D');
++      if (!rest[0]) throw new Problem('Which capture? glitchless-ui add <picture-or-clip> --game G --title T --category C --description D');
++      const cues = args.cue?.map((value) => {
++        const [seconds, ...label] = value.split(':');
++        return { time: seconds.trim() ? Number(seconds) : NaN, label: label.join(':').trim() };
++      });
+       const s = addScreen(library, {
++        cues,
+         file: path.resolve(rest[0]), game: args.game, title: args.title, category: args.category, description: args.description,
+         notes: args.notes, tags: args.tags, code: args.code, id: args.id, replace: args.replace,
+         source: { file: path.basename(rest[0]), ...(args.how ? { how: args.how } : {}), ...(args.commit ? { commit: args.commit } : {}) },
+@@ -108,7 +128,7 @@
+       const games = listGames(library);
+       if (args.json) return out(games);
+       if (!games.length) return out(`No games yet in ${library}. Add a screen with glitchless-ui add.`);
+-      for (const g of games) out(`${g.id}: ${g.name}${g.own ? '' : ' (reference)'}, ${g.screens} screens${Object.keys(g.categories).length ? ` (${Object.entries(g.categories).map(([c, n]) => `${c} ${n}`).join(', ')})` : ''}`);
++      for (const g of games) out(`${g.id}: ${g.name}${g.own ? '' : ' (reference)'}, ${g.screens} screens${g.videos ? ` including ${g.videos} video${g.videos === 1 ? '' : 's'}` : ''}${Object.keys(g.categories).length ? ` (${Object.entries(g.categories).map(([c, n]) => `${c} ${n}`).join(', ')})` : ''}`);
+       return;
+     }
+     case 'categories': {
+@@ -139,7 +159,7 @@
+     case 'export': {
+       if (!rest[0]) throw new Problem('Where? glitchless-ui export <dir> [--all]');
+       const r = exportSite(library, path.resolve(rest[0]), { all: args.all });
+-      out(args.json ? r : `Wrote ${r.screens} screens of ${r.games} games (${r.pictures} pictures) to ${r.dir}${r.leftOut.length ? `\nLeft out (not your own; --all adds them): ${r.leftOut.join(', ')}` : ''}`);
++      out(args.json ? r : `Wrote ${r.screens} screens of ${r.games} games (${r.pictures} pictures, ${r.videos} videos) to ${r.dir}${r.leftOut.length ? `\nLeft out (not your own; --all adds them): ${r.leftOut.join(', ')}` : ''}`);
+       return;
+     }
+     case 'mcp': return runMcp({ library, version: PKG.version });
+diff --git a/src/index.js b/src/index.js
+--- a/src/index.js
++++ b/src/index.js
+@@ -3,6 +3,7 @@
+ 
+ export { libraryPath, openLibrary, setGame, setGameArt, ART_KINDS, addScreen, updateScreen, removeScreen, getScreen, importFolder, resolveScreen, slug, Problem, PREVIEW_WIDTH } from './library.js';
+ export { search, listGames, words, stem } from './search.js';
++export { videoFrames } from './video.js';
+ export { GROUPS, CATEGORIES, category, findCategory } from './categories.js';
+ export { describe, callTool, runMcp } from './mcp.js';
+ export { serve, exportSite, pageData, UI_PORT } from './serve.js';
+diff --git a/src/library.js b/src/library.js
+--- a/src/library.js
++++ b/src/library.js
+@@ -3,7 +3,7 @@
+ //   <library>/library.json                 { "format": 1 }
+ //   <library>/games/<game>/game.json        the game: name, genre, style, platforms, whose it is
+ //   <library>/games/<game>/screens.json     { "screens": [ ...entries ] }
+-//   <library>/games/<game>/screens/         the pictures, and a .preview.png beside each PNG
++//   <library>/games/<game>/screens/         pictures, previews, original clips and timestamped JPEG frames
+ //   <library>/games/<game>/art/             the game's cover, hero and logo pictures
+ //   <library>/.trash/                       what `remove` took out
+ //
+@@ -15,12 +15,14 @@
+ import path from 'node:path';
+ import { imageInfo, previewPng } from './png.js';
+ import { category as categoryOf } from './categories.js';
++import { Problem } from './problem.js';
++import { isVideo, sampleVideo } from './video.js';
++
++export { Problem };
+ 
+ export const FORMAT = 1;
+ export const PREVIEW_WIDTH = 960;
+ 
+-export class Problem extends Error {}
+-
+ export function libraryPath(given) {
+   return path.resolve(given || process.env.GLITCHLESS_UI_LIBRARY || path.join(os.homedir(), '.glitchless-ui'));
+ }
+@@ -137,41 +139,81 @@
+   }).filter((c) => c.path);
+ }
+ 
++// Clips use a real frame as the picture so existing grids and older clients
++// still have a usable preview. The poster is shared, not another copy.
++export function mediaFiles(s) {
++  return [...new Set([s.image, s.preview, s.video, ...(s.frames || []).map((f) => f.image)].filter(Boolean))];
++}
++
++// Only retire files generated for this screen, even for hand-edited catalogs.
++function ownedMedia(screen) {
++  const prefix = `screens/${screen.id}.`;
++  return mediaFiles(screen).filter((file) => typeof file === 'string' && file.startsWith(prefix)
++    && /^(?:png|jpg|gif|webp|mp4|webm|preview\.png|frame-\d+\.jpg)$/.test(file.slice(prefix.length)));
++}
++
++function prepareMedia(dir, id, file, cues) {
++  if (isVideo(file)) {
++    const video = `screens/${id}${path.extname(file).toLowerCase()}`;
++    fs.copyFileSync(file, path.join(dir, path.basename(video)));
++    const { frames: samples, ...info } = sampleVideo(path.join(dir, path.basename(video)), cues);
++    const frames = samples.map(({ jpeg, ...cue }, i) => {
++      const name = `${id}.frame-${i + 1}.jpg`;
++      fs.writeFileSync(path.join(dir, name), jpeg);
++      return { ...cue, image: `screens/${name}` };
++    });
++    const image = frames[Math.floor(frames.length / 2)].image;
++    return { ...info, video, frames, image, preview: null };
++  }
++  if (cues != null) throw new Problem('Only videos have timeline cues.');
++  const buf = fs.readFileSync(file);
++  const info = imageInfo(buf);
++  if (!info) throw new Problem(`${file} is not a PNG, JPEG, GIF, WebP, MP4 or WebM capture.`);
++  const ext = { png: '.png', jpeg: '.jpg', gif: '.gif', webp: '.webp' }[info.type];
++  const image = `screens/${id}${ext}`;
++  fs.writeFileSync(path.join(dir, path.basename(image)), buf);
++  let preview = null;
++  if (info.type === 'png' && info.width > PREVIEW_WIDTH) {
++    const small = previewPng(buf, PREVIEW_WIDTH);
++    if (small) { preview = `screens/${id}.preview.png`; fs.writeFileSync(path.join(dir, path.basename(preview)), small); }
++  }
++  return { image, preview, width: info.width, height: info.height };
++}
++
+ /**
+- * Copy a picture into the library as a screen of `game`, with what it is.
++ * Copy a picture or clip into the library as a screen of `game`, with what it is.
+  * Required: file, game, title, category. Wanted: description (what the screen shows and how it works),
+  * notes (what is good about it, what to copy), tags, code (the files that draw it, relative to the game's repo).
+  */
+ export function addScreen(root, entry) {
+   root = libraryPath(root);
+   const { file, replace } = entry;
+-  if (!file || !fs.existsSync(file)) throw new Problem(`No picture at ${file}.`);
+-  const buf = fs.readFileSync(file);
+-  const info = imageInfo(buf);
+-  if (!info) throw new Problem(`${file} is not a PNG, JPEG, GIF or WebP picture.`);
++  if (!file || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) throw new Problem(`No capture at ${file}.`);
+   if (!entry.game) throw new Problem('Say which game the screen is from (--game).');
+   if (!entry.title) throw new Problem('A screen needs a title (--title).');
+   if (!entry.category) throw new Problem('A screen needs a category (--category); `glitchless-ui categories` lists them.');
+   const lib = openLibrary(root);
+   const gameId = slug(entry.game);
+-  if (!lib.games.has(gameId)) setGame(root, gameId, entry.gameFields || {});
+-  const { screens } = openLibrary(root).games.get(gameId);
+-  let id = slug(entry.id || entry.title);
++  if (!gameId) throw new Problem('A game needs an id: letters, digits and dashes.');
++  const screens = lib.games.get(gameId)?.screens || [];
++  const id = slug(entry.id || entry.title);
+   if (!id) throw new Problem('The title gives no usable id; pass --id.');
+   const existing = screens.findIndex((s) => s.id === id);
+   if (existing >= 0 && !replace) throw new Problem(`${gameId}/${id} is already in the library. Pass --replace to change it, or another --id.`);
+ 
+-  const dir = path.join(root, 'games', gameId, 'screens');
+-  fs.mkdirSync(dir, { recursive: true });
+-  const ext = { png: '.png', jpeg: '.jpg', gif: '.gif', webp: '.webp' }[info.type];
+   const old = existing >= 0 ? screens[existing] : null;
+-  if (old) for (const f of [old.image, old.preview]) if (f) fs.rmSync(path.join(root, 'games', gameId, f), { force: true });
+-  const image = `screens/${id}${ext}`;
+-  fs.writeFileSync(path.join(root, 'games', gameId, image), buf);
+-  let preview = null;
+-  if (info.type === 'png' && info.width > PREVIEW_WIDTH) {
+-    const small = previewPng(buf, PREVIEW_WIDTH);
+-    if (small) { preview = `screens/${id}.preview.png`; fs.writeFileSync(path.join(root, 'games', gameId, preview), small); }
++  // Decode and validate before touching an existing entry, even on --replace.
++  fs.mkdirSync(root, { recursive: true });
++  const staging = fs.mkdtempSync(path.join(root, '.capture-'));
++  const dir = path.join(root, 'games', gameId);
++  let media;
++  try {
++    media = prepareMedia(staging, id, file, entry.cues);
++    if (!lib.games.has(gameId)) setGame(root, gameId, entry.gameFields || {});
++    fs.mkdirSync(path.join(dir, 'screens'), { recursive: true });
++    for (const f of mediaFiles(media)) fs.renameSync(path.join(staging, path.basename(f)), path.join(dir, f));
++  } finally {
++    fs.rmSync(staging, { recursive: true, force: true });
+   }
+   const today = new Date().toISOString().slice(0, 10);
+   const screen = {
+@@ -182,16 +224,17 @@
+     notes: entry.notes ? String(entry.notes) : (old?.notes || ''),
+     tags: list(entry.tags) || old?.tags || [],
+     code: codeList(entry.code) || old?.code || [],
+-    image,
+-    preview,
+-    width: info.width,
+-    height: info.height,
+-    source: entry.source || old?.source || { file: path.basename(file) },
++    ...media,
++    source: entry.source || { file: path.basename(file) },
+     added: old?.added || today,
+     ...(old ? { updated: today } : {}),
+   };
+   if (existing >= 0) screens[existing] = screen; else screens.push(screen);
+   saveScreens(root, gameId, screens);
++  if (old) {
++    const keep = new Set(mediaFiles(screen));
++    for (const f of ownedMedia(old)) if (!keep.has(f)) fs.rmSync(path.join(dir, f), { force: true });
++  }
+   return resolveScreen(openLibrary(root), gameId, screen);
+ }
+ 
+@@ -215,8 +258,8 @@
+   const { game, screen, screens } = find(lib, fullId);
+   const trash = path.join(root, '.trash', `${new Date().toISOString().replace(/[:.]/g, '-')}-${game.id}-${screen.id}`);
+   fs.mkdirSync(trash, { recursive: true });
+-  for (const f of [screen.image, screen.preview]) {
+-    if (f && fs.existsSync(path.join(root, 'games', game.id, f))) fs.renameSync(path.join(root, 'games', game.id, f), path.join(trash, path.basename(f)));
++  for (const f of ownedMedia(screen)) {
++    if (fs.existsSync(path.join(root, 'games', game.id, f))) fs.renameSync(path.join(root, 'games', game.id, f), path.join(trash, path.basename(f)));
+   }
+   writeJson(path.join(trash, 'entry.json'), screen);
+   saveScreens(root, game.id, screens.filter((s) => s !== screen));
+@@ -250,6 +293,10 @@
+     tags: screen.tags || [],
+     image: path.join(dir, screen.image),
+     preview: screen.preview ? path.join(dir, screen.preview) : null,
++    ...(screen.video ? {
++      video: path.join(dir, screen.video), duration: screen.duration, fps: screen.fps,
++      frames: screen.frames.map((f) => ({ ...f, image: path.join(dir, f.image) })),
++    } : {}),
+     width: screen.width, height: screen.height,
+     code: (screen.code || []).map((c) => ({ ...c, ...(g.game.repo ? { file: path.join(g.game.repo, c.path) } : {}) })),
+     source: screen.source || null,
+@@ -273,16 +320,26 @@
+   root = libraryPath(root);
+   gameId = slug(gameId || map.game?.id);
+   if (!gameId) throw new Problem('Say which game the captures are from (--game, or "game": { "id" } in the map).');
+-  setGame(root, gameId, map.game || {});
+   const added = [], skipped = [];
+-  const files = fs.readdirSync(folder).filter((f) => /\.(png|jpe?g|gif|webp)$/i.test(f) && !f.includes('.preview.')).sort();
+-  for (const f of files) {
+-    const stem = f.replace(/\.[^.]+$/, '');
+-    const m = map.screens?.[stem];
++  const files = fs.readdirSync(folder).filter((f) => isVideo(f) || (/\.(png|jpe?g|gif|webp)$/i.test(f) && !/\.(preview|frame-\d+)\./.test(f))).sort();
++  // A recording and a screenshot may share a stem. Never let an old screenshot
++  // map silently replace one with the other when a clip appears beside it.
++  const keys = files.map((f) => map.screens?.[f] ? f : f.replace(/\.[^.]+$/, ''));
++  const ids = new Set();
++  for (const key of keys) {
++    const m = map.screens?.[key];
++    if (!m) continue;
++    const id = slug(m.id || m.title);
++    if (ids.has(id)) throw new Problem(`Several captures match ${id}. Use full file names with distinct ids in the map.`);
++    ids.add(id);
++  }
++  setGame(root, gameId, map.game || {});
++  for (const [i, f] of files.entries()) {
++    const m = map.screens?.[keys[i]];
+     if (!m) { skipped.push(f); continue; }
+     const source = { ...(map.source || {}), ...(m.source || {}), file: f };
+     added.push(addScreen(root, { ...m, file: path.join(folder, f), game: gameId, source, replace: true }));
+   }
+-  const missing = Object.keys(map.screens || {}).filter((stem) => !files.some((f) => f.replace(/\.[^.]+$/, '') === stem));
++  const missing = Object.keys(map.screens || {}).filter((key) => !keys.includes(key));
+   return { game: gameId, added, skipped, missing };
+ }
+diff --git a/src/mcp.js b/src/mcp.js
+--- a/src/mcp.js
++++ b/src/mcp.js
+@@ -4,9 +4,10 @@
+
+ import fs from 'node:fs';
+ import readline from 'node:readline';
+-import { addScreen, getScreen, libraryPath, updateScreen, Problem } from './library.js';
++import { addScreen, getScreen, libraryPath, slug, updateScreen, Problem } from './library.js';
+ import { search, listGames } from './search.js';
+ import { GROUPS } from './categories.js';
++import { MAX_FRAMES, videoFrames } from './video.js';
+ 
+ const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+ const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+@@ -15,7 +16,7 @@
+ const TOOLS = [
+   {
+     name: 'ui_search',
+-    description: 'Search the UI library: screenshots of the screens of the user\'s games (and other games kept for reference), each with a description of how it works, design notes, tags and the code files that draw it. Use before designing or changing a screen, to see how one of the user\'s games did it ("the talking scene in <game>", "level up", "shop"). Returns the best matches and shows the top pictures.',
++    description: "Search game UI screenshots and videos before building a screen. Results include design notes and any code paths. For animation or transitions use media='video', then ui_get to see the sequence of frames.",
+     inputSchema: {
+       type: 'object',
+       properties: {
+@@ -23,6 +24,7 @@
+         game: { type: 'string', description: 'Only this game (its id or name).' },
+         category: { type: 'string', description: 'Only this kind of screen: an id from ui_games, e.g. dialogue, forecast, shop.' },
+         tag: { type: 'string', description: 'Only screens with this tag.' },
++        media: { type: 'string', enum: ['video', 'image'], description: 'Filter to videos or still images.' },
+         limit: { type: 'integer', description: 'How many results (default 5).', minimum: 1, maximum: 50 },
+         images: { type: 'integer', description: 'How many of the top results to show as pictures (default 1, at most 4).', minimum: 0, maximum: 4 },
+       },
+@@ -31,12 +33,14 @@
+   },
+   {
+     name: 'ui_get',
+-    description: 'One screen of the UI library by id (<game>/<screen>, from ui_search): its picture, description, notes, tags and the code files that draw it, with their paths on this computer when the game\'s repo is known.',
++    description: 'Get a screen by id, its description, notes, code paths and picture. For video, see a sequence of timestamped frames. Use at to inspect the frames around a transition in more detail.',
+     inputSchema: {
+       type: 'object',
+       properties: {
+-        id: { type: 'string', description: 'The screen id, e.g. my-tactics/talking-scene-two-portraits.' },
+-        full: { type: 'boolean', description: 'The original full-size picture instead of the 960 px preview.' },
++        id: { type: 'string', description: 'Copy the full game/screen id from ui_search, e.g. my-tactics/talking-scene-two-portraits.' },
++        game: { type: 'string', description: 'Exact game id when passing a short screen id.' },
++        at: { type: 'array', items: { type: 'number', minimum: 0 }, minItems: 1, maxItems: MAX_FRAMES, description: 'Video only. Frame times in seconds from the start, for example [2, 2.08, 2.16]. Omit for the saved timeline.' },
++        full: { type: 'boolean', description: 'Use original resolution for a picture or video frames.' },
+       },
+       required: ['id'],
+     },
+@@ -50,24 +54,27 @@
+   },
+   {
+     name: 'ui_add',
+-    description: 'Save a picture to the UI library as a screen of a game, with what it is. Describe only what the picture and the code show; never invent. For another studio\'s game, set own to false: it is kept for reference and never exported.',
++    description: "Save a local reference. Always include game, title (e.g. 'River crossing HUD'), category and one image or video path. Only describe what you observed. Set own to false for another studio's game to exclude it from default exports.",
+     inputSchema: {
+       type: 'object',
+       properties: {
+         image: { type: 'string', description: 'Absolute path of the PNG, JPEG, GIF or WebP on this computer.' },
++        video: { type: 'string', description: 'Absolute path of an H.264 MP4 or VP8/VP9 WebM clip. Requires ffmpeg and ffprobe.' },
++        cues: { type: 'array', minItems: 1, maxItems: MAX_FRAMES, description: 'Objects like [{"time":0.5,"label":"Menu opens"}]. Use seconds within the clip. Omit to sample evenly.',
++          items: { type: 'object', properties: { time: { type: 'number', minimum: 0 }, label: { type: 'string' } }, required: ['time'] } },
+         game: { type: 'string', description: 'Game id (letters, digits, dashes), e.g. my-tactics. A new id makes the game.' },
+         game_name: { type: 'string', description: 'The game\'s name, when the game is new.' },
+         own: { type: 'boolean', description: 'False for another studio\'s game kept for reference (only used when the game is new).' },
+-        title: { type: 'string', description: 'What the screen is, in a few words: "Talking scene: two portraits".' },
++        title: { type: 'string', minLength: 1, pattern: '\\S', description: 'Required even when passing an id. Name what the screen shows in a few words.' },
+         category: { type: 'string', description: 'The kind of screen: an id from ui_games, e.g. dialogue.' },
+         description: { type: 'string', description: 'What is on the screen and how it works: layout, what each part shows, the controls.' },
+         notes: { type: 'string', description: 'What is worth copying, and why it is this way (decisions, lessons).' },
+-        tags: { type: 'array', items: { type: 'string' } },
++        tags: { type: 'array', items: { type: 'string' }, description: 'Search tags. When known, include the source game type, e.g. genre:Tower defense. This filters all captures of that game.' },
+         code: { type: 'array', items: { type: 'object', properties: { path: { type: 'string' }, what: { type: 'string' } }, required: ['path'] }, description: 'Files that draw the screen, relative to the game\'s repo.' },
+         id: { type: 'string', description: 'The screen\'s id within the game (default: from the title).' },
+         replace: { type: 'boolean', description: 'Replace a screen with the same id.' },
+       },
+-      required: ['image', 'game', 'title', 'category'],
++      required: ['game', 'title', 'category'],
+     },
+   },
+   {
+@@ -86,17 +93,23 @@
+ ];
+ 
+ /** A screen as text an agent can act on. */
+-export function describe(s, { score } = {}) {
++export function describe(s, { score, paths = true } = {}) {
+   const lines = [`## ${s.title}  (${s.id})`];
+   lines.push(`${s.gameName}${s.own ? '' : ' (reference: another studio\'s game)'} · ${s.categoryName} · ${s.width}x${s.height}${score != null ? ` · match ${score}` : ''}`);
+   if (s.description) lines.push(`What it is: ${s.description}`);
+   if (s.notes) lines.push(`Notes: ${s.notes}`);
+   if (s.tags.length) lines.push(`Tags: ${s.tags.join(', ')}`);
+   if (s.code.length) lines.push('Code:', ...s.code.map((c) => `- ${c.file || c.path}${c.what ? `: ${c.what}` : ''}`));
+-  lines.push(`Picture: ${s.image}${s.preview ? `\nPreview: ${s.preview}` : ''}`);
++  if (s.video) {
++    lines.push(`Video: ${s.video} (${s.duration.toFixed(3)}s, ${s.fps} fps average)`, `Poster: ${s.image}`);
++    for (const f of s.frames) lines.push(`  ${frameLabel(f)}${paths ? `  ${f.image}` : ''}`);
++    lines.push('Inspect the sequence with ui_get. Pass at in seconds for closer frames.');
++  } else lines.push(`Picture: ${s.image}${s.preview ? `\nPreview: ${s.preview}` : ''}`);
+   return lines.join('\n');
+ }
+ 
++const frameLabel = (f) => `${f.time.toFixed(3)}s${f.label ? '  ' + f.label : ''}`;
++
+ function picture(s, full) {
+   const file = !full && s.preview ? s.preview : s.image;
+   const ext = file.slice(file.lastIndexOf('.')).toLowerCase();
+@@ -105,17 +118,36 @@
+   return { type: 'image', data: fs.readFileSync(file).toString('base64'), mimeType: MIME[ext] || 'image/png' };
+ }
+ 
+-export function callTool(library, name, a = {}) {
++export function callTool(library, name, a = {}, project) {
+   if (name === 'ui_search') {
+-    const { results, total, note } = search(library, { query: a.query || '', game: a.game, category: a.category, tag: a.tag, limit: a.limit || 5 });
++    const { results, total, note } = search(library, { query: a.query || '', game: a.game, category: a.category, tag: a.tag, media: a.media, limit: a.limit || 5 });
+     if (!results.length) return [{ type: 'text', text: note || `No screens match "${a.query || ''}". ui_games lists what the library holds.` }];
+     const shown = Math.min(a.images ?? 1, 4, results.length);
+-    const content = [{ type: 'text', text: `${total} screen${total === 1 ? '' : 's'} match; the best ${results.length}${shown ? `, the top ${shown} shown below` : ''}:\n\n${results.map((r) => describe(r, { score: r.score })).join('\n\n')}` }];
+-    for (const r of results.slice(0, shown)) content.push({ type: 'text', text: r.id }, picture(r, false));
++    const content = [{ type: 'text', text: `${total} screen${total === 1 ? '' : 's'} match; the best ${results.length}${shown ? `, the top ${shown} shown below` : ''}:\n\n${results.map((r) => describe(r, { score: r.score, paths: false })).join('\n\n')}` }];
++    for (const r of results.slice(0, shown)) content.push({ type: 'text', text: r.video ? `${r.id} · video poster` : r.id }, picture(r, false));
+     return content;
+   }
+   if (name === 'ui_get') {
+-    const s = getScreen(library, a.id);
++    const parts = typeof a.id === 'string' ? a.id.split('/') : [];
++    if (parts.length === 1 && typeof a.game === 'string') parts.unshift(a.game);
++    if (parts.length !== 2 || parts.some((id) => !id || slug(id) !== id)
++        || (a.game !== undefined && a.game !== parts[0])) {
++      throw new Problem('Use the exact game/screen id returned by ui_search.');
++    }
++    const s = getScreen(library, parts.join('/'));
++    if (a.at !== undefined && !s.video) throw new Problem('Choose a video for frame inspection.');
++    if (s.video) {
++      const frames = a.at !== undefined || a.full
++        ? videoFrames(s, a.at === undefined ? s.frames.map((f) => f.time) : a.at, { full: a.full })
++        : s.frames;
++      const content = [{ type: 'text', text: describe(s, { paths: false }) }];
++      for (const f of frames) {
++        const cue = s.frames.find((c) => c.time === f.time);
++        const image = f.jpeg ? { type: 'image', mimeType: 'image/jpeg', data: f.jpeg.toString('base64') } : picture(f, true);
++        content.push({ type: 'text', text: frameLabel(cue || f) }, image);
++      }
++      return content;
++    }
+     return [{ type: 'text', text: describe(s) }, picture(s, Boolean(a.full))];
+   }
+   if (name === 'ui_games') {
+@@ -123,7 +155,7 @@
+     const text = [
+       `Library: ${libraryPath(library)}`,
+       '',
+-      games.length ? games.map((g) => `- ${g.id}: ${g.name}${g.own ? '' : ' (reference)'}, ${g.screens} screens${g.genre?.length ? `; ${g.genre.join(', ')}` : ''}${Object.keys(g.categories).length ? `\n  ${Object.entries(g.categories).map(([c, n]) => `${c} ${n}`).join(', ')}` : ''}`).join('\n') : 'No games yet.',
++      games.length ? games.map((g) => `- ${g.id}: ${g.name}${g.own ? '' : ' (reference)'}, ${g.screens} screens${g.videos ? ` including ${g.videos} video${g.videos === 1 ? '' : 's'}` : ''}${g.genre?.length ? `; ${g.genre.join(', ')}` : ''}${Object.keys(g.categories).length ? `\n  ${Object.entries(g.categories).map(([c, n]) => `${c} ${n}`).join(', ')}` : ''}`).join('\n') : 'No games yet.',
+       '',
+       'Kinds of screen (category ids):',
+       ...GROUPS.map((g) => `- ${g.name}: ${g.categories.map((c) => c.id).join(', ')}`),
+@@ -131,9 +163,21 @@
+     return [{ type: 'text', text }];
+   }
+   if (name === 'ui_add') {
++    if (Boolean(a.image) === Boolean(a.video)) throw new Problem('Provide exactly one image or video path.');
++    // Some providers omit the required title on new external references.
++    // Keep this narrow recovery in sync with Build's isNewReference check.
++    let title = a.title;
++    if (!Object.hasOwn(a, 'title') && a.own === false && (a.replace === undefined || a.replace === false)
++        && typeof a.id === 'string' && a.id.length >= 3 && a.id.length <= 60 && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(a.id)) {
++      title = a.id[0].toUpperCase() + a.id.slice(1).replaceAll('-', ' ');
++    }
++    if (typeof title !== 'string' || !title.trim()) throw new Problem('A screen needs a title. Provide a short label such as River crossing HUD.');
++    const file = a.video || a.image;
+     const s = addScreen(library, {
+-      file: a.image, game: a.game, title: a.title, category: a.category, description: a.description, notes: a.notes,
+-      tags: a.tags, code: a.code, id: a.id, replace: a.replace, source: { file: String(a.image || '').split(/[\\/]/).pop(), how: 'added by an agent' },
++      file, cues: a.cues, game: a.game, title, category: a.category, description: a.description, notes: a.notes,
++      tags: a.tags, code: a.code, id: a.id, replace: a.replace,
++      source: { file: String(file).split(/[\\/]/).pop(), how: 'added by an agent',
++        ...(/^[a-f0-9]{64}$/.test(project) ? { project } : {}) },
+       gameFields: { name: a.game_name, own: a.own },
+     });
+     return [{ type: 'text', text: `Saved ${s.id}.\n\n${describe(s)}` }];
+@@ -145,7 +189,7 @@
+   throw new Problem(`No tool ${name}.`);
+ }
+
+-export function runMcp({ library, version }) {
++export function runMcp({ library, version, project }) {
+   const send = (msg) => process.stdout.write(JSON.stringify(msg) + '\n');
+   const rl = readline.createInterface({ input: process.stdin, terminal: false });
+   const handle = (msg) => {
+@@ -158,7 +202,7 @@
+         protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
+         capabilities: { tools: { listChanged: false } },
+         serverInfo: { name: 'glitchless-ui', version },
+-        instructions: 'A library of game UI screenshots with descriptions, notes and the code that draws each screen. Search it (ui_search) before designing a screen to see how the user\'s games did it; save new screens with ui_add.',
++        instructions: 'Search game UI screenshots and videos with ui_search before designing a screen. Inspect motion with ui_get, which returns timestamped frames for video. Save references with ui_add.',
+       });
+     }
+     if (method?.startsWith('notifications/')) return;
+@@ -168,7 +212,7 @@
+     if (method === 'prompts/list') return reply({ prompts: [] });
+     if (method === 'tools/call') {
+       try {
+-        return reply({ content: callTool(library, params.name, params.arguments || {}) });
++        return reply({ content: callTool(library, params.name, params.arguments || {}, project) });
+       } catch (e) {
+         return reply({ content: [{ type: 'text', text: e instanceof Problem ? e.message : `Failed: ${e.message}` }], isError: true });
+       }
+diff --git a/src/problem.js b/src/problem.js
+new file mode 100644
+--- /dev/null
++++ b/src/problem.js
+@@ -0,0 +1,2 @@
++/** A message the CLI and MCP server can show without a stack trace. */
++export class Problem extends Error {}
+diff --git a/src/search.js b/src/search.js
+--- a/src/search.js
++++ b/src/search.js
+@@ -1,92 +1,44 @@
+-// Finding screens from plain words: "talking scene in my tactics game", "level up", "shop with a
+-// compare panel". A word counts most where it names the kind of screen (its category and that
+-// category's words), then the title, the tags, the game, the group, the description and the notes.
+-// Only the screens named by the most query words (by kind, title, tags, game or group) are listed, and a kind
+-// said whole ("level up", "battle scene") beats any. The description and the notes only find screens when no
+-// screen is named, so a passing mention ("a town with a shop") never makes a list.
+-
+-import { CATEGORIES, category as categoryOf, findCategory } from './categories.js';
+-import { openLibrary, resolveScreen, slug } from './library.js';
+-
+-const STOP = new Set(['a', 'an', 'the', 'in', 'of', 'for', 'to', 'and', 'or', 'our', 'my', 'we', 'us', 'with', 'like',
+-  'from', 'on', 'at', 'is', 'it', 'this', 'that', 'how', 'show', 'me', 'find', 'look', 'up', 'some', 'any', 'ui',
+-  'screen', 'screens', 'one', 'did', 'do', 'does', 'have', 'has', 'where', 'what', 'which', 'want', 'need', 'make']);
+-
+-export function stem(word) {
+-  let w = word.toLowerCase();
+-  if (w.length > 5 && w.endsWith('ing')) w = w.slice(0, -3);
+-  else if (w.length > 4 && w.endsWith('ies')) w = w.slice(0, -3) + 'y';
+-  else if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0, -1);
+-  return w;
+-}
+-
+-export function words(text) {
+-  return String(text || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(stem);
+-}
+-
+-function wordSet(...texts) {
+-  return new Set(texts.flat().flatMap((t) => words(t)));
+-}
++import { category as categoryOf, findCategory } from './categories.js';
++import { openLibrary, resolveScreen, slug, Problem } from './library.js';
++import { rankScreens, words } from '../ui/rank.js';
++export { words, stem } from '../ui/rank.js';
+ 
+ /**
+  * Screens matching `query` (any words), narrowed by game, category, tag or own, best first.
+  * With no query, every screen that passes the filters, by game and category.
+  */
+-export function search(root, { query = '', game, category, tag, own, limit = 10 } = {}) {
++export function search(root, { query = '', game, category, tag, media, own, limit = 10 } = {}) {
++  if (media && !['image', 'video'].includes(media)) throw new Problem('Choose image or video for media.');
+   const lib = openLibrary(root);
+-  const q = words(query).filter((w) => !STOP.has(w));
+-  const qText = ` ${String(query).toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
++  const q = words(query);
++  // "Video" is also a settings keyword. Keep "video settings" searchable.
++  if (!media && (q.includes('clip') || (q.includes('video') && !q.some((w) => ['setting', 'option', 'graphic'].includes(w))))) media = 'video';
+   const wantGame = game ? matchGame(lib, game) : null;
+   if (game && !wantGame) return { results: [], note: `No game "${game}" in the library. Games: ${[...lib.games.keys()].join(', ') || 'none yet'}.` };
+   const wantCategory = category ? (findCategory(category)?.id || slug(category)) : null;
+   const wantTag = tag ? String(tag).toLowerCase() : null;
+ 
+-  // A multi-word name for a kind of screen ("talking scene", "level up") said in the query.
+-  const phraseHits = new Set(CATEGORIES.filter((c) => [c.name, ...c.words].some((p) => p.includes(' ') && qText.includes(` ${p.toLowerCase()} `))).map((c) => c.id));
+-
+-  const results = [];
++  const candidates = [];
+   for (const [gameId, { game: g, screens }] of lib.games) {
+     if (wantGame && gameId !== wantGame) continue;
+     if (own != null && (g.own !== false) !== own) continue;
+-    const gameWords = wordSet(gameId.replace(/-/g, ' '), g.name || '');
+     for (const s of screens) {
++      if (media && media !== (s.video ? 'video' : 'image')) continue;
+       if (wantCategory && s.category !== wantCategory) continue;
+       if (wantTag && !(s.tags || []).some((t) => t.toLowerCase() === wantTag)) continue;
+-      const cat = categoryOf(s.category);
+-      const fields = [
+-        [wordSet(cat.id.replace(/-/g, ' '), cat.name, cat.words), 4],
+-        [wordSet(s.title), 3],
+-        [wordSet(s.tags || []), 2.5],
+-        [gameWords, 2],
+-        [wordSet(cat.groupName), 1],
+-        [wordSet(s.description), 1, false],
+-        [wordSet(s.notes), 0.5, false],
+-      ];
+-      let score = 0, matched = 0, named = 0;
+-      for (const w of q) {
+-        let best = 0, names = false;
+-        for (const [set, weight, strong = true] of fields) if (set.has(w)) { best = Math.max(best, weight) + (best ? 0.25 : 0); names ||= strong; }
+-        if (best) { matched++; score += best; if (names) named++; }
+-      }
+-      if (phraseHits.has(s.category)) { score += 3; named = q.length + 1; }
+-      if (q.length && !matched && !phraseHits.has(s.category)) continue;
+-      if (q.length) score += 3 * (matched / q.length);
+-      results.push({ score: Math.round(score * 100) / 100, named, ...resolveScreen(lib, gameId, s) });
++      candidates.push(resolveScreen(lib, gameId, s));
+     }
+   }
+-  const most = Math.max(0, ...results.map((r) => r.named));
+-  if (q.length) for (let i = results.length - 1; i >= 0; i--) if (results[i].named !== most) results.splice(i, 1);
+-  for (const r of results) delete r.named;
+-  if (q.length) results.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+-  else results.sort((a, b) => a.game.localeCompare(b.game) || a.group.localeCompare(b.group) || a.category.localeCompare(b.category) || a.id.localeCompare(b.id));
++  const results = rankScreens(query, candidates, categoryOf).map(({ screen, score }) => ({ ...screen, score }));
++  if (!query.trim()) results.sort((a, b) => a.game.localeCompare(b.game) || a.group.localeCompare(b.group) || a.category.localeCompare(b.category) || a.id.localeCompare(b.id));
+   return { results: results.slice(0, limit > 0 ? limit : results.length), total: results.length };
+ }
+ 
+ function matchGame(lib, text) {
+   const s = slug(text);
+   if (lib.games.has(s)) return s;
+-  const t = String(text).toLowerCase();
+-  for (const [id, { game }] of lib.games) if ((game.name || '').toLowerCase() === t || id.startsWith(s)) return id;
++  const t = words(text).join(' ');
++  for (const [id, { game }] of lib.games) if (words(game.name).join(' ') === t || words(id).join(' ') === t || (s && id.startsWith(s))) return id;
+   return null;
+ }
+ 
+@@ -97,6 +49,7 @@
+     const { repo, ...shown } = game;
+     const categories = {};
+     for (const s of screens) categories[s.category] = (categories[s.category] || 0) + 1;
+-    return { ...shown, own: game.own !== false, ...(repo ? { repo } : {}), screens: screens.length, categories };
++    const videos = screens.filter((s) => s.video).length;
++    return { ...shown, own: game.own !== false, ...(repo ? { repo } : {}), screens: screens.length, videos, categories };
+   });
+ }
+diff --git a/src/serve.js b/src/serve.js
+--- a/src/serve.js
++++ b/src/serve.js
+@@ -9,13 +9,14 @@
+ import http from 'node:http';
+ import path from 'node:path';
+ import { fileURLToPath } from 'node:url';
+-import { openLibrary, resolveScreen, libraryPath } from './library.js';
++import { openLibrary, resolveScreen, libraryPath, mediaFiles } from './library.js';
+ import { listGames } from './search.js';
+ import { GROUPS } from './categories.js';
+ 
+ export const UI_PORT = 8792;
++const VIDEO_TYPES = { '.mp4': 'video/mp4', '.webm': 'video/webm' };
+ const ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'ui');
+-const TYPES = { '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
++const TYPES = { '.js': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+ 
+ /** What the page reads: games, kinds of screen and screens, with picture URLs instead of paths. */
+ export function pageData(library, { ownOnly = false, forExport = false } = {}) {
+@@ -34,6 +35,10 @@
+         categoryName: r.categoryName, group: r.group, description: r.description, notes: r.notes, tags: r.tags,
+         width: r.width, height: r.height, added: r.added,
+         image: `pic/${gameId}/${s.image}`, preview: s.preview ? `pic/${gameId}/${s.preview}` : null,
++        ...(s.video ? {
++          video: `pic/${gameId}/${s.video}`, duration: s.duration, fps: s.fps,
++          frames: s.frames.map((f) => ({ ...f, image: `pic/${gameId}/${f.image}` })),
++        } : {}),
+         ...(forExport ? {} : { source: r.source }),
+       });
+     }
+@@ -47,14 +52,18 @@
+   const server = http.createServer((req, res) => {
+     const host = String(req.headers.host || '').replace(/:\d+$/, '');
+     if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) { res.writeHead(403); return res.end('Forbidden'); }
+-    const url = new URL(req.url, 'http://localhost');
+-    const p = decodeURIComponent(url.pathname);
++    let p;
++    try { p = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
++    catch { res.writeHead(400); return res.end('Invalid path'); }
+     if (p === '/api/library' || p === '/library.json') {
++      let data;
++      try { data = JSON.stringify(pageData(root)); }
++      catch { res.writeHead(503); return res.end('Library unavailable'); }
+       res.writeHead(200, { 'content-type': TYPES['.json'], 'cache-control': 'no-store' });
+-      return res.end(JSON.stringify(pageData(root)));
++      return res.end(data);
+     }
+-    if (p.startsWith('/pic/')) return sendFile(res, path.join(root, 'games'), p.slice('/pic/'.length));
+-    return sendFile(res, ASSETS, p === '/' ? 'index.html' : p.slice(1));
++    if (p.startsWith('/pic/')) return sendFile(req, res, path.join(root, 'games'), p.slice('/pic/'.length));
++    return sendFile(req, res, ASSETS, p === '/' ? 'index.html' : p.slice(1));
+   });
+   return new Promise((resolve, reject) => {
+     server.once('error', reject);
+@@ -62,14 +71,45 @@
+   });
+ }
+ 
+-function sendFile(res, base, rel) {
++function sendFile(req, res, base, rel) {
+   const file = path.resolve(base, rel);
+-  if (!file.startsWith(path.resolve(base) + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
++  let stat;
++  try {
++    if (file.startsWith(path.resolve(base) + path.sep) && fs.realpathSync(file).startsWith(fs.realpathSync(base) + path.sep)) {
++      stat = fs.statSync(file);
++    }
++  } catch { /* A preview can disappear during an update. */ }
++  if (!stat?.isFile()) {
+     res.writeHead(404); return res.end('Not found');
+   }
+   // no-cache: a page or picture replaced in the library shows on the next load.
+-  res.writeHead(200, { 'content-type': TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-cache' });
+-  fs.createReadStream(file).pipe(res);
++  const ext = path.extname(file).toLowerCase();
++  const headers = { 'content-type': VIDEO_TYPES[ext] || TYPES[ext] || 'application/octet-stream', 'cache-control': 'no-cache' };
++  const { size } = stat;
++  let range;
++  // Browsers seek through a movie using byte ranges, including an initial 0-1
++  // request in Safari. A suffix request reads the index at the end of a file.
++  if (VIDEO_TYPES[ext]) {
++    headers['accept-ranges'] = 'bytes';
++    if (req.method === 'GET' && req.headers.range) {
++      const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
++      if (m && (m[1] || m[2])) {
++        const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
++        const end = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
++        if (start > end) {
++          res.writeHead(416, { 'content-range': `bytes */${size}` }); return res.end();
++        }
++        range = { start, end };
++        headers['content-range'] = `bytes ${start}-${end}/${size}`;
++      }
++    }
++  }
++  headers['content-length'] = range ? range.end - range.start + 1 : size;
++  res.writeHead(range ? 206 : 200, headers);
++  if (req.method === 'HEAD') return res.end();
++  const stream = fs.createReadStream(file, range);
++  res.on('close', () => stream.destroy());
++  stream.on('error', (e) => res.destroy(e)).pipe(res);
+ }
+ 
+ function copyDir(from, to) {
+@@ -86,15 +126,15 @@
+   const data = pageData(root, { ownOnly: !all, forExport: true });
+   fs.mkdirSync(dir, { recursive: true });
+   copyDir(ASSETS, dir);
+-  let files = 0;
+-  const pictures = [...data.screens.flatMap((s) => [s.image, s.preview]), ...data.games.flatMap((g) => Object.values(g.art))];
++  let files = 0, videos = 0;
++  const pictures = [...data.screens.flatMap(mediaFiles), ...data.games.flatMap((g) => Object.values(g.art))];
+   for (const rel of pictures) {
+     if (!rel) continue;
+     const to = path.join(dir, rel);
+     fs.mkdirSync(path.dirname(to), { recursive: true });
+     fs.copyFileSync(path.join(root, 'games', rel.slice('pic/'.length)), to);
+-    files++;
++    if (VIDEO_TYPES[path.extname(rel)]) videos++; else files++;
+   }
+   fs.writeFileSync(path.join(dir, 'library.json'), JSON.stringify(data, null, 2));
+-  return { dir: path.resolve(dir), games: data.games.length, screens: data.screens.length, pictures: files, leftOut: all ? 0 : listGames(root).filter((g) => !g.own).map((g) => g.id) };
++  return { dir: path.resolve(dir), games: data.games.length, screens: data.screens.length, pictures: files, videos, leftOut: all ? 0 : listGames(root).filter((g) => !g.own).map((g) => g.id) };
+ }
+diff --git a/src/video.js b/src/video.js
+new file mode 100644
+--- /dev/null
++++ b/src/video.js
+@@ -0,0 +1,129 @@
++// Only adding clips and requesting new frames needs FFmpeg. Search, playback and the
++// stored timeline continue to work on machines without either executable.
++import fs from 'node:fs';
++import path from 'node:path';
++import { execFileSync } from 'node:child_process';
++import { Problem } from './problem.js';
++
++const FORMATS = {
++  '.mp4': { demuxer: 'mov', codecs: ['h264'] },
++  '.webm': { demuxer: 'matroska', codecs: ['vp8', 'vp9'] },
++};
++export const isVideo = (file) => Object.hasOwn(FORMATS, path.extname(file).toLowerCase());
++export const MAX_FRAMES = 8;
++
++function run(tool, args) {
++  // Finder launches desktop hosts without the shell PATH. Fall back to Homebrew
++  // for these two child processes only, after any configured tool locations.
++  const bin = path.join(path.dirname(process.execPath), tool);
++  const env = process.platform === 'darwin'
++    ? { ...process.env, PATH: [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin'].filter(Boolean).join(':') }
++    : process.env;
++  try {
++    return execFileSync(fs.existsSync(bin) ? bin : tool, ['-v', 'error', ...args], {
++      env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000, maxBuffer: 16 * 1024 * 1024,
++    });
++  } catch (e) {
++    if (e.code === 'ENOENT') throw new Problem(`Video needs ffmpeg and ffprobe on PATH. Could not find ${tool}.`);
++    const detail = e.stderr?.toString().trim().slice(0, 300) || e.code || 'Check the file and its codec.';
++    throw new Problem(`${tool} could not read the clip. ${detail}`);
++  }
++}
++
++// Read presentation timestamps, not frame number / average fps. Console captures
++// often have variable cadence, even when the rate shown by a player is 30 fps.
++function probe(file) {
++  const ext = path.extname(file).toLowerCase();
++  const format = FORMATS[ext];
++  if (!format) throw new Problem('Choose an H.264 MP4 or VP8/VP9 WebM clip.');
++  const input = ['-protocol_whitelist', 'file,pipe', '-f', format.demuxer, '-i', path.resolve(file)];
++  const metadata = JSON.parse(run('ffprobe', [
++    '-select_streams', 'v:0', '-show_entries',
++    'packet=pts_time:stream=codec_name,width,height,duration,avg_frame_rate:stream_side_data=rotation:format=start_time,duration',
++    '-of', 'json', ...input,
++  ]));
++  const v = metadata.streams?.[0];
++  if (!v?.width || !v.height || !format.codecs.includes(v.codec_name)) {
++    throw new Problem('Choose an H.264 MP4 or VP8/VP9 WebM clip with a video track.');
++  }
++  const start = Number(metadata.format.start_time) || 0;
++  const duration = Number(v.duration) || Number(metadata.format.duration);
++  const times = (metadata.packets || []).map((p) => Number(p.pts_time) - start)
++    .filter((t) => Number.isFinite(t) && t >= 0 && t < duration).sort((a, b) => a - b);
++  if (!Number.isFinite(duration) || !times.length) throw new Problem('The clip has no readable timeline.');
++  const [num, den] = v.avg_frame_rate.split('/').map(Number);
++  const fps = Number((den && num ? num / den : times.length / duration).toFixed(3));
++  const rotated = v.side_data_list?.some((d) => Math.abs(d.rotation) === 90);
++  const [width, height] = rotated ? [v.height, v.width] : [v.width, v.height];
++  return { input, times, info: { width, height, fps, duration } };
++}
++
++// Some tool clients serialize each cue separately and omit quotes around keys.
++// Accept just the two declared fields, in either order, with JSON literal values.
++const cueTime = String.raw`(?:"time"|time)\s*:\s*([0-9.eE+-]+)`;
++const cueLabel = String.raw`(?:"label"|label)\s*:\s*("(?:[^"\\]|\\.)*")`;
++const cueText = new RegExp(String.raw`^\s*\{\s*(?:${cueTime}(?:\s*,\s*${cueLabel})?|${cueLabel}\s*,\s*${cueTime})\s*\}\s*$`);
++
++function readCue(cue) {
++  if (typeof cue !== 'string') return cue;
++  const match = cue.length <= 1024 && cueText.exec(cue);
++  if (match) {
++    try {
++      const label = match[2] ?? match[3];
++      return { time: JSON.parse(match[1] ?? match[4]), label: label && JSON.parse(label) };
++    } catch {}
++  }
++  throw new Problem('Send each cue as an object like {"time":0.5,"label":"Menu opens"}.');
++}
++
++function selectTimes(times, duration, cues) {
++  if (cues === undefined) {
++    const count = Math.min(6, times.length);
++    cues = Array.from({ length: count }, (_, i) => ({ time: times[Math.round(i * (times.length - 1) / Math.max(1, count - 1))] }));
++  }
++  if (!Array.isArray(cues) || !cues.length || cues.length > MAX_FRAMES) {
++    throw new Problem(`Choose between 1 and ${MAX_FRAMES} video timestamps.`);
++  }
++  const selected = new Map();
++  for (const value of cues) {
++    const cue = readCue(value);
++    const t = cue?.time;
++    if (!Number.isFinite(t) || t < 0 || t > duration) {
++      throw new Problem(`Use seconds from 0 to ${duration} for this clip. The end selects the final frame.`);
++    }
++    if (cue.label !== undefined && typeof cue.label !== 'string') throw new Problem('Use text for the cue label.');
++    // The frame on screen at t is the last one whose presentation has begun.
++    const time = times.findLast((p) => p <= t + 1e-7) ?? times[0];
++    const label = String(cue.label || '').trim();
++    if (selected.has(time) && (label || selected.get(time))) throw new Problem('Two cues select the same video frame.');
++    selected.set(time, label);
++  }
++  return [...selected].sort(([a], [b]) => a - b);
++}
++
++/** Timestamps are seconds from the start of the clip. Return compact JPEGs,
++ * never the video bytes, to an agent. No scratch files or changes to the library. */
++export function sampleVideo(file, cues, { full = false } = {}) {
++  const { input, times, info } = probe(file);
++  const frames = selectTimes(times, info.duration, cues).map(([pts, label]) => {
++    // Seek just before the chosen timestamp so rounding across time bases
++    // doesn't skip it. Round the displayed seek time up for browser playback.
++    const seek = Math.max(0, pts - 0.0001).toFixed(6);
++    const time = Math.max(0, Math.min(Math.ceil(pts * 1000 - 1e-7) / 1000, info.duration - 0.000001));
++    const jpeg = run('ffmpeg', [
++      '-nostdin', '-ss', seek, ...input, '-map', '0:v:0', '-frames:v', '1', '-an',
++      ...(!full ? ['-vf', "scale='min(960,iw)':'min(720,ih)':force_original_aspect_ratio=decrease"] : []),
++      '-c:v', 'mjpeg', '-q:v', '3', '-f', 'image2pipe', 'pipe:1',
++    ]);
++    if (!jpeg.length) throw new Problem(`Could not decode the frame at ${time}s.`);
++    return { time, ...(label ? { label } : {}), jpeg };
++  });
++  return { ...info, frames };
++}
++
++/** Extract a closer look at a transition without changing the stored timeline. */
++export function videoFrames(screen, at, { full = false } = {}) {
++  if (!screen.video) throw new Problem('Choose a video for frame inspection.');
++  if (!Array.isArray(at) || !at.length || at.length > MAX_FRAMES) throw new Problem(`Choose 1 to ${MAX_FRAMES} frame times in seconds.`);
++  return sampleVideo(screen.video, at.map((time) => ({ time })), { full }).frames;
++}
+diff --git a/ui/game-types.js b/ui/game-types.js
+new file mode 100644
+--- /dev/null
++++ b/ui/game-types.js
+@@ -0,0 +1,40 @@
++// Only exact genre tags count. A project tag like "rts-game-1" or a screen
++// tag like "action-menu" should never classify every capture of that game.
++const key = (text) => text.trim().toLowerCase().replace(/[\s_-]+/g, '-');
++const genres = new Map([
++  'Action', 'Action RPG', 'Adventure', 'Arcade', 'Battle royale', 'Beat ’em up', 'Card game',
++  'Casual', 'City builder', 'Cozy', 'Deckbuilder', 'Dungeon crawler', 'Fighting', 'FPS',
++  'Horror', 'Idle', 'Life sim', 'Match 3', 'Metroidvania', 'MMO', 'MMORPG', 'MOBA',
++  'Physics puzzle', 'Platformer', 'Puzzle', 'Racing', 'Rhythm', 'Roguelike', 'Roguelite', 'RPG', 'RTS',
++  'Sandbox', 'Shooter', 'Simulation', 'Sports', 'Strategy', 'Survival', 'Tactics',
++  'Tactics RPG', 'Tower defense', 'Turn-based strategy', 'Visual novel',
++].map(label => [key(label), label]));
++
++const aliases = new Map([
++  ['real-time-strategy', 'rts'], ['realtime-strategy', 'rts'], ['hero-rts', 'rts'],
++  ['tower-defence', 'tower-defense'], ['td', 'tower-defense'], ['deck-builder', 'deckbuilder'],
++  ['match-three', 'match-3'], ['arpg', 'action-rpg'], ['tactical-rpg', 'tactics-rpg'],
++  ['role-playing-game', 'rpg'], ['first-person-shooter', 'fps'], ['simulator', 'simulation'],
++]);
++
++// A single tagged screenshot or clip identifies the game. Keep custom types
++// from game metadata or an explicit "genre:…" tag without changing the library.
++export function gameTypeIndex(games, screens) {
++  const index = new Map(games.map(g => [g.id, new Map()]));
++  function add(game, text, explicit) {
++    const slug = key(text);
++    const id = aliases.get(slug) || slug;
++    if (!id || (!explicit && !genres.has(id))) return;
++    index.get(game)?.set(id, genres.get(id) || text.trim().replace(/^./, c => c.toUpperCase()));
++  }
++  for (const g of games) {
++    for (const genre of g.genre || []) add(g.id, genre, true);
++  }
++  for (const screen of screens) {
++    for (const tag of screen.tags || []) {
++      const named = tag.match(/^(?:genre|game[\s_-]?type)\s*:\s*(.+)$/i);
++      add(screen.game, named ? named[1] : tag, Boolean(named));
++    }
++  }
++  return index;
++}
+diff --git a/ui/index.html b/ui/index.html
+--- a/ui/index.html
++++ b/ui/index.html
+@@ -3,7 +3,7 @@
+ <head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+-<title>UI Library · Glitchless</title>
++<title>References · Glitchless</title>
+ <link rel="icon" href="favicon.svg" type="image/svg+xml">
+ <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+ <style>
+@@ -30,20 +30,41 @@
+   button { font: inherit; color: inherit; }
+   svg.icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+-  header { position: sticky; top: 0; z-index: 5; display: flex; gap: 18px; align-items: center; padding: 12px var(--gutter);
+-    background: var(--ink); border-bottom: 1px solid var(--line); }
++  header { position: sticky; top: 0; z-index: 5; background: var(--ink); border-bottom: 1px solid var(--line); }
++  .toolbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px 18px; align-items: center;
++    max-width: 1600px; margin: 0 auto; padding: 12px var(--gutter); }
+   .brand { display: flex; align-items: center; gap: 10px; font: 700 20px var(--display); white-space: nowrap; }
+   .brand img { height: 26px; }
+-  .search { flex: 1; max-width: 640px; position: relative; color: var(--muted); }
+-  .search input { width: 100%; padding: 10px 14px 10px 38px; border-radius: 8px; border: 1px solid var(--line-strong);
+-    background: var(--navy); color: var(--text); font: 15px var(--sans); outline: none; }
+-  .search input:focus { border-color: var(--mint); }
+-  .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; }
+-  nav.games { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+-  nav.games[hidden] { display: none; }
+-  nav.games a { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); font-weight: 600; font-size: 13px; white-space: nowrap; }
+-  nav.games a.on, nav.games a:hover { border-color: var(--mint); color: var(--text); }
+-  main { padding: var(--gutter); max-width: 1600px; margin: 0 auto; }
++  #scope:not([hidden]) { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--navy); border: 1px solid var(--line); }
++  #scope button { flex: 1; padding: 9px 14px; border: 0; border-radius: 7px; background: none; color: var(--muted); font: 600 14px var(--sans); white-space: nowrap; cursor: pointer; }
++  #scope button[aria-pressed=true] { background: #2ee6a61a; color: var(--mint); }
++  #scope button:hover { color: var(--text); }
++  @media (min-width: 801px) {
++    .toolbar:has(#scope:not([hidden])) { grid-template-columns: auto auto minmax(0, 1fr) auto; }
++  }
++  @media (max-width: 800px) {
++    #scope { order: 1; grid-column: 1 / -1; }
++    #filters { order: 2; }
++  }
++  .search { position: relative; color: var(--muted); }
++  .search input, #filters select { color-scheme: dark; width: 100%; height: 44px; padding: 0 12px;
++    border-radius: 9px; border: 1px solid var(--line-strong); background: var(--navy); color: var(--text); font: 15px var(--sans); }
++  .search input { padding-left: 40px; }
++  .search input::placeholder { color: var(--muted); opacity: 1; }
++  .search input:focus, #filters select:focus { border-color: var(--mint); outline: 2px solid #2ee6a629; }
++  .search svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); pointer-events: none; }
++  #toggle-filters { justify-content: center; height: 44px; gap: 8px; background: transparent; }
++  #toggle-filters[aria-expanded=true], #toggle-filters.active { background: #2ee6a610; border-color: var(--mint); color: var(--mint); }
++  #filter-count:empty { display: none; }
++  #filter-count:not(:empty) { border-radius: 50%; background: var(--mint); color: var(--on-mint); font: 700 12px/20px var(--sans); width: 20px; }
++  #filters:not([hidden]) { grid-column: 2 / -1; display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 12px; }
++  #filters:has(#media-filter:enabled) { grid-template-columns: 1.6fr 1fr 1fr minmax(132px, .8fr); }
++  #filters label { min-width: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
++  #filters select { display: block; cursor: pointer; margin-top: 4px; text-overflow: ellipsis; }
++  .result-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
++  .result-summary .clear { border: 0; background: none; color: var(--mint); padding: 6px 0; font-weight: 600; cursor: pointer; }
++  .result-summary .clear:hover { text-decoration: underline; }
++  main { overflow-wrap: anywhere; padding: var(--gutter); max-width: 1600px; margin: 0 auto; }
+   h1 { font: 800 34px/1.15 var(--display); margin: 0 0 8px; }
+   h2 { font: 700 21px var(--display); margin: 36px 0 12px; scroll-margin-top: 84px; }
+   h3, .h3 { font: 600 17px var(--display); margin: 22px 0 8px; }
+@@ -56,6 +77,10 @@
+     outline: 2px solid transparent; outline-offset: 2px; margin-bottom: 2px; }
+   .card:hover .shot, .card:focus-visible .shot { outline-color: var(--mint); }
+   .card .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
++  .length { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px;
++    background: rgba(6,12,26,.94); color: #fff; border-radius: 5px; padding: 3px 7px; font: 600 13px var(--sans); font-variant-numeric: tabular-nums; }
++  .length::before { content: ''; border-left: 8px solid var(--mint); border-block: 5px solid transparent; }
++  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 18px; }
+   .card .title { font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+   .card .meta { color: var(--dim); font-size: 13px; min-height: 1.5em; }
+   .cover .title { font: 700 18px var(--display); }
+@@ -81,8 +106,9 @@
+   .banner .blurb { max-width: 560px; color: var(--text); margin: 8px 0 16px; font-size: 16px;
+     display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+   .banner .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+-  .dots { position: absolute; right: var(--gutter); bottom: 36px; display: flex; }
+-  .dots button { width: 28px; height: 28px; border: 0; background: none; cursor: pointer; padding: 0; display: grid; place-items: center; }
++  .dots { position: absolute; right: var(--gutter); bottom: 36px; display: flex; overflow-x: auto;
++    max-width: calc(100% - 2 * var(--gutter) - 164px); scrollbar-width: none; }
++  .dots button { flex: none; width: 28px; height: 28px; border: 0; background: none; cursor: pointer; padding: 0; display: grid; place-items: center; }
+   .dots button::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+   .dots button[aria-current="true"]::before { background: var(--mint); width: 12px; height: 12px; }
+   /* Rows that scroll sideways */
+@@ -94,7 +120,7 @@
+   .rail { position: relative; }
+   .track { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x proximity; scroll-behavior: smooth;
+     padding: 8px var(--gutter) 12px; margin: 0 calc(-1 * var(--gutter)); scroll-padding: 0 var(--gutter); scrollbar-width: none; }
+-  .track::-webkit-scrollbar, nav.games::-webkit-scrollbar { display: none; }
++  .track::-webkit-scrollbar { display: none; }
+   .track > .card { flex: 0 0 auto; width: clamp(240px, 21vw, 320px); scroll-snap-align: start; }
+   .track.covers > .card { width: clamp(260px, 23vw, 380px); }
+   .rail .nav { position: absolute; top: 8px; bottom: 12px; width: 52px; border: 0; color: var(--text); cursor: pointer;
+@@ -104,14 +130,27 @@
+   .rail .nav.next { right: calc(-1 * var(--gutter)); background: linear-gradient(270deg, rgba(11,18,34,.95), rgba(11,18,34,0)); }
+   .rail:hover .nav, .rail .nav:focus-visible { opacity: 1; }
+   .rail .nav[hidden] { display: none; }
+-  .cover { position: relative; }
++  .cover { min-width: 0; overflow-wrap: anywhere; }
+   .cover .name-over { position: absolute; left: 12px; right: 12px; bottom: 10px; font: 800 22px var(--display); }
+-  .cover .shade-over { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(11,18,34,.9), rgba(11,18,34,0) 60%); }
+   /* The screen view */
+   .view { position: fixed; inset: 0; z-index: 10; background: var(--ink); display: none; }
+   .view.open { display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
+   .view .stage { position: relative; display: grid; place-items: center; padding: 68px 76px 28px; min-height: 0; }
+   .view .stage #full { display: block; max-width: 100%; }
++  .view .stage #full[hidden], #player[hidden] { display: none; }
++  #player { width: 100%; min-width: 0; }
++  #player video { display: block; background: #000; width: 100%; max-height: calc(100vh - 158px); border-radius: 8px; }
++  .playback { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-variant-numeric: tabular-nums; }
++  .playback output { font-size: 14px; font-weight: 600; color: var(--mint); margin-right: auto; }
++  .playback .btn { padding: 6px 10px; }
++  .filters [aria-current], .playback [aria-pressed=true] { border-color: var(--mint); color: var(--mint); background: #103339; }
++  .timeline { display: grid; gap: 4px; }
++  .moment { display: grid; grid-template-columns: 68px 1fr; gap: 0 12px; text-align: left; cursor: pointer;
++    background: none; border-radius: 7px; border: 1px solid transparent; padding: 6px; font-size: 14px; line-height: 1.35; }
++  .moment img { grid-row: span 2; width: 100%; aspect-ratio: 16/9; object-fit: contain; align-self: center; border-radius: 4px; }
++  .moment span { color: var(--mint); font: 600 13px var(--sans); font-variant-numeric: tabular-nums; }
++  .moment:hover { background: var(--panel); }
++  .moment[aria-current] { background: var(--ink); border-color: var(--line-strong); }
+   .view .stage img { display: block; max-width: 100%; max-height: calc(100vh - 96px); border-radius: 8px; }
+   .view aside { background: var(--navy); border-left: 1px solid var(--line); padding: 26px 24px; overflow-y: auto; }
+   .view aside h1 { font-size: 24px; outline: none; }
+@@ -141,31 +180,48 @@
+   .close { position: absolute; top: 16px; left: 16px; }
+   .arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; justify-content: center; padding: 0; }
+   .arrow.prev { left: 16px; } .arrow.next { right: 16px; }
++  @media (max-width: 960px) {
++    #filters:not([hidden]), #filters:has(#media-filter:enabled) {
++      grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
++    }
++    #filters:has(#media-filter:disabled) label:first-child { grid-column: 1 / -1; }
++  }
++  @media (max-width: 640px) {
++    .toolbar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding-block: 8px 12px; }
++    .search { grid-row: 2; grid-column: 1 / -1; }
++    .search input, #filters select { font-size: 16px; }
++    h2 { scroll-margin-top: 130px; }
++  }
+   @media (max-width: 900px) {
+     :root { --gutter: 16px; }
+-    header { flex-wrap: wrap; padding: 10px var(--gutter); gap: 10px 14px; }
+-    .search { min-width: 0; max-width: none; }
+-    nav.games { order: 3; flex-basis: 100%; }
+     main { padding: 18px var(--gutter); }
+     .banner .inner { position: relative; padding: clamp(32px, 18vh, 150px) var(--gutter) 28px; }
+     .banner .logo { max-height: 96px; }
+-    .view.open { grid-template-columns: 1fr; grid-template-rows: auto 1fr; overflow-y: auto; }
+-    .view .stage { padding: 12px var(--gutter); grid-template-columns: 1fr auto auto; grid-template-areas: "pic pic pic" "close prev next"; gap: 10px; }
+-    .view .stage #full { grid-area: pic; }
++    .view.open { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow-y: auto; }
++    .view .stage { padding: 12px var(--gutter); grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "pic pic pic" "close prev next"; gap: 10px; min-width: 0; }
++    .view .stage #full, #player { grid-area: pic; }
++    #player video { max-height: 42vh; }
++    .playback { margin-top: 8px; gap: 4px; flex-wrap: wrap; }
++    .playback .btn { min-height: 40px; padding: 5px 8px; }
+     .view .stage img { max-height: 60vh; }
+     .close, .arrow { position: static; transform: none; }
+     .close { grid-area: close; justify-self: start; min-height: 44px; } .arrow.prev { grid-area: prev; } .arrow.next { grid-area: next; }
+     .view aside { border-left: 0; border-top: 1px solid var(--line); }
+   }
+-  /* On a short desktop window home keeps a row of screens above the fold: its banner drops the blurb,
+-     which the game's own page still shows. */
+-  @media (max-height: 820px) and (min-aspect-ratio: 1/1) {
++  /* Leave room for both game rows on the home page, even in a split pane. */
++  .banner.home { min-height: clamp(240px, 30vh, 330px); }
++  @media (max-height: 820px) and (min-aspect-ratio: 1/1), (max-width: 640px) {
+     .banner.home { min-height: 0; }
+     .banner.home .blurb { display: none; }
+     .banner.home .genre { margin-bottom: 14px; }
+     .banner .logo { max-height: clamp(56px, 11vh, 120px); }
+     .banner .inner { padding: 16px var(--gutter) 24px; }
+   }
++  @media (max-width: 640px) {
++    .banner.home .inner { padding: 68px var(--gutter) 20px; }
++    .banner.home .dots { bottom: 28px; }
++    .track.covers > .card { width: min(65vw, 260px); }
++  }
+   /* A portrait phone's text runs the full width, so its shade rises from the bottom instead. */
+   @media (max-width: 900px) and (max-aspect-ratio: 1/1) {
+     .banner .shade { background: linear-gradient(0deg, var(--ink) 0%, rgba(11,18,34,.88) 62%, rgba(11,18,34,.2) 100%); }
+@@ -180,27 +236,47 @@
+   <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
++  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
+ </svg>
+ <header id="top">
+-  <a class="brand" href="#/"><img src="mark-dark.svg" alt=""> UI Library</a>
+-  <label class="search">
+-    <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+-    <input id="q" type="search" aria-label="Search screens" placeholder="Search screens: talking scene, level up, shop…" autocomplete="off">
+-  </label>
+-  <nav class="games" id="gamenav" aria-label="Games" hidden></nav>
++  <form class="toolbar" role="search">
++    <a class="brand" href="#/"><img src="mark-dark.svg" alt=""> References</a>
++    <div id="scope" role="group" aria-label="Reference library" hidden>
++      <button type="button" id="this-game" aria-pressed="true">This game</button>
++      <button type="button" id="all-games" aria-pressed="false">All games</button>
++    </div>
++    <label class="search">
++      <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
++      <input id="q" type="search" aria-label="Search screens and videos" placeholder="Search games and screens" autocomplete="off">
++    </label>
++    <button type="button" class="btn" id="toggle-filters" aria-expanded="false" aria-controls="filters">
++      <svg class="icon" aria-hidden="true"><use href="#i-filter"/></svg>Filters<span id="filter-count"></span>
++    </button>
++    <div id="filters" hidden>
++      <label>Game<select id="game-filter"><option value="">All games</option></select></label>
++      <label>Game type<select id="genre-filter"><option value="">All game types</option></select></label>
++      <label>Screen type<select id="type-filter"><option value="">All screen types</option></select></label>
++      <label hidden>Media<select id="media-filter" disabled>
++        <option value="">All media</option><option value="image">Screenshots</option><option value="video">Videos</option>
++      </select></label>
++    </div>
++  </form>
+ </header>
+ <section class="banner" id="banner" hidden></section>
+ <main id="main"></main>
+ <div class="view" id="view" role="dialog" aria-modal="true" aria-labelledby="view-title">
+   <div class="stage">
+     <a id="full" target="_blank" rel="noopener" aria-label="Open the full-size picture in a new tab"><img id="big" alt=""></a>
++    <div id="player" hidden></div>
+     <button class="btn close" id="close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>Close</button>
+     <button class="btn arrow prev" id="prev" aria-label="Previous screen"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
+     <button class="btn arrow next" id="next" aria-label="Next screen"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+   </div>
+   <aside id="detail"></aside>
+ </div>
+-<script>
++<script type="module">
++import { gameTypeIndex } from './game-types.js';
++import { rankScreens, words } from './rank.js';
+ // Everything shown comes from library.json and is set as text, never as markup.
+ const $ = (s) => document.querySelector(s);
+ function el(tag, props = {}, ...kids) {
+@@ -222,37 +298,56 @@
+ }
+ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let DATA = { games: [], screens: [], groups: [] };
++let typesByGame = new Map();
+ const CAT = new Map();
+-const many = () => DATA.games.length > 1;
+-const stem = (w) => w.length > 5 && w.endsWith('ing') ? w.slice(0, -3) : w.length > 4 && w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w;
+-const words = (t) => String(t || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(stem);
+-// The same words src/search.js leaves out.
+-const STOP = new Set(words('a an the in of for to and or our my we us with like from on at is it this that how show me find look up some any ui screen screens one did do does have has where what which want need make'));
++const many = () => scoped || DATA.games.length > 1;
+ 
+-// A word counts where it names the screen: its kind, title, tags, game or group. Only the screens named by the most
+-// query words are listed, and a kind said whole ("level up", "battle scene") beats any. The description and the notes
+-// only find screens when no screen is named, so a passing mention ("a town with a shop") never makes a list.
+-function score(s, q, phrased) {
+-  const cat = CAT.get(s.category) || { name: s.categoryName, words: [] };
+-  const fields = [[new Set(words([s.category, cat.name, ...(cat.words || [])].join(' '))), 4, true], [new Set(words(s.title)), 3, true],
+-    [new Set(words(s.tags.join(' '))), 2.5, true], [new Set(words(s.game + ' ' + s.gameName)), 2, true], [new Set(words(s.group)), 1, true],
+-    [new Set(words(s.description)), 1, false], [new Set(words(s.notes)), .5, false]];
+-  let total = 0, hit = 0, named = 0;
+-  for (const w of q) {
+-    let best = 0, strong = false;
+-    for (const [set, wt, names] of fields) if (set.has(w)) { best = Math.max(best, wt) + (best ? .25 : 0); strong ||= names; }
+-    if (best) { hit++; total += best; if (strong) named++; }
+-  }
+-  if (phrased.has(s.category)) { total += 3; named = q.length + 1; }
+-  return { n: hit || named ? total + 3 * hit / Math.max(q.length, 1) : 0, named };
++// The library is global. Build gives each viewer tab an independent project
++// lens. Discard the launch fragment so normal search, detail and Back URLs work.
++function readProject() {
++  const launch = location.hash.startsWith('#/project?');
++  const key = 'glitchless-ui:project';
++  let raw = launch ? location.hash.slice('#/project?'.length) : '';
++  try {
++    if (launch) sessionStorage.setItem(key, raw);
++    else raw = sessionStorage.getItem(key) || '';
++  } catch { /* Storage is optional for a single visit. */ }
++  const params = new URLSearchParams(raw);
++  const id = params.get('project');
++  if (!/^[a-f0-9]{64}$/.test(id)) return null;
++  const open = params.get('open');
++  const target = /^[\w-]{1,96}\/[\w.-]{1,96}$/.test(open) ? open : '';
++  if (launch) history.replaceState(null, '', target ? '#/screen/' + target : '#/');
++  return { id, tags: new Set(params.getAll('tag')), refs: new Set([...params.getAll('ref'), target]) };
++}
++const project = readProject();
++let scoped = Boolean(project);
++
++function projectLibrary(d) {
++  // A citation is a deliberate link even when reusing a capture from another game.
++  // Only older unassociated screens need the exact game-name/tag fallback.
++  const screens = d.screens.filter(s => project.refs.has(s.id) || (s.source?.project
++    ? s.source.project === project.id
++    : (s.own && project.tags.has(s.game)) || s.tags?.some(t => project.tags.has(String(t).toLowerCase()))));
++  const counts = new Map();
++  for (const s of screens) counts.set(s.game, (counts.get(s.game) || 0) + 1);
++  return { ...d, screens, games: d.games.filter(g => counts.has(g.id)).map(g => ({ ...g, screens: counts.get(g.id) })) };
+ }
+
+-/** A screen's picture and title; the line under it names what the title and the page around it don't. */
++function clock(seconds, precise = false) {
++  const ms = Math.round(seconds * 1000);
++  const whole = precise ? Math.floor(ms / 1000) : Math.round(seconds);
++  const stamp = Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
++  return precise ? stamp + '.' + String(ms % 1000).padStart(3, '0') : stamp;
++}
++
++/** Cards load a picture only, even when the full reference is a movie. */
+ function card(s, { kind = true } = {}) {
+   const saysKind = s.title.toLowerCase().startsWith(s.categoryName.toLowerCase());
+   const meta = [kind && !saysKind ? s.categoryName : null, many() ? s.gameName : null].filter(Boolean).join(' · ');
+   return el('a', { class: 'card', href: `#/screen/${s.id}` },
+-    el('div', { class: 'shot' }, el('img', { src: s.preview || s.image, alt: '', loading: 'lazy' })),
++    el('div', { class: 'shot' }, el('img', { src: s.preview || s.image, alt: '', loading: 'lazy' }),
++      s.video ? el('span', { class: 'length' }, el('span', { class: 'sr', text: 'Video ' }), clock(s.duration)) : null),
+     el('div', { class: 'title', text: s.title }),
+     el('div', { class: 'meta', text: meta }));
+ }
+@@ -294,7 +389,7 @@
+   let i = 0;
+   const show = () => {
+     const g = games[i];
+-    const genre = [...(g.genre || [])].join(' · ');
++    const genre = [...typesByGame.get(g.id).values()].join(' · ');
+     const site = here && g.url && /^https:\/\//.test(g.url) ? el('a', { class: 'btn ghost', href: g.url, target: '_blank', rel: 'noopener', text: 'Website' }) : null;
+     const name = g.art?.logo
+       ? [el('img', { class: 'logo', src: g.art.logo, alt: here ? '' : g.name }), here ? el('h1', { class: 'sr', text: g.name }) : null]
+@@ -315,12 +410,12 @@
+
+ function coverCard(g) {
+   const pic = coverOf(g);
+-  const hasName = Boolean(g.art?.cover);
++  const genres = [...typesByGame.get(g.id).values()].slice(0, 2);
+   return el('a', { class: 'card cover', href: `#/game/${g.id}` },
+-    el('div', { class: 'shot' }, pic ? el('img', { src: pic, alt: '', loading: 'lazy' }) : null,
+-      hasName ? null : el('div', { class: 'shade-over' }), hasName ? null : el('div', { class: 'name-over', 'aria-hidden': 'true', text: g.name })),
++    el('div', { class: 'shot' }, pic ? el('img', { src: pic, alt: '', loading: 'lazy' }) :
++      el('div', { class: 'name-over', 'aria-hidden': 'true', text: g.name })),
+     el('div', { class: 'title', text: g.name }),
+-    el('div', { class: 'meta', text: [`${g.screens} screen${g.screens === 1 ? '' : 's'}`, ...(g.genre || []).slice(0, 2)].join(' · ') }));
++    el('div', { class: 'meta', text: [`${g.screens} screen${g.screens === 1 ? '' : 's'}`, ...genres].join(' · ') }));
+ }
+
+ /** A titled row of cards that scrolls sideways, with arrows at its ends. */
+@@ -336,28 +431,40 @@
+   track.addEventListener('scroll', arrows, { passive: true });
+   requestAnimationFrame(arrows);
+   return el('section', { class: 'row' },
+-    el('div', { class: 'row-head' }, el('h2', { text: title }), more ? el('a', { href: more, text: 'See all' }) : null),
++    el('div', { class: 'row-head' }, el('h2', { text: title }), more ? el('a', { href: more, text: covers ? `See all ${cards.length}` : 'See all' }) : null),
+     el('div', { class: 'rail' }, prev, track, next));
+ }
+
+ function home() {
+-  const m = $('#main'); m.replaceChildren(el('h1', { class: 'sr', text: 'UI Library' }));
++  const m = $('#main'); m.replaceChildren(el('h1', { class: 'sr', text: 'References' }));
++  if (scoped) {
++    banner([]);
++    return m.append(DATA.screens.length
++      ? videoGrid(newest(DATA.screens))
++      : el('p', { class: 'empty', text: 'No references for this game yet. Ask Glitchy to find some or browse All games.' }));
++  }
+   const own = DATA.games.filter((g) => g.own);
+   const refs = DATA.games.filter((g) => !g.own);
+-  const byActivity = (list) => [...list].sort((a, b) => when(newest(screensOf(b.id))[0] || {}).localeCompare(when(newest(screensOf(a.id))[0] || {})));
+-  banner(byActivity(own.length ? own : DATA.games));
++  const last = new Map();
++  for (const s of DATA.screens) if (when(s) > (last.get(s.game) || '')) last.set(s.game, when(s));
++  const byActivity = (a, b) => (last.get(b.id) || '').localeCompare(last.get(a.id) || '');
++  own.sort(byActivity);
++  refs.sort(byActivity);
++  banner(own.length ? own : refs);
+   if (!DATA.games.length) {
+-    return m.replaceChildren(el('h1', { text: 'UI Library' }), el('p', { class: 'empty', text: 'No screens yet. Add one with: glitchless-ui add <picture> --game <id> --title "…" --category <kind> --description "…"' }));
++    return m.replaceChildren(el('h1', { text: 'References' }), el('p', { class: 'empty', text: 'No references yet. Ask Glitchy to find gameplay images or clips for your game.' }));
+   }
+-  if (own.length) m.append(rail('Games', byActivity(own).map(coverCard), { covers: true }));
++  if (own.length) m.append(rail('My Games', own.map(coverCard), { covers: true, more: '#/games/mine' }));
++  if (refs.length) m.append(rail('External Games', refs.map(coverCard), { covers: true, more: '#/games/external' }));
+   m.append(rail('Recently added', newest(DATA.screens).slice(0, 12).map((s) => card(s))));
++  const clips = newest(DATA.screens.filter(s => s.video));
++  if (clips.length) m.append(rail('Videos', clips.slice(0, 12).map(s => card(s)), { more: '#/videos' }));
+   for (const g of DATA.groups) {
+     const list = DATA.screens.filter((s) => s.group === g.name);
+     if (list.length) m.append(rail(g.name, list.map((s) => card(s)), { more: `#/kind/${g.id}` }));
+   }
+   const other = DATA.screens.filter((s) => !DATA.groups.some((g) => g.name === s.group));
+   if (other.length) m.append(rail('Other', other.map((s) => card(s))));
+-  if (refs.length) m.append(rail('References', refs.map(coverCard), { covers: true }));
+ }
+
+ function kind(id) {
+@@ -369,28 +476,82 @@
+   m.append(el('h1', { text: g.name }), el('p', { class: 'lede', text: `${list.length} screen${list.length === 1 ? '' : 's'}` }), ...grouped(list, { headings: false }));
+ }
+
+-function game(id) {
++function gameShelf(own) {
++  banner([]);
++  const games = DATA.games.filter(g => g.own === own).sort((a, b) => a.name.localeCompare(b.name));
++  $('#main').replaceChildren(el('h1', { text: own ? 'My Games' : 'External Games' }),
++    el('div', { class: 'grid' }, games.map(coverCard)));
++}
++
++function game(id, filter) {
+   const g = DATA.games.find((x) => x.id === id);
+   const m = $('#main'); m.replaceChildren();
+   if (!g) { banner([]); return m.append(el('p', { class: 'empty', text: `No game ${id}.` })); }
+   banner([g], { here: true });
+   const facts = [['Style', g.style], ['Platforms', g.platforms], ['Input', g.input], ['Engine', g.engine], ['Resolution', g.resolution]]
+     .filter(([, v]) => v && v.length).flatMap(([k, v]) => [el('b', { text: k }), el('span', { text: Array.isArray(v) ? v.join(', ') : v })]);
++  const all = screensOf(id);
++  const videos = all.filter((s) => s.video);
++  const photos = all.filter((s) => !s.video);
++  const tabs = [['', 'All', all], ['images', 'Screenshots', photos], ['videos', 'Videos', videos]];
++  const list = tabs.find(([key]) => key === filter)?.[2] || all;
+   m.append(...[g.own ? null : el('p', { class: 'ref', text: 'Another studio\'s game, kept for reference.' }),
+     facts.length ? el('div', { class: 'facts' }, facts) : null,
+-    ...grouped(screensOf(id))].filter(Boolean));
++    videos.length && photos.length ? el('nav', { class: 'filters', 'aria-label': 'Capture type' },
++      tabs.map(([key, label, type]) => el('a', { class: 'btn', href: '#/game/' + id + (key ? '/' + key : ''),
++        text: label + ' ' + type.length, 'aria-current': type === list ? 'page' : null }))) : null,
++    ...(filter === 'videos' ? [videoGrid(list)] : grouped(list))].filter(Boolean));
++}
++
++function videoGrid(list) {
++  return el('div', { class: 'grid' }, list.map((s) => card(s)));
++}
++
++const query = $('#q');
++const gameFilter = $('#game-filter');
++const genreFilter = $('#genre-filter');
++const typeFilter = $('#type-filter');
++const mediaFilter = $('#media-filter');
++const toggle = $('#toggle-filters');
++toggle.onclick = () => {
++  const panel = $('#filters');
++  panel.hidden = !panel.hidden;
++  toggle.setAttribute('aria-expanded', String(!panel.hidden));
++};
++
++function filterChoices(select, entries) {
++  const selected = select.value;
++  const choices = [...new Map(entries)].sort((a, b) => a[1].localeCompare(b[1]));
++  select.replaceChildren(select.options[0], ...choices.map(([id, name]) => new Option(name, id)));
++  select.value = selected;
++  if (select.selectedIndex < 0) select.selectedIndex = 0;
+ }
+
+-function results(text) {
++function results(text, game, genre, category, media) {
+   banner([]);
+-  const q = words(text).filter((w) => !STOP.has(w));
+-  const said = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
+-  const phrased = new Set([...CAT.values()].filter((c) => [c.name, ...(c.words || [])].some((p) => p.includes(' ') && said.includes(` ${p.toLowerCase()} `))).map((c) => c.id));
+-  const scored = DATA.screens.map((s) => [score(s, q, phrased), s]).filter(([r]) => r.n > 0);
+-  const most = Math.max(0, ...scored.map(([r]) => r.named));
+-  const list = scored.filter(([r]) => r.named === most).sort((a, b) => b[0].n - a[0].n || a[1].id.localeCompare(b[1].id)).map(([, s]) => s);
+-  const m = $('#main'); m.replaceChildren(el('h1', { text: `“${text}”` }), el('p', { class: 'lede', text: `${list.length} screen${list.length === 1 ? '' : 's'}` }));
+-  m.append(list.length ? el('div', { class: 'grid' }, list.map((s) => card(s))) : el('p', { class: 'empty', text: 'Nothing matches. Try the kind of screen: dialogue, shop, level up, card hand.' }));
++  if (!fingerprint) return $('#main').replaceChildren(el('p', { class: 'empty', text: 'Loading library…' }));
++  const q = words(text);
++  const videos = q.includes('clip') || (q.includes('video') && !q.some((w) => ['setting', 'option', 'graphic'].includes(w)));
++  const kind = media || (videos ? 'video' : '');
++  const candidates = DATA.screens.filter(s => (!kind || kind === (s.video ? 'video' : 'image'))
++    && (!game || s.game === game) && (!genre || typesByGame.get(s.game)?.has(genre))
++    && (!category || s.category === category));
++  const list = text ? rankScreens(text, candidates, id => CAT.get(id)).map(hit => hit.screen) : newest(candidates);
++  const summary = [`${list.length} screen${list.length === 1 ? '' : 's'}`];
++  if (game) summary.push(gameFilter.selectedOptions[0]?.text || 'Game unavailable');
++  if (genre) summary.push(genreFilter.selectedOptions[0]?.text || 'Game type unavailable');
++  if (category) summary.push(typeFilter.selectedOptions[0]?.text || 'Screen type unavailable');
++  if (media) summary.push(mediaFilter.selectedOptions[0].text);
++  const clear = game || genre || category || media ? el('button', { class: 'clear', text: 'Clear filters', onclick: () => {
++    gameFilter.value = genreFilter.value = typeFilter.value = mediaFilter.value = '';
++    updateSearch();
++    query.focus();
++  } }) : null;
++  const m = $('#main');
++  m.replaceChildren(el('h1', { text: text ? `“${text}”` : 'Results' }),
++    el('div', { class: 'lede result-summary' }, el('span', { role: 'status', text: summary.join(' · ') }), clear));
++  m.append(list.length ? el('div', { class: 'grid' }, list.map((s) => card(s))) :
++    el('p', { class: 'empty', text: clear ? 'No screens match. Try changing the filters.' : 'No screens match. Try a game name or a screen like shop, dialogue or level up.' }));
+ }
+ 
+ /** A long text cut to a few lines, with Show more when it runs past them. */
+@@ -410,12 +571,74 @@
+  * on an exported site, where visitors don't have the library, it carries the picture's address and the words.
+  */
+ function promptFor(s) {
++  if (s.video) {
++    const intro = `Study the timing in “${s.title}” from ${s.gameName}.`;
++    const task = 'Adapt the timing and transitions to this project using its own art and code.';
++    if (!DATA.site) return `${intro} Use the glitchless-ui skill and ui_get with id ${s.id}. Inspect the sequence, then pass timestamps in seconds to the at parameter for closer frames. ${task}`;
++    return [intro, new URL(s.video, location.href).href, s.description, s.notes,
++      ...s.frames.map((f) => `${clock(f.time, true)} ${f.label || ''} ${new URL(f.image, location.href).href}`), task].filter(Boolean).join('\n');
++  }
+   if (!DATA.site) return `Use the glitchless-ui skill to get the "${s.title}" screen from ${s.gameName} (id ${s.id}). Look at its picture and read how it works, then make one like it here.`;
+   return [`Make a game screen like "${s.title}" from ${s.gameName}.`, `Picture: ${new URL(s.image, location.href).href}`,
+     s.description ? `How it works: ${s.description}` : '', s.notes ? `Design notes: ${s.notes}` : '',
+     'Look at the picture first. Take its layout and behaviour, and use this project\'s own art, names and colours.'].filter(Boolean).join('\n\n');
+ }
+ 
++function clearPlayer() {
++  const player = $('#player');
++  const video = player.querySelector('video');
++  if (video) {
++    video.pause();
++    video.removeAttribute('src');
++    video.load();
++  }
++  player.replaceChildren();
++  player.hidden = true;
++}
++
++function showVideo(s) {
++  const player = $('#player');
++  const video = el('video', { controls: '', playsinline: '', preload: 'metadata', poster: s.image, 'aria-label': s.title });
++  video.muted = true;
++  video.src = s.video;
++  const time = el('output', { 'aria-live': 'off', 'aria-label': 'Playback time' });
++  const speeds = [0.25, 0.5, 1];
++  const rates = speeds.map((speed) => el('button', {
++    class: 'btn', text: speed + '×', 'aria-label': `Play at ${speed} times speed`,
++    onclick: () => { video.playbackRate = speed; },
++  }));
++  const loop = el('button', { class: 'btn', text: 'Loop', 'aria-pressed': 'false', onclick: () => {
++    video.loop = !video.loop;
++    loop.setAttribute('aria-pressed', String(video.loop));
++  } });
++  const buttons = s.frames.map((f) => el('button', {
++    class: 'moment', onclick: () => {
++      video.pause();
++      video.currentTime = f.time;
++      refresh();
++    },
++  }, el('img', { src: f.image, alt: '' }), el('span', { text: clock(f.time, true) }), f.label || 'View frame'));
++  function refresh() {
++    time.textContent = clock(video.currentTime, true);
++    const active = s.frames.findLastIndex((f) => f.time <= video.currentTime + .0001);
++    buttons.forEach((button, i) => {
++      if (i === active) button.setAttribute('aria-current', 'time');
++      else button.removeAttribute('aria-current');
++    });
++  }
++  function speedChanged() {
++    rates.forEach((b, i) => b.setAttribute('aria-pressed', String(speeds[i] === video.playbackRate)));
++  }
++  video.addEventListener('timeupdate', refresh);
++  video.addEventListener('seeked', refresh);
++  video.addEventListener('ratechange', speedChanged);
++  refresh();
++  speedChanged();
++  player.replaceChildren(video, el('div', { class: 'playback' }, time, ...rates, loop));
++  player.hidden = false;
++  return [el('h2', { class: 'h3', text: 'Timeline' }), el('div', { class: 'timeline' }, ...buttons)];
++}
++
+ let current = null;
+ let browse = [];        // ids of the screens the open one was picked from, for ‹ and ›
+ let opener = null;      // the card it was opened from, which gets focus back on Close
+@@ -424,7 +647,12 @@
+   const s = DATA.screens.find((x) => x.id === id);
+   if (!s) return false;
+   current = s;
+-  $('#big').src = s.image; $('#big').alt = s.title; $('#full').href = s.image;
++  clearPlayer();
++  $('#full').hidden = Boolean(s.video);
++  const timeline = s.video ? showVideo(s) : [];
++  if (!s.video) {
++    $('#big').src = s.image; $('#big').alt = s.title; $('#full').href = s.image;
++  }
+   const ask = el('textarea', { rows: 1, 'aria-label': 'Prompt for another chat', spellcheck: 'false' });
+   ask.value = promptFor(s);
+   const fit = () => { ask.style.height = 'auto'; ask.style.height = `${ask.scrollHeight + 2}px`; };
+@@ -442,7 +670,9 @@
+   } });
+   $('#detail').replaceChildren(...[
+     el('h1', { id: 'view-title', tabindex: '-1', text: s.title }),
+-    el('p', { class: 'meta' }, el('a', { href: `#/game/${s.game}`, text: s.gameName }), ` · ${s.categoryName}`),
++    el('p', { class: 'meta' }, el('a', { href: `#/game/${s.game}`, text: s.gameName }), ` · ${s.categoryName}`,
++      s.video ? ` · ${s.duration.toFixed(2)}s · ${s.fps.toFixed(2)} fps avg.` : ''),
++    ...timeline,
+     el('div', { class: 'prompt' }, ask, copy, status),
+     ...(s.description ? folded(s.description, 'desc') : []),
+     s.notes ? el('h2', { class: 'h3', text: 'Design notes' }) : null,
+@@ -456,11 +686,12 @@
+   for (const n of [$('#top'), $('#banner'), $('#main')]) n.inert = true;
+   if (opening || !$('#view').contains(document.activeElement) || document.activeElement === document.body) $('#view-title').focus();
+   $('#detail').scrollTop = 0;
+-  document.title = `${s.title} · UI Library`;
++  document.title = `${s.title} · References`;
+   return true;
+ }
+ function closeView() {
+   if (!$('#view').classList.contains('open')) return;
++  clearPlayer();
+   const id = current?.id;
+   $('#view').classList.remove('open');
+   document.documentElement.classList.remove('lock');
+@@ -489,25 +720,46 @@
+ let behind = '#/';
+ let shown = null;
+ function route() {
+-  const h = decodeURIComponent(location.hash || '#/');
++  let h = location.hash || '#/';
++  const search = h.startsWith('#/search/');
++  if (!search) {
++    try { h = decodeURIComponent(h); } catch { h = '#/'; }
++  }
+   if (h.startsWith('#/screen/')) {
+     if (!$('#main').childElementCount) { home(); shown = '#/'; }
+     if (screen(h.slice('#/screen/'.length))) return;
+   }
+   const reopened = $('#view').classList.contains('open') && h === shown && $('#main').childElementCount;
+-  closeView(); cameFromPage = false; behind = h; document.title = 'UI Library · Glitchless';
++  closeView(); cameFromPage = false; behind = h; document.title = 'References · Glitchless';
+   if (reopened) return;
+   if (h !== shown) window.scrollTo(0, 0);
+   shown = h;
+-  for (const a of document.querySelectorAll('nav.games a')) a.classList.toggle('on', a.getAttribute('href') === h);
+-  const q = $('#q');
+-  if (h.startsWith('#/search/')) {
+-    const v = h.slice('#/search/'.length);
+-    if (document.activeElement !== q || q.value.trim() !== v) q.value = v;
+-    return results(v);
++  const [term, filters] = search ? h.slice('#/search/'.length).split('?') : [''];
++  const params = new URLSearchParams(filters);
++  const gameId = params.get('game') || '';
++  const genre = params.get('genre') || '';
++  const category = params.get('type') || '';
++  gameFilter.value = gameId;
++  genreFilter.value = genre;
++  typeFilter.value = category;
++  mediaFilter.value = params.get('media') || '';
++  const media = mediaFilter.value;
++  const count = [gameId, genre, category, media].filter(Boolean).length;
++  $('#filter-count').textContent = count || '';
++  toggle.classList.toggle('active', count > 0);
++  let text;
++  try { text = decodeURIComponent(term); } catch { text = term; }
++  if (query.value.trim() !== text) query.value = text;
++  if (search) return results(text, gameId, genre, category, media);
++  if (h === '#/games/mine' || h === '#/games/external') return gameShelf(h === '#/games/mine');
++  if (h.startsWith('#/game/')) return game(...h.slice('#/game/'.length).split('/'));
++  if (h === '#/videos') {
++    banner([]);
++    const videos = newest(DATA.screens.filter((s) => s.video));
++    const duration = clock(videos.reduce((total, s) => total + s.duration, 0));
++    return $('#main').replaceChildren(el('h1', { text: 'Videos' }),
++      el('p', { class: 'lede', text: `${videos.length} clip${videos.length === 1 ? '' : 's'} · ${duration} total` }), videoGrid(videos));
+   }
+-  if (document.activeElement !== q) q.value = '';
+-  if (h.startsWith('#/game/')) return game(h.slice('#/game/'.length));
+   if (h.startsWith('#/kind/')) return kind(h.slice('#/kind/'.length));
+   home();
+ }
+@@ -516,7 +768,7 @@
+ $('#prev').onclick = () => step(-1);
+ $('#next').onclick = () => step(1);
+ document.addEventListener('keydown', (e) => {
+-  const typingInto = e.target.closest?.('input, textarea');
++  const typingInto = e.target.closest?.('input, textarea, select, video');
+   if (!current) { if (e.key === '/' && !typingInto) { e.preventDefault(); $('#q').focus(); } return; }
+   if (e.key === 'Escape') { e.preventDefault(); $('#close').click(); return; }
+   if (typingInto || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+@@ -524,23 +776,78 @@
+ });
+ // Search as you type: the first change makes a history entry, the rest replace it.
+ let typing;
+-$('#q').addEventListener('input', () => {
++function updateSearch() {
+   clearTimeout(typing);
+-  typing = setTimeout(() => {
+-    const v = $('#q').value.trim();
+-    const target = v ? `#/search/${encodeURIComponent(v)}` : '#/';
+-    if (location.hash.startsWith('#/search/')) location.replace(target); else location.hash = target;
+-  }, 180);
++  typing = undefined;
++  const text = query.value.trim();
++  const filters = new URLSearchParams();
++  if (gameFilter.value) filters.set('game', gameFilter.value);
++  if (genreFilter.value) filters.set('genre', genreFilter.value);
++  if (typeFilter.value) filters.set('type', typeFilter.value);
++  if (mediaFilter.value) filters.set('media', mediaFilter.value);
++  const suffix = filters.size ? '?' + filters : '';
++  const target = text || suffix ? '#/search/' + encodeURIComponent(text) + suffix : '#/';
++  if ((location.hash || '#/') === target) return route();
++  if (location.hash.startsWith('#/search/')) location.replace(target); else location.hash = target;
++}
++query.addEventListener('input', () => {
++  clearTimeout(typing);
++  typing = setTimeout(updateSearch, 180);
+ });
++query.form.onsubmit = e => { e.preventDefault(); updateSearch(); };
++gameFilter.onchange = genreFilter.onchange = typeFilter.onchange = mediaFilter.onchange = updateSearch;
+ window.addEventListener('hashchange', route);
+ 
+-fetch('library.json', { cache: 'no-store' }).then((r) => r.json()).then((d) => {
+-  DATA = d;
+-  for (const g of d.groups) for (const c of g.categories) CAT.set(c.id, c);
+-  $('#gamenav').replaceChildren(...d.games.map((g) => el('a', { href: `#/game/${g.id}`, text: g.name.split(':')[0] })));
+-  $('#gamenav').hidden = d.games.length < 2;
+-  route();
+-}).catch(() => { $('#main').replaceChildren(el('p', { class: 'empty', text: 'The library didn\'t load. Open this page from a web server, or run glitchless-ui serve.' })); });
++// Don't disrupt a screen, a search being typed, or a static export.
++let fingerprint, library, busy = false;
++function showLibrary() {
++  DATA = scoped ? projectLibrary(library) : library;
++  $('#scope').hidden = !project || Boolean(library.site);
++  $('#this-game').setAttribute('aria-pressed', String(scoped));
++  $('#all-games').setAttribute('aria-pressed', String(!scoped));
++  CAT.clear();
++  for (const g of DATA.groups) for (const c of g.categories) CAT.set(c.id, c);
++  typesByGame = gameTypeIndex(DATA.games, DATA.screens);
++  const games = DATA.games.filter(g => g.screens);
++  filterChoices(gameFilter, games.map(g => [g.id, g.name]));
++  filterChoices(genreFilter, games.flatMap(g => [...typesByGame.get(g.id)]));
++  genreFilter.disabled = genreFilter.options.length === 1;
++  filterChoices(typeFilter, DATA.screens.map(s => [s.category, s.categoryName]));
++  const hasClips = DATA.screens.some(s => s.video);
++  mediaFilter.disabled = !hasClips;
++  mediaFilter.closest('label').hidden = !hasClips;
++}
++function switchScope(next) {
++  if (next === scoped || !library || !project || library.site) return;
++  scoped = next;
++  showLibrary();
++  updateSearch();
++}
++$('#this-game').onclick = () => switchScope(true);
++$('#all-games').onclick = () => switchScope(false);
++async function refresh() {
++  if (busy || DATA.site || document.hidden || $('#view').classList.contains('open')) return;
++  busy = true;
++  try {
++    const response = await fetch('library.json', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
++    if (!response.ok) throw new Error();
++    const d = await response.json();
++    const next = JSON.stringify([d.games, d.screens, d.groups]);
++    if (next === fingerprint || $('#view').classList.contains('open')) return;
++    library = d;
++    if (library.site) scoped = false;
++    showLibrary();
++    fingerprint = next;
++    // Keep fresh results even during the debounce. Only the pending search should repaint.
++    if (!typing) route();
++  } catch {
++    if (!fingerprint) $('#main').replaceChildren(el('p', { class: 'empty', text: 'Reconnecting to the library…' }));
++  } finally { busy = false; }
++}
++document.addEventListener('visibilitychange', refresh);
++window.addEventListener('focus', refresh);
++setInterval(refresh, 5000);
++refresh();
+ </script>
+ </body>
+ </html>
+diff --git a/ui/rank.js b/ui/rank.js
+new file mode 100644
+--- /dev/null
++++ b/ui/rank.js
+@@ -0,0 +1,62 @@
++const STOP = new Set(['a', 'an', 'the', 'in', 'of', 'for', 'to', 'and', 'or', 'our', 'my', 'we', 'us', 'with', 'like',
++  'from', 'on', 'at', 'is', 'it', 'this', 'that', 'how', 'show', 'me', 'find', 'look', 'up', 'some', 'any', 'ui',
++  'screen', 'screens', 'one', 'did', 'do', 'does', 'have', 'has', 'where', 'what', 'which', 'want', 'need', 'make']);
++
++export function stem(word) {
++  let w = word.toLowerCase();
++  if (w.length > 5 && w.endsWith('ing')) w = w.slice(0, -3);
++  else if (w.length > 4 && w.endsWith('ies')) w = w.slice(0, -3) + 'y';
++  else if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0, -1);
++  return w;
++}
++
++export function words(text) {
++  return String(text || '').normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase()
++    .replace(/\bpvz\b/g,'plants vs zombies').replace(/\btd\b/g,'tower defense')
++    .replace(/\brts\b/g,'real time strategy').replace(/\bheads? up display\b/g,'hud')
++    .replace(/\bii\b/g, '2').replace(/\biii\b/g, '3').replace(/\biv\b/g, '4')
++    .split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(stem);
++}
++
++// One scorer for MCP and the local viewer. Count coverage first so matching a
++// game and a mechanic beats an unrelated result with one exact category.
++export function rankScreens(text, screens, categoryFor) {
++  const query = [...new Set(words(text).filter(w => !STOP.has(w)))];
++  const hasWords = query.some(w => /\p{L}/u.test(w));
++  const phrase = ' ' + query.join(' ') + ' ';
++  if (!query.length) return screens.map(screen => ({ screen, score: 1 }));
++  const named = [], mentions = [];
++  for (const screen of screens) {
++    const category = categoryFor(screen.category) || {};
++    const fields = [
++      [[screen.game, screen.gameName], 6], [screen.title, 5], [screen.tags, 4],
++      [screen.video ? 'video clip animation motion' : 'image screenshot', 2.5],
++      [screen.frames?.map(f => f.label), 2],
++      [[screen.category, category.name, ...(category.words || [])], 3],
++      [category.groupName || screen.group, 2], [screen.description, 1], [screen.notes, .5]
++    ].map(([value, weight]) => [words(value), weight]);
++    let score = 0, matched = 0, matchedWord = false, direct = false;
++    for (const word of query) {
++      let best = 0;
++      for (const [terms, weight] of fields) {
++        if (terms.includes(word)) best = Math.max(best, weight);
++        else if (word.length >= 3 && terms.some(t => t.startsWith(word))) best = Math.max(best, weight * .65);
++      }
++      if (best) {
++        score += best;
++        matched++;
++        if (/\p{L}/u.test(word)) matchedWord = true;
++        if (best > 1) direct = true;
++      }
++    }
++    // A sequel number alone shouldn't match an unrelated game. Numeric-only searches still work.
++    if (!matched || (hasWords && !matchedWord)) continue;
++    if ([category.name, ...(category.words || [])].some(label => label?.includes(' ') &&
++        phrase.includes(' ' + words(label).join(' ') + ' '))) score += 2;
++    const entry = { screen, score: Math.round((matched * 10 + score / query.length) * 100) / 100 };
++    (direct ? named : mentions).push(entry);
++  }
++  // A passing mention in notes or a description is useful only when no screen is named.
++  return (named.length ? named : mentions)
++    .sort((a, b) => b.score - a.score || a.screen.id.localeCompare(b.screen.id));
++}

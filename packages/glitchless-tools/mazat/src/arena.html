@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Movement study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#171820;color:white;font:14px ui-sans-serif,system-ui}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none}
+#status{position:fixed;top:38%;text-align:center;width:100%;pointer-events:none}
+#hud{position:fixed;inset:auto 0 max(18px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:16px;pointer-events:none}
+#tips,.actions,#pad{display:flex;align-items:center;gap:15px;border:1px solid #fffb;border-radius:26px;background:#211b2cdb;padding:11px 18px;box-shadow:0 4px 16px #13081926;font-size:13px}
+b{color:#ffdfac;font-weight:700;margin-right:4px}
+#pad,.actions{display:none;touch-action:none;pointer-events:auto}
+button{border:0;border-radius:40px;background:#292138e0;color:#fbefdd;min-width:54px;min-height:49px;padding:6px;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none}
+button.on{background:#ffe5c6;color:#2c1c28}
+#pad{position:relative;border-radius:50%;width:98px;height:98px;background:#30243f75;justify-content:center}
+#pad i{width:40px;height:40px;border-radius:50%;background:#fff4dfca}
+@media(pointer:coarse),(max-width:690px){#tips{display:none}#hud{justify-content:space-between;padding:0 14px;align-items:flex-end;gap:4px}#pad,.actions{display:flex}.actions{padding:0;background:transparent;border:none;display:grid;grid-template-columns:repeat(2,1fr);gap:6px;box-shadow:none}.actions button{min-width:60px}}
+[hidden]{display:none!important}
+</style></head>
+<body><canvas id="game" aria-label="Practice stage. Walk with WASD or arrows. Hold Shift to run. Space jumps. J punches and K kicks."></canvas>
+<p id="status" role="status">Preparing movement…</p>
+<div id="hud" hidden><div id="tips"><span><b>WASD</b> Walk</span><span><b>Shift</b> Run</span><span><b>Space</b> Jump</span><span><b>J</b> Punch</span><span><b>K</b> Kick</span></div>
+<div id="pad" aria-label="Move"><i></i></div><div class="actions"><button data-key="ShiftLeft">Run</button><button data-key="Space">Jump</button><button data-key="KeyJ">Punch</button><button data-key="KeyK">Kick</button></div></div>
+<script id="model" type="application/octet-stream">__MODEL__</script><script id="bank" type="application/octet-stream">__BANK__</script><script id="settings" type="application/json">__SETTINGS__</script>__EXTRA__<script>__CODE__</script></body></html>

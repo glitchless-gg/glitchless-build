@@ -1,0 +1,14 @@
+{
+  "tag": "v1.1",
+  "runtime": "d808f7e7489907dcfe56f89d9ce6b816b25e8b45",
+  "archiveSha256": "19b9f8881ee517d49d1b5dc7d939a39bf0a2a6fb83ba597d66e7f69d672db2b3",
+  "editor": "29ef3b4d429ff6211194d36fe369158e784d0e1c",
+  "facePorts": {
+    "wholeHeadAndLips": "0f3a4af18d94998182c4ec52c0a38a1b4dd73022",
+    "headOrbit": "42207b15e8525b55b7588a8add58c85f92c6d60b"
+  },
+  "wizard": {
+    "version": "1.2.0",
+    "commit": "b995bd48d308169952dcdb6736ffc3e80d6711f3"
+  }
+}

@@ -1,0 +1,142 @@
+[data-game-theme] {
+  color: var(--foreground);
+}
+
+[data-game-scene] {
+  --glow: var(--app-theme-accent, var(--primary));
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  user-select: none;
+  contain: strict;
+  isolation: isolate;
+}
+[data-game-scene]::before,
+[data-game-scene]::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+[data-game-scene][data-scene="stars"]::before {
+  background:
+    radial-gradient(
+      ellipse 54% 90% at 6% 12%,
+      color-mix(in srgb, var(--glow) 16%, transparent),
+      transparent
+    ),
+    radial-gradient(ellipse 46% 80% at 95% 97%, #9163ff24, transparent);
+}
+[data-game-scene][data-scene="stars"]::after {
+  inset: -55px;
+  background-image:
+    radial-gradient(1.5px 1.5px at 17px 21px, var(--foreground) 45%, transparent),
+    radial-gradient(2px 2px at 91px 63px, var(--glow) 40%, transparent),
+    radial-gradient(1px 1px at 47px 86px, var(--foreground) 70%, transparent),
+    radial-gradient(1.5px 1.5px at 121px 63px, var(--foreground) 35%, transparent);
+  background-size:
+    136px 157px,
+    193px 128px,
+    103px 121px,
+    257px 93px;
+  mask-image: linear-gradient(90deg, #0009, #0002 42%, #0002 58%, #0009);
+}
+[data-game-scene][data-scene="sunset"]::before {
+  background: url("/glitchless/horizon.svg") right bottom / cover no-repeat;
+  opacity: 0.28;
+  mask-image: linear-gradient(0deg, black, transparent 75%);
+}
+[data-game-scene][data-scene="aurora"]::before {
+  background:
+    radial-gradient(
+      ellipse at 40% -4%,
+      transparent 25%,
+      color-mix(in srgb, var(--glow) 32%, transparent) 37%,
+      transparent 60%
+    ),
+    radial-gradient(ellipse at 85% -10%, #8069ff61, transparent 53%);
+  inset: -22% -28%;
+  opacity: 0.58;
+}
+[data-game-scene][data-scene="rain"]::before,
+[data-game-scene][data-scene="rain"]::after {
+  inset: -160px -24vh;
+  transform: skew(-14deg);
+  opacity: 0.18;
+  mask-image: linear-gradient(90deg, black, transparent 45%, transparent 55%, black);
+}
+[data-game-scene][data-scene="rain"]::before {
+  background: repeating-linear-gradient(
+    transparent 0 81px,
+    var(--glow) 110px,
+    transparent 111px 120px
+  );
+  mask-image: repeating-linear-gradient(to right, #000 0 1px, transparent 1px 75px);
+}
+[data-game-scene][data-scene="rain"]::after {
+  background: repeating-linear-gradient(
+    transparent 0 94px,
+    var(--foreground) 117px,
+    transparent 118px 120px
+  );
+  mask-image: repeating-linear-gradient(to right, #000 0 1px, transparent 1px 47px);
+  opacity: 0.07;
+}
+[data-game-scene][data-scene="cover"] > :first-child {
+  position: absolute;
+  width: max(100cqw, 100cqh);
+  max-width: none;
+  max-height: none;
+  height: auto;
+  aspect-ratio: 1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 0;
+  opacity: 0.19;
+  mask-image: linear-gradient(90deg, #0009, #0005 52%, #000);
+}
+[data-game-scene][data-scene="cover"] {
+  container-type: size;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-game-scene][data-moving="true"][data-scene="stars"]::after {
+    animation: game-stars-drift 25s linear infinite alternate;
+  }
+  [data-game-scene][data-moving="true"][data-scene="aurora"]::before {
+    animation: game-aurora 14s ease-in-out infinite alternate;
+  }
+  [data-game-scene][data-moving="true"][data-scene="rain"]::before {
+    animation: game-rain 1.9s linear infinite;
+  }
+  [data-game-scene][data-moving="true"][data-scene="rain"]::after {
+    animation: game-rain 2.9s linear infinite;
+  }
+}
+@keyframes game-stars-drift {
+  from {
+    transform: translate3d(-24px, -15px, 0);
+    opacity: 0.55;
+  }
+  to {
+    transform: translate3d(20px, 19px, 0);
+    opacity: 1;
+  }
+}
+@keyframes game-aurora {
+  from {
+    transform: translate3d(-6%, -5%, 0) rotate(-6deg);
+  }
+  to {
+    transform: translate3d(6%, 4%, 0) rotate(7deg);
+  }
+}
+@keyframes game-rain {
+  from {
+    transform: skew(-14deg) translateY(-120px);
+  }
+  to {
+    transform: skew(-14deg) translateY(0);
+  }
+}

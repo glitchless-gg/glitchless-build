@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>gg.glitchless.build</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Glitchless Build</name>
+  <summary>Build and playtest games with coding agents</summary>
+  <developer id="gg.glitchless">
+    <name>Glitchless</name>
+  </developer>
+  <description>
+    <p>Design games with your coding agents. Compare playable prototypes, gather visual references and share playtest feedback as you build.</p>
+  </description>
+  <launchable type="desktop-id">glitchless-build.desktop</launchable>
+  <icon type="stock">glitchless-build</icon>
+  <provides>
+    <binary>glitchless-build</binary>
+  </provides>
+  <categories>
+    <category>Development</category>
+  </categories>
+  <url type="homepage">https://www.glitchless.gg</url>
+</component>

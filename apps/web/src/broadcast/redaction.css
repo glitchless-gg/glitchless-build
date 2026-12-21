@@ -1,0 +1,52 @@
+/* Adopted only while broadcast mode is on, including in file and diff shadow roots. */
+:host([data-broadcast-text]) ::highlight(glitchless-broadcast),
+:is([contenteditable], [data-broadcast-text])::highlight(glitchless-broadcast),
+:is([contenteditable], [data-broadcast-text]) *::highlight(glitchless-broadcast),
+:is([contenteditable], [data-broadcast-text], [data-broadcast-secret])::selection,
+:is([contenteditable], [data-broadcast-text], [data-broadcast-secret]) ::selection,
+:is([data-broadcast-value], [data-broadcast-field])::selection,
+:host([data-broadcast-text]) ::selection,
+:host([data-broadcast-text])::selection {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  background-color: #58758d !important;
+  text-shadow: none !important;
+}
+
+:is([contenteditable], [data-broadcast-text]),
+:is([contenteditable], [data-broadcast-text]) * {
+  text-shadow: none !important;
+}
+
+@media (forced-colors: active) {
+  :is([contenteditable], [data-broadcast-text]),
+  :is([contenteditable], [data-broadcast-text]) * {
+    forced-color-adjust: none;
+    color: CanvasText;
+    background-color: Canvas;
+  }
+}
+
+:is([data-broadcast-text="block"], [data-broadcast-secret]),
+:is([data-broadcast-text="block"], [data-broadcast-secret]) *,
+:host([data-broadcast-text="block"]) *,
+[data-broadcast-placeholder]::placeholder {
+  forced-color-adjust: none;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  background-color: #58758d !important;
+  text-shadow: none !important;
+}
+
+[data-broadcast-value],
+[data-broadcast-field]:not(:placeholder-shown) {
+  -webkit-text-security: disc !important;
+  text-shadow: none !important;
+  caret-color: var(--foreground);
+
+  @supports not (-webkit-text-security: disc) {
+    forced-color-adjust: none;
+    color: transparent !important;
+    background-color: #58758d !important;
+  }
+}

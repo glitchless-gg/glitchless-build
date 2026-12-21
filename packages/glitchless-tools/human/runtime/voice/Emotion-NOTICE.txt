@@ -1,0 +1,4 @@
+emotion.onnx is the unmodified model_q4.onnx from https://huggingface.co/onnx-community/wav2vec2-base-superb-er-ONNX/tree/e2191e9e8b692c19c7d96e2a1d789ab1df5b7259.
+ONNX conversion by onnx-community of superb/wav2vec2-base-superb-er, a port of S3PRL Wav2Vec2 for SUPERB Emotion Recognition.
+https://huggingface.co/superb/wav2vec2-base-superb-er
+Apache-2.0. See Apache-2.0.txt in this directory.

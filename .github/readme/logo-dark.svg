@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 120" width="640" height="120" role="img" aria-label="Glitchless Build">
+  <defs>
+    <mask id="gb-screen-dark" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <rect x="134" y="186" width="244" height="88" rx="28" fill="#000"/>
+    </mask>
+  </defs>
+  <g transform="translate(18, -11) scale(0.265)">
+    <g fill="#2EE6A6" mask="url(#gb-screen-dark)">
+      <rect x="132" y="128" width="64" height="40" rx="16"/>
+      <rect x="316" y="128" width="64" height="40" rx="16"/>
+      <rect x="84" y="150" width="344" height="156" rx="72"/>
+      <rect x="80" y="214" width="124" height="190" rx="62" transform="rotate(14 142 214)"/>
+      <rect x="308" y="214" width="124" height="190" rx="62" transform="rotate(-14 370 214)"/>
+    </g>
+    <g fill="none" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M158 238 L176 208 L194 256 L212 214 L230 238" stroke="#FF6B57"/>
+      <path d="M230 238 H352" stroke="#2EE6A6"/>
+    </g>
+  </g>
+  <text x="166" y="79" font-family="Outfit, -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="60" font-weight="800" letter-spacing="-1.6">
+    <tspan fill="#F4F8FF">Glitchless </tspan><tspan fill="#2EE6A6">Build</tspan>
+  </text>
+</svg>

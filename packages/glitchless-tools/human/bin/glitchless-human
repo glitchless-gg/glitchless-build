@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+const args = process.argv.slice(2)
+const mcp = args[0] === 'wizard-mcp' && !args.includes('--help') && !args.includes('-h')
+const task = mcp
+  ? import('../src/wizard.mjs').then(({ serveWizard }) => serveWizard(args.slice(1)))
+  : import('../src/cli.mjs').then(({ run }) => run(args)).then((result) => console.log(JSON.stringify(result)))
+task.catch((error) => {
+  console.error(JSON.stringify({ error: error.message }))
+  process.exitCode = 1
+})
