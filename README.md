@@ -10,7 +10,7 @@
 
 <p align="center">
   <b>The most fun way to build games.</b><br>
-  Open-source desktop app for AI game dev. Type your idea, swarm your AI crew, play multiple versions, and keep your favorite.
+  Free, open-source desktop app that turns the AI subscription you already have into your own game studio. Prompt a game, swarm your AI crew, play the versions, and keep going until it's fun.
 </p>
 
 <p align="center">
@@ -37,6 +37,8 @@
 - [Linux (.deb)](https://github.com/glitchless-gg/glitchless-build/releases/download/v0.1.91/Glitchless-Build-0.1.91-amd64.deb)
 
 [All releases](https://github.com/glitchless-gg/glitchless-build/releases) · [SHA256SUMS](https://github.com/glitchless-gg/glitchless-build/releases/download/v0.1.91/SHA256SUMS) · [Run from source](#run-from-source)
+
+Build is free and open source under the MIT license. You pay only your own AI provider. Glitchless Cloud is optional and separate.
 
 Want to see how it works before downloading? Try the interactive **Potato Bowling** web demo at [glitchless.gg/build#demo](https://www.glitchless.gg/build.html#demo).
 
