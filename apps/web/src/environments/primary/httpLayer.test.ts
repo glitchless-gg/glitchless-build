@@ -2,7 +2,7 @@ import { type DesktopBridge, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contr
 import { afterEach, describe, expect, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import { HttpClient } from "effect/http";
+import { HttpClient, HttpClientRequest } from "effect/http";
 
 import { __resetDesktopPrimaryAuthForTests } from "./desktopAuth";
 import * as PrimaryEnvironmentHttpLayer from "./httpLayer";
@@ -113,7 +113,11 @@ describe("primary environment HTTP layer", { concurrent: false }, () => {
       },
     });
     return Effect.gen(function* () {
-      const stale = HttpClient.get("http://127.0.0.1:3774/api/auth/session");
+      const http = yield* HttpClient.HttpClient;
+      // The generated API client adds its origin to a relative path in a later mapping.
+      const session = (origin: string) =>
+        HttpClient.mapRequest(http, HttpClientRequest.prependUrl(origin)).get("/api/auth/session");
+      const stale = session("http://127.0.0.1:3774");
       const pending = yield* stale.pipe(Effect.flip, Effect.forkChild);
       yield* Effect.promise(() => requested.promise);
       port = 49111;
@@ -122,9 +126,11 @@ describe("primary environment HTTP layer", { concurrent: false }, () => {
       yield* Effect.flip(stale);
       yield* Effect.flip(HttpClient.get("https://remote.example.com/api/auth/session"));
       expect(fetchMock).not.toHaveBeenCalled();
-      yield* HttpClient.get("http://127.0.0.1:49111/api/auth/session");
+      yield* session("http://127.0.0.1:49111");
+      expect(fetchMock).toHaveBeenCalledOnce();
       const request = new Request(fetchMock.mock.calls[0]?.[0], fetchMock.mock.calls[0]?.[1]);
       expect(request.headers.get("authorization")).toBe("Bearer desktop-bearer-token");
+      expect(request.url).toBe("http://127.0.0.1:49111/api/auth/session");
       expect(getLocalEnvironmentBootstraps).toHaveBeenCalledOnce();
     }).pipe(Effect.provide(PrimaryEnvironmentHttpLayer.layerForCurrentOrigin()));
   });

@@ -19,20 +19,24 @@ function isSameOriginBrowserPrimary(): boolean {
 }
 
 function withPrimaryBearerToken(client: HttpClient.HttpClient): HttpClient.HttpClient {
-  return client.pipe(
-    HttpClient.mapRequestEffect((request) =>
-      Effect.tryPromise({
-        try: () => readDesktopPrimaryBearerToken(request.url),
-        catch: (cause) =>
-          new HttpClientError.HttpClientError({
-            reason: new HttpClientError.TransportError({ request, cause }),
-          }),
-      }).pipe(
-        Effect.map((bearerToken) =>
-          bearerToken ? HttpClientRequest.bearerToken(request, bearerToken) : request,
-        ),
+  const authorize = (request: HttpClientRequest.HttpClientRequest) =>
+    Effect.tryPromise({
+      try: () => readDesktopPrimaryBearerToken(request.url),
+      catch: (cause) =>
+        new HttpClientError.HttpClientError({
+          reason: new HttpClientError.TransportError({ request, cause }),
+        }),
+    }).pipe(
+      Effect.map((bearerToken) =>
+        bearerToken ? HttpClientRequest.bearerToken(request, bearerToken) : request,
       ),
-    ),
+    );
+
+  // The API client prepends its base URL during preprocessing. Check the final origin
+  // before attaching the desktop credential, including when startup changed the port.
+  return HttpClient.makeWith(
+    (request) => client.postprocess(Effect.flatMap(request, authorize)),
+    client.preprocess,
   );
 }
 
