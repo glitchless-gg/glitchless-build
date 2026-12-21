@@ -795,6 +795,58 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
+  it.effect("budgets the unpacked game tools separately from Windows app files", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const fixture = yield* makeWindowsPayloadFixture({ copyUnpackedNatives: true });
+        const validate = () =>
+          validateWindowsPackagedPayload({
+            stageDistDir: fixture.stageDistDir,
+            appExecutableName: fixture.appExecutableName,
+            targetArch: "x64",
+            appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
+          });
+        const base = yield* validate();
+        const unpacked = path.join(fixture.packagedAppDir, "resources", "app.asar.unpacked");
+        const human = path.join(unpacked, humanDirectory);
+        for (const name of [
+          ...Object.keys(humanManifest.files),
+          ...Object.keys(humanManifest.models),
+        ]) {
+          const file = path.join(human, name);
+          yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+          yield* fs.writeFileString(file, "fixture");
+        }
+        const tools = "packages/glitchless-tools";
+        yield* fs.copy(
+          path.join(import.meta.dirname, "..", tools, "mazat"),
+          path.join(unpacked, tools, "mazat"),
+        );
+        yield* fs.writeFileString(
+          path.join(unpacked, tools, "GlitchlessBuildPlay.luau"),
+          "fixture",
+        );
+
+        // Fill the normal budget with app files. A stray file inside the kit must still fail.
+        for (let i = base.fileCount; i < WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT; i++) {
+          yield* fs.writeFileString(
+            path.join(fixture.packagedAppDir, "app-" + String(i)),
+            "fixture",
+          );
+        }
+        const result = yield* validate();
+        assert.isAbove(result.fileCount, 398);
+        yield* fs.writeFileString(path.join(human, "unexpected.bin"), "extra");
+        const error = yield* validate().pipe(Effect.flip);
+        assert.instanceOf(error, WindowsPackagedPayloadValidationError);
+        assert.equal(error.reason, "file-limit-exceeded");
+        assert.equal(error.fileLimit, result.fileCount);
+      }),
+    ).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+  );
+
   it.effect("rejects a Windows payload that regresses above the file-count budget", () =>
     Effect.scoped(
       Effect.gen(function* () {

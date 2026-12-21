@@ -37,6 +37,7 @@ import {
   verifyHumanKit,
   type HumanKit,
 } from "./lib/glitchless-human.ts";
+import humanManifest from "./lib/glitchless-human.json" with { type: "json" };
 import { MacSigningError, macSigningTeam, macVerificationArgs } from "./lib/mac-signing.ts";
 import {
   findInlinedExternalPackages,
@@ -67,7 +68,8 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
 const DESKTOP_APP_ID = "gg.glitchless.build";
 const LINUX_EXECUTABLE = "glitchless-build";
-const ANIME_RUNTIME_GLOB = "packages/glitchless-tools/mazat/**/*";
+const ANIME_DIRECTORY = "packages/glitchless-tools/mazat";
+const ANIME_RUNTIME_GLOB = `${ANIME_DIRECTORY}/**/*`;
 const HUMAN_RUNTIME_GLOB = `${humanDirectory}/**/*`;
 const ROBLOX_PLAY_SCRIPT = "packages/glitchless-tools/GlitchlessBuildPlay.luau";
 const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/u;
@@ -3320,8 +3322,20 @@ function collectUnpackedAsarFiles(
 const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  // These tools need real paths outside the ASAR. Keep the original NSIS budget
+  // for everything else, even if a kit is absent or smaller on one architecture.
+  const unpacked = path.join(root, "resources", "app.asar.unpacked");
+  const toolFiles = new Set([
+    path.join(unpacked, ROBLOX_PLAY_SCRIPT),
+    ...[...Object.keys(humanManifest.files), ...Object.keys(humanManifest.models)].map((name) =>
+      path.join(unpacked, humanDirectory, name),
+    ),
+  ]);
+  const animePrefix = path.join(unpacked, ANIME_DIRECTORY) + path.sep;
   const pendingDirectories = [root];
-  let count = 0;
+  let fileCount = 0;
+  let animeFiles = 0;
+  let knownTools = 0;
 
   while (pendingDirectories.length > 0) {
     const directory = pendingDirectories.pop();
@@ -3333,12 +3347,15 @@ const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(functio
       if (stat.type === "Directory") {
         pendingDirectories.push(entryPath);
       } else if (stat.type === "File") {
-        count += 1;
+        fileCount += 1;
+        if (toolFiles.has(entryPath)) knownTools += 1;
+        else if (entryPath.startsWith(animePrefix)) animeFiles += 1;
       }
     }
   }
 
-  return count;
+  // Bound the separate anime source kit to its reviewed size.
+  return { fileCount, toolAllowance: knownTools + Math.min(animeFiles, 48) };
 });
 
 export const verifyWindowsPrimaryFffNativeLoad = Effect.fn(
@@ -3461,7 +3478,6 @@ export const validateWindowsPackagedPayload = Effect.fn(
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const fileLimit = input.fileLimit ?? WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT;
   const isFile = (filePath: string) =>
     fs.stat(filePath).pipe(
       Effect.map((stat) => stat.type === "File"),
@@ -3648,7 +3664,8 @@ export const validateWindowsPackagedPayload = Effect.fn(
     }
   }
 
-  const fileCount = yield* countPayloadFiles(packagedAppDir);
+  const { fileCount, toolAllowance } = yield* countPayloadFiles(packagedAppDir);
+  const fileLimit = input.fileLimit ?? WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT + toolAllowance;
   if (fileCount > fileLimit) {
     return yield* new WindowsPackagedPayloadValidationError({
       reason: "file-limit-exceeded",
