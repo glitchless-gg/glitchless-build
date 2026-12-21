@@ -23,6 +23,8 @@ Use `xvfb-run -a pnpm run studio:release` on headless Linux. The [manual workflo
 
 The default is a local test build with no public update feed. Every Mac package requires the [configured Developer ID Application team](../../GLITCHLESS.md#build-the-mac-preview). Build checks the team, certificate type and app identity before exporting. Local candidates skip notarization. Windows is unsigned and Linux has no repository signature. Nothing is published.
 
+On macOS, ShipIt may install an update as root. The Mac packaging hook sets directories and executables to 0755 and data files to 0644 after signing. The release check extracts the actual update ZIP and rejects permissions that would prevent a different user from opening the app. Before publishing, test **Install** from the previous signed version against a local feed and confirm that the new version opens automatically.
+
 ## Glitchless Human
 
 All desktop packages include the character kit, its notices and five offline models. A player can make a rigged character, fit reference photos or animate a recorded line without a separate install. Optional hosted services and the live editor have their own connection requirements.

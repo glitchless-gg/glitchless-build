@@ -14,6 +14,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import desktop from "../apps/desktop/package.json" with { type: "json" };
 import { parseUpdateManifest } from "./lib/update-manifest.ts";
 import { macSigningTeam, macVerificationArgs } from "./lib/mac-signing.ts";
+import { verifyMacUpdatePermissions } from "./mac-after-sign.ts";
 
 class ReleaseError extends Schema.TaggedError<ReleaseError>()("GlitchlessReleaseError", {
   message: Schema.String,
@@ -134,6 +135,12 @@ export const artifactsFor = Effect.fn("artifactsFor")(function* (
   return [...artifacts, ...manifests].sort();
 });
 
+export const checkMacUpdatePermissions = (app: string) =>
+  Effect.tryPromise({
+    try: () => verifyMacUpdatePermissions(app),
+    catch: (cause) => new ReleaseError({ message: String(cause) }),
+  });
+
 const verifyMac = Effect.fn("verifyMac")(function* (
   folder: string,
   files: string[],
@@ -153,6 +160,7 @@ const verifyMac = Effect.fn("verifyMac")(function* (
   const app = path.join(work, "Glitchless Build.app");
   yield* run("hdiutil", ["verify", dmg], env);
   yield* run("ditto", ["-x", "-k", zip, work], env);
+  yield* checkMacUpdatePermissions(app);
   const team = yield* macSigningTeam();
   yield* run("/usr/bin/codesign", macVerificationArgs(app, team, "gg.glitchless.build"), env);
   yield* run("/usr/bin/codesign", macVerificationArgs(dmg, team), env);

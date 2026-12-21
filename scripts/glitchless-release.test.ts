@@ -1,11 +1,14 @@
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import afterSign from "./mac-after-sign.ts";
 import { parseUpdateManifest, serializeUpdateManifest } from "./lib/update-manifest.ts";
 import {
   artifactsFor,
+  checkMacUpdatePermissions,
   packageEnvironment,
   releaseTarget,
   verifyDigests,
@@ -120,5 +123,44 @@ it.effect("rejects mismatched digests and version in a generated feed", () =>
     assert.isTrue(yield* Effect.isFailure(verifyDigests(dir, names, "1.0.1")));
     yield* fs.writeFileString(path.join(dir, exe), "abd");
     assert.isTrue(yield* Effect.isFailure(verifyDigests(dir, names, "1.0.0")));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("keeps a Mac update usable when ShipIt installs it as root", () =>
+  Effect.gen(function* () {
+    if ((yield* HostProcess.Platform) === "win32") return;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const appOutDir = yield* fs.makeTempDirectoryScoped();
+    const productFilename = "Glitchless Build";
+    const app = path.join(appOutDir, productFilename + ".app");
+    const bin = path.join(app, "Contents", "MacOS");
+    const main = path.join(bin, productFilename);
+    const resource = path.join(app, "Contents", "CodeResources");
+    const outside = path.join(appOutDir, "outside");
+    yield* fs.makeDirectory(bin, { recursive: true });
+    yield* fs.chmod(app, 0o700);
+    for (const file of [main, resource, outside]) {
+      yield* fs.writeFileString(file, "test");
+      yield* fs.chmod(file, file === main ? 0o700 : 0o600);
+    }
+    yield* fs.symlink(outside, path.join(bin, "linked"));
+    const check = checkMacUpdatePermissions(app);
+    assert.isTrue(yield* Effect.isFailure(check));
+    yield* Effect.promise(() =>
+      afterSign({ appOutDir, packager: { appInfo: { productFilename } } }),
+    );
+    yield* check;
+    const mode = (file: string) => fs.stat(file).pipe(Effect.map((stat) => stat.mode & 0o7777));
+    assert.equal(yield* mode(app), 0o755);
+    assert.equal(yield* mode(main), 0o755);
+    assert.equal(yield* mode(resource), 0o644);
+    assert.equal(yield* mode(outside), 0o600);
+    yield* fs.chmod(resource, 0o600);
+    assert.isTrue(yield* Effect.isFailure(check));
+    assert.equal(yield* mode(resource), 0o600);
+    yield* fs.chmod(resource, 0o644);
+    yield* fs.chmod(main, 0o644);
+    assert.isTrue(yield* Effect.isFailure(check));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

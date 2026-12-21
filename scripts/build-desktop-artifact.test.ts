@@ -1102,6 +1102,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
           entitlements: "app.plist",
         });
         assert.property(local.mac as object, "sign");
+        assert.equal(NodePath.basename(String(local.afterSign)), "mac-after-sign.ts");
         if (target === "dmg") assert.propertyVal(local.dmg as object, "sign", true);
       }
       const signed = yield* createBuildConfig(
@@ -1114,6 +1115,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         signing,
       );
       assert.isTrue(signed.forceCodeSigning);
+      assert.equal(NodePath.basename(String(signed.afterSign)), "mac-after-sign.ts");
       assert.deepInclude(signed.mac as object, {
         identity: "(ABC1234567)",
         notarize: true,
