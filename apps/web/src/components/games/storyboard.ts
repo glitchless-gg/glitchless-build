@@ -1,10 +1,10 @@
 import {
-  isOrchestrationV2WorkActive,
+  type GameRoundOption,
   type OrchestrationV2Subagent,
   type PlayVersion,
   type ProjectEntry,
 } from "@t3tools/contracts";
-import * as DateTime from "effect/DateTime";
+import { playHandoffs } from "@t3tools/shared/gamePlay";
 
 // Use the same friendly label in Versions and in playtest feedback, including
 // for older takes that are no longer in the current checkout.
@@ -26,16 +26,45 @@ export function numberedTake(name: string | undefined) {
   return match ? "v" + match[1] : undefined;
 }
 
+type VersionLabel = Pick<PlayVersion, "path" | "name"> & Partial<Pick<PlayVersion, "id">>;
+type Builder = Partial<Pick<OrchestrationV2Subagent, "title" | "model" | "executedModel">>;
+
+// Labels are presentation only. A model, round, or ordinal is never an ID.
+function edition(version: VersionLabel, owner?: Builder) {
+  const text = [version.name, version.id, takeName(version.path), owner?.title].join(" ");
+  const round = /\b(?:round|r)[\s.-]*(\d{1,5})\b/i.exec(text)?.[1];
+  if (!round) return;
+  const family = /\b(astra|opus|sonnet|neon|haiku)\b/i.exec(
+    [owner?.executedModel, owner?.model, text].join(" "),
+  )?.[1];
+  if (family) return { family: family[0]!.toUpperCase() + family.slice(1).toLowerCase(), round };
+}
+
+export function editionLabel(version: VersionLabel, owner?: Builder) {
+  const label = edition(version, owner);
+  if (label) return label.family + " · Round " + label.round;
+}
+
+export function playEdition(
+  versions: readonly VersionLabel[] | undefined,
+  path: string | undefined,
+) {
+  if (!path) return;
+  return editionLabel(versions?.find((item) => item.path === path) ?? { path, name: "" });
+}
+
 // A route can be renamed or delivered out of order. Only use metadata for
 // the actual page being launched, never a position in the saved-build list.
 export function playVersion(
-  routes: readonly Pick<PlayVersion, "path" | "name">[] | undefined,
+  routes: readonly (Pick<PlayVersion, "path" | "name"> & { version?: string })[] | undefined,
   path: string | undefined,
   declared?: string,
 ) {
-  const name = path && routes?.find((route) => route.path === path)?.name;
+  const route = path ? routes?.find((item) => item.path === path) : undefined;
   return (
-    numberedTake(name) ?? declared ?? (path && !name ? numberedTake(takeName(path)) : undefined)
+    numberedTake(route?.version ?? route?.name) ??
+    declared ??
+    (path && !route?.name ? numberedTake(takeName(path)) : undefined)
   );
 }
 
@@ -83,43 +112,68 @@ export function storyboardTakes(entries: readonly ProjectEntry[]) {
 
 export type StoryTake = ReturnType<typeof storyboardTakes>[number];
 
+// The chooser retains older builds. Compare opens the same eligible pages
+// as Play, prioritizing the current finalists over past rounds.
+export function comparisonTakes(
+  pages: readonly StoryTake[],
+  versions: readonly { path: string; name: string }[],
+  mapped: readonly Pick<PlayVersion, "path" | "engine" | "name">[],
+  roster: ReadonlySet<string>,
+  round: readonly Pick<GameRoundOption, "version" | "state">[] = [],
+) {
+  const web = new Map(mapped.filter((v) => v.engine === "web").map((v) => [v.path, v]));
+  const study = new Map(pages.map((page) => [page.path, page]));
+  const available = versions.flatMap(({ path, name }) => {
+    if (!study.has(path) && !web.has(path)) return [];
+    return [{ path, name, poster: study.get(path)?.poster }];
+  });
+  const options = new Map(round.map((option) => [option.version, option.state]));
+  const current = available.filter(
+    ({ path }, index) =>
+      index === 0 ||
+      (options.get(path) !== "Rejected" &&
+        !/\b(?:retired|archived)\b/i.test(web.get(path)?.name ?? "")),
+  );
+  const shortlist =
+    [
+      current.filter((v) => options.has(v.path)),
+      current.filter((v) => roster.has(v.path)),
+      current.filter((v) => web.has(v.path)),
+    ].find((list) => list.length >= 2 && list[0] === current[0]) ?? current;
+  const families = new Map<string, { index: number; round: number }>();
+  const finalists: StoryTake[] = [];
+  for (const version of shortlist) {
+    const label = edition(version);
+    const prior = label && families.get(label.family);
+    if (!prior) {
+      if (label)
+        families.set(label.family, { index: finalists.length, round: Number(label.round) });
+      finalists.push(version);
+    } else if (prior.index > 0 && Number(label.round) > prior.round) {
+      // Preserve the selected take even when its rival is listed oldest first.
+      finalists[prior.index] = version;
+      prior.round = Number(label.round);
+    }
+  }
+  const extra = pages.filter(
+    ({ path }) =>
+      (!path.startsWith("playable-") ||
+        /^playable-recovery-[a-zA-Z0-9]{6}\/index\.html$/.test(path)) &&
+      !versions.some((version) => version.path === path),
+  );
+  return [...(finalists.length >= 2 ? finalists : shortlist), ...extra];
+}
+
 // A design path alone cannot launch anything. Resolve it against this
 // checkout, excluding unfinished folders, starter shells and HTML mockups.
 export function playableVersions(
   entries: readonly ProjectEntry[],
   takes: readonly StoryTake[],
-  helpers: readonly (Pick<
-    OrchestrationV2Subagent,
-    "glitchlessFolder" | "glitchlessSharedWriter" | "glitchlessRole" | "status" | "completedAt"
-  > &
-    Partial<Pick<OrchestrationV2Subagent, "startedAt">>)[],
+  helpers: Parameters<typeof playHandoffs>[0],
   chosen: string | undefined,
   starter: boolean,
 ) {
-  const unfinished = new Map<string, number>();
-  const completed = new Map<string, number>();
-  const sharedHandoffs: { start: number; end: number }[] = [];
-  for (const helper of helpers) {
-    const end = helper.completedAt && DateTime.toEpochMillis(helper.completedAt);
-    if (
-      helper.glitchlessSharedWriter &&
-      !helper.glitchlessRole &&
-      helper.status === "completed" &&
-      helper.startedAt &&
-      end !== null
-    )
-      sharedHandoffs.push({ start: DateTime.toEpochMillis(helper.startedAt), end });
-    if (!helper.glitchlessFolder) continue;
-    const path = helper.glitchlessFolder + "/index.html";
-    if (helper.status === "completed")
-      completed.set(path, Math.max(completed.get(path) ?? 0, end ?? 0));
-    else {
-      const blockedUntil = isOrchestrationV2WorkActive(helper.status)
-        ? Infinity
-        : (end ?? Infinity);
-      unfinished.set(path, Math.max(unfinished.get(path) ?? 0, blockedUntil));
-    }
-  }
+  const { available, completed } = playHandoffs(helpers);
   const root =
     !starter && entries.find((e) => e.kind === "file" && e.path === "index.html" && !e.ignored);
   const modified = new Map<string, number>();
@@ -130,20 +184,11 @@ export function playableVersions(
   // Share one eligible list between automatic Play and the switcher. A
   // recovery stays in Compare versions until the creator explicitly chooses it.
   const pages = takes.flatMap(({ path, name }) => {
-    const stopped = unfinished.get(path);
     const written = modified.get(path) ?? 0;
     const delivered = completed.get(path) ?? 0;
-    // A replacement builder can finish an interrupted take in the shared
-    // checkout. Require a newer page and subsequent handoff, or a successful
-    // retry in the assigned folder. An active worker still owns its page.
     if (
       !path.startsWith("playable-") ||
-      (stopped !== undefined &&
-        delivered <= stopped &&
-        !(
-          written > stopped &&
-          sharedHandoffs.some(({ start, end }) => start <= written && written <= end)
-        )) ||
+      !available(path, written) ||
       (path !== chosen && /^playable-recovery-[a-zA-Z0-9]{6}\/index\.html$/.test(path))
     )
       return [];

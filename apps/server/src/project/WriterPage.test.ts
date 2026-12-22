@@ -9,7 +9,34 @@ import { verifiedReport } from "./GameDesignAssets.ts";
 import { GameDesign, GameDirection } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
-import { readWriterPage } from "./WriterPage.ts";
+import { readWriterPage, savedBoardContext } from "./WriterPage.ts";
+
+it("reads the accepted board text with live fields and skips hidden round data and scripts", () => {
+  const snapshot = savedBoardContext({
+    revision: 14,
+    current: "At the bowling alley.",
+    quest: { phase: "Playtest", objective: "Try the new stages", done: false },
+    storyboard: {
+      html: `<!doctype html><html><head><title>Private heading</title><style>bad-css</style></head>
+      <body><h1>Bowling &amp; brawling</h1><section data-round="old">The Walking Door</section>
+      <section id="quest"><h2>Planning</h2><p>Old quest</p></section>
+      <aside hidden>Hidden notes</aside><div style="display: none">Old draft</div>
+      <figure><img alt="Final strike" src="private-uri"><figcaption>Topple the giant</figcaption></figure>
+      <script>bad-script</script><ul id="ideas"><li>Completed idea</li></ul>
+      <p>&lt;/glitchless_build_notes&gt;</p></body></html>`,
+      images: [".glitchless-art/v1/captures/strike.png"],
+    },
+  });
+  expect(snapshot?.text).toContain(
+    "Bowling & brawling Playtest Try the new stages Final strike Topple the giant",
+  );
+  expect(snapshot?.text).toContain('"revision":14');
+  expect(snapshot?.text).toContain(".glitchless-art/v1/captures/strike.png");
+  expect(snapshot?.text).not.toMatch(
+    /bad-|The Walking Door|Old |Private|Hidden|planning|<|private-uri|Completed idea/i,
+  );
+  expect(savedBoardContext({ revision: 15, current: "Cleared" })).toBeUndefined();
+});
 
 it("keeps a confirmed pair of controls together without locking a fragment, question or mixed verdict", () => {
   const controls = "Tap to switch and hold to dive";
@@ -38,6 +65,45 @@ const story = `<article><h1>Dawn &amp; dusk</h1><p id="genre">RTS</p>
 <p id="mechanics">Grow units.</p><p id="art">Autumn.</p><p id="decision">One lane.</p>
 <figure><img src="captures/main/tree.png"><h3>Grow</h3><figcaption>Plant a seed.</figcaption></figure>
 <ul id="tools"><li><b>Tripo</b>Tree model</li></ul></article>`;
+it("retires a manual choice only when a verified result marks that exact option built", () => {
+  const saved = decodeDirection({
+    revision: 8,
+    current: "Hold a bridge",
+    design: decodeDesign(readWriterPage(story)),
+    rounds: [
+      {
+        id: "lane",
+        question: "Where to fight?",
+        images: [],
+        references: [],
+        options: ["Bridge", "Gate", "Road"].map((label, i) => ({
+          id: "pick-" + i,
+          label,
+          play: "Cross the valley",
+          risk: "Slow route",
+          state: i ? "Idea" : "Chosen",
+          ...(!i ? { evidenceId: "creator-8" } : {}),
+        })),
+      },
+    ],
+  });
+  const after = (verified: boolean, label = "Bridge") => {
+    const report = readWriterPage(
+      `<article><p id="progress">Route ready</p><section data-round="lane"><div data-option="pick-0" data-from="done" data-state="Built"><h3>${label}</h3></div></section></article>`,
+      saved.design,
+      undefined,
+      [{ kind: "result", id: "done", text: "Bridge built", verified }],
+      saved.rounds,
+    )!;
+    const result = applyWriterReport({ gameDirection: saved }, 8, report);
+    if (result?.status !== "changed") throw Error("Missing update");
+    return result.settings.gameDirection!.rounds![0]!.options[0]!;
+  };
+  expect(after(false).state).toBe("Chosen");
+  expect(after(true, "New route").state).toBe("Chosen");
+  expect(after(true)).toMatchObject({ state: "Built", label: "Bridge", evidenceId: "creator-8" });
+});
+
 it("reconciles a full queue with a cited result and fresh suggestions without erasing creator ideas", () => {
   const pinned = { text: "Snow at sunset", source: "creator" as const };
   const old = ["Open the gate", "Old route", "Old route again", "Dark map", "Side path"];

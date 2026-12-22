@@ -1,4 +1,5 @@
 import { AgentScope } from "@t3tools/shared/AgentScope";
+import { canMessageCrewAssignment } from "@t3tools/shared/glitchlessCrew";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
@@ -68,6 +69,8 @@ import * as McpGateway from "../mcp/McpGateway.ts";
 import {
   agentTools,
   isLocalGameTool,
+  hasEditorPreset,
+  scopeGameEditors,
   resolveAgentTools,
   scopeLocalGameTools,
 } from "../mcp/resolveAgentTools.ts";
@@ -614,20 +617,36 @@ export const layerWithOptions = (
                 thread.glitchlessPrototype ||
                 settings.projectSettingsOverrides[thread.projectId]?.gameDirection
               );
+            const editors = hasEditorPreset(resolved);
             const lookup =
               browserOverridden ||
               deviceOverridden ||
-              (thread.worktreePath === null && resolved.servers.some(isLocalGameTool));
+              (thread.worktreePath === null && (editors || resolved.servers.some(isLocalGameTool)));
             const project =
               lookup && Option.isSome(projectService)
                 ? yield* projectService.value.getById(thread.projectId)
                 : Option.none();
             const gameRoot = thread.worktreePath ?? Option.getOrUndefined(project)?.workspaceRoot;
+            const scoped =
+              editors && gameRoot
+                ? yield* fileSystem.readDirectory(gameRoot).pipe(
+                    Effect.map((files) =>
+                      scopeGameEditors(
+                        resolved,
+                        files,
+                        settings.projectSettingsOverrides[thread.projectId],
+                        thread.toolOverrides,
+                      ),
+                    ),
+                    Effect.timeout(Duration.millis(150)),
+                    Effect.orElseSucceed(() => resolved),
+                  )
+                : resolved;
             const assignmentFolder = thread.glitchlessPrototype ?? thread.glitchlessArt;
             const tools = yield* withEnvironmentReferences(
               threadId,
               scopeLocalGameTools(
-                resolved,
+                scoped,
                 gameRoot && assignmentFolder ? gameRoot + "/" + assignmentFolder : gameRoot,
                 yield* HostProcess.isWindows,
                 assignmentFolder ? gameRoot : undefined,
@@ -1939,11 +1958,16 @@ export const layerWithOptions = (
           const hasPendingWork =
             hasPendingRuntimeWork ||
             hasListeningAgentServer ||
-            // Closing now would skip the archive of a child whose parent has not taken its result.
+            // Single-thread providers have no unload timer. A retained worker
+            // still gets the same bounded idle window on those providers.
             Option.isSome(
-              yield* Effect.findFirst(entry.idleThreadUnloads.values(), ({ threadId }) =>
+              yield* Effect.findFirst(entry.attachedThreadIds, (threadId) =>
                 delegatedChildArchive(threadId).pipe(
-                  Effect.map((child) => child === "awaiting_delivery"),
+                  Effect.map(
+                    (child) =>
+                      child === "retained" ||
+                      (entry.supportsMultipleProviderThreads && child === "awaiting_delivery"),
+                  ),
                 ),
               ),
             );
@@ -2444,15 +2468,32 @@ export const layerWithOptions = (
             (thread.forkedFrom?.type === "node" ? thread.forkedFrom.nodeId : undefined);
           const parentThreadId = thread.lineage.parentThreadId;
           if (parentThreadId === null || taskId === undefined) return undefined;
-          const task = (yield* projectionStore.getThreadRecords(parentThreadId, ["subagents"], {
+          const parent = yield* projectionStore.getThreadRecords(parentThreadId, ["subagents"], {
             subagentIds: [taskId],
-          })).subagents[0];
+          });
+          const task = parent.subagents[0];
           if (
             task?.origin !== "app_owned" ||
             task.childThreadId !== threadId ||
             task.status !== "completed"
           ) {
             return undefined;
+          }
+          const crew = parent.thread.glitchlessCrew;
+          if (
+            task.glitchlessKeepAwake &&
+            crew &&
+            parent.thread.archivedAt === null &&
+            parent.thread.deletedAt === null &&
+            task.completedAt !== null &&
+            canMessageCrewAssignment(parent.thread, crew, thread, task)
+          ) {
+            // After the normal process pin cap the provider may unload, but
+            // keep the conversation resumable until the lead releases it.
+            return (yield* Clock.currentTimeMillis) - DateTime.toEpochMillis(task.completedAt) <
+              maxIdlePinMs
+              ? "retained"
+              : undefined;
           }
           const delivery = task.completionDelivery?.state;
           if (delivery === "pending" || delivery === "claimed") return "awaiting_delivery";
@@ -2573,7 +2614,7 @@ export const layerWithOptions = (
               }
               const child = yield* delegatedChildArchive(input.threadId);
               // Unloading now would miss the archive once the parent takes the result.
-              if (child === "awaiting_delivery") {
+              if (child === "awaiting_delivery" || child === "retained") {
                 return { retryAfterMs: idleTimeoutFor(entry.runtime) };
               }
               const archive = child === "ready";

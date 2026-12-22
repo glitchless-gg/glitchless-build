@@ -1,4 +1,12 @@
-import { crewRole, roleTitles, workerCeiling } from "@t3tools/shared/glitchlessCrew";
+import {
+  canMessageCrewAssignment,
+  crewRole,
+  crewRoleModel,
+  isDirectCrewChild,
+  matchesCrewBuilder,
+  roleTitles,
+  workerCeiling,
+} from "@t3tools/shared/glitchlessCrew";
 import {
   CommandId,
   GlitchlessRole,
@@ -38,6 +46,8 @@ import {
   type OrchestratorMcpTarget,
   type OrchestratorMcpTaskCancelInput,
   type OrchestratorMcpTaskCancelResult,
+  type OrchestratorMcpTaskSetAwakeInput,
+  type OrchestratorMcpTaskSetAwakeResult,
   type OrchestratorMcpUpdateScheduledTaskInput,
   type OrchestratorMcpListScheduledTasksInput,
   type ProjectId,
@@ -135,6 +145,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { savedBoardContext } from "../project/WriterPage.ts";
 import {
   clientModeCeiling,
   type McpInvocationScope,
@@ -227,6 +238,10 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     taskId: NodeId,
   ) => Effect.Effect<OrchestratorMcpDelegateTaskResult, OrchestratorMcpFailure>;
+  readonly setTaskAwake: (
+    scope: McpInvocationScope,
+    input: OrchestratorMcpTaskSetAwakeInput,
+  ) => Effect.Effect<OrchestratorMcpTaskSetAwakeResult, OrchestratorMcpFailure>;
   readonly cancelTask: (
     scope: McpInvocationScope,
     input: OrchestratorMcpTaskCancelInput,
@@ -2070,9 +2085,9 @@ const make = Effect.gen(function* () {
     };
   });
 
-  // Only consider the creator's selected workers or the lead's own account.
-  // A tool requirement never enables a server or authorizes a paid invocation.
-  const matchCrewTool = Effect.fn("OrchestratorMcpService.matchCrewTool")(function* (
+  // Discovery and dispatch use the same model, project and tool checks.
+  // Listing a catalog never authorizes generation, uploads or downloads.
+  const crewToolOptions = Effect.fn("OrchestratorMcpService.crewToolOptions")(function* (
     tool: NonNullable<OrchestratorMcpDelegateTaskInput["requiredTool"]>,
     thread: OrchestrationV2ThreadProjection["thread"],
     candidates: readonly ModelSelection[],
@@ -2081,53 +2096,95 @@ const make = Effect.gen(function* () {
     const settings = yield* serverSettings.getSettings.pipe(
       Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
     );
+    const effective = applyThreadToolOverrides(
+      resolveProjectSettings(settings, thread.projectId).settings,
+      thread.toolOverrides,
+    );
     const native = tool === "nano-banana" || tool === "codex-image";
     if (native) {
-      const effective = applyThreadToolOverrides(
-        resolveProjectSettings(settings, thread.projectId).settings,
-        thread.toolOverrides,
-      );
       const skill =
         tool === "nano-banana" ? "antigravity-image-generation" : "codex-image-generation";
       if (!enabledGameSkill(skill, effective.disabledSkills))
-        return yield* failure(
-          "capability_denied",
-          `${tool} is disabled for this thread. Keep the creator's settings and offer a local alternative.`,
-        );
+        return { state: "off" as const, models: [] };
     }
+    const models: ModelSelection[] = [];
     for (const candidate of candidates) {
-      const provider = providers.find((p) => p.instanceId === candidate.instanceId);
+      const instanceId = candidate.instanceId;
       if (
-        !provider ||
-        providerConstraints(provider, true).length ||
-        !resolveProjectProviderInstanceEnabled(settings, thread.projectId, candidate.instanceId)
+        models.some((m) => m.instanceId === instanceId && m.model === candidate.model) ||
+        !resolveProjectProviderInstanceEnabled(settings, thread.projectId, instanceId)
       )
         continue;
-      const tools = yield* providerAdapters.get(candidate.instanceId).pipe(
+      const target = yield* resolveTarget({
+        parent: { thread },
+        target: {
+          providerInstanceId: instanceId,
+          model: candidate.model,
+          options: candidate.options ?? [],
+        },
+        providers,
+      }).pipe(
+        Effect.flatMap((target) =>
+          resolveRuntimeMode(workerCeiling(thread.runtimeMode, true), "inherit", target),
+        ),
+        Effect.option,
+      );
+      if (Option.isNone(target)) continue;
+      const tools = yield* providerAdapters.get(instanceId).pipe(
         Effect.flatMap((adapter) => adapter.getCapabilities()),
         Effect.map((capabilities) => capabilities.tools),
         Effect.orElseSucceed(() => undefined),
       );
-      if (!tools || !(native ? tools.nativeImageTool === tool : tools.supportsMcpTools)) continue;
-      if (!native) {
-        const result = yield* checkGameTool(settings, thread.projectId, tool, thread.toolOverrides);
-        if (result.state !== "available")
-          return yield* failure(
-            "provider_unavailable",
-            `Cannot verify ${tool} for a helper (${result.state}). No helper started. Check stream setup in Game tools. Check the lead’s loaded tools separately. Keep independent work going. Only the lead may run explicitly approved paid jobs. Do not switch services or spend credits without permission.`,
-          );
-      }
-      return candidate;
+      if (tools && (native ? tools.nativeImageTool === tool : tools.supportsMcpTools))
+        models.push(candidate);
     }
+    if (!models.length) return { state: "no_match" as const, models };
+    if (tool === "glitchless-anime") {
+      const local = effective.mcpServers["glitchless-local"];
+      if (
+        !settings.mcpGatewayEnabled ||
+        !local?.enabled ||
+        !enabledGameSkill("anime-characters", effective.disabledSkills)
+      )
+        return { state: "off" as const, models: [] };
+      const transport = local.transport;
+      if (
+        transport.type !== "stdio" ||
+        transport.command !== "glitchless-build-tools" ||
+        transport.args.length !== 1 ||
+        transport.args[0] !== "glitchless-local" ||
+        transport.env.length
+      )
+        return { state: "custom" as const, models: [] };
+    } else if (!native) {
+      const { state } = yield* checkGameTool(
+        settings,
+        thread.projectId,
+        tool,
+        thread.toolOverrides,
+      );
+      if (state !== "available") return { state, models: [] };
+    }
+    return { state: "available" as const, models };
+  });
+
+  const matchCrewTool = Effect.fn("OrchestratorMcpService.matchCrewTool")(function* (
+    ...args: Parameters<typeof crewToolOptions>
+  ) {
+    const tool = args[0];
+    const { models, state } = yield* crewToolOptions(...args);
+    if (models[0]) return models[0];
     const alternative =
-      tool === "nano-banana"
-        ? "Select an Antigravity worker or offer Codex Image."
-        : tool === "codex-image"
-          ? "Select a Codex worker or offer Nano Banana."
-          : "Select an MCP-capable worker or offer a local alternative.";
+      state !== "no_match"
+        ? "Check Game tools and the creator’s settings."
+        : tool === "nano-banana"
+          ? "Nano Banana needs an authorized Antigravity Artist."
+          : tool === "codex-image"
+            ? "Codex Image needs an authorized Codex Artist."
+            : "This tool needs an authorized worker with MCP access.";
     return yield* failure(
-      "provider_unavailable",
-      `No eligible worker for ${tool}. ${alternative} No helper started. Do not switch services without consent.`,
+      state === "off" ? "capability_denied" : "provider_unavailable",
+      `No eligible worker for ${tool} (${state}). ${alternative} No helper started. Check orchestrator_capabilities with requiredTool before delegating. Do not switch services or spend credits without consent.`,
     );
   });
 
@@ -2297,7 +2354,23 @@ const make = Effect.gen(function* () {
         },
         run,
       ).text;
-    const derivedResult = summaryRun === undefined ? task.result : resultText(summaryRun);
+    let derivedResult = summaryRun === undefined ? task.result : resultText(summaryRun);
+    // A lead may be awaiting the Writer inside this turn. Give it the page
+    // that actually saved, without putting the document in chat or task logs.
+    if (
+      task.glitchlessWriterBase !== undefined &&
+      task.status === "completed" &&
+      childControls.thread.lineage.parentThreadId === scope.thread.threadId &&
+      crewRole(childControls.thread) === "writer"
+    ) {
+      const settings = yield* serverSettings.getSettings.pipe(
+        Effect.orElseSucceed(() => undefined),
+      );
+      const board = savedBoardContext(
+        settings?.projectSettingsOverrides[childControls.thread.projectId]?.gameDirection,
+      );
+      if (board) derivedResult = [derivedResult, board.text].filter(Boolean).join("\n");
+    }
     const latestTerminalSummary =
       latestSummaryRun === undefined ? null : resultText(latestSummaryRun);
     const resultTransfers = childControls.contextTransfers.filter(
@@ -2330,6 +2403,7 @@ const make = Effect.gen(function* () {
       };
     const result = {
       taskId: task.id,
+      ...(task.glitchlessKeepAwake === undefined ? {} : { keepAwake: task.glitchlessKeepAwake }),
       childThreadId: task.childThreadId,
       link: formatThreadLink(
         { environmentId: scope.environmentId, threadId: task.childThreadId },
@@ -3137,7 +3211,26 @@ const make = Effect.gen(function* () {
     }),
 
     capabilities: Effect.fn("OrchestratorMcpService.capabilities")(function* (scope, input = {}) {
-      const { parent, limits } = yield* loadCaller(scope, []);
+      const { parent, limits } = yield* loadCaller(scope, input.requiredTool ? ["runs"] : []);
+      const leadRun =
+        parent && input.requiredTool && ThreadManagementService.latestActiveRun(parent);
+      const crew = leadRun?.glitchlessCrew ?? parent?.thread.glitchlessCrew;
+      if (
+        input.requiredTool &&
+        (!parent ||
+          !leadRun ||
+          !crew ||
+          crew.mode === "solo" ||
+          leadRun.providerInstanceId !== scope.thread?.providerInstanceId ||
+          parent.thread.archivedAt !== null ||
+          parent.thread.deletedAt !== null ||
+          parent.thread.interactionMode !== "default" ||
+          input.environmentId !== undefined)
+      )
+        return yield* failure(
+          "capability_denied",
+          "Only an active local Build lead can check Artist eligibility.",
+        );
       const cwd = parent === undefined ? undefined : yield* parentWorkspaceCwd(parent);
       const orchestrationCapableInstanceIds = yield* loadOrchestrationCapableInstanceIds();
       const settings = yield* serverSettings.getSettings.pipe(
@@ -3185,10 +3278,31 @@ const make = Effect.gen(function* () {
         cwd,
       );
       const inherited = parent?.thread.modelSelection;
+      const artist =
+        input.requiredTool && parent && crew
+          ? yield* crewToolOptions(
+              input.requiredTool,
+              parent.thread,
+              crew.artist ? [crew.artist] : [...(crew.workers ?? []), parent.thread.modelSelection],
+              providers,
+            )
+          : undefined;
       const searchTerms =
         input.search?.normalize("NFD").toLowerCase().split(/\s+/).filter(Boolean) ?? [];
       return {
         parentThreadId: parent?.thread.id ?? null,
+        ...(artist && input.requiredTool
+          ? {
+              artist: {
+                requiredTool: input.requiredTool,
+                state: artist.state,
+                targets: artist.models.map(({ instanceId, model }) => ({
+                  providerInstanceId: instanceId,
+                  model,
+                })),
+              },
+            }
+          : {}),
         inheritedProviderInstanceId: inherited?.instanceId ?? null,
         inheritedModel: inherited?.model ?? null,
         inheritedOptions:
@@ -3266,8 +3380,11 @@ const make = Effect.gen(function* () {
           ? undefined
           : PeerForwarding.remoteTarget(callerScope, input.target.environmentId);
       if (input.target !== undefined && environmentId !== undefined) {
-        if (input.requiredTool)
-          return yield* failure("invalid_request", "Build tool checks require a local crew.");
+        if (input.requiredTool || input.keepAwake)
+          return yield* failure(
+            "invalid_request",
+            "Build tool checks and worker retention require a local crew.",
+          );
         if (input.isolation === "prototype")
           return yield* failure("invalid_request", "Playable folders are local to Build.");
         yield* requireCapability(callerScope);
@@ -3319,6 +3436,11 @@ const make = Effect.gen(function* () {
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
       const crew = parentRun.glitchlessCrew ?? parent.thread.glitchlessCrew;
+      if (input.keepAwake && (!crew || crew.mode === "solo"))
+        return yield* failure(
+          "capability_denied",
+          "Only a Build crew lead can keep a worker available.",
+        );
       const prototype = input.isolation === "prototype";
       // A design assignment used to strand artists in plan mode. These are
       // typed jobs, never inferred from words in the creator's prompt.
@@ -3341,26 +3463,27 @@ const make = Effect.gen(function* () {
         );
       // The coordinator chooses tasks, the creator chooses which models can
       // see them. Resolve through the regular project and account checks.
-      // A Writer has a separate, project-approved default. It never advances
-      // the builder rotation. Explicit targets still pass normal validation.
-      const workers = !implement
-        ? undefined
-        : creative === "story"
-          ? crew?.storyWriter
-            ? [crew.storyWriter]
-            : undefined
-          : creative === "writer" && crew?.writer
-            ? [crew.writer]
-            : !creative || creative === "artist"
-              ? crew?.workers
-              : undefined;
+      // Use the creator's exact role choice even if the coordinator guesses a
+      // different target. Reviews stay read-only and never advance rotation.
+      const role = input.role === "review" ? "review" : implement ? creative : undefined;
+      const roleModel = crew && crew.mode !== "solo" ? crewRoleModel(crew, role) : undefined;
+      const followLead =
+        crew?.workers !== undefined &&
+        !roleModel &&
+        (role === "writer" || role === "story" || (role === "review" && !crew.reviewer));
+      const workers =
+        implement && (!creative || creative === "artist") && !roleModel ? crew.workers : undefined;
       const assigned =
         workers && workers.length > 1
           ? yield* threadManagement.getThreadRecords(parent.thread.id, ["subagents"]).pipe(
               Effect.map(
                 ({ subagents }) =>
                   subagents.filter(
-                    (t) => t.runId === parentRun.id && t.origin === "app_owned" && !crewRole(t),
+                    (t) =>
+                      t.runId === parentRun.id &&
+                      t.origin === "app_owned" &&
+                      !crewRole(t) &&
+                      (!prototype || t.glitchlessFolder?.startsWith("playable-")),
                   ).length,
               ),
               Effect.mapError(threadManagementFailure),
@@ -3377,41 +3500,76 @@ const make = Effect.gen(function* () {
           "invalid_request",
           "Request a specific tool only on a writable Build crew job. Writers are tool-free.",
         );
+      const cwd = yield* parentWorkspaceCwd(parent);
+      const toolProviders = withWorkspaceModels(providers, cwd);
       const preferred = workers?.length
-        ? ((creative === "artist" ? workers.find((w) => w.model === "gpt-6.3-astra") : undefined) ??
-          workers[assigned % workers.length])
+        ? ((creative === "artist"
+            ? workers.find((w) => /^gpt-\d+(?:\.\d+)?-astra$/.test(w.model))
+            : undefined) ?? workers[assigned % workers.length])
         : undefined;
-      const worker = pinned
-        ? undefined
-        : !tool
-          ? preferred
-          : yield* matchCrewTool(
-              tool,
-              parent.thread,
-              [
-                ...(preferred ? [preferred] : []),
-                ...(workers?.filter((w) => w !== preferred) ?? []),
-                parent.thread.modelSelection,
-              ],
-              providers,
-            );
+      // Complete a partial target only when the roster makes it unambiguous.
+      // Otherwise resolution could pick the lead's account or a provider default.
+      const hint = input.target;
+      const named =
+        hint && (hint.model || hint.providerInstanceId || hint.driverKind)
+          ? workers?.filter(
+              (w) =>
+                (!hint.model || w.model === hint.model) &&
+                (!hint.providerInstanceId || hint.providerInstanceId === w.instanceId) &&
+                (!hint.driverKind ||
+                  providers.some(
+                    (p) => p.instanceId === w.instanceId && p.driver === hint.driverKind,
+                  )),
+            )
+          : undefined;
+      const requestedWorker = named?.length === 1 ? named[0] : undefined;
+      const worker =
+        (followLead ? parent.thread.modelSelection : roleModel) ??
+        requestedWorker ??
+        (pinned
+          ? undefined
+          : !tool
+            ? preferred
+            : yield* matchCrewTool(
+                tool,
+                parent.thread,
+                [
+                  ...(preferred ? [preferred] : []),
+                  ...(workers?.filter((w) => w !== preferred) ?? []),
+                  parent.thread.modelSelection,
+                ],
+                toolProviders,
+              ));
       const target = yield* resolveTargetRechecking({
         parent,
-        target:
-          worker && worker !== parent.thread.modelSelection
-            ? {
-                providerInstanceId: worker.instanceId,
-                model: worker.model,
-                options: worker.options ?? [],
-              }
-            : input.target,
+        target: worker
+          ? {
+              providerInstanceId: worker.instanceId,
+              model: worker.model,
+              options:
+                worker.options ?? (requestedWorker ? input.target?.options : undefined) ?? [],
+            }
+          : input.target,
         providers,
-        cwd: yield* parentWorkspaceCwd(parent),
+        cwd,
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
         skipAgentModeRefusal: isRetryOfAcceptedDelegation,
       });
-      if (tool && pinned)
-        yield* matchCrewTool(tool, parent.thread, [target.modelSelection], providers);
+      if (tool && (pinned || roleModel)) {
+        // An explicit hint must not bypass the same selection used for discovery.
+        if (
+          role === "artist" &&
+          !roleModel &&
+          ![...(workers ?? []), parent.thread.modelSelection].some((pick) =>
+            matchesCrewBuilder(pick, target.modelSelection),
+          )
+        )
+          return yield* failure(
+            "capability_denied",
+            "Use an eligible Artist from orchestrator_capabilities. No helper started.",
+          );
+        yield* matchCrewTool(tool, parent.thread, [target.modelSelection], toolProviders);
+      }
       const ceiling = crew
         ? workerCeiling(parent.thread.runtimeMode, !!implement)
         : parent.thread.runtimeMode;
@@ -3523,6 +3681,7 @@ const make = Effect.gen(function* () {
               parentNodeId,
               task: taskPrompt(input),
               ...(prototype ? { glitchlessPrototype: true } : {}),
+              ...(crew ? { glitchlessKeepAwake: input.keepAwake ?? false } : {}),
               ...(implement && creative ? { glitchlessRole: creative } : {}),
               ...(crew && input.role === "review" ? { glitchlessReview: true } : {}),
               ...(creative && implement
@@ -3586,6 +3745,43 @@ const make = Effect.gen(function* () {
     taskStatus: Effect.fn("OrchestratorMcpService.taskStatus")(function* (callerScope, taskId) {
       const scope = yield* requireThreadScope(callerScope, "task_status");
       return yield* readTask(scope, taskId, false, true);
+    }),
+    setTaskAwake: Effect.fn("OrchestratorMcpService.setTaskAwake")(function* (callerScope, input) {
+      const { scope, parent } = yield* loadThreadCaller(callerScope, "task_set_awake");
+      yield* assertLiveCaller(scope, parent);
+      const run = ThreadManagementService.latestActiveRun(parent);
+      const crew = run?.glitchlessCrew ?? parent.thread.glitchlessCrew;
+      if (!run || !crew || crew.mode === "solo")
+        return yield* failure(
+          "capability_denied",
+          "Only an active Build lead can change worker availability.",
+        );
+      const { taskId, keepAwake } = input;
+      const result = yield* threadManagement
+        .dispatch({
+          type: "delegated_task.keep-awake",
+          commandId: stableCommandId({
+            scope,
+            operation: "task-set-awake",
+            requestKey: yield* requestKey(input.clientRequestId),
+          }),
+          parentThreadId: parent.thread.id,
+          parentRunId: run.id,
+          taskId,
+          keepAwake,
+        })
+        .pipe(
+          Effect.mapError((error) =>
+            error._tag === "OrchestratorDispatchError" && typeof error.cause === "string"
+              ? failure("capability_denied", error.cause)
+              : threadManagementFailure(error),
+          ),
+        );
+      for (const { event } of result.storedEvents) {
+        if (event.type === "subagent.updated")
+          return { taskId: event.payload.id, keepAwake: !!event.payload.glitchlessKeepAwake };
+      }
+      return yield* failure("orchestration_error", "Worker availability could not be confirmed.");
     }),
     cancelTask: Effect.fn("OrchestratorMcpService.cancelTask")(function* (callerScope, input) {
       const scope = yield* requireThreadScope(callerScope, "task_cancel");
@@ -4275,11 +4471,32 @@ const make = Effect.gen(function* () {
       const { parent, limits, target } = yield* loadScopedThread(scope, input.threadId, ["runs"]);
       yield* assertLiveCallerForOtherThread(scope, parent, target);
       yield* assertTargetWithinLimits(limits, target.thread, scope.client);
-      if (parent?.thread.glitchlessCrew)
-        return yield* failure(
-          "capability_denied",
-          "Use delegate_task for crew work. Sending work to other threads is disabled.",
+      const leadRun = parent && ThreadManagementService.latestActiveRun(parent);
+      const crew = leadRun?.glitchlessCrew ?? parent?.thread.glitchlessCrew;
+      if (parent && crew) {
+        const child = target.thread;
+        if (input.mode === "restart" || input.freshContext || input.outputSchema !== undefined)
+          return yield* failure(
+            "capability_denied",
+            "A crew follow-up can send a message with auto, steer or queue. It cannot restart a worker, reset its context or change its output format.",
+          );
+        if (!leadRun || crew.mode === "solo" || !isDirectCrewChild(parent.thread, child))
+          return yield* failure(
+            "capability_denied",
+            "Only an active crew lead can message its own local helpers.",
+          );
+        const { subagents } = yield* loadThreadRecords(parent.thread.id, ["subagents"], {
+          latestCrewTaskFor: child.id,
+        });
+        const task = subagents.findLast(
+          (t) => t.childThreadId === child.id && t.origin === "app_owned",
         );
+        if (!task || !canMessageCrewAssignment(parent.thread, crew, child, task))
+          return yield* failure(
+            "capability_denied",
+            "This worker is unavailable. Message a current active or retained helper with t3_thread_send in auto mode.",
+          );
+      }
       yield* assertSendableThread(target.thread, parent?.thread.id);
 
       const mode = input.mode ?? "auto";

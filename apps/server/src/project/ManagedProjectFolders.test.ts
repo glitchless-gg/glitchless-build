@@ -417,7 +417,14 @@ it.effect("starts a named project as a committed repository, and suffixes a take
         assert.deepEqual(withCover.gameStarter, { engine: "web", status: "starter" });
         assert.deepEqual(withCover.designAssets, []);
         assert.deepEqual(withCover.storyVisuals, []);
-        assert.include(yield* gitOutput(initial, ["ls-files"]), "assets/glitchless.js");
+        const tracked = yield* gitOutput(initial, ["ls-files"]);
+        assert.include(tracked, "assets/glitchless.js");
+        assert.include(tracked, "AGENTS.md");
+        const guide = yield* fileSystem.readFileString(path.join(initial, "AGENTS.md"));
+        assert.include(guide, "current assignment");
+        assert.include(guide, ".glitchless/play.json");
+        assert.notMatch(guide, /Claude|Opus|Astra|Codex|Sonnet|Neon/i);
+        assert.isBelow(guide.trim().split(/\s+/).length, 100);
         const bootstrap = yield* fileSystem.readFileString(
           path.join(initial, "glitchless.build.js"),
         );
@@ -446,6 +453,7 @@ it.effect("starts a named project as a committed repository, and suffixes a take
           yield* fileSystem.readFileString(path.join(initial, "assets/glitchless.js")),
         );
         assert.isFalse(yield* fileSystem.exists(path.join(version, "index.html")));
+        assert.isFalse(yield* fileSystem.exists(path.join(version, "AGENTS.md")));
         yield* fileSystem.remove(version, { recursive: true });
         assert.isUndefined(
           yield* inspectStarter(path, baseDir, initial, yield* fileSystem.readDirectory(initial)),
@@ -501,6 +509,7 @@ it.effect("starts a named project as a committed repository, and suffixes a take
             includeGlitchless: true,
           });
           const entries = yield* fileSystem.readDirectory(workspaceRoot);
+          assert.isTrue(entries.includes("AGENTS.md"));
           assert.isFalse(entries.includes("index.html"));
           assert.isFalse(entries.includes("glitchless.build.js"));
           assert.deepEqual(yield* inspectStarter(path, root, workspaceRoot, entries), {

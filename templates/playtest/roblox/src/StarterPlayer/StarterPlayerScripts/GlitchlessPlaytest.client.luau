@@ -191,11 +191,26 @@ note.FocusLost:Connect(function()
 	end
 end)
 selectText.Activated:Connect(selectNote)
+
+-- Build counts UTF-16 units. Each unit occupies at most three UTF-8 bytes.
+local function validNote(text)
+	if type(text) ~= "string" or #text > 48000 or not utf8.len(text) then return false end
+	local units = 0
+	for _, point in utf8.codes(text) do
+		units += if point > 0xFFFF then 2 else 1
+		if units > 16000 then return false end
+	end
+	return true
+end
+
 local sending
 review.Activated:Connect(function()
 	if sending or original then return end
 	if #Players:GetPlayers() ~= 1 then status.Text = "Use solo Play or select the text to copy." return end
-	if (utf8.len(note.Text) or math.huge) > 500 then status.Text = "Use 500 characters or fewer." return end
+	if not validNote(note.Text) then
+		status.Text = "Use up to 16,000 characters. Shorten or split your note."
+		return
+	end
 	sending = note.Text
 	status.Text = "Opening message…"
 	remote:FireServer("review", note.Text)

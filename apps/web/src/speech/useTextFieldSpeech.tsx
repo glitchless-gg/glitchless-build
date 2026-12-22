@@ -35,9 +35,16 @@ export function useTextFieldSpeech(input: {
   readonly disabled?: boolean | undefined;
 }) {
   const latest = useRef(input);
+  const appended = useRef<string | undefined>(undefined);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed field callbacks to the asynchronous recording controller
   useLayoutEffect(() => {
     latest.current = input;
+    const field = input.textareaRef.current;
+    if (field && appended.current === input.text) {
+      // Show the dictated ending without taking keyboard focus out of the game.
+      field.scrollTo({ top: field.scrollHeight, behavior: "instant" });
+      appended.current = undefined;
+    }
   });
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const speech = useEnvironmentSpeechInput({
@@ -65,10 +72,9 @@ export function useTextFieldSpeech(input: {
       if (latest.current.appendOnly) {
         const field = latest.current.textareaRef.current;
         if (!field?.isConnected) return;
-        const line = text.replace(/[\r\n]+/g, " ");
-        // Programmatic updates bypass maxLength. Keep whole UTF-16 pairs at the boundary.
-        const clipped = field.maxLength < 0 ? line : line.slice(0, field.maxLength);
-        latest.current.onTextChange(clipped.replace(/[\uD800-\uDBFF]$/, ""));
+        // Validate the whole draft at submission. A spoken ending can't be recovered after clipping.
+        appended.current = text.replace(/[\r\n]+/g, " ");
+        latest.current.onTextChange(appended.current);
         return;
       }
       latest.current.onTextChange(text);

@@ -137,7 +137,7 @@ describe("resolveThreadStatusPill", () => {
     ["connecting", "connecting", "Connecting"],
     ["reconnecting", "reconnecting", "Reconnecting"],
     ["offline", "offline", "Offline"],
-    ["connected", "working", "Working"],
+    ["connected", "working", "Cooking"],
   ] as const)(
     "presents cached running work with connection phase %s",
     (connectionPhase, status, label) => {

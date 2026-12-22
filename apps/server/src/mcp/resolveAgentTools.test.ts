@@ -17,7 +17,12 @@ import {
   referenceProjectKey,
 } from "@t3tools/shared/glitchless";
 
-import { listAgentTools, resolveAgentTools, scopeLocalGameTools } from "./resolveAgentTools.ts";
+import {
+  listAgentTools,
+  resolveAgentTools,
+  scopeGameEditors,
+  scopeLocalGameTools,
+} from "./resolveAgentTools.ts";
 
 it("binds speech to the enabled game and resolves the packaged observer without a network call", () => {
   const entry = new URL(
@@ -184,6 +189,67 @@ const settings = {
     },
   },
 } satisfies ServerSettings;
+
+it("starts only relevant stock editor bridges for managed games, keeping explicit choices", () => {
+  const unreal = localEditorServer(
+    localEditorTools.find((tool) => tool.id === "unreal-mcp")!,
+    "darwin",
+  )!;
+  const unity = localEditorServer(
+    localEditorTools.find((tool) => tool.id === "unity-mcp")!,
+    "darwin",
+  )!;
+  const enabled = {
+    ...DEFAULT_SERVER_SETTINGS,
+    mcpServers: {
+      "unreal-mcp": unreal,
+      "unity-mcp": unity,
+      studio: unreal,
+      docs: settings.mcpServers.docs,
+    },
+  };
+  const tools = resolveAgentTools(enabled, projectId);
+  const files = ["index.html", "glitchless.build.json"];
+  const web = scopeGameEditors(tools, files, undefined, undefined);
+  expect(web.servers.map((item) => item.name)).toEqual(["docs", "studio"]);
+  expect(web.fingerprint).not.toBe(tools.fingerprint);
+  expect(scopeGameEditors(tools, ["index.html"], undefined, undefined)).toBe(tools);
+  expect(scopeGameEditors(tools, ["glitchless.build.json"], undefined, undefined)).toBe(tools);
+  expect(
+    scopeGameEditors(tools, [...files, "Game.uproject"], undefined, undefined).servers.map(
+      (s) => s.name,
+    ),
+  ).toEqual(["docs", "studio", "unreal-mcp"]);
+  expect(
+    scopeGameEditors(
+      tools,
+      files,
+      { mcpServers: { "unreal-mcp": { enabled: true } } },
+      { mcpServers: { "unity-mcp": true } },
+    ),
+  ).toBe(tools);
+  expect(
+    scopeGameEditors(
+      tools,
+      files,
+      { gameDirection: { engine: "Unity", revision: 1, current: "" } },
+      undefined,
+    ).servers.map((s) => s.name),
+  ).toEqual(["docs", "studio", "unity-mcp"]);
+  const custom = resolveAgentTools(
+    {
+      ...enabled,
+      mcpServers: {
+        "unreal-mcp": {
+          enabled: true,
+          transport: { type: "http", url: "http://127.0.0.1:9001/mcp", headers: [] },
+        },
+      },
+    },
+    projectId,
+  );
+  expect(scopeGameEditors(custom, files, undefined, undefined)).toBe(custom);
+});
 
 describe("listAgentTools", () => {
   it("shows the thread's switches next to what settings give", () => {

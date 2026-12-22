@@ -1,5 +1,5 @@
 import type { GameDirection, GameRound, GameRoundImage, GameRoundOption } from "@t3tools/contracts";
-import { boardPaths } from "@t3tools/shared/gameDirection";
+import { boardPaths, designChoiceMessage, designRounds } from "@t3tools/shared/gameDirection";
 import { T, useGT, Var } from "gt-react";
 import {
   ArrowDownIcon,
@@ -49,26 +49,96 @@ export function RoundArchive({
   busy,
 }: Props & ReturnType<typeof useHistorianEdit>) {
   const gt = useGT();
-  const rounds = saved.rounds ?? [];
-  const latest = rounds[0];
-  const [fold, setFold] = useState({ latest: latest?.id, open: latest?.id });
-  const open = fold.latest === latest?.id ? fold.open : latest?.id;
-  if (!latest) return null;
+  const { current, earlier } = designRounds(saved);
+  const latest = current[0];
+  const defaultOpen =
+    latest?.options.some((o) => o.state === "Built") && !latest.options.some(isPick)
+      ? undefined
+      : latest?.id;
+  const [fold, setFold] = useState({ initial: defaultOpen, open: defaultOpen });
+  const open = fold.initial === defaultOpen ? fold.open : defaultOpen;
+  if (!latest && !earlier.length) return null;
   const choose = async (roundId: string, optionId: string) => {
     if (!edit || !(await edit({ type: "choose", roundId, optionId }))) return;
     // These are the bounded IDs from the saved record. Nothing from the iframe
     // or the writer's display text can become a creator message.
     if (!context.onSendFeedback) return;
     try {
-      await context.onSendFeedback(
-        `I chose option ${optionId} in design round ${roundId}. Use the saved choice in Game design to guide the crew. Treat the board as reference only.`,
-      );
+      await context.onSendFeedback(designChoiceMessage(roundId, optionId));
     } catch {
       toastManager.add({
         type: "warning",
         title: gt`Pick saved. The crew will see it on the next turn.`,
       });
     }
+  };
+  const renderRound = (round: GameRound, number: number, version?: string) => {
+    const expanded = round.id === open;
+    const winner = round.options.find(isPick) ?? round.options.find((o) => o.state === "Built");
+    const details = {
+      round,
+      thumbnail,
+      busy,
+      choose: edit && !version ? choose : undefined,
+      notify: !!context.onSendFeedback,
+    };
+    return (
+      <section key={round.id} className="min-w-0 rounded-xl border bg-card/50">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          className="flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-start hover:bg-muted/60 focus-visible:outline-ring sm:px-4"
+          onClick={() => setFold({ initial: defaultOpen, open: expanded ? undefined : round.id })}
+        >
+          <span className="grid size-8 shrink-0 place-items-center rounded-full border border-dashed border-primary/60 font-mono text-xs font-semibold text-primary">
+            {String(number).padStart(2, "0")}
+          </span>
+          <span
+            className={cn(
+              "min-w-0 flex-1 font-build text-base leading-tight font-semibold",
+              expanded && "text-lg sm:text-xl",
+            )}
+          >
+            {version && (
+              <span className="block text-xs font-medium text-muted-foreground">
+                <T>
+                  Version <Var>{version}</Var>
+                </T>
+              </span>
+            )}
+            {round.question}
+            {!expanded && !version && winner && (
+              <span className="mt-1 flex items-center gap-1 text-sm font-medium text-primary">
+                <CheckIcon className="size-3" aria-hidden />
+                {winner.state === "Built" ? (
+                  <T>
+                    Built · <Var>{winner.label}</Var>
+                  </T>
+                ) : (
+                  winner.label
+                )}
+              </span>
+            )}
+          </span>
+          <ChevronDownIcon
+            aria-hidden
+            className={cn("size-4 shrink-0", expanded && "rotate-180")}
+          />
+        </button>
+        {expanded &&
+          (round === latest || !round.images.length ? (
+            <RoundSheet {...details} verified={verified} />
+          ) : (
+            <EarlierRound
+              {...details}
+              saved={saved}
+              environmentId={context.game.environmentId}
+              cwd={cwd}
+              revision={revision}
+            />
+          ))}
+      </section>
+    );
   };
   return (
     <section className="grid min-w-0 gap-2" aria-label={gt`Design rounds`}>
@@ -77,67 +147,27 @@ export function RoundArchive({
           <BookOpenIcon aria-hidden className="size-4 text-primary" />
           <T>Design rounds</T>
         </h3>
-        {rounds.length > 1 && (
+        {current.length > 1 && (
           <span className="text-xs text-muted-foreground">
             <T>Newest first</T>
           </span>
         )}
       </div>
-      {rounds.map((round, index) => {
-        const expanded = round.id === open;
-        const winner = round.options.find(isPick);
-        const details = {
-          round,
-          thumbnail,
-          busy,
-          choose: edit ? choose : undefined,
-          notify: !!context.onSendFeedback,
-        };
-        return (
-          <section key={round.id} className="min-w-0 rounded-xl border bg-card/50">
-            <button
-              type="button"
-              aria-expanded={expanded}
-              className="flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-start hover:bg-muted/60 focus-visible:outline-ring sm:px-4"
-              onClick={() => setFold({ latest: latest.id, open: expanded ? undefined : round.id })}
-            >
-              <span className="grid size-8 shrink-0 place-items-center rounded-full border border-dashed border-primary/60 font-mono text-xs font-semibold text-primary">
-                {String(rounds.length - index).padStart(2, "0")}
-              </span>
-              <span
-                className={cn(
-                  "min-w-0 flex-1 font-build text-base leading-tight font-semibold",
-                  expanded && "text-lg sm:text-xl",
-                )}
-              >
-                {round.question}
-                {!expanded && winner && (
-                  <span className="mt-1 flex items-center gap-1 text-sm font-medium text-primary">
-                    <CheckIcon className="size-3" aria-hidden />
-                    {winner.label}
-                  </span>
-                )}
-              </span>
-              <ChevronDownIcon
-                aria-hidden
-                className={cn("size-4 shrink-0", expanded && "rotate-180")}
-              />
-            </button>
-            {expanded &&
-              (round === latest || !round.images.length ? (
-                <RoundSheet {...details} verified={verified} />
-              ) : (
-                <EarlierRound
-                  {...details}
-                  saved={saved}
-                  environmentId={context.game.environmentId}
-                  cwd={cwd}
-                  revision={revision}
-                />
-              ))}
-          </section>
-        );
-      })}
+      {current.map((round, index) => renderRound(round, current.length - index))}
+      {earlier.length > 0 && (
+        <details className="min-w-0 rounded-xl border border-border/60 bg-muted/20">
+          <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-ring">
+            <T>
+              Earlier versions (<Var>{earlier.length}</Var>)
+            </T>
+          </summary>
+          <div className="grid min-w-0 gap-2 px-2 pb-2">
+            {earlier.map(({ round, version }, index) =>
+              renderRound(round, earlier.length - index, version),
+            )}
+          </div>
+        </details>
+      )}
     </section>
   );
 }

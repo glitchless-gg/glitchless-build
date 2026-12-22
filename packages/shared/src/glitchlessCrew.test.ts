@@ -14,6 +14,7 @@ import {
   gameReplyContext,
   prefersPlainGameReply,
   requestsCrewStatus,
+  matchesCrewBuilder,
   workerCeiling,
   productionBrief,
   productionTools,
@@ -45,6 +46,24 @@ const task = (status: OrchestrationV2Subagent["status"], prompt = "Review HUD") 
 });
 
 describe("Build crew", () => {
+  it("allows provider reasoning on a model-only choice and keeps explicit settings pinned", () => {
+    const pick = { instanceId: provider, model: "test-model" };
+    const high = { ...pick, options: [{ id: "reasoningEffort", value: "high" }] };
+    expect(matchesCrewBuilder(pick, high)).toBe(true);
+    expect(matchesCrewBuilder(pick, { ...high, instanceId: reviewer })).toBe(false);
+    expect(matchesCrewBuilder(high, high)).toBe(true);
+    expect(matchesCrewBuilder(high, pick)).toBe(false);
+    expect(
+      matchesCrewBuilder(high, { ...pick, options: [{ id: "reasoningEffort", value: "low" }] }),
+    ).toBe(false);
+    expect(matchesCrewBuilder(pick, { ...pick, options: [{ id: "effort", value: "high" }] })).toBe(
+      true,
+    );
+    expect(
+      matchesCrewBuilder(pick, { ...pick, options: [{ id: "serviceTier", value: "priority" }] }),
+    ).toBe(false);
+  });
+
   it("reports only live helper counts, including blocked work but no task text", () => {
     const helpers = [
       task("running", "private game info"),
@@ -257,6 +276,44 @@ describe("Build crew", () => {
     expect(crewRefusal(lead, [], { ...review, withinMode: false })).toMatch(/approval/);
     expect(crewRefusal(lead, [], { ...review, isolated: true, plan: false })).toMatch(/planning/);
   });
+  it("allows the same isolated brief once per model, including two on the same provider", () => {
+    const brief = "Build a playable of KABE RUSH with the same controls and stages.";
+    const version = (model: string, instanceId = provider) => ({
+      ...task("running", "Act as the implementation sub-agent for this task.\n\n" + brief),
+      modelSelection: { model, instanceId },
+      glitchlessFolder: "playable-version-1-Qwert1",
+    });
+    const astra = version("gpt-6.3-astra", reviewer);
+    const opus = version("claude-opus-5-6");
+    const lead = crew("swarm");
+    const request = {
+      ...ask,
+      task: brief,
+      plan: false,
+      editsAllowed: true,
+      isolated: true,
+      prototypeModel: opus.modelSelection.model,
+    };
+    expect(crewRefusal(lead, [astra], request)).toBeNull();
+    expect(
+      crewRefusal(lead, [astra, opus], { ...request, prototypeModel: "claude-sonnet-5-6" }),
+    ).toBeNull();
+    expect(crewRefusal(lead, [astra, opus], request)).toMatch(/already attempted/);
+    expect(crewRefusal(lead, [astra], { ...request, isolated: false })).toMatch(
+      /already attempted/,
+    );
+    expect(
+      crewRefusal(lead, [{ ...astra, glitchlessFolder: "concept-version-1-Qwert1" }], request),
+    ).toMatch(/already attempted/);
+    expect(
+      crewRefusal(lead, [opus], {
+        ...request,
+        provider: reviewer,
+        prototypeModel: astra.modelSelection.model,
+      }),
+    ).toMatch(/selected builder/);
+  });
+
   it("rejects repeats including role decoration, punctuation and full-width text", () => {
     const failed = task(
       "failed",
@@ -304,7 +361,20 @@ describe("Build crew", () => {
     expect(opus).not.toContain("gameplay camera");
     const custom = crewInstructions(solo, true, provider, "custom-gpt-6.3-astra").text;
     expect(custom).not.toContain("gameplay camera");
-    for (const prompt of [astra, opus, custom]) {
+    const opus56 = crewInstructions(solo, true, provider, "claude-opus-5-6", instructions).text;
+    expect(opus56).toContain("teammate reports a blocker");
+    expect(opus56).toContain("approvals and spending limits");
+    expect(opus56).not.toContain(instructions.text);
+    const lead56 = crewInstructions(solo, false, provider, "claude-opus-5-6", instructions).text;
+    expect(lead56).toContain("teammate reports a blocker");
+    expect(lead56).toContain(instructions.text);
+    expect(lead56).toContain("Do not delegate");
+    for (const model of ["claude-sonnet-5-6", "custom-claude-opus-5-6", "claude-opus-5-5"]) {
+      expect(crewInstructions(solo, false, provider, model).text).not.toContain(
+        "teammate reports a blocker",
+      );
+    }
+    for (const prompt of [astra, opus, opus56, custom]) {
       expect(prompt).toContain("Do not start agents");
       expect(prompt).toContain("review tasks must leave the game unchanged");
     }
@@ -413,7 +483,7 @@ it("checks live creative choices for each job in lead, helper and artist instruc
       "model_version",
       "Smart Mesh",
       "AI Tools → Game tools → Tripo",
-      "Only the lead submits paid jobs",
+      "Only the designated Artist",
     ])
       expect(text).toContain(cue);
   }
@@ -459,7 +529,10 @@ it("starts research with game production, respecting solo, opt-outs and scope", 
   expect(lead).toContain("Suno, Tripo, Uthana");
   expect(lead).toContain("Confirm uploads and charges first");
   expect(lead).not.toContain("myTripo");
-  expect(lead).toContain("Only the lead submits paid jobs");
+  expect(lead).toContain("artist.targets");
+  expect(lead).toContain("Never submit or poll the same batch yourself");
+  expect(lead).toContain("keepAwake:true");
+  expect(lead).toContain("task_set_awake");
   expect(lead).toContain("before waiting for any result");
   expect(lead).not.toContain("Prototypes");
   expect(crewInstructions({ mode: "solo" }, false, provider).text).not.toContain(

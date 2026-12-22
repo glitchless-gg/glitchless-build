@@ -1,7 +1,12 @@
-import type { GameEngine } from "@t3tools/contracts";
+import type { GameEngine, ModelSelection, GlitchlessCrew } from "@t3tools/contracts";
 import { newGameUsage } from "./gameUsage";
 
-export type NewGameStart = {
+export type GameLineup = {
+  lead?: ModelSelection;
+  crew?: GlitchlessCrew;
+};
+
+export type NewGameStart = GameLineup & {
   idea: string;
   engine: GameEngine;
   mode: "guided" | "prompt";
@@ -96,7 +101,7 @@ export function suggestedGameName(idea: string) {
     .trim();
 }
 
-const pending = new Map<string, { start?: NewGameStart; ready: boolean }>();
+const pending = new Map<string, { start?: NewGameStart; ready: boolean; review?: boolean }>();
 const firstBuilds = new Map<string, string>();
 const listeners = new Set<() => void>();
 const key = (environment: string, id: string) => JSON.stringify([environment, id]);
@@ -113,12 +118,12 @@ export function isNewGame(environment: string, id: string) {
 
 // A project can mount before its new draft receives the selected agent. Release
 // the pending message only after selection, and consume once across remounts.
-export function readyNewGame(environment: string, id: string) {
+export function readyNewGame(environment: string, id: string, review = false) {
   const game = key(environment, id);
   const value = pending.get(game);
   if (!value?.start) return;
   newGameUsage(id, value.start.engine);
-  pending.set(game, { ...value, ready: true });
+  pending.set(game, { ...value, ready: true, ...(review ? { review } : {}) });
   for (const notify of listeners) notify();
 }
 

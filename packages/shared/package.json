@@ -225,6 +225,10 @@
       "types": "./src/gameDirection.ts",
       "import": "./src/gameDirection.ts"
     },
+    "./gamePlay": {
+      "types": "./src/gamePlay.ts",
+      "import": "./src/gamePlay.ts"
+    },
     "./glitchlessCrew": {
       "types": "./src/glitchlessCrew.ts",
       "import": "./src/glitchlessCrew.ts"

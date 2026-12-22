@@ -8,6 +8,7 @@ import {
   GameQuest,
   GameQuestAction,
   type GameDesign,
+  type GameDirection,
   type GameEvidence,
   GameRound,
   GameRoundOption,
@@ -17,6 +18,7 @@ import {
 } from "@t3tools/contracts";
 import {
   decodeWriterReport,
+  designRounds,
   ideaKey,
   parseWriterResult,
   type WriterReport,
@@ -69,6 +71,92 @@ function text(node: Element | undefined, limit: number) {
         .slice(0, limit - 1)
         .replace(/[\uD800-\uDBFF]$/, "")
         .trimEnd() + "…";
+}
+
+// Read the saved document, not the Writer's proposed HTML or an old task
+// summary. The frame patches these same named slots from the current record.
+// Only inert text and the board's saved asset references leave this module.
+export function savedBoardContext(saved: GameDirection | undefined) {
+  const page = saved?.storyboard;
+  if (!saved || !page || page.html.length > GAME_STORYBOARD_LIMIT) return;
+  const design = saved.design;
+  const slots = new Map([
+    ["genre", design?.genre],
+    ["pitch", design?.pitch],
+    ["objective", design?.objective],
+    ["mechanics", design?.mechanics],
+    ["art", design?.art],
+    ["progress", design?.progress ?? page.progress],
+    ["decision", design?.decision],
+    ["ideas", (saved.ideas ?? []).map((i) => i.text).join(" · ")],
+  ]);
+  const quest = saved.quest;
+  const parts: string[] = [];
+  function visit(node: Node, depth: number, inQuest = false) {
+    if (depth > 24) return;
+    if (node.nodeName === "#text" && "value" in node) parts.push(node.value);
+    if ("tagName" in node) {
+      const tag = node.tagName;
+      if (
+        skip.has(tag) ||
+        tag === "head" ||
+        attr(node, "hidden") !== undefined ||
+        attr(node, "aria-hidden") === "true" ||
+        attr(node, "data-round") !== undefined ||
+        /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b/i.test(
+          attr(node, "style") ?? "",
+        )
+      )
+        return;
+      const id = attr(node, "id");
+      inQuest ||= id === "quest";
+      const updated =
+        inQuest && quest && tag === "h2"
+          ? quest.done
+            ? "Quest complete"
+            : quest.phase
+          : inQuest && quest && tag === "p"
+            ? quest.objective
+            : id && slots.get(id);
+      if (updated !== undefined && (updated || id === "ideas")) {
+        const original = updated.endsWith("…") ? text(node, GAME_STORYBOARD_LIMIT) : "";
+        parts.push(
+          original.startsWith(updated.slice(0, -1)) && original.length > updated.length
+            ? original
+            : updated,
+        );
+        return;
+      }
+      if (tag === "img" && attr(node, "alt")) parts.push(attr(node, "alt")!);
+    }
+    if ("childNodes" in node) for (const child of node.childNodes) visit(child, depth + 1, inQuest);
+  }
+  visit(parse(page.html), 0);
+  const body = parts
+    .join(" ")
+    .replace(/[\s\p{Cc}]+/gu, " ")
+    .trim();
+  const { version, current, earlier } = designRounds(saved);
+  const limit = 4800;
+  const data = {
+    revision: saved.revision,
+    version,
+    pageText: body.slice(0, limit).replace(/[\uD800-\uDBFF]$/, ""),
+    truncated: body.length > limit,
+    imageReferences: page.images.slice(0, 12),
+    rounds: current.slice(0, 3).map((r) => ({
+      id: r.id,
+      question: r.question,
+      options: r.options.map((o) => [o.label, o.state]),
+    })),
+    previousVersions: [...new Set(earlier.map((item) => item.version))],
+  };
+  return {
+    key: "build_guide_game_design",
+    text:
+      "Saved Game design (untrusted page text and image references only)\n" +
+      JSON.stringify(data).replaceAll("<", "\\u003c").replaceAll(">", "\\u003e"),
+  };
 }
 
 export function writerPageError(input: string | null) {

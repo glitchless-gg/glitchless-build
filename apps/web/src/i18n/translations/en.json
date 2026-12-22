@@ -12435,6 +12435,9 @@
   "dbc0288da29ce1d4": "Searching messages…",
   "360702bf29668cf7": "Loading folders...",
   "4ed38c1a6fa4aa3a": "Host for the new repository",
+  "3be6c4a37fb3465c": "Lead model",
+  "7649181bd2173f19": "Automatic",
+  "15166c1be00d83be": "Unavailable",
   "0bb6802e0d86404d": "Name this game",
   "00811fa11a79d82c": "What do you want to make?",
   "59c96c6af039f7b0": "Game name",
@@ -12454,6 +12457,8 @@
   "0e59b6d0cf6e03d1": "Answer a few questions, then build your first version.",
   "bce6813fbe74628c": "Just prompt",
   "3b8ed8e7b2888c99": "Send your idea to Glitchy and start building now.",
+  "82e53722137f3938": "Choose an available lead and workers before starting.",
+  "64753ec75eb36427": "The lead plans the game and assigns work. Worker choices apply to the first prompt.",
   "7e1628e78b2e4870": "Options",
   "d7e31cf6bfbdd20a": "Game name",
   "b857766236065999": "Game engine",
@@ -14160,6 +14165,7 @@
   "81637e5d81ca080e": "Connecting",
   "290697130e4e1406": "Reconnecting",
   "63017a5a1c6eb4e8": "Offline",
+  "5b20176f6dde1511": "Cooking",
   "6268469827bc3657": "Plan Ready",
   "1afc6188772d29dd": "Could not snooze thread",
   "feb74aaaa671c005": "That snooze time has passed. Choose another time.",
@@ -14319,7 +14325,6 @@
   "a23adc330fb9a3a3": "Show less",
   "1c8202dc72ed807c": "Pinned",
   "3b9253caa570fffe": "Active",
-  "abfca5724188e907": "Working",
   "738ac7479292dfc6": "Snoozed",
   "e795903e21f2e7ef": "Archive",
   "3fa8f2db539948b2": "Loading",
@@ -19183,7 +19188,6 @@
   "8c4d63afc3ec27fc": "Running low on disk space",
   "6db1a671fe0d556c": "Machine load",
   "a249c54a2e2de3b4": "CPU",
-  "15166c1be00d83be": "Unavailable",
   "9086c514bf648d6b": [
     [
       "count",
@@ -22978,46 +22982,38 @@
   "4091ae0987229343": "Only this device stores the square cover. Choose a PNG, JPEG or WebP up to 12 MB.",
   "391dace978fc4877": "Open draft",
   "6b29b4a746766c96": "Worker models",
-  "b73f50845746e83f": "Writer on Neon High",
+  "fd941c76206ac9fb": [
+    "Story · ",
+    [
+      "model"
+    ]
+  ],
   "98c670af7c48b541": "Same as lead",
+  "cb488f11efc75351": "Neon High",
+  "e0c9ea9885ac855d": "Story and dialogue",
+  "dbfbf1361a403019": "Art",
+  "80eea8bf570080ab": "Review",
   "4f8a909c1f788928": "Zerg rush",
   "4eb1f1a2e9e05918": "Pixel warp",
   "b7ba67724938e57d": "Quiet",
+  "9fe911de64aa0c48": [
+    "Builder ",
+    [
+      "position"
+    ]
+  ],
   "b911f82d9f651b6d": "Search models…",
-  "a7673fd0cfdf285c": [
-    "Helpers alternate in order. ",
-    [
-      "providers"
-    ],
-    " can read the game folder and brief."
-  ],
-  "aa163dfc78123350": [
-    "Use ",
-    [
-      "model"
-    ],
-    " for the Game Historian"
-  ],
-  "76a80bdd9b72b239": "Choose a ready reviewer or select the lead provider before sending.",
-  "a8e1628ee4517160": [
-    "Choosing ",
-    [
-      "name"
-    ],
-    " lets it read the game folder and review brief for this thread."
-  ],
   "90c5dc0d6860410a": "Theme animation",
   "cf4db17550a706de": "Worker models",
+  "da81805383cfdb2e": "Lead",
+  "a3121fadc4119101": "Builders",
   "c5414ab830c1401e": "Same as lead",
   "58446203070ec536": "More models",
   "2839caaf91c11d1a": "No matching models",
-  "2476b9d0fc6fc06e": "Choose available workers or use the lead model.",
-  "603644b55e93d0cb": "Builders use the model selected in chat.",
-  "b231063064eb7817": "Each helper uses your provider allowance.",
-  "bcc15b97b813bf7b": "Use Neon High for story and dialogue",
-  "2b7c22a6bd24fdce": "Review provider",
-  "3060049f94feb41b": "Lead provider",
-  "60e6b9b917117bf4": "Reviews use the lead provider unless you choose another one.",
+  "40442f052246b764": "Versions are assigned in the order you pick the builders.",
+  "fd0b2c3df7b99961": "Pick multiple models to compare playable versions.",
+  "131375362a998212": "A selected model is unavailable. Reconnect it or choose another model.",
+  "5d2e90dbdcde569a": "Selected models can read the game folder and brief. Each uses your provider allowance.",
   "36b99731fed66f04": "Entrance",
   "1a3c0335eddffddd": "Let Glitchy decide",
   "e6853dc1119385ef": "Use once",
@@ -23056,6 +23052,10 @@
   "1435ad11b1e8a56b": "Swarm",
   "1f10e89dd6e464a1": "Cooking",
   "fa7abddc6635a0c7": "Preview",
+  "97c992c9af5659c7": "Who should stop?",
+  "002b627df4223176": "Stop just Glitchy to let the other builders finish. Their results can bring Glitchy back.",
+  "a99b47611015a476": "Stop everyone",
+  "820c25e60e8e08d1": "Stop Glitchy",
   "1f43815debf2f947": [
     [
       "running"
@@ -23085,6 +23085,7 @@
   "45a10661e5110c3a": "Writing",
   "48573375a9f866fd": "Building the game",
   "5fd3e9d8430ef53c": "Queued",
+  "7283cc1db6431d18": "Available for feedback",
   "f109a0fc6954b480": "View crew studio",
   "a83e9b3f55e8a93e": [
     [
@@ -23102,7 +23103,6 @@
   "7d56fa7caeae378e": "Glitchy working",
   "fb140a574e7e249a": "Assets",
   "b279f3558e8e53b6": "Glitchy is at the center desk. Helpers appear here when a task starts.",
-  "5b20176f6dde1511": "Cooking",
   "879e4616c9c496c7": "Swarm",
   "eef559e1fd1b2b7a": "Lead",
   "604d4990aac82760": "Chat’s idea!",
@@ -23150,6 +23150,12 @@
       "number"
     ]
   ],
+  "22ae9762e95ef89e": [
+    "Play ",
+    [
+      "edition"
+    ]
+  ],
   "bb3ee89c022e610d": [
     "Play version ",
     [
@@ -23158,7 +23164,7 @@
     " · loaded"
   ],
   "4c5b52f8b13a1278": "Play · loaded",
-  "b0159604fa361f4e": "Checking version 1",
+  "464cc871ac923150": "Dismiss play instructions",
   "bd7e6dbacf4ad276": "Checking build",
   "3c899909c06486b7": "Couldn’t restore this build. The current game is unchanged.",
   "797679af59677993": [
@@ -23168,15 +23174,14 @@
     ]
   ],
   "3dcbf796dc55097f": "Choose a direction",
-  "196cd42f56e6eb83": "Building version 1",
+  "5d3a9db42ba88e3b": "Building",
   "022058df9fcc0a2a": "First playable",
   "04e3a057ef04e876": "Fix with Glitchy",
   "16c560e294ca8546": "Checkpoint unavailable",
   "ce6b75e313936385": "Loaded locally. Online features weren’t checked.",
-  "93c61706ff6f4819": "Checking version 1",
+  "9200c021797a42c3": "Checking build",
   "88e5182a2eb3b806": "Saving checkpoint",
   "5d4db4629a5480b5": "Press F8 to change something",
-  "9200c021797a42c3": "Checking build",
   "2c9c4843393df775": "Playable checkpoints",
   "e44ccb1c1fb7319e": "Restore opens a separate copy. Your current game stays intact.",
   "1df1937b7efc65ab": "Restore copy",
@@ -23185,6 +23190,11 @@
   "1667ae45bc4c002c": "Rain",
   "eb797dcc1e15ba5b": "Aurora",
   "ec5a1bf7db7944d7": "Sunset",
+  "4616c103ef1be129": "Pixel world",
+  "4e9e0a2220dc03ce": "Follow Historian",
+  "152d842cb554a1ad": "Forest",
+  "5972f0e9c46a7acb": "City",
+  "c7853585ea4f0563": "Volcano",
   "726e44c1a56e4a44": "Background",
   "a84968b2e0b44ae9": "Accent",
   "b4949a7024aeaef2": "Both",
@@ -23192,6 +23202,7 @@
   "e102b750ec7217b3": "Agent image",
   "617c8e8bdc3d5571": "A moonlit harbor, gold lights and soft rain…",
   "78a199d031393647": "Conversation backdrop",
+  "c7e95508f1c992e4": "Follow Historian uses your saved game design. Lights come on when Glitchy works and bots join as helpers start.",
   "7d28cd66f69e526a": "Use app theme",
   "496aaf33cbdcc04a": "Motion",
   "086195fdcfe0e2ab": "Only conversations for this game change on this device. Motion follows your system settings.",
@@ -23208,7 +23219,6 @@
   "dfa0a9cb571a87d9": "Mechanics",
   "059416765cdb2019": "Story",
   "a55d79c1c777350c": "Tech",
-  "dbfbf1361a403019": "Art",
   "599cdf26066991e6": "Quest log",
   "8294ae231cb1b239": "SDK pending",
   "8c38cac879cbf354": "Glitchless off",
@@ -23317,8 +23327,30 @@
       "option"
     ]
   ],
+  "3acb3ded546dd009": [
+    "Version ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "29ff40fda597dce4": [
+    "Built · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "613076212d18b7cf": "Design rounds",
   "fafb84c35e1cd95d": "Newest first",
+  "d5e8a72884dd59ef": [
+    "Earlier versions (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
   "05ef8b9a6213beb9": "Idea",
   "75933a2e2c568f7b": "Chosen",
   "da048c35113aca82": "Rejected",
@@ -23374,7 +23406,19 @@
   "6523cbe2ff363b25": "View current direction",
   "c900161c719cc3f2": "The board changed. Review the latest update and try again.",
   "11e019994db0f4fe": "Couldn’t save the board",
+  "b29e8a539f3e812e": [
+    [
+      "seconds"
+    ],
+    " s"
+  ],
+  "c8a1811683f037e8": "Dismiss quest update",
   "ce4cf983b04128ed": "Hide Historian update",
+  "9503ed1708437567": "Quest",
+  "7b6da76073c3d47d": "Last playtest",
+  "76de33cb595e2355": "Partial recording",
+  "4f7db369cd39d2fd": "Quest log",
+  "d196bbded33998b4": "Mark done",
   "3ec3db10d46c452a": "Board update failed",
   "43ea7be871b1771d": "How I read this:",
   "40fe604eb1e8c32d": "Historian updated:",
@@ -23508,6 +23552,7 @@
   "da42d4223e4ef2b8": "Main game",
   "f10d3b69032abd76": "Chosen",
   "8dcb6743dc763353": "Latest",
+  "e2257ee438ba5d45": "Still building",
   "d4b38e8a38943ef4": [
     [
       "engine"
@@ -23585,7 +23630,6 @@
   "16995488ff193c16": "Current objective",
   "771129628f3ad646": "Prototyping",
   "f87e7c2f4ba4da1c": "Lock down the art direction",
-  "7649181bd2173f19": "Automatic",
   "9ccfd9ebee09c2d9": "Ideas / Next up",
   "1aa8ed6d5ef93be5": "New idea",
   "10254c228fa19d0a": "What should we try later?",
@@ -23603,7 +23647,6 @@
     ]
   ],
   "a1249db1e78f7737": "Crew progress",
-  "4f7db369cd39d2fd": "Quest log",
   "40f02d3564346749": "Current objective",
   "ff302d88a298eb04": "Edit quest",
   "f07b682d502ea48f": "Phase",
@@ -23665,11 +23708,35 @@
   "9378f024ff71413b": "Add a game to playtest and review player feedback.",
   "068774681628f870": "AI Tools",
   "10089cfd0cf3b722": "Toggle terminal drawer",
+  "a332eed697ed08c1": [
+    "Your full draft is here. Shorten or split it before sending (",
+    [
+      "count"
+    ],
+    "/",
+    [
+      "limit"
+    ],
+    " characters)."
+  ],
   "4b20f457b0da1d43": "Remove pin",
   "815d5ba7db8dac96": "Pin on canvas",
   "cbc8c349c33c0b8b": "More",
   "ede1d24ea53c41bf": "Send to Glitchy",
+  "f7634d852b17c6a0": [
+    "Sent to ",
+    [
+      "model"
+    ]
+  ],
   "698890a0c835b510": "Sent to Glitchy",
+  "8649fc56a3421ebe": "Send directly to the builder of this version",
+  "657cb283de82ad1b": [
+    "Send to ",
+    [
+      "model"
+    ]
+  ],
   "57ab0729a31e606c": "Review game",
   "d30a0aed858db06c": "What would you change?",
   "c5800c3005402a57": "Place feedback pin",
@@ -23909,6 +23976,12 @@
     " started"
   ],
   "15609d794b18553a": "Check helper results",
+  "b8a6e10031556651": [
+    "Run ",
+    [
+      "id"
+    ]
+  ],
   "ad964275f2336df8": [
     "Slow frame · ",
     [
@@ -23916,6 +23989,7 @@
     ],
     " ms"
   ],
+  "7fa1f5a068be21a2": "Earlier local playtest",
   "cbdcbbf660a7ce50": "Last local playtest",
   "afa762c982bfd3e0": "View local playtest",
   "5b7428aafbcf3274": [
@@ -23948,18 +24022,26 @@
   ],
   "0dada56fbfe8c0fe": "No frame signal",
   "a5dbaa0ffbff71e2": "Checking frames…",
-  "e8699a4f678a10c3": "Include this playtest with my feedback if available",
+  "e066145cfe2d3aa5": "Version unknown",
+  "240de7b49e07c974": "Include this playtest with my feedback",
   "6fefc607cf09e2f3": "Include this game’s last local playtest in chat with the selected model",
+  "ec33d4a4ae7269e2": "The agent won’t receive this report.",
+  "cd811c30bffc5038": "No sample from this run yet. The agent won’t receive a report.",
+  "2c254639976ef847": "No sample saved. The agent won’t receive an earlier run.",
   "340b458a19c376d2": "No local playtest saved for this game on this device.",
   "82f70a50364b9d1d": "Timeline",
   "b3481abb98960bd9": "Totals",
   "ebaef26153e9b411": "Partial recording. Some events may be missing.",
   "b03bbed263143df7": "Runtime error",
   "29864be585e777be": "No gameplay events yet.",
-  "7b6da76073c3d47d": "Last playtest",
+  "4e766985cb0f2531": "Earlier playtest",
   "88516c68e8bb86e0": "Local",
   "5e5709b19027f229": "Local playtest",
-  "86e93349f90caa70": "Only the latest run is saved here. Glitchless Cloud is off.",
+  "2deff9d8d4174243": "Included with your message.",
+  "8665bb95ffd283e2": "This earlier run stays on this device. The latest run had no sample.",
+  "fdffacfec89c684b": "Saved on this device. Include the report in a message so the agent can read it.",
+  "18992d0f5feacafe": "Recording locally. Include the report in feedback so the agent can read it.",
+  "c1ff2af211c96d64": "Glitchless Cloud sharing is separate.",
   "de3d0b86123a1a87": "FPS",
   "6624c5ce73d2272c": "Seconds",
   "98068bbcd3a5d20a": "Errors",
@@ -24046,12 +24128,6 @@
   ],
   "f4d397246a8c0976": "Runtime error",
   "fff9264f8f0bb504": "Untimed",
-  "b29e8a539f3e812e": [
-    [
-      "seconds"
-    ],
-    " s"
-  ],
   "0488845ad34496cf": "Previous event",
   "e0ba2eb44b07fa67": "Recorded events",
   "9dd67de8997e4ce4": "Next event",
@@ -24103,6 +24179,7 @@
   ],
   "8c0f8e20c9dcd4d9": "Reset timing",
   "ea9c8d8831c40a88": "Try new values",
+  "638936bdd3324e37": "Saved on this device. This message didn’t include the report.",
   "49b9455912ef0a3c": "Play a version with live controls, then return to chat to try new values.",
   "6406ce09f5754cea": "No gameplay events recorded.",
   "33f47c5f56f04d3c": "Wave timing",
@@ -24713,7 +24790,6 @@
   "957b40384b1a35ef": "Play opens the latest build. Use Versions to try other takes, compare them or revisit a saved build.",
   "797a9ff1236fe580": "Choose Versions to revisit an earlier build without changing the current one.",
   "768b89bb3699e4fe": "Try a separate copy of the work in progress. It may still have rough edges.",
-  "80eea8bf570080ab": "Review",
   "1abbdb55c6be0d4a": "In your game, type or dictate a note. Choose Send to Glitchy before leaving play.",
   "d23bbda18ad81e2c": "Make the first turn wider.",
   "2964b213637768e3": "A neon racing game where drifting charges a boost.",
@@ -34073,7 +34149,7 @@
   "6a994710fa6038b8": "In-app notifications",
   "34e6a30e96e3a25c": "Project Grouping",
   "c1ad7ceaf68ebad5": "Project order",
-  "557a6e22489fb58d": "Working section",
+  "7e17f4cba504f94e": "Cooking section",
   "c848e84ddf8a10e1": "Auto-archive inactive threads",
   "388f38e8ab00ab3f": "Keep threads with a PR",
   "e51c6054153ffd0e": "Auto-archive merged threads",
@@ -34124,7 +34200,7 @@
   "d3fcfd3978110b84": "Reset project grouping to default",
   "dc07aa37cbf0c321": "Project grouping",
   "2d56fec612cd7754": "Reset project order to default",
-  "a5169b903d6a9126": "Reset working section to default",
+  "ef838ed84f7c4a35": "Reset Cooking section to default",
   "3ab816eed991790d": "Confirmations",
   "4eb6ec087020ac5a": "Reset unpin confirmation to default",
   "9bbc5272ef9e9c14": "Confirm thread unpinning",
@@ -34287,7 +34363,7 @@
   "cbf6a6bbc17e75e1": "Show a toast when another thread finishes, fails, or needs input or approval while this app has focus.",
   "83ca942c7163904f": "Combine matching repositories across environments.",
   "609da998ca13521e": "Order of projects in the sidebar project picker and command palette.",
-  "b4c541137a76b351": "Fold working and monitoring threads into a Working section. They return to the top of the inbox when they need you. The boring sidebar in Labs has no Working section.",
+  "28908ca9adccf4ad": "Group active and waiting threads under Cooking. The count shows how many are active. Threads return to the top of the inbox when they need you. Available outside project view.",
   "e815f49e5abedcfd": "Ask before unpinning a thread from the pinned section.",
   "41210f99adeeba78": "Require a second click on the inline archive action before a thread is archived.",
   "84f3d2cefc8d2a74": "Ask before deleting a thread and its chat history.",
@@ -34577,7 +34653,7 @@
   "7d30d1a52baa9b9e": "Choose what each thread row shows, and where.",
   "5a0b65cefe9ba43f": "Layout · drag items to move them",
   "7a867ef413c4517b": "Spacer",
-  "0f7bd4a3bc5eb8e5": "A thread's status, such as Working or Done, shows in place of its time. With the time hidden, the status stays at the end of the top line.",
+  "3fae53033f40f4ab": "A thread's status, such as Cooking or Done, shows in place of its time. With the time hidden, the status stays at the end of the top line.",
   "53943fffe1a49f5a": "Drop an item here to hide it.",
   "a6fdb122dbfc803d": "space",
   "25432b92f63341de": "Randomize",
@@ -37122,7 +37198,7 @@
   "f1057208d1899124": "snooze presets times later tonight tomorrow next week remind",
   "79cc709a153be9b7": "usage quota rate limit reset wake recover continue",
   "97159b8f9c3349a4": "usage quota rate limit reset recover continue",
-  "cac7d70a0cd22347": "hide fold running monitoring threads inbox sidebar shelf",
+  "dc5bb32c6f191fa7": "working hide fold running monitoring threads inbox sidebar shelf",
   "743dda5e37bdd614": "beta folders project tree classic sidebar",
   "cb6e8342b756a092": "beta group related threads sidebar machines",
   "43eeee8c6cc810b8": "beta boring sidebar folder rows multiline branch pull request details",
@@ -37640,7 +37716,6 @@
   "f923e3ed6cf7fd31": "Snooze thread",
   "9440a93941cd8f94": "Setting up",
   "9d97a7f9e1151ede": "Goal",
-  "a64bf8a49e0b84ca": "Working",
   "9842880493c5d4b3": "Waiting",
   "4e36ecfa529e06a6": "Approval",
   "853f8ef3cf7eddc8": "Input",

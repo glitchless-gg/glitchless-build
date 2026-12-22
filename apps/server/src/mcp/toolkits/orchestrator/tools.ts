@@ -26,6 +26,8 @@ import {
   OrchestratorMcpTaskCancelInput,
   OrchestratorMcpTaskCancelResult,
   OrchestratorMcpTaskStatusInput,
+  OrchestratorMcpTaskSetAwakeInput,
+  OrchestratorMcpTaskSetAwakeResult,
   OrchestrationV2ForceStopThreadResult,
   OrchestratorMcpThreadForceStopInput,
   OrchestratorMcpThreadInterruptInput,
@@ -79,7 +81,7 @@ const threadMetadataDependencies = [
 
 const OrchestratorCapabilitiesTool = Tool.make("orchestrator_capabilities", {
   description:
-    "List providers, models, options, and runtime modes for `delegate_task`. Short list. `search` finds others. Any catalog model works.",
+    "List providers, models, options, and runtime modes for `delegate_task`. Use `search` to find more. In Build, pass requiredTool and use only artist.targets for that tool. Availability grants no permission to spend.",
   parameters: OrchestratorMcpCapabilitiesInput,
   success: OrchestratorMcpCapabilitiesResult,
   failure: OrchestratorMcpFailure,
@@ -116,6 +118,20 @@ const TaskStatusTool = Tool.make("task_status", {
 })
   .annotate(Tool.Title, "Get delegated task status")
   .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const TaskSetAwakeTool = Tool.make("task_set_awake", {
+  description:
+    "A Build crew lead can retain or release its own worker between turns. Use its latest taskId. This starts no turn, cancels no work and preserves results. Use t3_thread_send with childThreadId for feedback.",
+  parameters: OrchestratorMcpTaskSetAwakeInput,
+  success: OrchestratorMcpTaskSetAwakeResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Set worker availability")
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
@@ -401,6 +417,7 @@ export const OrchestratorToolkit = Toolkit.make(
   OrchestratorCapabilitiesTool,
   DelegateTaskTool,
   TaskStatusTool,
+  TaskSetAwakeTool,
   TaskCancelTool,
   WorkflowStopTool,
   BackgroundWaitTool,

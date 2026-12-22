@@ -39,6 +39,7 @@ type StageProps = MatchProps & {
   playing?: string | undefined;
   buildUpdate?: { status: string; switchTo?: () => void } | undefined;
   studyFrame?: RefObject<HTMLIFrameElement | null>;
+  studySession?: RefObject<PlaytestSession | null>;
   title: string;
   sampleFrames?: boolean;
   trial?: StudySettings | undefined;
@@ -98,6 +99,7 @@ type ScreenProps = MatchProps &
     | "playing"
     | "buildUpdate"
     | "studyFrame"
+    | "studySession"
     | "close"
     | "sampleFrames"
     | "trial"
@@ -140,7 +142,8 @@ export function GamePlayScreen(props: ScreenProps) {
     view.addEventListener("message", cover);
     return () => view.removeEventListener("message", cover);
   }, [ready, frame]);
-  const session = useRef<PlaytestSession | null>(null);
+  const mainSession = useRef<PlaytestSession | null>(null);
+  const session = props.studySession ?? mainSession;
   const leave = (action: () => void, settings?: StudySettings) => {
     const done = (report?: LocalPlaytestReport) => {
       props.onLeave?.(settings, report);
@@ -257,6 +260,7 @@ export function GamePlayScreen(props: ScreenProps) {
                   key={JSON.stringify([props.path, props.revision])}
                   usage={props.usage}
                   path={props.path}
+                  sourcePath={source}
                   fileRevision={props.asset.fileRevision}
                   frame={frame}
                   sessionRef={session}

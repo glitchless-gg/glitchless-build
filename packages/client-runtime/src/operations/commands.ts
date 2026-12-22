@@ -248,6 +248,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
 
 export interface InterruptThreadTurnInput extends ThreadCommandInput {
   readonly runId?: RunId;
+  /** A lead-only stop must name the run the user saw. Never fall back to thread.stop. */
+  readonly leadRunId?: RunId;
   readonly subagentId?: NodeId;
   readonly turnId?: string;
 }
@@ -1021,6 +1023,15 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
 export const interruptThreadTurn = Effect.fn("EnvironmentCommands.interruptThreadTurn")(function* (
   input: InterruptThreadTurnInput,
 ) {
+  if (input.leadRunId !== undefined) {
+    return yield* dispatch({
+      type: "run.interrupt",
+      commandId: yield* allocateCommandId(input),
+      threadId: input.threadId,
+      runId: input.leadRunId,
+      keepDelegatedTasks: true,
+    });
+  }
   let threadId = input.threadId;
   if (input.subagentId !== undefined) {
     const projection = yield* getProjection(input.threadId, {

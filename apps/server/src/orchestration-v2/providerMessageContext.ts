@@ -1,16 +1,110 @@
 import {
+  isDelegatedAppThread,
+  isOrchestrationV2WorkActive,
   withMessageSenderNote,
+  type OrchestrationV2ThreadShell,
+  type ModelSelection,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
 } from "@t3tools/contracts";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import {
+  canMessageCrewAssignment,
   crewActivitySummary,
   gameReplyContext,
   requestsCrewStatus,
 } from "@t3tools/shared/glitchlessCrew";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import type { ProjectionStoreV2Shape } from "./ProjectionStore.ts";
+
+const encodeRoutes = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
+export function canSupplyLeadContext(message: OrchestrationV2ConversationMessage) {
+  return (
+    message.delegatedCompletion !== undefined ||
+    (message.createdBy === "user" &&
+      !message.context?.guest &&
+      !message.senderThreadId &&
+      !message.linkedSender &&
+      !message.scheduledTaskId &&
+      !message.workflowScript &&
+      !message.notification &&
+      !message.text.trimStart().startsWith("/"))
+  );
+}
+
+// A past refusal in a long-running chat isn't evidence about today's helpers.
+// Supply a bounded, live address book in provider context only. Never include a
+// worker's prompt, title or output. Delivery still rechecks every assignment.
+export const crewMessageRoutes = Effect.fn("crewMessageRoutes")(function* (
+  projections: Pick<ProjectionStoreV2Shape, "getThreadShell" | "getThreadRecords">,
+  message: OrchestrationV2ConversationMessage,
+  run: OrchestrationV2Run,
+  knownLead?: Pick<OrchestrationV2ThreadShell, "glitchlessCrew" | "lineage" | "delegatedFrom">,
+) {
+  if (!canSupplyLeadContext(message)) return;
+  const lead =
+    knownLead ??
+    (yield* projections.getThreadShell(message.threadId).pipe(Effect.orElseSucceed(() => null)));
+  if (!lead || isDelegatedAppThread(lead)) return;
+  const crew = run.glitchlessCrew ?? lead.glitchlessCrew;
+  if (!crew || crew.mode === "solo" || lead.glitchlessCrew?.mode === "solo") return;
+  const view = yield* projections
+    .getThreadRecords(message.threadId, ["subagents"], { crewRecipientsOnly: true })
+    .pipe(Effect.orElseSucceed(() => undefined));
+  if (!view) return;
+  const recipients: Record<string, string | boolean | undefined>[] = [];
+  const idle: typeof recipients = [];
+  const seen = new Set<string>();
+  for (const task of view.subagents.toReversed()) {
+    const id = task.childThreadId;
+    if (!id || task.origin !== "app_owned" || task.remoteChild || seen.has(id)) continue;
+    seen.add(id);
+    const retained = task.status === "completed" && task.glitchlessKeepAwake;
+    if (!retained && !isOrchestrationV2WorkActive(task.status)) continue;
+    const list = retained ? idle : recipients;
+    if (list.length === 8 || task.cancelledRunId !== undefined) continue;
+    const child = yield* projections.getThreadShell(id).pipe(Effect.orElseSucceed(() => null));
+    if (!child || !canMessageCrewAssignment(view.thread, crew, child, task)) continue;
+    list.push({
+      taskId: task.id,
+      threadId: id,
+      keepAwake: task.glitchlessKeepAwake,
+      model: child.modelSelection.model,
+      status: task.status,
+      role: task.glitchlessRole,
+      folder: task.glitchlessFolder,
+    });
+  }
+  // Let the lead distinguish two models on one account before it launches
+  // the very first playable. Do not send account settings or model options.
+  const target = (pick: ModelSelection | undefined) =>
+    pick && { providerInstanceId: pick.instanceId, model: pick.model };
+  const hasRoster =
+    crew.workers?.length || crew.writer || crew.storyWriter || crew.artist || crew.reviewModel;
+  if (hasRoster || recipients.length || idle.length)
+    return {
+      key: "build_guide_crew_routes",
+      text: encodeRoutes({
+        ...(hasRoster
+          ? {
+              selectedModels: {
+                buildersInOrder: crew.workers?.slice(0, 50).map(target),
+                story: target(crew.storyWriter),
+                writer: target(crew.writer),
+                artist: target(crew.artist),
+                review: target(crew.reviewModel),
+              },
+            }
+          : {}),
+        ...(recipients.length || idle.length ? { tool: "t3_thread_send", mode: "auto" } : {}),
+        activeRecipients: recipients,
+        ...(idle.length ? { idleRecipients: idle } : {}),
+        ...(recipients.length === 8 || idle.length === 8 ? { limit: 8 } : {}),
+      }),
+    };
+});
 
 // A follow-up can start a new turn or steer a busy one. Supply the same
 // evidence on both paths, without persisting a crew count in the chat.

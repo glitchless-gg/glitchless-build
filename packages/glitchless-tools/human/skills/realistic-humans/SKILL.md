@@ -1,6 +1,6 @@
 ---
 name: realistic-humans
-description: Make realistic rigged humans and talking NPCs with Humanoit and Blender from a brief without photos or a likeness from 2 to 6 photos. Run the Humanoit New Human wizard, resume a wizardId or edit via MCP or WebMCP. Fit outfits, animate speech, eyes and emotion from MP3, WAV or ElevenLabs v4 tags, blend attacks with movement and add custom mocap. Carry skin, eyes, hair cards and strand grooms into Three.js or Unreal Engine. Check Humanoit updates on GitHub.
+description: Make realistic rigged humans and talking NPCs with Humanoit and Blender from a brief without photos or a likeness from 2 to 6 photos with optional local Google GNM fitting. Run the Humanoit New Human wizard, resume a wizardId or edit via MCP or WebMCP. Fit outfits, animate speech, eyes and emotion from MP3, WAV or ElevenLabs v4 tags, blend attacks with movement and add custom mocap. Carry skin, eyes, hair cards and strand grooms into Three.js or Unreal Engine. Check Humanoit updates on GitHub.
 ---
 
 # Realistic humans
@@ -67,6 +67,8 @@ Start with one playable actor. Generate with actions and web enabled. For a ques
 - In Unreal, use the sample guide for a fresh import. Check the face, eyelid edges, hair, glasses and clothing in a rendered frame. Run paired traces and compare them with unreal/check-blend.mjs. Report which game and renderer you actually tested.
 
 ## From photos to a character
+
+Use standard fitting by default. For requested Google GNM refinement, follow [Local fitting](head-fit.md). Check `gnm-status` first. Only an explicit download request should trigger `install-gnm`. Use `make --gnm` with at least two clear photos. Keep inference local.
 
 Follow [Fit a face and review edits](head-fit.md) for photo fitting and matched comparison. Check lip shape and tint independently. Recheck two original kit GLBs with `glitchless-human verify-head --baseline Actor01/character.glb --source Actor02/character.glb --out HeadReview` or Build action verify-head. Without an optional registered scan the 42 views measure shape change only.
 

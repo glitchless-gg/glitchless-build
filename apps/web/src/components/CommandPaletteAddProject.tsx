@@ -7,7 +7,13 @@ import {
 } from "@t3tools/client-runtime/operations/projects";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, GameEngine, SourceControlProviderKind } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  GameEngine,
+  SourceControlProviderKind,
+  ServerProvider,
+  ModelSelection,
+} from "@t3tools/contracts";
 import {
   ArrowLeftIcon,
   CompassIcon,
@@ -26,7 +32,19 @@ import {
   TextFieldSpeechMeter,
   useTextFieldSpeech,
 } from "~/speech/useTextFieldSpeech";
-import { suggestedEngine, suggestedGameName, type NewGameStart } from "./games/newGameStart";
+import { useBroadcastMode } from "../broadcast/broadcastMode";
+import { useEnvironmentSettings } from "../hooks/useSettings";
+import { getAppModelOptionsForInstance } from "../modelSelection";
+import { providerInstanceEntriesFor } from "../providerInstances";
+import { CrewSelection } from "./games/CrewPicker";
+import { crewAtLaunch } from "./games/crewChoice";
+import { availableWorkerModels, preferredCoordinator, sameWorker } from "./games/gameCoordinator";
+import {
+  suggestedEngine,
+  suggestedGameName,
+  type GameLineup,
+  type NewGameStart,
+} from "./games/newGameStart";
 import { sourceControlIcon } from "~/sourceControlPresentation";
 import { ITEM_ICON_CLASS } from "./CommandPalette.logic";
 import { Button } from "./ui/button";
@@ -150,7 +168,109 @@ export type NewProjectRequest = {
   readonly publishTo: NewProjectPublishTarget | null;
 };
 
+function useGameLineup(environmentId: EnvironmentId, providers: readonly ServerProvider[]) {
+  const settings = useEnvironmentSettings(environmentId);
+  const [lineup, change] = useState<GameLineup>({});
+  const menu = new Map<
+    ServerProvider["instanceId"],
+    ReturnType<typeof getAppModelOptionsForInstance>
+  >();
+  const entries = providerInstanceEntriesFor(providers, settings, null).map((entry) => {
+    const options = getAppModelOptionsForInstance(settings, entry).filter(
+      (m) => !m.isUnavailable && !m.isCustom,
+    );
+    menu.set(entry.instanceId, options);
+    const visible = new Set(options.map((o) => o.slug));
+    return { ...entry, models: availableWorkerModels(entry).filter((m) => visible.has(m.slug)) };
+  });
+  const automatic = settings.defaultModelSelection ?? preferredCoordinator(entries);
+  const lead = lineup.lead ?? automatic;
+  const leads = entries.flatMap((entry) => {
+    const account = entries.some((p) => p !== entry && p.displayName === entry.displayName)
+      ? entry.displayName + " · " + entry.instanceId
+      : entry.displayName;
+    return entry.models.map((m) => {
+      const model = { instanceId: entry.instanceId, model: m.slug };
+      return {
+        key: JSON.stringify([entry.instanceId, m.slug]),
+        model,
+        label: m.name + " · " + account,
+      };
+    });
+  });
+  const selected = lead && leads.find((l) => sameWorker(l.model, lead));
+  const crew = crewAtLaunch(lineup.crew, entries, lead?.instanceId);
+  const missing = (!!lineup.lead && !selected) || !crew || crew.reviewer !== lineup.crew?.reviewer;
+  function chooseLead(next: ModelSelection | undefined) {
+    change({ ...(next ? { lead: next } : {}), ...(lineup.crew ? { crew: lineup.crew } : {}) });
+  }
+  return { lineup, change, entries, menu, lead, leads, selected, chooseLead, missing };
+}
+
+function GameModels({ options }: { options: ReturnType<typeof useGameLineup> }) {
+  const gt = useGT();
+  const { lineup, entries, lead, leads, selected, change, menu } = options;
+  if (!leads.length && !options.missing) return null;
+  const title = gt`Lead model`;
+  const auto = gt`Automatic`;
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <div className="text-xs font-medium text-muted-foreground">{title}</div>
+      <Select
+        value={lineup.lead ? (selected?.key ?? "missing") : "auto"}
+        onValueChange={(key) => {
+          if (key === "auto") options.chooseLead(undefined);
+          else {
+            const picked = leads.find((l) => l.key === key);
+            if (picked) options.chooseLead(picked.model);
+          }
+        }}
+      >
+        <SelectTrigger aria-label={title}>
+          <SelectValue>
+            {lineup.lead
+              ? (selected?.label ?? gt`Unavailable`)
+              : selected
+                ? auto + " · " + selected.label
+                : auto}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectPopup alignItemWithTrigger={false}>
+          <SelectItem value="auto">{auto}</SelectItem>
+          {leads.map((l) => (
+            <SelectItem key={l.key} value={l.key}>
+              {l.label}
+            </SelectItem>
+          ))}
+        </SelectPopup>
+      </Select>
+      <CrewSelection
+        multiline
+        key={JSON.stringify([lead?.instanceId, lead?.model])}
+        providers={entries}
+        modelOptionsByInstance={menu}
+        lead={lead?.instanceId}
+        leadModel={lead?.model ?? ""}
+        stored={lineup.crew}
+        onChange={(crew) =>
+          change({ ...(lineup.lead ? { lead: lineup.lead } : {}), ...(crew ? { crew } : {}) })
+        }
+      />
+      {options.missing ? (
+        <p role="alert" className="text-xs text-warning-foreground">
+          <T>Choose an available lead and workers before starting.</T>
+        </p>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          <T>The lead plans the game and assigns work. Worker choices apply to the first prompt.</T>
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function NewProjectSummary(props: {
+  readonly providers?: readonly ServerProvider[];
   readonly environmentId: EnvironmentId;
   readonly initialIdea?: string | undefined;
   readonly environments: readonly { environmentId: EnvironmentId; label: string }[];
@@ -168,6 +288,8 @@ export function NewProjectSummary(props: {
 }) {
   const gt = useGT();
   const [idea, setIdea] = useState(props.initialIdea ?? "");
+  const models = useGameLineup(props.environmentId, props.providers ?? []);
+  const broadcast = useBroadcastMode();
   const [nameOverride, setName] = useState<string>();
   const [engineOverride, setEngine] = useState<GameEngine>();
   const [includeGlitchless, setIncludeGlitchless] = useState(true);
@@ -198,13 +320,19 @@ export function NewProjectSummary(props: {
     offerSetup: true,
   });
   const blocked = props.creating || speech.blocksSubmission;
-  const canStart = !blocked && !props.disabled && !!name.trim() && !!idea.trim() && !!folder;
+  const canStart =
+    !blocked &&
+    !props.disabled &&
+    (props.attachingDraft || !models.missing) &&
+    !!name.trim() &&
+    !!idea.trim() &&
+    !!folder;
   const start = (mode: NewGameStart["mode"]) => {
     if (!canStart) return;
     props.onSubmit({
       name: name.trim(),
       includeGlitchless,
-      start: { mode, idea: idea.trim(), engine },
+      start: { mode, idea: idea.trim(), engine, ...(!props.attachingDraft ? models.lineup : {}) },
       publishTo: target && publish === target.definition.kind ? target : null,
     });
   };
@@ -277,6 +405,7 @@ export function NewProjectSummary(props: {
           disabled={blocked}
           className="mt-2 min-w-0 space-y-3 rounded-xl border bg-card p-3"
         >
+          {!props.attachingDraft && <GameModels options={models} />}
           <label className="block min-w-0 text-xs font-medium text-muted-foreground">
             <T>Game name</T>
             <input
@@ -358,6 +487,7 @@ export function NewProjectSummary(props: {
                   if (target) {
                     setPublish(null);
                     setHost(null);
+                    models.change({});
                     props.onEnvironmentChange(target.environmentId);
                   }
                 }}
@@ -376,7 +506,11 @@ export function NewProjectSummary(props: {
             </span>
             <FolderIcon className="size-4 shrink-0" aria-hidden />
             <span className="min-w-0 [overflow-wrap:anywhere]">
-              {folder ?? gt`Waiting for a game folder…`}
+              {folder
+                ? broadcast
+                  ? folder.split(/[\\/]/).at(-1)
+                  : folder
+                : gt`Waiting for a game folder…`}
             </span>
           </p>
           {folder && target && (

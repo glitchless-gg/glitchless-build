@@ -8,6 +8,7 @@ import {
 import { useCheckpointAccess } from "./useBuildCopies";
 import { recordBuildUsage } from "../../buildUsage";
 import { gameInterview, gameQuestion } from "@t3tools/shared/gameDirection";
+import { GAME_CHECK_TIMEOUT_MS } from "@t3tools/shared/gamePlay";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { FlagIcon, PlayIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
@@ -19,7 +20,7 @@ import { Button } from "../ui/button";
 import { GameContext, localBrowserPlay } from "./gameContext";
 import { toastManager } from "../ui/toast";
 import { useGamePlay } from "./GamePlay";
-import { playVersion } from "./storyboard";
+import { playEdition, playVersion } from "./storyboard";
 
 export function FirstBuildGuide({ question }: { question: boolean }) {
   const context = use(GameContext);
@@ -44,7 +45,7 @@ export function FirstBuildGuide({ question }: { question: boolean }) {
           interview ? (
             <T>Choose a direction</T>
           ) : context.leadBusy || context.helpers?.some((helper) => helper.status === "running") ? (
-            <T>Building version 1</T>
+            <T>Building</T>
           ) : (
             <T>First playable</T>
           )
@@ -101,7 +102,7 @@ function useLoadDismissal(recovery: Recovery | undefined, reason: string) {
   const context = use(GameContext);
   const ref = context?.threadRef;
   const [dismissed, dismiss] = useLocalStorage(
-    "glitchless-build:load-warning:" +
+    (reason === "ready" ? "glitchless-build:ready-tip:" : "glitchless-build:load-warning:") +
       JSON.stringify([ref?.environmentId, context?.game.id, ref?.threadId]),
     "",
     Schema.String,
@@ -272,7 +273,7 @@ function CheckFirstBuild({
     revision + "/" + attempt,
   );
   if (asset._tag === "Loading" || asset.waiting)
-    return initial ? <Step idea={idea} label={<T>Checking version 1</T>} /> : null;
+    return initial ? <Step idea={idea} label={<T>Checking build</T>} /> : null;
   const again = () => retry((n) => n + 1);
   const recovery: Recovery = {
     path,
@@ -409,6 +410,7 @@ export function FirstBuildCheck({
   });
   const frame = useRef<HTMLIFrameElement>(null);
   const context = use(GameContext);
+  const readyNotice = useLoadDismissal(recovery, "ready");
   const src = checkUrl(url, localBrowserPlay(context?.starter, context?.preferredEngine));
   const reportCheck = useEffectEvent(() => onChecking?.());
   const checking =
@@ -458,7 +460,7 @@ export function FirstBuildCheck({
       };
     };
     owner.addEventListener("message", receive);
-    const deadline = owner.setTimeout(() => finish("timeout"), 12000);
+    const deadline = owner.setTimeout(() => finish("timeout"), GAME_CHECK_TIMEOUT_MS);
     active.src = src;
     return () => {
       owner.removeEventListener("message", receive);
@@ -477,6 +479,8 @@ export function FirstBuildCheck({
   if (!src || result === false)
     return <LoadFailure reason="unknown" retry={retry} recovery={recovery} />;
   if (result) {
+    if (readyNotice.hidden) return null;
+    const edition = playEdition(context?.playVersions, recovery?.path ?? saved?.sourcePath);
     const number =
       playVersion(
         context?.playVersions,
@@ -497,8 +501,16 @@ export function FirstBuildCheck({
           <ComposerBanner.Actions>
             <Button type="button" size="sm" onClick={start}>
               <PlayIcon aria-hidden className="fill-current" />
-              {number ? gt`Play version ${{ number }} · loaded` : gt`Play · loaded`}
+              {edition
+                ? gt`Play ${{ edition }}`
+                : number
+                  ? gt`Play version ${{ number }} · loaded`
+                  : gt`Play · loaded`}
             </Button>
+            <ComposerBanner.Dismiss
+              aria-label={gt`Dismiss play instructions`}
+              onClick={readyNotice.dismiss}
+            />
           </ComposerBanner.Actions>
         </ComposerBanner.Row>
         {(saved === null || result.offline) && (
@@ -509,12 +521,10 @@ export function FirstBuildCheck({
   }
   return (
     <>
-      {!playing && (
-        <Step idea={idea} label={initial ? <T>Checking version 1</T> : <T>Checking build</T>} />
-      )}
+      {!playing && <Step idea={idea} label={<T>Checking build</T>} />}
       <iframe
         ref={frame}
-        title={initial ? gt`Checking version 1` : gt`Checking build`}
+        title={gt`Checking build`}
         data-first-build-check=""
         aria-hidden
         className="pointer-events-none fixed inset-0 h-dvh w-full max-w-full border-0 opacity-0"
@@ -605,7 +615,9 @@ export function PlayableHistoryList({
       </p>
       <ul className="max-h-64 overflow-y-auto pb-2">
         {history.map((item) => {
-          const version = playVersion(context?.playVersions, item.sourcePath, item.version);
+          const version =
+            playEdition(context?.playVersions, item.sourcePath) ??
+            playVersion(context?.playVersions, item.sourcePath, item.version);
           return (
             <li
               key={item.commit}

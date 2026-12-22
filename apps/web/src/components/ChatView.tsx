@@ -1,13 +1,15 @@
 import { m } from "../i18n/messages";
 import { gameDraftAddition } from "./games/gameRequests";
 import { GameWorkspace } from "./games/GameWorkspace";
+import { useCrewStop } from "./games/CrewStop";
+import { feedbackBuilder } from "./games/feedbackBuilder";
 import { observeGameUsage } from "./games/gameUsage";
 import { recordBuildUsage } from "../buildUsage";
-import { preferredWriter } from "./games/gameCoordinator";
+import { canWriteGamePage } from "./games/gameCoordinator";
 import { usePromptSuggestion } from "./chat/usePromptSuggestion";
 import { GameScene, gameStyles } from "./games/GameScene";
 import { GameWorkStatus } from "./games/GameWorkStatus";
-import { HistorianNotice } from "./games/GameHistorian";
+import { HistorianNotice, QuestNotice } from "./games/GameHistorian";
 import { NativeFeedbackNotice } from "./games/NativePlaytest";
 import { FirstBuildGuide } from "./games/FirstBuild";
 import { useGameTheme, useSavedCover } from "./games/coverStore";
@@ -123,6 +125,7 @@ import {
   type ServerProvider,
   type OrchestrationV2ProjectedTurnItem,
   type ScopedThreadRef,
+  type RunId,
   type ThreadId,
   ProviderInteractionMode,
   resolveIdleCompaction,
@@ -2271,7 +2274,7 @@ export default function ChatView(props: ChatViewProps) {
     useComposerFocus(composerRef);
   const canInterruptRunningThread =
     canOperateThread && deriveCanInterruptRunningThread(activeThread !== undefined, activeRuntime);
-  const onInterrupt = async () => {
+  const onInterrupt = async (leadRunId?: RunId) => {
     if (
       !activeThread ||
       !readEnvironmentScope(activeThread.environmentId, AuthOrchestrationOperateScope)
@@ -2279,7 +2282,7 @@ export default function ChatView(props: ChatViewProps) {
       return;
     const result = await interruptThreadTurn({
       environmentId,
-      input: { threadId: activeThread.id },
+      input: { threadId: activeThread.id, ...(leadRunId ? { leadRunId } : {}) },
     });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
@@ -2289,7 +2292,6 @@ export default function ChatView(props: ChatViewProps) {
       );
     }
   };
-  const onInterruptStable = useStableCallback(onInterrupt);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window listener for the desktop snapshot event that focuses the composer
   useEffect(
     () => (embedded || poppedOut ? undefined : subscribeSnapShotComposerFocus(focusComposerStable)),
@@ -2336,6 +2338,7 @@ export default function ChatView(props: ChatViewProps) {
     dispatchMode: "queue" | "steer" | "auto" = "queue",
     localPlaytest?: LocalPlaytestReport | null,
     messageId = newMessageId(),
+    builder?: { id: ThreadId; runtimeMode: RuntimeMode },
   ) => {
     if (!isServerThread || activeThreadId === null) {
       throw new Error(gt`Messages from apps need a started thread.`);
@@ -2343,7 +2346,7 @@ export default function ChatView(props: ChatViewProps) {
     const result = await startThreadTurn({
       environmentId,
       input: {
-        threadId: activeThreadId,
+        threadId: builder?.id ?? activeThreadId,
         message: {
           messageId,
           role: "user",
@@ -2353,7 +2356,7 @@ export default function ChatView(props: ChatViewProps) {
             ? {}
             : { context: { version: 1 as const, records: [], localPlaytest } }),
         },
-        runtimeMode,
+        runtimeMode: builder?.runtimeMode ?? runtimeMode,
         interactionMode: mode,
         dispatchMode,
       },
@@ -2473,6 +2476,17 @@ export default function ChatView(props: ChatViewProps) {
     childSubagentShells,
     reopenedRemoteTaskIds: reopenedRemoteTasks,
   });
+  const { request: onInterruptStable, dialog: crewStopDialog } = useCrewStop(
+    gameProject &&
+      activeRuntime?.activeRunId &&
+      activeRuntime.status !== "waiting" &&
+      projectedSubagents.some(
+        (task) => task.origin === "app_owned" && isOrchestrationV2WorkActive(task.status),
+      )
+      ? activeRuntime.activeRunId
+      : null,
+    onInterrupt,
+  );
   const subagentsSurfaceAvailable =
     isServerThread &&
     activeThreadId !== null &&
@@ -3867,18 +3881,16 @@ export default function ChatView(props: ChatViewProps) {
     : selectedProviderEntry;
   // Summaries use only an already selected writer (or the lead's own account
   // in older games). Never move saved briefs across accounts implicitly.
-  const writerInstance = gameRun?.glitchlessCrew?.writer?.instanceId;
+  const selectedWriter = gameRun?.glitchlessCrew?.writer;
   const boardWriter =
-    gameProject && writerInstance
-      ? preferredWriter(
-          providerInstanceEntries
-            .filter((p) => p.instanceId === writerInstance)
-            .map((p) => ({
-              ...p,
-              models: p.models.filter((m) => m.supportsTextGeneration !== false),
-            })),
-        )
-      : null;
+    gameProject &&
+    selectedWriter &&
+    providerInstanceEntries.some(
+      (p) =>
+        p.instanceId === selectedWriter.instanceId && canWriteGamePage(p, selectedWriter.model),
+    )
+      ? selectedWriter
+      : undefined;
   const boardModels = boardProvider?.models.filter(
     (m) => !m.isCustom && m.supportsTextGeneration !== false,
   );
@@ -4493,7 +4505,12 @@ export default function ChatView(props: ChatViewProps) {
                       !previewPanelOpen &&
                       !shownPreviewMiniPlayer &&
                       !pendingUserInputs.length &&
-                      !pendingApprovals.length && <HistorianNotice />}
+                      !pendingApprovals.length && (
+                        <>
+                          <HistorianNotice />
+                          {!showProviderSubagentBar && <QuestNotice />}
+                        </>
+                      )}
                     {!embedded && !backgroundThread && !isDraftHeroState && (
                       <NativeFeedbackNotice />
                     )}
@@ -5011,6 +5028,7 @@ export default function ChatView(props: ChatViewProps) {
         </ChatRightPanel>
       ) : null}
 
+      {crewStopDialog}
       <RevertConfirmHost
         threadKey={routeThreadKey}
         environmentId={environmentId}
@@ -5072,7 +5090,8 @@ export default function ChatView(props: ChatViewProps) {
                 research: projectedSubagents,
                 storyWriter:
                   boardWriter ??
-                  (boardProvider &&
+                  (!selectedWriter &&
+                  boardProvider &&
                   boardModel &&
                   ["codex", "antigravity", "claudeAgent"].includes(boardProvider.driverKind)
                     ? { instanceId: boardProvider.instanceId, model: boardModel }
@@ -5092,6 +5111,43 @@ export default function ChatView(props: ChatViewProps) {
                   freshSessionArmed || phase === "running" || isSendBusy ? null : gameSuggestion,
                 request: freshSessionArmed ? undefined : gameRequest,
                 onDraft: draftInCurrentGame,
+                builderForFeedback: (path) => {
+                  if (
+                    !activeThreadShell ||
+                    !canOperateThread ||
+                    !isServerThread ||
+                    gameProject.environmentId !== environmentId ||
+                    activeProjectIsScratch ||
+                    freshSessionArmed ||
+                    pendingUserInputs.length
+                  )
+                    return;
+                  const child = feedbackBuilder(
+                    path,
+                    activeThreadShell.source,
+                    projectedSubagents,
+                    childSubagentShells,
+                  );
+                  if (!child) return;
+                  const label =
+                    providerInstanceEntries
+                      .find((entry) => entry.instanceId === child.providerInstanceId)
+                      ?.models.find((model) => model.slug === child.modelSelection.model)?.name ??
+                    formatModelSlugName(child.modelSelection.model);
+                  return {
+                    label,
+                    send: (text, images, report, messageId) =>
+                      sendAppMessage(
+                        text,
+                        child.interactionMode,
+                        images,
+                        "auto",
+                        report,
+                        messageId,
+                        child,
+                      ),
+                  };
+                },
                 onSendFeedback:
                   canOperateThread &&
                   isServerThread &&

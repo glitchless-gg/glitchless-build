@@ -1,5 +1,19 @@
+import { RegistryContext } from "@effect/atom-react";
+import { Atom, AtomRegistry } from "effect/reactivity";
+import { useState } from "react";
+import { serverEnvironment } from "~/state/server";
+import type { GameTheme } from "@t3tools/shared/glitchlessLook";
+import { GameScene, gameStyles } from "./GameScene";
+import { GameAppearance } from "./GameAppearance";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  EnvironmentId,
+  NodeId,
+  ProjectId,
+  RunId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
@@ -239,3 +253,164 @@ it("resets OBS consent only when the active pack changes, even across a quick sw
     stop();
   }
 });
+
+it("keeps chat, messages and controls readable across opposite app and game palettes", async () => {
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  const luminance = (color: string) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 1, 1);
+    const rgb = ctx.getImageData(0, 0, 1, 1).data;
+    const linear = (channel: number) => {
+      const c = channel / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    return linear(rgb[0]!) * 0.2126 + linear(rgb[1]!) * 0.7152 + linear(rgb[2]!) * 0.0722;
+  };
+  const sample = (canvas: string) => (
+    <div
+      data-game-theme="active"
+      style={gameStyles({ canvas, scene: "world", accent: "#2ee6a6", motion: false })}
+    >
+      <p className="text-foreground">Chat</p>
+      <p className="bg-message text-message-foreground">Message</p>
+      <p className="text-muted-foreground">Controls</p>
+    </div>
+  );
+  await using screen = await render(
+    <>
+      {sample("#0b1222")}
+      {sample("#f8f9fc")}
+    </>,
+  );
+  for (const line of screen.container.querySelectorAll("p")) {
+    const style = getComputedStyle(line);
+    const surface =
+      style.backgroundColor === "rgba(0, 0, 0, 0)"
+        ? getComputedStyle(line.parentElement!).backgroundColor
+        : style.backgroundColor;
+    const fg = luminance(style.color);
+    const bg = luminance(surface);
+    expect(
+      (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05),
+      line.textContent,
+    ).toBeGreaterThanOrEqual(4.45);
+  }
+});
+
+it.each([1440, 375])(
+  "follows the saved design and live crew only in Pixel world at %i px",
+  async (width) => {
+    const { innerWidth, innerHeight } = window;
+    await using _size = { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
+    await page.viewport(width, 812);
+    using _library = isolatedThemes();
+    const info = {
+      ...DEFAULT_SERVER_SETTINGS,
+      projectSettingsOverrides: {
+        [game.id]: {
+          gameDirection: {
+            current: "A moonlit pond",
+            revision: 1,
+            design: {
+              title: "Orchard",
+              art: "Forest above the lake",
+              genre: "Adventure",
+              pitch: "Rescue the fireflies",
+              objective: "Cross the water",
+              mechanics: "Jump",
+              decision: "Dusk",
+              palette: ["#f3b577"],
+            },
+          },
+        },
+      },
+    };
+    const registry = AtomRegistry.make({
+      initialValues: [
+        Atom.initialValue(serverEnvironment.settingsValueAtom(game.environmentId), info, {
+          skipInitialRun: true,
+        }),
+      ],
+    });
+    using _registry = { [Symbol.dispose]: () => registry.dispose() };
+    using _settings = {
+      [Symbol.dispose]: registry.mount(serverEnvironment.settingsValueAtom(game.environmentId)),
+    };
+    const theme: GameTheme = { canvas: "#0b1222", accent: "#2ee6a6", scene: "world", motion: true };
+    const helper = {
+      id: NodeId.make("art"),
+      title: "Private art brief",
+      status: "running",
+      origin: "app_owned",
+      runId: RunId.make("lead-run"),
+      completedAt: null,
+      model: null,
+    } as const;
+    const view = (working: boolean, chosen = theme) => (
+      <RegistryContext value={registry}>
+        <GameContext
+          value={{
+            game,
+            threadRef,
+            leadBusy: working,
+            helpers: working
+              ? [
+                  helper,
+                  { ...helper, id: NodeId.make("story") },
+                  { ...helper, id: NodeId.make("level") },
+                  { ...helper, status: "completed", id: NodeId.make("finished") },
+                ]
+              : [],
+          }}
+        >
+          <div
+            className="relative h-[700px] w-full overflow-hidden"
+            style={{ backgroundColor: theme.canvas }}
+          >
+            <GameScene theme={chosen} cover={null} />
+          </div>
+        </GameContext>
+      </RegistryContext>
+    );
+    await using screen = await render(view(true));
+    const world = () => screen.container.querySelector<HTMLElement>("[data-pixel-world]");
+    const canvas = () => world()?.querySelector("canvas");
+    expect(world()?.dataset.pixelWorld).toBe("forest");
+    expect(world()?.style.getPropertyValue("--signal")).toBe("#f3b577");
+    expect(world()?.querySelectorAll('[data-world-bot="running"]')).toHaveLength(4);
+    expect(world()?.textContent).not.toContain(helper.title);
+    expect(getComputedStyle(world()!).pointerEvents).toBe("none");
+    await vi.waitFor(() => expect(canvas()?.height).toBeGreaterThan(150));
+    expect(canvas()?.getContext("2d")?.getImageData(10, 10, 1, 1).data[3]).toBe(255);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    await screen.rerender(view(true, { ...theme, landscape: "city", motion: false }));
+    expect(world()?.dataset.pixelWorld).toBe("city");
+    expect(world()?.getAnimations({ subtree: true })).toHaveLength(0);
+    await vi.waitFor(() => expect(canvas()?.height).toBeGreaterThan(150));
+    await screen.rerender(view(false, { ...theme, landscape: "volcano" }));
+    expect(world()?.dataset.lead).toBe("idle");
+    expect(world()?.querySelectorAll("[data-world-bot]")).toHaveLength(1);
+    function Editor() {
+      const [choice, setChoice] = useState<GameTheme | null>(null);
+      return (
+        <RegistryContext value={registry}>
+          <div className="w-full max-w-md bg-background p-3 text-foreground">
+            <GameAppearance game={game} theme={choice} cover={null} change={setChoice} />
+          </div>
+        </RegistryContext>
+      );
+    }
+    await screen.rerender(<Editor />);
+    expect(world()).toBeNull();
+    const button = (name: string) => screen.getByRole("button", { name, exact: true });
+    await button("Pixel world").click();
+    expect(world()?.dataset.pixelWorld).toBe("forest");
+    await button("Volcano").click();
+    expect(world()?.dataset.pixelWorld).toBe("volcano");
+    await button("Follow Historian").click();
+    expect(world()?.dataset.pixelWorld).toBe("forest");
+    await button("Stars").click();
+    expect(world()).toBeNull();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+  },
+);

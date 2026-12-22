@@ -1,3 +1,4 @@
+import { FlameIcon } from "lucide-react";
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -113,7 +114,8 @@ export function SidebarDragBoundary(props: {
 export function SidebarSectionHeader(props: {
   marker: "working-header" | "snoozed-header" | "settled-header";
   label: string;
-  /** A muted trailing count. */
+  /** Threads waiting on another turn stay on the shelf but are not cooking. */
+  cooking?: number;
   count: number;
   className?: string;
   dragging?: boolean;
@@ -138,9 +140,31 @@ export function SidebarSectionHeader(props: {
         expanded={props.toggle.expanded}
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}
-        accessory={<span className="font-normal tabular-nums">{props.count}</span>}
+        accessory={
+          props.cooking === undefined ? (
+            <span className="font-normal tabular-nums">{props.count}</span>
+          ) : (
+            <span className="text-sm font-semibold tabular-nums text-sidebar-foreground">
+              {props.cooking}
+              {props.cooking === props.count ? null : ` / ${props.count}`}
+            </span>
+          )
+        }
       >
-        {props.label}
+        {props.cooking === undefined ? (
+          props.label
+        ) : (
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-sidebar-foreground">
+            <FlameIcon
+              aria-hidden
+              className={cn(
+                "size-4 shrink-0",
+                props.cooking > 0 && "fill-success/25 text-success-foreground",
+              )}
+            />
+            {props.label}
+          </span>
+        )}
       </CollapsibleSectionHeader>
     </SortableSidebarMarker>
   );

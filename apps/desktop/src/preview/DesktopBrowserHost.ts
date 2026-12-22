@@ -265,7 +265,9 @@ export const make = Effect.gen(function* () {
     readonly key: DesktopBrowserTabKey;
     readonly size: { readonly width: number; readonly height: number } | null;
   }>();
-  const runFork = Effect.runForkWith(yield* Effect.context<never>());
+  const context = yield* Effect.context<never>();
+  const runFork = Effect.runForkWith(context);
+  const runPromise = Effect.runPromiseWith(context);
   const tabs = new Map<string, AttachedTab>();
   /** Threads whose agent turn runs, by the server's account. */
   const agentTurns = new Set<string>();
@@ -403,6 +405,47 @@ export const make = Effect.gen(function* () {
 
   /** By guest rather than attachment, since reopening DevTools reattaches the same guest. */
   const nativeCaptures = new WeakMap<Electron.WebContents, number>();
+  const captureGuest = async (webContents: Electron.WebContents) => {
+    const inFlight = nativeCaptures.get(webContents) ?? 0;
+    if (webContents.isDestroyed() || inFlight >= PAINT_NUDGE_IN_FLIGHT) return;
+    nativeCaptures.set(webContents, inFlight + 1);
+    try {
+      return await webContents.capturePage();
+    } catch {
+      return undefined;
+    } finally {
+      nativeCaptures.set(webContents, (nativeCaptures.get(webContents) ?? 1) - 1);
+    }
+  };
+  // A hidden guest can draw a native frame but never answer a CDP screenshot.
+  // Use that frame for an ordinary viewport snapshot, including the JPEG used
+  // to measure its size. Clips and other CDP options stay with Chromium.
+  const hiddenViewport = (webContents: Electron.WebContents, params: Record<string, unknown>) => {
+    const quality = params["quality"];
+    const png = params["format"] === "png" && Object.keys(params).length === 1;
+    if (
+      !png &&
+      !(
+        params["format"] === "jpeg" &&
+        Object.keys(params).length === 2 &&
+        typeof quality === "number" &&
+        Number.isInteger(quality) &&
+        quality >= 0 &&
+        quality <= 100
+      )
+    )
+      return;
+    return runPromise(
+      Effect.promise(() => captureGuest(webContents)).pipe(
+        Effect.timeoutOption(750),
+        Effect.map(Option.getOrUndefined),
+      ),
+    ).then((image) => {
+      if (!image || image.isEmpty()) return;
+      const frame = typeof quality === "number" ? image.toJPEG(quality) : image.toPNG();
+      if (frame.length) return { data: frame.toString("base64") };
+    });
+  };
   const startNudging = (tab: AttachedTab) => {
     tab.nudging ??= runFork(nudgePaint(tab, PAINT_NUDGE_FIRST_MS));
   };
@@ -437,14 +480,7 @@ export const make = Effect.gen(function* () {
             tab.frameStalled = true;
             syncPainting(tab);
           }
-          const inFlight = nativeCaptures.get(webContents) ?? 0;
-          if (inFlight < PAINT_NUDGE_IN_FLIGHT) {
-            nativeCaptures.set(webContents, inFlight + 1);
-            const settled = () => {
-              nativeCaptures.set(webContents, (nativeCaptures.get(webContents) ?? 1) - 1);
-            };
-            webContents.capturePage().then(settled, settled);
-          }
+          void captureGuest(webContents);
           return nudgePaint(tab, Math.min(delayMs * 2, PAINT_NUDGE_LONGEST_MS));
         }),
       ),
@@ -683,10 +719,17 @@ export const make = Effect.gen(function* () {
           const forward = (current?: () => boolean) => {
             const change = tab.focusChange;
             const stale = () => tab.relay !== relay || (current !== undefined && !current());
-            const sendUnlessStale = () =>
-              stale()
-                ? Promise.reject(new Error("The page this screenshot was for has moved on."))
-                : send(method, params, sessionId, received);
+            const sendUnlessStale = async () => {
+              if (current && !stale() && sessionId === undefined && !isShown(tab.key)) {
+                const capture = hiddenViewport(webContents, params);
+                if (capture) {
+                  const frame = await capture;
+                  if (frame && !stale()) return frame;
+                }
+              }
+              if (stale()) throw new Error("The page this screenshot was for has moved on.");
+              return send(method, params, sessionId, received);
+            };
             const run = () =>
               current === undefined || stale()
                 ? sendUnlessStale()

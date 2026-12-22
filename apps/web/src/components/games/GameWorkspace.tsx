@@ -9,7 +9,12 @@ import { NativeFeedbackWindow, useNativePlaytest } from "./NativePlaytest";
 import { useGameSpectator } from "./GameSpectator";
 import { CrewEntrance } from "./CrewStudio";
 import { isOrchestrationV2WorkActive } from "@t3tools/contracts";
-import { playableVersions, storyboardConcepts, storyboardTakes } from "./storyboard";
+import {
+  comparisonTakes,
+  playableVersions,
+  storyboardConcepts,
+  storyboardTakes,
+} from "./storyboard";
 import { GameStoryboard } from "./GameStoryboard";
 import { useAtomValue } from "@effect/atom-react";
 import { gameEngineName, gameProfile } from "@t3tools/shared/gameSkills";
@@ -111,7 +116,7 @@ function GameBindings({
     undefined,
     true,
   );
-  const active = value.helpers?.filter((t) => isOrchestrationV2WorkActive(t.status)) ?? [];
+  const active = jobs.filter((t) => isOrchestrationV2WorkActive(t.status));
   const pages = storyboardTakes(data?.entries ?? []);
   const assetThreadId = play.isServerThread ? (value.threadRef?.threadId ?? null) : null;
   const verifiedCovers = coverPaths
@@ -153,6 +158,7 @@ function GameBindings({
       data?.gameStarter?.status !== "off"
       ? (data?.entries ?? [])
       : [],
+    data?.playVersions,
   );
   const detected = gameProfile(
     data?.entries.map((entry) => entry.path),
@@ -204,6 +210,8 @@ function GameBindings({
     routes,
     primary,
     project,
+    labels,
+    pending,
     engine: launchEngine,
   } = playLaunches(
     data?.playVersions ?? [],
@@ -212,15 +220,28 @@ function GameBindings({
     play.scripts,
     selectedEngine ?? detected,
     data?.gameStarter?.status === "starter",
+    requested,
   );
   const nativeProject = !!primary || ["godot", "unity", "unreal", "roblox"].includes(project);
   const candidate = versions[0]?.path;
-  const ready = new Set(versions.map((v) => v.path));
-  const takes = pages.filter(
-    (t) =>
-      !t.path.startsWith("playable-") ||
-      ready.has(t.path) ||
-      /^playable-recovery-[a-zA-Z0-9]{6}\/index\.html$/.test(t.path),
+  const workers = value.gameRun?.glitchlessCrew?.workers;
+  const roster = new Set(
+    jobs.flatMap((job) =>
+      job.glitchlessFolder &&
+      job.status === "completed" &&
+      workers?.some((worker) => worker.model === job.model || worker.model === job.executedModel)
+        ? [job.glitchlessFolder + "/index.html"]
+        : [],
+    ),
+  );
+  const takes = comparisonTakes(
+    pages.filter(
+      (page) => !active.some((worker) => worker.glitchlessFolder + "/index.html" === page.path),
+    ),
+    versions,
+    data?.playVersions ?? [],
+    roster,
+    direction?.rounds?.[0]?.options,
   );
   const compare =
     value.onDraft && takes.length
@@ -230,7 +251,7 @@ function GameBindings({
         }
       : undefined;
   const chosenVersion =
-    launchEngine === "web" && !primary
+    (launchEngine === "web" || pending) && !primary
       ? candidate
       : requested === candidate
         ? requested
@@ -241,7 +262,10 @@ function GameBindings({
       t.path.startsWith("playable-") &&
       active.some((worker) => worker.glitchlessFolder + "/index.html" === t.path),
   );
-  const snapshotPath = chosenVersion ?? inFlight?.path ?? candidate;
+  const snapshotPath =
+    pending && pages.some((page) => page.path === pending.path)
+      ? pending.path
+      : (chosenVersion ?? inFlight?.path ?? candidate);
   const building =
     !!value.leadBusy ||
     active.some(
@@ -320,7 +344,8 @@ function GameBindings({
       value={{
         ...value,
         helpers,
-        playVersions: data?.playVersions,
+        playVersions: labels,
+        pendingVersion: pending,
         chosenVersion,
         building,
         snapshotPath: snapshotPath ?? null,

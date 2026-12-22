@@ -1,4 +1,4 @@
-import type { GlitchlessCrew } from "@t3tools/contracts";
+import type { GlitchlessCrew, OrchestrationV2Subagent } from "@t3tools/contracts";
 import { isGameSkill } from "@t3tools/shared/gameSkills";
 import { useAssistantMessageText, useQuietThreadVisibleTurnItems } from "~/state/entities";
 import { useBroadcastMode } from "~/broadcast/broadcastMode";
@@ -138,12 +138,35 @@ export function AttachedGuides({ ids }: { ids: readonly string[] | undefined }) 
   );
 }
 
+// The projection is in assignment order. Only a child's latest assignment
+// can be available. A newer turn or a release supersedes an older handoff.
+export function availableCrew<
+  T extends Pick<
+    OrchestrationV2Subagent,
+    "id" | "status" | "origin" | "glitchlessKeepAwake" | "completionDelivery"
+  > &
+    Partial<Pick<OrchestrationV2Subagent, "childThreadId" | "remoteChild">>,
+>(tasks: readonly T[]) {
+  const latest = new Map<string, T>();
+  for (const task of tasks) {
+    if (task.origin === "app_owned" && task.childThreadId && !task.remoteChild)
+      latest.set(task.childThreadId, task);
+  }
+  return [...latest.values()].filter(
+    (task) =>
+      task.status === "completed" &&
+      task.glitchlessKeepAwake &&
+      task.completionDelivery?.state !== "disposed",
+  );
+}
+
 function workPriority(row: Seat) {
   if (row.attention) return 1;
   if (row.status === "waiting") return 2;
   if (row.status === "failed") return 3;
   if (row.status === "running") return 4;
   if (row.status === "pending") return 5;
+  if (row.available) return 6;
   return 0;
 }
 
@@ -225,7 +248,9 @@ function CrewTask({ row, compact }: { row: Seat; compact: boolean }) {
             ? gt`Failed`
             : row.status === "pending"
               ? gt`Queued`
-              : (liveAction ?? activity);
+              : row.available
+                ? gt`Available for feedback`
+                : (liveAction ?? activity);
   const assignment = broadcast ? null : row.assignment?.trim().slice(0, 120);
   const detail = (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start">

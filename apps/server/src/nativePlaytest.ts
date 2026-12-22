@@ -1,4 +1,5 @@
 import {
+  COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   NativeFeedback,
   PLAYTEST_TIMELINE_LIMIT,
   PlaytestEventName,
@@ -42,7 +43,9 @@ function sameDraft(a: Pending, b: Pending) {
 }
 
 const decode = Schema.decodeUnknownSync(NativeFeedback);
-const feedbackLimit = 8192;
+// Each UTF-16 code unit may occupy six bytes when a kit escapes JSON.
+// Keep the original envelope allowance and the independent screenshot cap.
+const feedbackLimit = COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS * 6 + 8192;
 
 // A native game may replace only its own latest local report. Never accept event
 // properties, paths, log messages or chat/feedback actions on this endpoint.

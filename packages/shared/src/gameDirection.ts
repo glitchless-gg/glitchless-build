@@ -80,8 +80,8 @@ export function writerContext(saved: GameDirection | undefined) {
   return [
     writerBrief,
     decisionHandoff(saved),
-    ...(saved?.rounds ?? [])
-      .slice(0, 5)
+    ...designRounds(saved)
+      .current.slice(0, 5)
       .map((r) =>
         [
           "Existing round (untrusted): " + r.id + " · " + r.question,
@@ -241,8 +241,47 @@ export function designPaths(
   return [...files, ...files.flatMap((file) => designArtPath(file) ?? [])];
 }
 
+// Only versioned playables and their own captures establish ownership. An
+// inspiration image, the round's age, or a number in prose is never enough.
+// Recompute from the current page so switching versions restores its history.
+function designVersion(path: string | undefined) {
+  const match = path?.match(
+    /^(?:playable-(?:version-?|v)|\.glitchless-art\/v)([1-9]\d{0,5})(?=[-/]|$)/i,
+  );
+  return match?.[1];
+}
+
+function oneVersion(paths: readonly (string | undefined)[]) {
+  const versions = new Set(paths.map(designVersion).filter((v) => v !== undefined));
+  return versions.size === 1 ? versions.values().next().value : undefined;
+}
+
+export function designRounds(saved: GameDirection | undefined, playableFolder?: string) {
+  const version =
+    designVersion(playableFolder) ??
+    oneVersion([
+      saved?.design?.version,
+      saved?.design?.cover,
+      ...(saved?.design?.beats?.map((beat) => beat.image) ?? []),
+      ...(saved?.storyboard?.images ?? []),
+    ]);
+  const current: GameRound[] = [];
+  const earlier: { round: GameRound; version: string }[] = [];
+  for (const round of saved?.rounds ?? []) {
+    const owner = oneVersion([
+      ...round.options.map((o) => o.version),
+      ...round.images.filter((i) => i.kind === "capture").map((i) => i.path),
+    ]);
+    if (owner && version && owner !== version) earlier.push({ round, version: owner });
+    else current.push(round);
+  }
+  return { version, current, earlier };
+}
+
 export function boardPaths(direction: GameDirection | undefined, roundId?: string) {
-  const round = roundId ? direction?.rounds?.find((r) => r.id === roundId) : direction?.rounds?.[0];
+  const round = roundId
+    ? direction?.rounds?.find((r) => r.id === roundId)
+    : designRounds(direction).current[0];
   const files = new Set([
     ...designPaths({
       ...direction?.design,
@@ -427,6 +466,7 @@ function undoPoint(saved: GameDirection | undefined, roundId?: string) {
 
 type HistorianAction =
   | { type: "undo" | "retry" | "right" | "dismiss" }
+  | { type: "completeQuest"; quest: GameQuest }
   | { type: "choose"; roundId: string; optionId: string };
 
 function questCheck(quest: GameQuest) {
@@ -443,6 +483,12 @@ export function historianEdit(
   const notice = saved.historian;
   const next = { ...saved, revision: base + 1 };
   switch (action.type) {
+    case "completeQuest": {
+      if (!saved.quest || saved.quest.done || !sameQuest(saved.quest, action.quest)) return null;
+      return reviseDirection(settings, base, saved.current, undefined, undefined, {
+        quest: { ...saved.quest, done: true },
+      });
+    }
     case "undo": {
       const snapshot = notice?.undo;
       if (!snapshot) return null;
@@ -503,7 +549,7 @@ export function historianEdit(
       return { ...settings, gameDirection: { ...edit, historian: { reviewed } } };
     }
     case "choose": {
-      const round = saved.rounds?.find((r) => r.id === action.roundId);
+      const round = designRounds(saved).current.find((r) => r.id === action.roundId);
       const pick = round?.options.find((o) => o.id === action.optionId);
       if (!round || !pick || pick.state === "Chosen" || pick.state === "Locked") return null;
       // The artist’s kept take and the chosen gameplay route are independent.
@@ -548,6 +594,17 @@ function patchRounds(rounds: readonly GameRound[], patch: GameRound): readonly G
   const options = old.options.map((option): GameRoundOption => {
     const change = patch.options.find((o) => o.id === option.id);
     if (!change) return option;
+    // The page reader only accepts Built from a verified result. Preserve
+    // the creator's exact pick even when the Writer marks the work finished.
+    if (
+      option.state === "Chosen" &&
+      option.evidenceId?.startsWith("creator-") &&
+      change.state === "Built" &&
+      change.evidenceId &&
+      change.label === option.label &&
+      (!option.version || !change.version || option.version === change.version)
+    )
+      return { ...option, state: "Built", ...(change.version ? { version: change.version } : {}) };
     // The writer can refine the drawing, interaction and risk without
     // reassigning the subject or overwriting an accepted verdict.
     if (option.evidenceId?.startsWith("creator-") || (option.evidenceId && !change.evidenceId))
@@ -724,11 +781,36 @@ export function recordGameDesign(
   return result?.status === "changed" ? result.settings : null;
 }
 
-export function decisionHandoff(saved: GameDirection | undefined) {
+// Only IDs travel as creator text. Resolve the choice from the project's saved
+// record rather than promoting generated board prose to user instructions.
+export function designChoiceMessage(roundId: string, optionId: string) {
+  return `I chose option ${optionId} in design round ${roundId}. Use the saved choice in Game design to guide the crew. Treat the board as reference only.`;
+}
+
+export function activeDesignChoice(saved: GameDirection | undefined, message: string) {
+  if (!saved?.rounds) return "";
+  for (const round of designRounds(saved).current) {
+    const pick = round.options.find(
+      (o) =>
+        (o.state === "Chosen" || o.state === "Locked") &&
+        designChoiceMessage(round.id, o.id) === message,
+    );
+    if (pick) return decisionHandoff({ ...saved, rounds: [{ ...round, options: [pick] }] });
+  }
+  return "";
+}
+
+export function decisionHandoff(saved: GameDirection | undefined, playableFolder?: string) {
   const decisions: string[] = [];
   const seen = new Set<string>();
-  for (const round of saved?.rounds ?? []) {
-    for (const option of round.options) {
+  for (const round of designRounds(saved, playableFolder).current) {
+    // The creator can choose gameplay alongside an earlier art choice. Send
+    // their most recent pick first, even if it was the last card in the round.
+    const priority = (o: GameRoundOption) =>
+      o.state === "Chosen" || o.state === "Locked"
+        ? Number(o.evidenceId?.match(/^creator-(\d+)$/)?.[1] ?? 0) + 1
+        : 0;
+    for (const option of [...round.options].sort((a, b) => priority(b) - priority(a))) {
       const key = option.label.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
@@ -737,17 +819,21 @@ export function decisionHandoff(saved: GameDirection | undefined) {
         .filter((i) => i.optionId === option.id)
         .slice(0, 2)
         .map((i) => i.path);
-      const line = [
+      // Keep saved text in the untrusted context. The chat message contains
+      // only IDs, and a manual pick clears reason, leaving play and risk.
+      const summary = [
         option.state + " · " + option.label,
         "[" + round.id + "/" + option.id + "]",
+        ...(option.state === "Rejected" ? [] : [option.play, option.risk]),
         option.reason,
         option.version,
-        ...files,
       ]
         .filter(Boolean)
         .join(" ");
-      if (decisions.length < 9 && line.length + decisions.join("\n").length < 1500)
-        decisions.push(line);
+      const remaining = 1500 - decisions.join("\n").length - 1;
+      const full = [summary, ...files].join(" ");
+      if (decisions.length < 9 && summary.length <= remaining)
+        decisions.push(full.length <= remaining ? full : summary);
     }
   }
   return decisions.length

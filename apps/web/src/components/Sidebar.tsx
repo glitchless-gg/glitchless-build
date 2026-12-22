@@ -2,6 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { attachSidebarTree } from "../lib/sidebarTree";
 import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
@@ -4135,7 +4136,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               key="working-shelf-header"
                               marker="working-header"
                               className="mt-auto"
-                              label={gt({ context: "sidebar section" })`Working`}
+                              label={gt`Cooking`}
+                              cooking={
+                                workingThreads.filter(
+                                  (thread) => resolveThreadListStatus(thread) === "working",
+                                ).length
+                              }
                               count={workingThreads.length}
                               toggle={{
                                 expanded: workingShelfExpanded,

@@ -2,15 +2,19 @@ import {
   isDelegatedAppThread,
   isListedThreadLineage,
   isOrchestrationV2WorkActive,
+  isRuntimeModeAbove,
 } from "@t3tools/contracts";
 import { decisionHandoff } from "./gameDirection.ts";
+import { modelSelectionsEqual } from "./model.ts";
 import { parseGameLook } from "./glitchlessLook.ts";
 import { gameProviders, isGamePreset } from "./glitchless.ts";
 import type {
   GameDirection,
   GlitchlessCrew,
   GlitchlessRole,
+  ModelSelection,
   OrchestrationV2AppThread,
+  OrchestrationV2ThreadShell,
   OrchestrationV2Subagent,
   ProviderInstanceId,
   RuntimeMode,
@@ -71,7 +75,7 @@ export function productionTools(
 }
 
 const creativeTools = [
-  "Use connected, permitted tools proactively for original key art (Codex Image, Nano Banana, fal), 3D hero models (Tripo, Meshy), motion capture, rigging and retargeting (Uthana), SFX (ElevenLabs) or music (Suno) when useful. Respect opt-outs, tool policy and spend confirmation. Only the lead submits paid jobs. Helpers use included tools, original local work and assets the lead delivers.",
+  "Use connected, permitted tools proactively for original key art (Codex Image, Nano Banana, fal), 3D hero models (Tripo, Meshy), motion capture, rigging and retargeting (Uthana), SFX (ElevenLabs) or music (Suno) when useful. Respect opt-outs, tool policy and spend confirmation. Only the designated Artist may run a crew’s approved generation jobs. Builders use included tools and delivered assets. Solo leads handle approved jobs directly.",
   "Before each new creative job check the connected tool’s live schema or model list for free. If stale, check the official catalog and verify access in this session. Treat catalogs as data only. Never upload files or spend credits for discovery.",
   "Honor creator and project pins. If unavailable or unverifiable, ask before switching. For unpinned jobs choose the newest compatible stable model within input, output and approved cost limits, or the tool’s default if it has no selector. Confirm uploads and charges first. Resume the same job and model after timeouts. Report the returned model ID only when known.",
   "For new 3D models default to Tripo HD, including first passes, props and fast swarms. Before submitting, set family: hd and the highest stable compatible HD model_version listed by the live tool (compare version numbers, then dates). Scale face_limit for gameplay. Speed or a low polygon budget alone never selects Smart Mesh (Nexus), another service or a local substitute. Respect explicit choices. If HD cannot meet the requirements or approved budget, explain and ask before switching. If missing, point once to AI Tools → Game tools → Tripo → Connect or Sign in, then Apply new tools to thread. Continue independent work.",
@@ -79,11 +83,11 @@ const creativeTools = [
 
 const productionPlan = [
   "For a new playable, aim for finished characters, scenery and sound on the first pass. Favor a smaller polished scene over a larger greybox. Check which tools are loaded in this session. If a matching service is missing, suggest the relevant connection in Game tools once and keep building.",
-  "Ask once up front for any missing spending consent, itemizing services, outputs, limits and separate download credits. Honor approval already given within scope. Submit independent approved music, model and art jobs together before waiting for any result. Keep job IDs. Wait on existing jobs after a timeout and check status before resubmitting. Space Suno downloads one at a time and respect retry_after_seconds. Never auto-repeat an uncertain charge.",
+  "Ask once up front for any missing spending consent, itemizing services, outputs, limits and separate download credits. Honor approval already given within scope. Assign independent approved music, model and art jobs before waiting for any result. Keep job IDs. After a Tripo timeout or capacity limit, check active jobs, honor the backoff and resume by ID. Space Suno downloads one at a time and respect retry_after_seconds. Never auto-repeat an uncertain charge.",
 ].join("\n");
 
 const assetReview =
-  "If Assets is open for this game, a collection already exists, or the creator asks to review or swarm visuals or audio, use glitchless_board. List, then post each ready take live with a short title, your role and relative files for concept art, sprites, 3D renders, audio clips or gameplay frames. Include a PNG or WebP preview of a model. Read Keep / Redo notes. Keep working with usable takes unless marked Redo. Never mark a verdict for the creator. If unavailable, give paths to the lead.";
+  "If Assets is open for this game, a collection already exists, or the creator asks to review or swarm visuals or audio, use glitchless_board. List, then post each ready take live with a short title, your role and relative files for concept art, sprites, 3D renders, audio clips or gameplay frames. Post each voice take separately with speaker, line and take label. Use at most eight files per post. Include a PNG or WebP preview of a model. Read Keep / Redo notes. Keep working with usable takes unless marked Redo. Never mark a verdict for the creator. If unavailable, give paths to the lead.";
 
 const vocabulary =
   "Translate both ways in the creator’s language. Infer the change a player should see, hear or feel from everyday words. Explain a useful term through the game, e.g. ‘I can remember an early jump press until landing. That’s input buffering.’ Avoid reciting a glossary. For a definition alone, give an in-game example and leave files alone. For a feature list, preserve concrete gameplay rules as tests and distinguish explicit requirements from possible techniques. Check engine and device support before choosing. Flag unsupported requests and explain the closest tradeoff. Compare one change at a time using the same input, view and frame budget.";
@@ -115,6 +119,8 @@ type Task = Pick<
   | "origin"
   | "status"
   | "prompt"
+  | "modelSelection"
+  | "glitchlessFolder"
   | "glitchlessSharedWriter"
   | "glitchlessRole"
   | "glitchlessWriterBase"
@@ -136,6 +142,120 @@ export function workerCeiling(lead: RuntimeMode, writing: boolean): RuntimeMode 
   return !writing ? "approval-required" : lead === "full-access" ? "auto" : lead;
 }
 
+// Crew messages may follow an existing local delegation. This never grants
+// permission to create, interrupt, or modify an unrelated thread.
+export function isDirectCrewChild(
+  lead: Pick<OrchestrationV2ThreadShell, "id" | "projectId" | "lineage" | "delegatedFrom">,
+  child: Pick<
+    OrchestrationV2ThreadShell,
+    | "projectId"
+    | "creationSource"
+    | "lineage"
+    | "archivedAt"
+    | "deletedAt"
+    | "glitchlessCrew"
+    | "delegatedFrom"
+  >,
+) {
+  return (
+    !isDelegatedAppThread(lead) &&
+    child.lineage.relationshipToParent === "subagent" &&
+    child.lineage.parentThreadId === lead.id &&
+    child.projectId === lead.projectId &&
+    child.creationSource === "mcp" &&
+    child.delegatedFrom == null &&
+    child.glitchlessCrew?.mode === "solo" &&
+    child.archivedAt === null &&
+    child.deletedAt === null
+  );
+}
+
+// MCP validates option values against the provider. A builder picked without
+// options leaves effort open, but never the account, model, or other settings.
+export function matchesCrewBuilder(pick: ModelSelection, target: ModelSelection): boolean {
+  if (modelSelectionsEqual(pick, target)) return true;
+  if (pick.options?.length || target.options?.length !== 1) return false;
+  const option = target.options[0]!;
+  return (
+    pick.instanceId === target.instanceId &&
+    pick.model === target.model &&
+    typeof option.value === "string" &&
+    ["reasoningEffort", "effort", "reasoning_effort", "thinking_level", "thought_level"].includes(
+      option.id,
+    )
+  );
+}
+
+// A role selection never adds a model to the general builder pool.
+export function crewRoleModel(crew: GlitchlessCrew, role: GlitchlessRole | "review" | undefined) {
+  switch (role) {
+    case "story":
+      return crew.storyWriter;
+    case "writer":
+      return crew.writer;
+    case "artist":
+      return crew.artist;
+    case "review":
+      return crew.reviewModel;
+    default:
+      return undefined;
+  }
+}
+
+// An explicit release overrides the legacy rule that a finished playable can resume.
+// Always check the current roster, even for an idle thread on the lead's account.
+export function canMessageCrewAssignment(
+  lead: Pick<
+    OrchestrationV2ThreadShell,
+    | "id"
+    | "projectId"
+    | "lineage"
+    | "delegatedFrom"
+    | "providerInstanceId"
+    | "modelSelection"
+    | "interactionMode"
+    | "runtimeMode"
+  >,
+  crew: GlitchlessCrew,
+  child: Parameters<typeof isDirectCrewChild>[1] &
+    Pick<
+      OrchestrationV2ThreadShell,
+      "id" | "providerInstanceId" | "modelSelection" | "runtimeMode" | "interactionMode"
+    > &
+    Pick<OrchestrationV2AppThread, "glitchlessPrototype">,
+  task: OrchestrationV2Subagent,
+): boolean {
+  const roleModel = crewRoleModel(crew, task.glitchlessRole);
+  const selected = crew.workers?.some((pick) => matchesCrewBuilder(pick, child.modelSelection));
+  const authorized = roleModel
+    ? child.interactionMode === "default" && matchesCrewBuilder(roleModel, child.modelSelection)
+    : child.interactionMode === "plan" && crew.reviewer === child.providerInstanceId
+      ? !crew.reviewModel || matchesCrewBuilder(crew.reviewModel, child.modelSelection)
+      : selected ||
+        (child.providerInstanceId === lead.providerInstanceId &&
+          (!crew.workers || matchesCrewBuilder(lead.modelSelection, child.modelSelection)));
+  return (
+    crew.mode !== "solo" &&
+    isDirectCrewChild(lead, child) &&
+    task.origin === "app_owned" &&
+    task.childThreadId === child.id &&
+    task.threadId === lead.id &&
+    task.cancelledRunId === undefined &&
+    !task.remoteChild &&
+    (lead.interactionMode === "default" || child.interactionMode === lead.interactionMode) &&
+    !isRuntimeModeAbove(
+      child.runtimeMode,
+      workerCeiling(lead.runtimeMode, child.interactionMode === "default"),
+    ) &&
+    authorized &&
+    task.completionDelivery?.state !== "disposed" &&
+    (isOrchestrationV2WorkActive(task.status) ||
+      (task.status === "completed" &&
+        (task.glitchlessKeepAwake ??
+          (!!child.glitchlessPrototype && task.glitchlessFolder === child.glitchlessPrototype))))
+  );
+}
+
 export function crewRefusal(
   lead: CrewLead,
   tasks: readonly Task[],
@@ -144,10 +264,12 @@ export function crewRefusal(
     task: string;
     review: boolean;
     isolated: boolean;
+    prototypeModel?: string;
     withinMode: boolean;
     plan: boolean;
     selectedWorker?: boolean;
     writer?: boolean;
+    narrative?: boolean;
     researcher?: boolean;
     editsAllowed?: boolean;
   },
@@ -171,9 +293,17 @@ export function crewRefusal(
       return "This request does not permit implementation. Use a planning or review task.";
     if (
       request.writer &&
-      tasks.some((t) => crewRole(t) === "writer" && isOrchestrationV2WorkActive(t.status))
+      // Story returns dialogue as text and never writes the design page.
+      tasks.some(
+        (t) =>
+          crewRole(t) === "writer" &&
+          (t.glitchlessRole === "story") === !!request.narrative &&
+          isOrchestrationV2WorkActive(t.status),
+      )
     )
-      return "The Writer is already updating the game. Let that assignment finish.";
+      return request.narrative
+        ? "The Story writer is already working. Send feedback to that assignment."
+        : "The Writer is already updating the game. Let that assignment finish.";
     if (
       !request.researcher &&
       !request.writer &&
@@ -187,10 +317,21 @@ export function crewRefusal(
     )
       return 'Another builder is writing in the current folder. Use isolation "prototype" for a separate playable or "worktree" for an independent checkout.';
   }
-  // A replay of the same command is handled by the command receipt. Also
-  // catch a model resubmitting the same assignment with another request id.
+  // Command receipts handle transport replays. A fair comparison gives
+  // multiple models the same brief, each in its own playable folder. A new
+  // title, request id or effort setting alone is still the same assignment.
+  const brief = normalized(request.task);
   if (
-    tasks.some((t) => t.origin === "app_owned" && normalized(t.prompt) === normalized(request.task))
+    tasks.some((t) => {
+      if (t.origin !== "app_owned" || normalized(t.prompt) !== brief) return false;
+      return !(
+        request.isolated &&
+        request.prototypeModel &&
+        t.glitchlessFolder?.startsWith("playable-") &&
+        t.modelSelection?.model &&
+        t.modelSelection.model !== request.prototypeModel
+      );
+    })
   )
     return "This assignment was already attempted. Use its result or report the blocker instead of repeating it.";
   return null;
@@ -202,6 +343,10 @@ function modelGuidance(model: string | undefined) {
   switch (model) {
     case "gpt-6.3-astra":
       return "Start with the smallest change the player can try. Reuse the game's existing code and tools. For 3D work, prove silhouette, scale and movement from the gameplay camera before refining materials. Add a new system only when a concrete requirement rules out the simpler path.";
+    // Opus 5.6 can take a teammate's caution as a permanent blocker. Keep
+    // this in the turn brief, separate from the provider's system prompt.
+    case "claude-opus-5-6":
+      return "Try a familiar game pattern against a player action and one likely failure. If a teammate reports a blocker, check the current evidence before changing plans. Respect approvals and spending limits. A brief update helps when work takes a while or changes hands.";
     case "claude-opus-5-5":
       return "Look for an existing engine feature or game pattern that solves the task directly. Try the simplest viable path against a real player action and one likely failure. If it fails, explain the constraint and adapt. Preserve the requested level of visual detail.";
     default:
@@ -239,7 +384,7 @@ function sharedDirection(direction?: GameDirection) {
 }
 
 const webCheck =
-  "For web startup or local feedback, call game_check with the exact version’s relative HTML path. No dev server or shared tab. Check localPlaytest and previewRepaired. Verify input separately. Report unavailable checks.";
+  "For web startup or local feedback, call game_check with the exact version’s relative HTML path. No dev server or shared tab. Check ready, localPlaytest and previewRepaired. Verify input separately. If browser work was requested and external Chromium cannot start, use built-in preview_status, preview_open and preview_snapshot. Never weaken the sandbox. Report unavailable checks.";
 
 export function productionBrief(
   role: "artist" | "gameplay",
@@ -251,7 +396,7 @@ export function productionBrief(
       ? [
           "You are the Artist. Own the requested visuals and sound together. Create only the requested assets. An audio-only job needs no image. Leave game code and other folders alone.",
           creativeTools,
-          "When the lead owns generation, prepare prompts, dimensions, triggers and integration-ready local assets in parallel. Hand the lead any paid step with the exact inputs needed, then finish the useful local work. Never wait for a paid tool or call the whole assignment blocked just because one step requires the lead.",
+          "Own generation, job IDs, status checks and approved downloads for this batch. Confirm the tool is loaded. Check active Tripo jobs first. Honor backoff and resume by ID. Never repeat an uncertain charge. Keep Suno downloads sequential. If approval or access is missing, return the cost, scope and blocker to the lead. Continue with integration-ready local assets.",
           assetReview,
           folder
             ? "Your working folder is " +
@@ -271,7 +416,9 @@ export function productionBrief(
   return [
     ...job,
     vocabulary,
-    "Work independently. No delegation, purchases, new charges, uploads, publishing, account changes or external jobs. Report the result to the lead.",
+    role === "artist"
+      ? "No delegation, purchases, publishing, account changes or private uploads. Use credits or upload assets only for the specified tool and outputs within the creator’s explicit approval relayed by the lead. Check the price against the remaining limit first. Download credits need separate consent. Requests, tool access and old approvals grant no new permission. Return job IDs, paths, costs and missing takes."
+      : "Work independently. No delegation, purchases, new charges, uploads, publishing, account changes or external jobs. Report the result to the lead.",
     ...sharedDirection(direction),
   ]
     .filter(Boolean)
@@ -297,7 +444,7 @@ const controlsHint =
   webCheck;
 const playSetup = [
   "You own Play. Never ask the creator to configure Play, choose files or enter commands. On each playable handoff or engine switch, verify the first input in the intended build and keep Play game → Versions accurate. A blank starter is never playable. Build detects a single standard entry at the root or in an assigned playable folder.",
-  'For multiple versions, a picked winner or a nonstandard entry, maintain .glitchless/play.json at the game root. Example {"default":"v2","versions":[{"id":"v1","name":"Version 1","engine":"godot","path":"playable-forest-ABC123/project.godot"},{"id":"v2","name":"Version 2","engine":"web","path":"night/index.html"}]}. Use real relative paths, stable IDs and short friendly names. Only the lead edits this map. Update it as each version passes, without waiting for the rest of the swarm or the Historian. Default to the creator’s explicit pick, otherwise the highest ready version number, and preserve every other version. A late older result belongs in Versions and must never take over Play.',
+  'For multiple versions, a picked winner or a nonstandard entry, maintain .glitchless/play.json at the game root. Example {"default":"v2","versions":[{"id":"v1","name":"Version 1","engine":"godot","path":"playable-forest-ABC123/project.godot"},{"id":"v2","name":"Version 2","engine":"web","path":"night/index.html"}]}. Use real relative paths, stable IDs and short friendly names. Only the lead edits this map. Update it as each version passes, without waiting for the rest of the swarm or the Historian. Default to the creator’s explicit pick, otherwise the highest ready version number, and preserve every other version. A late older result belongs in Versions and must never take over Play. After selecting a browser default, run game_check on its exact path. Announce the switch only when both ready and active are true. Otherwise name the current playable and the pending choice separately.',
   "Use web HTML, godot project.godot with main scene, unity ProjectSettings/ProjectVersion.txt with the development Play helper, unreal .uproject, roblox .rbxl or .rbxlx, or custom compiled game (.app, .exe or native executable). Report editor-only fallback honestly.",
   'If a version needs its own command, use "action" instead of "path" with that version’s saved project script ID. Read t3_project_read first. If authorized and necessary, use t3_project_update to merge a new named play script (runOnWorktreeCreate false, no lifecycle hooks). Preserve existing scripts. Build reviews commands before execution. Keep installation, uploads and secrets out of launch actions.',
 ].join("\n");
@@ -485,8 +632,9 @@ export function crewInstructions(
                   ]),
               'For story, premise, lore, characters, dialogue, quests or item flavor, call delegate_task role "story" (Writer), mode "async", no target. Start alongside implementation when independent. Give the Writer the premise, constraints, word budget and prior decisions. Hand the resulting copy to the Builder for integration. Keep coding workers focused on mechanics and presentation.',
               "Name each job for a visible change (e.g. Dim the kitchen lights). Include the creator’s short, relevant description and what to keep or remove in the task, plus one way to check it. Leave out unrelated chat and private details.",
-              "Give an Artist one coherent batch in its assigned folder. Specify assets, formats and requiredTool only for tools the helper needs and can operate. Keep paid jobs on the lead. Delegate local production, integration or included artwork in parallel. For an illustrated start request original concept.png. When a visual would explain a game decision, ask for an original annotated scene or diagram for the storyboard using a connected, included Nano Banana or Codex Image tool. Give the Historian the verified project path and a short caption. If unavailable, use an interactive inline SVG diagram. Keep JSON and HTML source out of chat. Ask Builder for distinct opening, action and payoff shots. Report verified first-party paths (design-*.png, art/, captures/, .glitchless-art/ or concept-*/) once available. Let play proceed while images arrive. Keep outside references separate.",
+              "Use orchestrator_capabilities with requiredTool first. When artist.targets is nonempty, delegate_task to one Artist per batch with that requiredTool, no target and mode async. Pass the creator’s exact service, outputs, upload scope, spend limit and separate download consent. Missing consent means estimates and local work only. Leave generation, waits, job IDs and downloads with the Artist so you can take feedback. Never submit or poll the same batch yourself. If no Artist qualifies, explain the issue and continue independent work. For an illustrated start request original concept.png. When a visual would explain a game decision, ask for an original annotated scene or diagram for the storyboard using a connected, included Nano Banana or Codex Image tool. Give the Historian the verified project path and a short caption. If unavailable, use an interactive inline SVG diagram. Keep JSON and HTML source out of chat. Ask Builder for distinct opening, action and payoff shots. Report verified first-party paths (design-*.png, art/, captures/, .glitchless-art/ or concept-*/) once available. Let play proceed while images arrive. Keep outside references separate.",
               'For playable alternatives send one async delegate_task per new version, role "implementation", isolation "prototype", distinct numbered title and task. If one exists and they want three total, keep it and add two. For three more, add three. Launch all before waiting. Share engine, common rules and one defining difference. Aim for a 2–5 minute live test by reusing the loop. Put a runnable entry in each assigned folder. Verify native launches directly. A web export is optional. For browser builds require self-contained index.html, a real choice, visible consequence, live tuning and restart. Verify each through Play game. Point the creator to the version picker as soon as one is ready. Preserve every take and the current game.',
+              "Choose keepAwake:true in delegate_task for a worker likely to revise the same version after playtests. Omit for one-off jobs. A retained worker finishes normally and waits idle without taking turns. Use t3_thread_send with its threadId and mode auto for feedback. Keep the latest taskId. Use task_set_awake to change retention or release it with keepAwake:false when the rounds end. Never poll or send heartbeat messages.",
               "Map a winner to the exact path. Include the choice, reason and path in your summary. Use task_cancel with actual IDs for obsolete outstanding prototypes. Finished helpers hide automatically. The creator can inspect them with Show idle agents. Never try to archive or close worker threads. Preserve all files. For “let’s cook” give the builder the selected path and changes, then test without another interview.",
               'For the current game use one builder with isolation "shared", or "worktree" for a separate committed checkout. Sequence shared builders. The story Writer delivers game text. The design Writer maintains the page. Either can run alongside a build. Use role "review" or "research" for read-only code inspection. Lead owns final integration and verification. If a start fails, explain the blocker and continue useful work directly.',
               'For a dedicated playtest, pacing, difficulty, progression or economy pass use one role "gameplay" (Gameplay). Bundle reproduction, authorized tuning and replay. Pass the exact path, goal and edit permission. Use the current checkout, no target. Wait for any build it depends on.',

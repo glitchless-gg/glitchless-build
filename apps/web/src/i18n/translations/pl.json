@@ -16431,6 +16431,9 @@
   "dbc0288da29ce1d4": "Przeszukiwanie wiadomości…",
   "360702bf29668cf7": "Wczytywanie folderów...",
   "4ed38c1a6fa4aa3a": "Host nowego repozytorium",
+  "3be6c4a37fb3465c": "Model prowadzący",
+  "7649181bd2173f19": "Automatyczne",
+  "15166c1be00d83be": "Niedostępne",
   "0bb6802e0d86404d": "Nadaj grze nazwę",
   "00811fa11a79d82c": "Jaką grę chcesz stworzyć?",
   "59c96c6af039f7b0": "Nazwa gry",
@@ -16450,6 +16453,8 @@
   "0e59b6d0cf6e03d1": "Odpowiedz na kilka pytań, a potem stwórz pierwszą wersję.",
   "bce6813fbe74628c": "Wpisz polecenie",
   "3b8ed8e7b2888c99": "Wyślij pomysł do Glitchy i od razu zacznij tworzyć.",
+  "82e53722137f3938": "Przed rozpoczęciem wybierz dostępny model prowadzący i modele pomocnicze.",
+  "64753ec75eb36427": "Model prowadzący planuje grę i przydziela zadania. Wybór pomocników dotyczy pierwszej wiadomości.",
   "7e1628e78b2e4870": "Opcje",
   "d7e31cf6bfbdd20a": "Nazwa gry",
   "b857766236065999": "Silnik gry",
@@ -18315,6 +18320,7 @@
   "81637e5d81ca080e": "Łączenie",
   "290697130e4e1406": "Ponowne łączenie",
   "63017a5a1c6eb4e8": "Offline",
+  "5b20176f6dde1511": "Tworzenie",
   "6268469827bc3657": "Plan gotowy",
   "1afc6188772d29dd": "Nie udało się uśpić wątku",
   "feb74aaaa671c005": "Ten czas uśpienia już minął. Wybierz inny czas.",
@@ -18515,7 +18521,6 @@
   "a23adc330fb9a3a3": "Pokaż mniej",
   "1c8202dc72ed807c": "Przypięte",
   "3b9253caa570fffe": "Aktywne",
-  "abfca5724188e907": "Pracujące",
   "738ac7479292dfc6": "Uśpione",
   "e795903e21f2e7ef": "Archiwum",
   "3fa8f2db539948b2": "Wczytywanie",
@@ -24031,7 +24036,6 @@
   "8c4d63afc3ec27fc": "Mało miejsca na dysku",
   "6db1a671fe0d556c": "Obciążenie maszyny",
   "a249c54a2e2de3b4": "CPU",
-  "15166c1be00d83be": "Niedostępne",
   "9086c514bf648d6b": [
     [
       "count",
@@ -28146,46 +28150,38 @@
   "4091ae0987229343": "Kwadratowa okładka jest zapisywana tylko na tym urządzeniu. Wybierz plik PNG, JPEG lub WebP do 12 MB.",
   "391dace978fc4877": "Otwórz wersję roboczą",
   "6b29b4a746766c96": "Modele pomocników",
-  "b73f50845746e83f": "Scenarzysta z Neon High",
+  "fd941c76206ac9fb": [
+    "Fabuła · ",
+    [
+      "model"
+    ]
+  ],
   "98c670af7c48b541": "Tak jak u lidera",
+  "cb488f11efc75351": "Neon High",
+  "e0c9ea9885ac855d": "Fabuła i dialogi",
+  "dbfbf1361a403019": "Grafika",
+  "80eea8bf570080ab": "Przegląd",
   "4f8a909c1f788928": "Szarża zergów",
   "4eb1f1a2e9e05918": "Skok pikseli",
   "b7ba67724938e57d": "Bez animacji",
+  "9fe911de64aa0c48": [
+    "Wykonawca ",
+    [
+      "position"
+    ]
+  ],
   "b911f82d9f651b6d": "Szukaj modeli…",
-  "a7673fd0cfdf285c": [
-    "Pomocnicy pracują na zmianę. ",
-    [
-      "providers"
-    ],
-    " mają dostęp do folderu gry i opisu zadania."
-  ],
-  "aa163dfc78123350": [
-    "Użyj modelu ",
-    [
-      "model"
-    ],
-    " do prowadzenia kroniki gry"
-  ],
-  "76a80bdd9b72b239": "Przed wysłaniem wybierz dostępnego recenzenta lub głównego dostawcę.",
-  "a8e1628ee4517160": [
-    "Wybierając ",
-    [
-      "name"
-    ],
-    ", zezwalasz na odczyt folderu gry i wskazówek do oceny w tym wątku."
-  ],
   "90c5dc0d6860410a": "Animacja motywu",
   "cf4db17550a706de": "Modele pomocników",
+  "da81805383cfdb2e": "Koordynator",
+  "a3121fadc4119101": "Wykonawcy",
   "c5414ab830c1401e": "Jak u koordynatora",
   "58446203070ec536": "Więcej modeli",
   "2839caaf91c11d1a": "Brak pasujących modeli",
-  "2476b9d0fc6fc06e": "Wybierz dostępnych pomocników lub użyj modelu koordynatora.",
-  "603644b55e93d0cb": "Twórcy używają modelu wybranego na czacie.",
-  "b231063064eb7817": "Każdy pomocnik korzysta z Twojego limitu u dostawcy.",
-  "bcc15b97b813bf7b": "Używaj Neon High do tworzenia fabuły i dialogów",
-  "2b7c22a6bd24fdce": "Dostawca do weryfikacji",
-  "3060049f94feb41b": "Główny dostawca",
-  "60e6b9b917117bf4": "Jeśli nie wybierzesz innego dostawcy, przeglądy wykona dostawca głównego agenta.",
+  "40442f052246b764": "Wersje są przydzielane w kolejności wybierania wykonawców.",
+  "fd0b2c3df7b99961": "Wybierz kilka modeli, aby porównać grywalne wersje.",
+  "131375362a998212": "Jeden z wybranych modeli jest niedostępny. Połącz go ponownie lub wybierz inny model.",
+  "5d2e90dbdcde569a": "Wybrane modele mogą odczytać folder gry i zarys projektu. Każdy z nich wykorzystuje część Twojego limitu u dostawcy.",
   "36b99731fed66f04": "Wejście",
   "1a3c0335eddffddd": "Niech Glitchy zdecyduje",
   "e6853dc1119385ef": "Użyj raz",
@@ -28225,6 +28221,10 @@
   "1435ad11b1e8a56b": "Rój",
   "1f10e89dd6e464a1": "Tworzenie",
   "fa7abddc6635a0c7": "Podgląd",
+  "97c992c9af5659c7": "Kogo zatrzymać?",
+  "002b627df4223176": "Zatrzymaj tylko Glitchy, aby pozostali wykonawcy mogli dokończyć pracę. Ich wyniki mogą ponownie uruchomić Glitchy.",
+  "a99b47611015a476": "Zatrzymaj wszystkich",
+  "820c25e60e8e08d1": "Zatrzymaj Glitchy",
   "1f43815debf2f947": [
     "W trakcie pracy: ",
     [
@@ -28254,6 +28254,7 @@
   "45a10661e5110c3a": "Pisanie",
   "48573375a9f866fd": "Tworzenie gry",
   "5fd3e9d8430ef53c": "W kolejce",
+  "7283cc1db6431d18": "Możesz przesłać uwagi",
   "f109a0fc6954b480": "Otwórz studio zespołu",
   "a83e9b3f55e8a93e": [
     "Uruchomiono ",
@@ -28271,7 +28272,6 @@
   "7d56fa7caeae378e": "Glitchy pracuje",
   "fb140a574e7e249a": "Zasoby",
   "b279f3558e8e53b6": "Glitchy siedzi przy środkowym biurku. Pomocnicy pojawią się po rozpoczęciu zadania.",
-  "5b20176f6dde1511": "Do dzieła!",
   "879e4616c9c496c7": "Rój",
   "eef559e1fd1b2b7a": "Lider",
   "604d4990aac82760": "Pomysł z czatu!",
@@ -28319,6 +28319,12 @@
       "number"
     ]
   ],
+  "22ae9762e95ef89e": [
+    "Graj w ",
+    [
+      "edition"
+    ]
+  ],
   "bb3ee89c022e610d": [
     "Zagraj w wersję ",
     [
@@ -28327,7 +28333,7 @@
     " · wczytano"
   ],
   "4c5b52f8b13a1278": "Zagraj · wczytano",
-  "b0159604fa361f4e": "Sprawdzanie wersji 1",
+  "464cc871ac923150": "Ukryj instrukcje gry",
   "bd7e6dbacf4ad276": "Sprawdzanie wersji gry",
   "3c899909c06486b7": "Nie udało się przywrócić tej wersji. Obecna gra pozostała bez zmian.",
   "797679af59677993": [
@@ -28337,15 +28343,14 @@
     ]
   ],
   "3dcbf796dc55097f": "Wybierz kierunek",
-  "196cd42f56e6eb83": "Tworzenie wersji 1",
+  "5d3a9db42ba88e3b": "Tworzenie",
   "022058df9fcc0a2a": "Pierwsza grywalna wersja",
   "04e3a057ef04e876": "Napraw z Glitchy",
   "16c560e294ca8546": "Punkt kontrolny niedostępny",
   "ce6b75e313936385": "Wczytano lokalnie. Funkcje online nie zostały sprawdzone.",
-  "93c61706ff6f4819": "Sprawdzanie wersji 1",
+  "9200c021797a42c3": "Sprawdzanie wersji gry",
   "88e5182a2eb3b806": "Zapisywanie punktu kontrolnego",
   "5d4db4629a5480b5": "Naciśnij F8, by coś zmienić",
-  "9200c021797a42c3": "Sprawdzanie wersji gry",
   "2c9c4843393df775": "Grywalne punkty kontrolne",
   "e44ccb1c1fb7319e": "Przywrócenie otwiera osobną kopię. Twoja bieżąca gra pozostaje bez zmian.",
   "1df1937b7efc65ab": "Przywróć kopię",
@@ -28354,6 +28359,11 @@
   "1667ae45bc4c002c": "Deszcz",
   "eb797dcc1e15ba5b": "Zorza",
   "ec5a1bf7db7944d7": "Zachód słońca",
+  "4616c103ef1be129": "Pikselowy świat",
+  "4e9e0a2220dc03ce": "Według kronikarza",
+  "152d842cb554a1ad": "Las",
+  "5972f0e9c46a7acb": "Miasto",
+  "c7853585ea4f0563": "Wulkan",
   "726e44c1a56e4a44": "Tło",
   "a84968b2e0b44ae9": "Akcent",
   "b4949a7024aeaef2": "Oba",
@@ -28361,6 +28371,7 @@
   "e102b750ec7217b3": "Obraz od agenta",
   "617c8e8bdc3d5571": "Port w świetle księżyca, złote światła i drobny deszcz…",
   "78a199d031393647": "Tło rozmowy",
+  "c7e95508f1c992e4": "Kronikarz korzysta z zapisanego projektu gry. Gdy Glitchy pracuje, zapalają się światła. Kiedy dołączają pomocnicy, pojawiają się roboty.",
   "7d28cd66f69e526a": "Użyj motywu aplikacji",
   "496aaf33cbdcc04a": "Ruch",
   "086195fdcfe0e2ab": "Zmieniają się tylko rozmowy dotyczące tej gry na tym urządzeniu. Animacje zależą od ustawień systemu.",
@@ -28377,7 +28388,6 @@
   "dfa0a9cb571a87d9": "Mechanika",
   "059416765cdb2019": "Fabuła",
   "a55d79c1c777350c": "Technika",
-  "dbfbf1361a403019": "Grafika",
   "599cdf26066991e6": "Dziennik zadań",
   "8294ae231cb1b239": "SDK oczekuje",
   "8c38cac879cbf354": "Glitchless wyłączone",
@@ -28486,8 +28496,30 @@
       "option"
     ]
   ],
+  "3acb3ded546dd009": [
+    "Wersja ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "29ff40fda597dce4": [
+    "Utworzono · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "613076212d18b7cf": "Rundy projektowe",
   "fafb84c35e1cd95d": "Od najnowszych",
+  "d5e8a72884dd59ef": [
+    "Wcześniejsze wersje (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
   "05ef8b9a6213beb9": "Pomysł",
   "75933a2e2c568f7b": "Wybrano",
   "da048c35113aca82": "Odrzucono",
@@ -28542,7 +28574,19 @@
   "6523cbe2ff363b25": "Pokaż bieżącą koncepcję",
   "c900161c719cc3f2": "Tablica się zmieniła. Sprawdź najnowsze zmiany i spróbuj ponownie.",
   "11e019994db0f4fe": "Nie udało się zapisać tablicy",
+  "b29e8a539f3e812e": [
+    [
+      "seconds"
+    ],
+    " s"
+  ],
+  "c8a1811683f037e8": "Ukryj powiadomienie o zmianie zadania",
   "ce4cf983b04128ed": "Ukryj aktualizację kronikarza",
+  "9503ed1708437567": "Zadanie",
+  "7b6da76073c3d47d": "Ostatni test",
+  "76de33cb595e2355": "Częściowy zapis",
+  "4f7db369cd39d2fd": "Dziennik zadań",
+  "d196bbded33998b4": "Oznacz jako ukończone",
   "3ec3db10d46c452a": "Nie udało się zaktualizować tablicy",
   "43ea7be871b1771d": "Tak to rozumiem:",
   "40fe604eb1e8c32d": "Aktualizacja kronikarza:",
@@ -28675,6 +28719,7 @@
   "da42d4223e4ef2b8": "Główna gra",
   "f10d3b69032abd76": "Wybrana",
   "8dcb6743dc763353": "Najnowsza",
+  "e2257ee438ba5d45": "Nadal w trakcie tworzenia",
   "d4b38e8a38943ef4": [
     [
       "engine"
@@ -28752,7 +28797,6 @@
   "16995488ff193c16": "Obecny cel",
   "771129628f3ad646": "Prototypowanie",
   "f87e7c2f4ba4da1c": "Ustalić kierunek artystyczny",
-  "7649181bd2173f19": "Automatyczne",
   "9ccfd9ebee09c2d9": "Pomysły / Co dalej",
   "1aa8ed6d5ef93be5": "Nowy pomysł",
   "10254c228fa19d0a": "Co wypróbujemy później?",
@@ -28770,7 +28814,6 @@
     ]
   ],
   "a1249db1e78f7737": "Postępy zespołu",
-  "4f7db369cd39d2fd": "Dziennik zadań",
   "40f02d3564346749": "Obecny cel",
   "ff302d88a298eb04": "Edytuj zadanie",
   "f07b682d502ea48f": "Etap",
@@ -28832,11 +28875,35 @@
   "9378f024ff71413b": "Dodaj grę, aby ją testować i czytać opinie graczy.",
   "068774681628f870": "Narzędzia AI",
   "10089cfd0cf3b722": "Przełącz panel terminala",
+  "a332eed697ed08c1": [
+    "Cała treść szkicu została zachowana. Przed wysłaniem skróć ją lub podziel na części (",
+    [
+      "count"
+    ],
+    "/",
+    [
+      "limit"
+    ],
+    " znaków)."
+  ],
   "4b20f457b0da1d43": "Usuń pinezkę",
   "815d5ba7db8dac96": "Zaznacz w grze",
   "cbc8c349c33c0b8b": "Więcej",
   "ede1d24ea53c41bf": "Wyślij do Glitchy",
+  "f7634d852b17c6a0": [
+    "Wysłano do ",
+    [
+      "model"
+    ]
+  ],
   "698890a0c835b510": "Wysłano do Glitchy",
+  "8649fc56a3421ebe": "Wyślij bezpośrednio do wykonawcy tej wersji",
+  "657cb283de82ad1b": [
+    "Wyślij do ",
+    [
+      "model"
+    ]
+  ],
   "57ab0729a31e606c": "Oceń grę",
   "d30a0aed858db06c": "Co warto zmienić?",
   "c5800c3005402a57": "Umieść znacznik",
@@ -29074,6 +29141,12 @@
     ]
   ],
   "15609d794b18553a": "Sprawdź wyniki pomocników",
+  "b8a6e10031556651": [
+    "Rozgrywka ",
+    [
+      "id"
+    ]
+  ],
   "ad964275f2336df8": [
     "Wolna klatka · ",
     [
@@ -29081,6 +29154,7 @@
     ],
     " ms"
   ],
+  "7fa1f5a068be21a2": "Wcześniejszy test lokalny",
   "cbdcbbf660a7ce50": "Ostatni test lokalny",
   "afa762c982bfd3e0": "Zobacz test lokalny",
   "5b7428aafbcf3274": [
@@ -29113,18 +29187,26 @@
   ],
   "0dada56fbfe8c0fe": "Brak sygnału klatek",
   "a5dbaa0ffbff71e2": "Sprawdzanie klatek…",
-  "e8699a4f678a10c3": "Jeśli to możliwe, dołącz ten test gry do moich uwag",
+  "e066145cfe2d3aa5": "Nieznana wersja",
+  "240de7b49e07c974": "Dołącz ten test gry do moich uwag",
   "6fefc607cf09e2f3": "Dołącz ostatni lokalny test tej gry do rozmowy z wybranym modelem",
+  "ec33d4a4ae7269e2": "Agent nie otrzyma tego raportu.",
+  "cd811c30bffc5038": "Nie ma jeszcze próbek z tej rozgrywki. Agent nie otrzyma raportu.",
+  "2c254639976ef847": "Nie zapisano żadnych próbek. Agent nie otrzyma też zapisu wcześniejszej rozgrywki.",
   "340b458a19c376d2": "Na tym urządzeniu nie zapisano lokalnego testu tej gry.",
   "82f70a50364b9d1d": "Oś czasu",
   "b3481abb98960bd9": "Sumy",
   "ebaef26153e9b411": "Zapis częściowy. Może brakować niektórych zdarzeń.",
   "b03bbed263143df7": "Błąd wykonania",
   "29864be585e777be": "Brak zdarzeń z gry.",
-  "7b6da76073c3d47d": "Ostatni test",
+  "4e766985cb0f2531": "Wcześniejszy test gry",
   "88516c68e8bb86e0": "Lokalnie",
   "5e5709b19027f229": "Test lokalny",
-  "86e93349f90caa70": "Zapisywana jest tylko ostatnia rozgrywka. Usługa Glitchless Cloud jest wyłączona.",
+  "2deff9d8d4174243": "Dołączono do Twojej wiadomości.",
+  "8665bb95ffd283e2": "Zapis tej wcześniejszej rozgrywki pozostaje na tym urządzeniu. W ostatniej rozgrywce nie było próbek.",
+  "fdffacfec89c684b": "Zapisano na tym urządzeniu. Dołącz raport do wiadomości, aby agent mógł go przeczytać.",
+  "18992d0f5feacafe": "Trwa zapis na tym urządzeniu. Dołącz raport do uwag, aby agent mógł go przeczytać.",
+  "c1ff2af211c96d64": "Udostępnianie w Glitchless Cloud odbywa się osobno.",
   "de3d0b86123a1a87": "FPS",
   "6624c5ce73d2272c": "Sekundy",
   "98068bbcd3a5d20a": "Błędy",
@@ -29210,12 +29292,6 @@
   ],
   "f4d397246a8c0976": "Błąd w trakcie gry",
   "fff9264f8f0bb504": "Bez czasu",
-  "b29e8a539f3e812e": [
-    [
-      "seconds"
-    ],
-    " s"
-  ],
   "0488845ad34496cf": "Poprzednie zdarzenie",
   "e0ba2eb44b07fa67": "Zarejestrowane zdarzenia",
   "9dd67de8997e4ce4": "Następne zdarzenie",
@@ -29267,6 +29343,7 @@
   ],
   "8c0f8e20c9dcd4d9": "Przywróć czas",
   "ea9c8d8831c40a88": "Wypróbuj nowe wartości",
+  "638936bdd3324e37": "Zapisano na tym urządzeniu. Ta wiadomość nie zawierała raportu.",
   "49b9455912ef0a3c": "Uruchom wersję z regulacją na żywo, a potem wróć do czatu, aby wypróbować nowe wartości.",
   "6406ce09f5754cea": "Nie zarejestrowano zdarzeń w grze.",
   "33f47c5f56f04d3c": "Odstęp między falami",
@@ -29918,7 +29995,6 @@
   "957b40384b1a35ef": "Graj otwiera najnowszą wersję. W sekcji Wersje możesz wypróbować i porównać inne warianty lub wrócić do zapisanej wersji.",
   "797a9ff1236fe580": "Wybierz „Wersje”, aby wrócić do starszej wersji bez zmieniania bieżącej.",
   "768b89bb3699e4fe": "Wypróbuj osobną kopię powstającej wersji. Niektóre elementy mogą jeszcze wymagać dopracowania.",
-  "80eea8bf570080ab": "Przegląd",
   "1abbdb55c6be0d4a": "W grze wpisz lub podyktuj uwagę. Przed wyjściem wybierz „Wyślij do Glitchy”.",
   "d23bbda18ad81e2c": "Poszerz pierwszy zakręt.",
   "2964b213637768e3": "Neonowe wyścigi, w których drift ładuje turbo.",
@@ -40472,7 +40548,7 @@
   "6a994710fa6038b8": "Powiadomienia w aplikacji",
   "34e6a30e96e3a25c": "Grupowanie projektów",
   "c1ad7ceaf68ebad5": "Kolejność projektów",
-  "557a6e22489fb58d": "Sekcja robocza",
+  "7e17f4cba504f94e": "Sekcja Tworzenie",
   "c848e84ddf8a10e1": "Archiwizuj automatycznie nieaktywne wątki",
   "388f38e8ab00ab3f": "Zostawiaj wątki z pull requestem",
   "e51c6054153ffd0e": "Archiwizuj automatycznie po scaleniu",
@@ -40523,7 +40599,7 @@
   "d3fcfd3978110b84": "Zresetuj grupowanie projektów do domyślnego",
   "dc07aa37cbf0c321": "Grupowanie projektów",
   "2d56fec612cd7754": "Zresetuj kolejność projektów do domyślnej",
-  "a5169b903d6a9126": "Zresetuj sekcję roboczą do domyślnej",
+  "ef838ed84f7c4a35": "Przywróć domyślne ustawienia sekcji Tworzenie",
   "3ab816eed991790d": "Potwierdzenia",
   "4eb6ec087020ac5a": "Zresetuj potwierdzenie odpięcia do domyślnego",
   "9bbc5272ef9e9c14": "Potwierdzaj odpinanie wątków",
@@ -40686,7 +40762,7 @@
   "cbf6a6bbc17e75e1": "Pokazuj powiadomienie, gdy inny wątek kończy się, kończy się niepowodzeniem lub wymaga danych wejściowych lub zatwierdzenia, gdy ta aplikacja ma fokus.",
   "83ca942c7163904f": "Łącz pasujące repozytoria między środowiskami.",
   "609da998ca13521e": "Kolejność projektów w selektorze projektów na pasku bocznym i palecie poleceń.",
-  "b4c541137a76b351": "Zwiń wątki robocze i monitorowane do sekcji roboczej. Wracają na górę skrzynki odbiorczej, gdy potrzebują Cię. Nudny pasek boczny w Laboratorium nie ma sekcji roboczej.",
+  "28908ca9adccf4ad": "Grupuj aktywne i oczekujące wątki w sekcji Tworzenie. Licznik pokazuje liczbę aktywnych wątków. Gdy potrzebują Twojej uwagi, wracają na górę skrzynki odbiorczej. Opcja dostępna poza widokiem projektów.",
   "e815f49e5abedcfd": "Pytaj przed odpięciem wątku z sekcji przypiętych.",
   "41210f99adeeba78": "Wymagaj drugiego kliknięcia akcji archiwizacji w wierszu, zanim wątek zostanie zarchiwizowany.",
   "84f3d2cefc8d2a74": "Pytaj przed usunięciem wątku i jego historii czatu.",
@@ -40976,7 +41052,7 @@
   "7d30d1a52baa9b9e": "Wybierz, co i gdzie pokazuje każdy wiersz wątku.",
   "5a0b65cefe9ba43f": "Układ · przeciągnij elementy, aby je przenieść",
   "7a867ef413c4517b": "Odstęp",
-  "0f7bd4a3bc5eb8e5": "Status wątku, np. Pracuje lub Gotowe, pojawia się w miejscu czasu. Gdy czas jest ukryty, status zostaje na końcu górnej linii.",
+  "3fae53033f40f4ab": "Status wątku, np. Tworzenie lub Gotowe, pojawia się w miejscu czasu. Gdy czas jest ukryty, status zostaje na końcu górnej linii.",
   "53943fffe1a49f5a": "Upuść tu element, aby go ukryć.",
   "a6fdb122dbfc803d": "odstęp",
   "25432b92f63341de": "Losuj",
@@ -43694,7 +43770,7 @@
   "f1057208d1899124": "uśpij gotowe ustawienia czasy później dziś wieczorem jutro w przyszłym tygodniu przypomnij",
   "79cc709a153be9b7": "użycie limit limit zapytań reset obudź odzyskaj kontynuuj",
   "97159b8f9c3349a4": "użycie limit limit zapytań reset odzyskaj kontynuuj",
-  "cac7d70a0cd22347": "ukryj zwiń uruchomione monitorowane wątki skrzynka panel boczny półka",
+  "dc5bb32c6f191fa7": "pracuje ukryj zwiń uruchomione monitorowane wątki skrzynka panel boczny półka",
   "743dda5e37bdd614": "beta foldery drzewo projektu klasyczny panel boczny",
   "cb6e8342b756a092": "beta grupa powiązane wątki panel boczny komputery",
   "43eeee8c6cc810b8": "beta nudny panel boczny foldery wiersze wielolinijkowe gałąź pull request szczegóły",
@@ -44378,7 +44454,6 @@
   "f923e3ed6cf7fd31": "Uśpij wątek",
   "9440a93941cd8f94": "Konfigurowanie",
   "9d97a7f9e1151ede": "Cel",
-  "a64bf8a49e0b84ca": "Pracuje",
   "9842880493c5d4b3": "Czeka",
   "4e36ecfa529e06a6": "Zatwierdzenie",
   "853f8ef3cf7eddc8": "Wejście",

@@ -602,6 +602,10 @@ export const GlitchlessCrew = Schema.Struct({
   writer: Schema.optional(ModelSelection),
   /** Narrative writing is separate from the design-page and coding models. */
   storyWriter: Schema.optional(ModelSelection),
+  /** Optional art assignment, separate from the playable builders. */
+  artist: Schema.optional(ModelSelection),
+  /** Only for a read-only review. Preserve the exact account and model. */
+  reviewModel: Schema.optional(ModelSelection),
   /** This game assignment authorizes a tool-free summary on the chosen Writer account. */
   historian: Schema.optional(Schema.Boolean),
   /** Explicit permission to request a review on this other local provider. */
@@ -1186,6 +1190,8 @@ export const OrchestrationV2Subagent = Schema.Struct({
   /** Guides attached to this delegated run. They don't certify what the worker did. */
   gameSkills: OrchestrationV2Run.fields.gameSkills,
   glitchlessRole: Schema.optional(GlitchlessRole),
+  /** Keep this worker available between turns. Completion and delivery still settle normally. */
+  glitchlessKeepAwake: Schema.optional(Schema.Boolean),
   glitchlessSharedWriter: Schema.optional(Schema.Boolean),
   glitchlessWriterBase: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   glitchlessResearcher: Schema.optional(Schema.Boolean),
@@ -4167,6 +4173,8 @@ export const OrchestrationV2Command = Schema.Union([
     runId: RunId,
     reason: Schema.optional(Schema.String),
     holdQueue: Schema.optional(Schema.Boolean),
+    /** Interrupt the foreground turn only. Its independent tasks can still report results. */
+    keepDelegatedTasks: Schema.optional(Schema.Boolean),
   }),
   Schema.Struct({
     type: Schema.Literal("queued-message.promote-to-steer"),
@@ -4271,6 +4279,7 @@ export const OrchestrationV2Command = Schema.Union([
     interactionMode: ProviderInteractionMode,
     glitchlessReview: Schema.optional(Schema.Boolean),
     glitchlessPrototype: Schema.optional(Schema.Boolean),
+    glitchlessKeepAwake: Schema.optional(Schema.Boolean),
     glitchlessRole: Schema.optional(GlitchlessRole),
     workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
     // Defaults to settled_only; fire-and-forget wakes require always.
@@ -4318,6 +4327,14 @@ export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;
 
 // Excluded from dispatchCommand so only the server can send these.
 const OrchestrationV2InternalCommand = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("delegated_task.keep-awake"),
+    commandId: CommandId,
+    parentThreadId: ThreadId,
+    parentRunId: RunId,
+    taskId: NodeId,
+    keepAwake: Schema.Boolean,
+  }),
   // The server issues this after checking the value against the run's declared schema.
   Schema.Struct({
     type: Schema.Literal("run.output.submit"),

@@ -170,6 +170,24 @@ it("records one result per executed call and a read only for a successful bundle
   }
 });
 
+it("reports failed playability probes even when the tool call completed", () => {
+  const failure = { ready: false, reason: "timeout", asset: "private/path" };
+  for (const output of [
+    failure,
+    JSON.stringify(failure),
+    { structuredContent: failure },
+    { content: JSON.stringify(failure) },
+  ]) {
+    const item = { ...call, toolName: "mcp__t3-code__game_check", output };
+    expect(new BuildTaskAttempts(400).tool(item, "game")).toEqual([
+      { type: "tool_result", game: "game", tool: "game_check", result: "Failed" },
+    ]);
+    expect(
+      new BuildTaskAttempts(400).tool({ ...item, output: { ready: true } }, "game")[0],
+    ).toMatchObject({ result: "Succeeded" });
+  }
+});
+
 it("maps provider spellings to fixed labels without inferring guide reads from tool use", () => {
   const names = [
     ["glitchless-local.glitchless_anime", "glitchless_anime"],

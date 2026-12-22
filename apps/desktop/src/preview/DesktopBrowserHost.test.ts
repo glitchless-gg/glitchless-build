@@ -64,6 +64,7 @@ const makeDebuggee = (
     readonly drawsOnlyWhenCaptured?: () => boolean;
     /** Electron's capture of this guest never settles. */
     readonly capturesStall?: () => boolean;
+    readonly nativeFrame?: string;
     readonly refuse?: (method: string, sessionId: string | undefined) => boolean;
     /** Answers a command at once with this value, unless it returns undefined. */
     readonly answer?: (method: string, sessionId: string | undefined) => unknown;
@@ -123,7 +124,11 @@ const makeDebuggee = (
       nativeCaptures += 1;
       if (options.capturesStall?.()) return new Promise(() => {});
       if (options.drawsOnlyWhenCaptured?.()) pending.splice(0).forEach((resolve) => resolve());
-      return Promise.resolve({});
+      return Promise.resolve({
+        isEmpty: () => !options.nativeFrame,
+        toPNG: () => Buffer.from(options.nativeFrame ?? "", "base64"),
+        toJPEG: (quality: number) => Buffer.from("JPEG " + quality),
+      });
     },
     getURL: () => "http://localhost/",
     getTitle: () => "Page",
@@ -368,49 +373,62 @@ describe("DesktopBrowserHost", () => {
     }),
   );
 
-  it.effect("flattens PNG screenshots onto white and leaves JPEG ones alone", () =>
-    Effect.gen(function* () {
-      const host = yield* makeDrawnHost;
-      const debuggee = makeDebuggee({
-        answer: (method) =>
-          method === "Page.captureScreenshot" ? { data: "captured" } : undefined,
-      });
-      host.attach(key, { ...debuggee.tab, flattenScreenshot: (data) => `flattened ${data}` });
-      const reader = yield* host.events.pipe(
-        Stream.map((line) => decodeEvent(new TextDecoder().decode(line))),
-        Stream.filter((event) => event.type === "cdp"),
-        Stream.take(3),
-        Stream.runCollect,
-        Effect.forkScoped,
-      );
-
-      yield* Effect.yieldNow;
-      const screenshot = (id: number, params: Record<string, unknown>) =>
-        host.handleCommandLine(
-          encodeJson({
-            type: "cdp",
-            ...key,
-            message: encodeJson({
-              id,
-              method: "Page.captureScreenshot",
-              params,
-              sessionId: "t3-preview-page",
-            }),
-          }),
+  it.effect(
+    "uses only the inactive guest's native viewport frame and still honors CDP options",
+    () =>
+      Effect.gen(function* () {
+        const host = yield* makeDrawnHost;
+        const debuggee = makeDebuggee({
+          nativeFrame: "aGlkZGVu",
+          answer: (method) =>
+            method === "Page.captureScreenshot" ? { data: "captured" } : undefined,
+        });
+        host.attach(key, { ...debuggee.tab, flattenScreenshot: (data) => `flattened ${data}` });
+        const reader = yield* host.events.pipe(
+          Stream.map((line) => decodeEvent(new TextDecoder().decode(line))),
+          Stream.filter((event) => event.type === "cdp"),
+          Stream.take(5),
+          Stream.runCollect,
+          Effect.forkScoped,
         );
-      yield* screenshot(1, { format: "png" });
-      yield* screenshot(2, {});
-      yield* screenshot(3, { format: "jpeg", quality: 80 });
-      const replies = (yield* Fiber.join(reader)).map((event) =>
-        decodeScreenshotReply((event as { message: string }).message),
-      );
 
-      expect(replies).toEqual([
-        { id: 1, result: { data: "flattened captured" } },
-        { id: 2, result: { data: "flattened captured" } },
-        { id: 3, result: { data: "captured" } },
-      ]);
-    }),
+        yield* Effect.yieldNow;
+        const screenshot = (id: number, params: Record<string, unknown>) =>
+          host.handleCommandLine(
+            encodeJson({
+              type: "cdp",
+              ...key,
+              message: encodeJson({
+                id,
+                method: "Page.captureScreenshot",
+                params,
+                sessionId: "t3-preview-page",
+              }),
+            }),
+          );
+        host.setShown(key, false);
+        yield* screenshot(1, { format: "png" });
+        yield* screenshot(2, {});
+        yield* screenshot(3, { format: "jpeg", quality: 10 });
+        yield* screenshot(4, {
+          format: "png",
+          clip: { x: 0, y: 0, width: 100, height: 100, scale: 1 },
+        });
+        yield* settle;
+        host.setShown(key, true);
+        yield* screenshot(5, { format: "png" });
+        const replies = (yield* Fiber.join(reader)).map((event) =>
+          decodeScreenshotReply((event as { message: string }).message),
+        );
+
+        expect(replies).toEqual([
+          { id: 1, result: { data: "flattened aGlkZGVu" } },
+          { id: 2, result: { data: "flattened captured" } },
+          { id: 3, result: { data: Buffer.from("JPEG 10").toString("base64") } },
+          { id: 4, result: { data: "flattened captured" } },
+          { id: 5, result: { data: "flattened captured" } },
+        ]);
+      }),
   );
 
   it.effect("sends a page one screenshot at a time", () =>

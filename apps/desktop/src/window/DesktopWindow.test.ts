@@ -581,6 +581,38 @@ describe("DesktopWindow", () => {
     }),
   );
 
+  it.effect("keeps mouse thumb buttons and Mac mouse swipes from leaving the current thread", () =>
+    Effect.gen(function* () {
+      const fakeWindow = makeFakeBrowserWindow();
+      const layer = layerTest({
+        window: fakeWindow.window,
+        createCount: yield* Ref.make(0),
+        mainWindow: yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none()),
+      });
+      yield* Effect.gen(function* () {
+        const desktopWindow = yield* DesktopWindow.DesktopWindow;
+        yield* desktopWindow.handleBackendReady(new URL("http://127.0.0.1:3773"));
+        const mouse = fakeWindow.webContentsListeners.get("before-mouse-event");
+        const swipe = fakeWindow.windowListeners.get("swipe");
+        for (const direction of ["left", "right"]) swipe?.({}, direction);
+        assert.isEmpty(fakeWindow.navigationHistory.goBack.mock.calls);
+        assert.isEmpty(fakeWindow.navigationHistory.goForward.mock.calls);
+        assert.isDefined(mouse);
+        for (const type of ["mouseDown", "mouseUp", "mouseMove", "mouseWheel"]) {
+          for (const button of ["back", "forward", "middle", "left", "right"]) {
+            const preventDefault = vi.fn();
+            mouse?.({ preventDefault }, { type, button });
+            const thumb = button === "back" || button === "forward";
+            assert.equal(
+              preventDefault.mock.calls.length,
+              thumb && (type === "mouseDown" || type === "mouseUp") ? 1 : 0,
+            );
+          }
+        }
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("routes an unmodified F8 only from Play game and consumes the original press", () =>
     Effect.gen(function* () {
       const fakeWindow = makeFakeBrowserWindow();

@@ -43,6 +43,9 @@ for (const engine of ["godot", "unity", "unreal", "roblox"])
       NodeAssert.match(source, /play_started/);
       NodeAssert.match(source, /elapsedMs/);
       NodeAssert.match(source, /atMs/);
+      NodeAssert.match(source, /16,000 characters/);
+      NodeAssert.match(source, /\b16000\b/);
+      NodeAssert.doesNotMatch(source, /_note\.max_length\s*=|TextArea\(note,\s*\d/);
       NodeAssert.ok(!source.includes("GLITCHLESS_PLAYTEST_CHANNEL"));
       if (engine === "roblox") {
         NodeAssert.doesNotMatch(

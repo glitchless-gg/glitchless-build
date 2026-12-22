@@ -12,7 +12,11 @@ import { crewRole } from "@t3tools/shared/glitchlessCrew";
 import { gameProfile, selectGameSkills } from "@t3tools/shared/gameSkills";
 import { inspectStarter } from "../project/NewGame.ts";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
-import { providerMessageContext } from "./providerMessageContext.ts";
+import {
+  canSupplyLeadContext,
+  crewMessageRoutes,
+  providerMessageContext,
+} from "./providerMessageContext.ts";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import {
   CommandId,
@@ -3352,6 +3356,17 @@ export const layer: Layer.Layer<
       return runExecution.startRootRun({
         commandId: CommandId.make(`command:effect:provider-turn.start:${run.id}`),
         appThread: projection.thread,
+        leadContext:
+          projection.thread.glitchlessCrew && canSupplyLeadContext(providerMessage)
+            ? {
+                routes: yield* crewMessageRoutes(
+                  projectionStore,
+                  providerMessage,
+                  runningRun,
+                  projection.thread,
+                ),
+              }
+            : undefined,
         providerSessionId,
         session: deliverySession,
         run: runningRun,

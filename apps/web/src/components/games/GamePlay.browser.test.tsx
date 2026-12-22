@@ -1,9 +1,11 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   EnvironmentId,
+  MessageId,
   ProjectId,
   ThreadId,
   type BuildUsageSignal,
+  type LocalPlaytestReport,
   type ProjectScript,
 } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
@@ -19,6 +21,7 @@ import { render } from "../../../test/render";
 import { RegistryContext } from "@effect/atom-react";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import * as Effect from "effect/Effect";
+import * as DateTime from "effect/DateTime";
 import { DeveloperTools } from "./GameRail";
 import { projectEnvironment } from "~/state/projects";
 import type { PlayVersion } from "@t3tools/contracts";
@@ -27,7 +30,7 @@ import { GamePlayButton, GamePlayProvider } from "./GamePlay";
 import { HistorianBanner } from "./GameHistorian";
 import { FirstBuildCheck, FirstBuildGuide, PlayableHistoryList } from "./FirstBuild";
 import { playtestKey, playtestForQuestion, sharePlaytestKey } from "./playtestContext";
-import { PlaytestDisclosure } from "./LocalPlaytest";
+import { LastPlaytest, PlaytestDisclosure } from "./LocalPlaytest";
 import { gameRequests } from "./gameRequests";
 import { NativePlaytestPanel } from "./NativePlaytest";
 import { GamePlayScreen } from "./GamePlayStage";
@@ -808,7 +811,9 @@ it.each([
     localStorage.removeItem(key);
     localStorage.removeItem(sharePlaytestKey(game));
     const leave = vi.fn();
-    const send = vi.fn(async () => {});
+    const send = vi.fn(
+      async (_text: string, _images?: unknown, _report?: LocalPlaytestReport | null) => {},
+    );
     const signals: BuildUsageSignal[] = [];
     const monitor = createGameUsage(
       () => true,
@@ -826,7 +831,14 @@ it.each([
       }),
     );
     await using screen = await render(
-      <GameContext value={{ game, threadRef: null, onSendFeedback: send }}>
+      <GameContext
+        value={{
+          game,
+          threadRef: null,
+          onSendFeedback: send,
+          playVersions: [{ path, id: "opus-r2", name: "Opus · Round 2" }],
+        }}
+      >
         <GamePlayScreen
           environmentId={game.environmentId}
           title={game.title}
@@ -850,6 +862,7 @@ it.each([
     frame.srcdoc = `<script>addEventListener("message", e=>{
     if(e.data!=="glitchless-build:sample")return;
     const send = (name)=>parent.postMessage({type:"glitchless-build:local-session",version:"0.2.0",fps:59,p95:18,errors:1,
+      versionId:"spoof",versionName:"spoof",sessionId:"cfd1c096-9a18-4c0f-9961-9a022fd819ec",
       seconds:68, timeline:[{atMs:100,name:"match_start",user:"omit me"},{atMs:52030,name:null,frameMs:230,ctx:"omit me"},{atMs:61020,name:null},{atMs:63800,name,extra:"never store"}],
       events:[{name,count:4,attrs:{private:"omit me"}},...(!document.hasFocus()?[{name:"match_start",count:1}]:[])],playerId:"never store"},"*");
     send("api_key");
@@ -894,6 +907,7 @@ it.each([
     const harder = "hmm is it me or 2nd stage much harder?";
     await note.fill(harder);
     await expect.element(consent).toBeChecked();
+    await expect.element(page.getByText("Opus · Round 2", { exact: true })).toBeVisible();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
     await submit.click();
     expect(send).toHaveBeenCalledWith(
@@ -901,11 +915,16 @@ it.each([
       undefined,
       expect.objectContaining({
         version: "0.2.0",
+        versionId: "opus-r2",
+        versionName: "Opus · Round 2",
+        sessionId: expect.any(String),
         fps: 59,
         events: expect.arrayContaining([{ name: "card_played", count: 4 }]),
       }),
     );
-    expect(JSON.stringify(send.mock.calls)).not.toMatch(/api_key|omit me|never store/);
+    expect(JSON.stringify(send.mock.calls)).not.toMatch(
+      /api_key|omit me|never store|spoof|cfd1c096/,
+    );
     expect(leave).not.toHaveBeenCalled();
     await note.fill("Why did I die?");
     await consent.click();
@@ -931,6 +950,7 @@ it.each([
     expect(saved).not.toMatch(/api_key|omit me|never store|SYXOR8/);
     const question = "What went wrong in my last playtest?";
     const report = playtestForQuestion(game, question);
+    expect(report?.sessionId).toBe(send.mock.calls[0]?.[2]?.sessionId);
     expect(report?.timeline).toEqual([
       { atMs: 100, name: "match_start" },
       { atMs: 52030, name: null, frameMs: 230 },
@@ -952,7 +972,41 @@ it.each([
     });
     await ask.click();
     expect(test.onDraft).toHaveBeenCalledWith(gameRequests.lastPlaytest);
+    const posted = (attached: LocalPlaytestReport) => (
+      <GameContext
+        value={{
+          game,
+          threadRef: null,
+          storyMessages: [
+            {
+              id: MessageId.make("question"),
+              threadId: ThreadId.make("fixture"),
+              createdBy: "user",
+              creationSource: "web",
+              role: "user",
+              text: question,
+              context: { version: 1, records: [], localPlaytest: attached },
+              nodeId: null,
+              runId: null,
+              streaming: false,
+              attachments: [],
+              createdAt: DateTime.makeUnsafe(1000),
+              updatedAt: DateTime.makeUnsafe(1000),
+            },
+          ],
+        }}
+      >
+        <LastPlaytest storageKey={key} />
+      </GameContext>
+    );
+    await screen.rerender(posted({ ...report!, seconds: 60 }));
+    await page.getByRole("button", { name: "Last local playtest" }).click();
+    await expect.element(page.getByText(/Include the report in a message/)).toBeVisible();
+    await screen.rerender(posted(report!));
+    await expect.element(page.getByText(/Included with your message/)).toBeVisible();
+    await userEvent.keyboard("{Escape}");
     await screen.rerender(<PlaytestDisclosure game={game} />);
+    await expect.element(page.getByText("Opus · Round 2", { exact: true })).toBeVisible();
     const include = page.getByRole("checkbox");
     await include.click();
     expect(playtestForQuestion(game, question)).toBeUndefined();
@@ -968,6 +1022,48 @@ it.each([
     localStorage.removeItem(sharePlaytestKey(game));
   },
 );
+
+it("preserves an earlier report without sending it when the next version has no sample", async () => {
+  const key = playtestKey(game);
+  const previous = { version: "v1", fps: 60, p95: 17, errors: 0, seconds: 17, events: [] };
+  localStorage.setItem(key, JSON.stringify(previous));
+  using _cleanup = { [Symbol.dispose]: () => localStorage.removeItem(key) };
+  const path = "playable-sonnet-round-3-ABC123/index.html";
+  const send = vi.fn(async () => {});
+  const close = vi.fn();
+  await using screen = await render(
+    <GameContext value={{ game, threadRef: null, onSendFeedback: send }}>
+      <GamePlayScreen
+        environmentId={game.environmentId}
+        title={game.title}
+        path={path}
+        sampleFrames
+        close={close}
+        restart={vi.fn()}
+        revision={0}
+        asset={{ _tag: "Success", url: "about:blank", expiresAt: 1e12 }}
+      />
+    </GameContext>,
+  );
+  const frame = page.getByTitle(game.title).element() as HTMLIFrameElement;
+  frame.focus();
+  await page.getByRole("button", { name: "Review game" }).click();
+  const question = "What went wrong in my last playtest?";
+  await page.getByRole("textbox", { name: "What would you change?" }).fill(question);
+  await expect.element(page.getByText(/No sample from this run yet/)).toBeVisible();
+  await page.getByRole("button", { name: "Send to Glitchy" }).click();
+  expect(send).toHaveBeenCalledWith(expect.stringContaining(question), undefined, null);
+  await page.getByRole("button", { name: "Back to chat" }).click();
+  await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+  await screen.rerender(<LastPlaytest storageKey={key} />);
+  await expect.element(page.getByText("Sonnet · Round 3", { exact: true })).toBeVisible();
+  await expect.element(page.getByText(/No sample saved/)).toBeVisible();
+  expect(playtestForQuestion(game, question)).toBeNull();
+  await page.getByRole("button", { name: "Earlier local playtest" }).click();
+  await expect.element(page.getByText(/This earlier run stays on this device/)).toBeVisible();
+  await page.getByRole("button", { name: "Clear playtest" }).click();
+  expect(localStorage.getItem(key)).toBeNull();
+});
 
 it.each([1320, 375])("only a checked first build can enter Play at %i px", async (width) => {
   const { innerWidth, innerHeight } = window;

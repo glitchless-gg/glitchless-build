@@ -129,6 +129,29 @@ it.each([1320, 375])(
     const handoffs = screen.getByRole("progressbar", { name: "Builder handoffs" });
     await expect.element(handoffs).toHaveAttribute("aria-valuenow", "1");
     await expect.element(handoffs).toHaveAttribute("aria-valuemax", "2");
+    const retry = {
+      ...take("completed"),
+      runId: RunId.make("retry"),
+      glitchlessFolder: "playable-astra-DEF123",
+      completedAt: DateTime.makeUnsafe("2026-04-08T16:04:00.000Z"),
+    };
+    await screen.rerender(
+      view(undefined, undefined, [
+        {
+          ...take("completed"),
+          id: NodeId.make("old"),
+          runId: other,
+          completedAt: DateTime.makeUnsafe("2026-04-08T16:01:00.000Z"),
+        },
+        take("running"),
+        { ...take("running"), id: NodeId.make("second"), glitchlessFolder: "playable-b-ABC456" },
+        take("failed"),
+        retry,
+      ]),
+    );
+    await expect.element(handoffs).toHaveAttribute("aria-valuenow", "1");
+    await expect.element(handoffs).toHaveAttribute("aria-valuemax", "3");
+    await expect.element(screen.getByText("1 of 3 builds delivered")).toBeVisible();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
     const launch = screen.getByRole("button", { name: "Play last build" });
     await expect.element(launch).not.toBeInTheDocument();

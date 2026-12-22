@@ -2,6 +2,13 @@ import type { ProjectScript } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 import {
+  comparisonTakes,
+  playableVersions,
+  playEdition,
+  playVersion,
+  storyboardTakes,
+} from "./storyboard";
+import {
   gamePagePath,
   phoneTestBrief,
   playLaunches,
@@ -134,6 +141,75 @@ const web = {
   name: "Beach",
   path: "build/index.html",
 } as const;
+
+it("keeps a delivered default and the current rivals while a newly selected round is still building", () => {
+  const routes = ["Astra", "Sonnet", "Opus", "Sonnet"].map((model, i) => {
+    const round = [5, 1, 2, 2][i]!;
+    const folder = "playable-version-" + (i + 1) + "-round-" + round + "-ABC12" + i;
+    return {
+      ...web,
+      id: "v" + (i + 1),
+      path: folder + "/index.html",
+      name: "Version " + (i + 1) + " · " + model + " · Skyline finals · Round " + round,
+      preferred: model === "Opus",
+    };
+  });
+  const entries = routes.map(({ path }) => ({
+    kind: "directory" as const,
+    path: path.split("/")[0]!,
+    playable: true,
+  }));
+  const jobs = entries.map(({ path }, i) => ({
+    status: "completed" as const,
+    glitchlessFolder: path,
+    completedAt: DateTime.makeUnsafe(1000 + i),
+  }));
+  const astra = routes[0]!.path;
+  const opus = routes[2]!.path;
+  const sonnet = routes[3]!.path;
+  const pages = storyboardTakes(entries);
+  const resolve = (running: boolean) => {
+    const owners = running
+      ? [{ ...jobs[2]!, status: "running" as const, completedAt: null }, ...jobs]
+      : jobs;
+    return playLaunches(
+      routes,
+      playableVersions(entries, pages, owners, astra, true),
+      owners,
+      [],
+      "web",
+      true,
+    );
+  };
+  const waiting = resolve(true);
+  expect(waiting.pending).toEqual({ path: opus, name: "Opus · Round 2" });
+  expect(waiting.versions[0]?.path).toBe(astra);
+  expect(waiting.versions.some((v) => v.path === opus)).toBe(false);
+  expect(playEdition(waiting.labels, astra)).toBe("Astra · Round 5");
+  expect(playVersion(waiting.labels, astra)).toBe("v1");
+  const ready = resolve(false);
+  expect(ready.pending).toBeUndefined();
+  expect(ready.versions[0]?.path).toBe(opus);
+  expect(ready.versions).toHaveLength(4);
+  const picks = comparisonTakes(
+    pages,
+    ready.versions,
+    routes,
+    new Set([sonnet, opus, routes[1]!.path]),
+  );
+  expect(picks.map((v) => [v.name, v.path])).toEqual([
+    ["Opus · Round 2", opus],
+    ["Sonnet · Round 2", sonnet],
+  ]);
+  const mapped = playLaunches(routes, [], [], [], "web", true);
+  const round = [opus, sonnet, routes[1]!.path].map((version) => ({
+    version,
+    state: "Built" as const,
+  }));
+  expect(comparisonTakes([], mapped.versions, routes, new Set(), round).map((v) => v.path)).toEqual(
+    [opus, sonnet],
+  );
+});
 
 it("leaves an unfinished worker out and follows the selected version across engine changes", () => {
   const jobs = [

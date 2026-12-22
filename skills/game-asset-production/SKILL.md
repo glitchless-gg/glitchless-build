@@ -19,7 +19,7 @@ For Uthana rigging or video mocap, use motion-reference.
 
 ## Test shape before detail
 
-Use approved references or native concepts. Take 1 needs painted surfaces (fal or Patina) on landmarks, terrain and trees in art/ or assets/. Confirm expenses and uploads first. The lead runs approved jobs while helpers prepare the scene.
+Use approved references or native concepts. Take 1 needs painted surfaces (fal or Patina) on landmarks, terrain and trees in art/ or assets/. Confirm expenses and uploads first. One Artist handles approved jobs. Solo leads work directly.
 
 Rotate one untextured model on a plain backdrop. Compare outline, gaps, proportions and hidden side with the reference at play distance.
 

@@ -14,6 +14,14 @@ describe("game appearance proposals", () => {
       image: ".glitchless-art/cover-01.jpg",
     });
   });
+  it("keeps a world automatic unless the player pins a known landscape", () => {
+    const world = { ...theme, scene: "world" };
+    for (const choice of [world, { ...world, landscape: "city" }]) {
+      expect(parse({ theme: choice })).toEqual({ theme: choice });
+    }
+    expect(parse({ theme: { ...world, landscape: "https://example.com" } })).toBeNull();
+    expect(parse({ theme: { ...theme, landscape: "forest" } })).toBeNull();
+  });
   it("rejects unbounded, misshapen or ambiguous responses", () => {
     for (const input of [
       { theme: { ...theme, css: "color:red" } },

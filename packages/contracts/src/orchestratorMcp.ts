@@ -191,6 +191,19 @@ export const OrchestratorMcpTerminalDelegatedTaskStatus = Schema.Literals([
 export type OrchestratorMcpTerminalDelegatedTaskStatus =
   typeof OrchestratorMcpTerminalDelegatedTaskStatus.Type;
 
+const CrewTool = Schema.Literals([
+  "nano-banana",
+  "codex-image",
+  "tripo",
+  "meshy",
+  "uthana",
+  "suno",
+  "elevenlabs",
+  "fal",
+  "blender-mcp",
+  "glitchless-anime",
+]);
+
 export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
   // Some providers send the whole target object as JSON text.
@@ -200,19 +213,15 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   title: Schema.optional(OrchestratorMcpTitle),
   role: Schema.optional(OrchestratorMcpTaskRole),
   requiredTool: Schema.optional(
-    Schema.Literals([
-      "nano-banana",
-      "codex-image",
-      "tripo",
-      "meshy",
-      "uthana",
-      "suno",
-      "elevenlabs",
-      "fal",
-      "blender-mcp",
-    ]).annotate({
+    CrewTool.annotate({
       description:
-        "Name the tool the helper itself must use. Paid generation and downloads stay with the lead. Delegate preparation and local integration separately. This does not authorize a purchase.",
+        "Tool the worker must use. Check orchestrator_capabilities with requiredTool first. Leave target unset for Build to route it. This grants no spending or upload permission.",
+    }),
+  ),
+  keepAwake: Schema.optional(
+    Schema.Boolean.annotate({
+      description:
+        "For a local Build crew, keep this worker available after completion for more playtests or revisions. Omit for one-off work. Idle workers take no turns.",
     }),
   ),
   isolation: Schema.optional(
@@ -286,6 +295,7 @@ const OrchestratorMcpExecutedModel = Schema.NullOr(Schema.String).annotate({
 });
 
 export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
+  keepAwake: Schema.optional(Schema.Boolean),
   taskId: NodeId,
   /** Null for a task that runs in a linked environment; see `remoteChild`. */
   childThreadId: Schema.NullOr(ThreadId),
@@ -332,6 +342,19 @@ export const OrchestratorMcpTaskStatusInput = Schema.Struct({
   taskId: NodeId,
 });
 export type OrchestratorMcpTaskStatusInput = typeof OrchestratorMcpTaskStatusInput.Type;
+
+export const OrchestratorMcpTaskSetAwakeInput = Schema.Struct({
+  taskId: NodeId,
+  keepAwake: Schema.Boolean,
+  clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
+});
+export type OrchestratorMcpTaskSetAwakeInput = typeof OrchestratorMcpTaskSetAwakeInput.Type;
+
+export const OrchestratorMcpTaskSetAwakeResult = Schema.Struct({
+  taskId: NodeId,
+  keepAwake: Schema.Boolean,
+});
+export type OrchestratorMcpTaskSetAwakeResult = typeof OrchestratorMcpTaskSetAwakeResult.Type;
 
 export const OrchestratorMcpTaskCancelInput = Schema.Struct({
   taskId: NodeId,
@@ -736,6 +759,12 @@ export const OrchestratorMcpThreadForceStopInput = Schema.Struct({
 export type OrchestratorMcpThreadForceStopInput = typeof OrchestratorMcpThreadForceStopInput.Type;
 
 export const OrchestratorMcpCapabilitiesInput = Schema.Struct({
+  requiredTool: Schema.optional(
+    CrewTool.annotate({
+      description:
+        "Check which of this local Build crew’s authorized Artist models can use the tool before delegating.",
+    }),
+  ),
   environmentId: OrchestratorMcpEnvironmentTarget,
   search: Schema.optional(
     TrimmedNonEmptyString.check(Schema.isMaxLength(200)).annotate({
@@ -902,6 +931,18 @@ export type OrchestratorMcpEnvironmentLinksResult =
   typeof OrchestratorMcpEnvironmentLinksResult.Type;
 
 export const OrchestratorMcpCapabilitiesResult = Schema.Struct({
+  artist: Schema.optional(
+    Schema.Struct({
+      requiredTool: CrewTool,
+      state: Schema.Literals(["available", "off", "custom", "unavailable", "sign-in", "no_match"]),
+      targets: Schema.Array(
+        Schema.Struct({
+          providerInstanceId: ProviderInstanceId,
+          model: Schema.String,
+        }),
+      ),
+    }),
+  ),
   parentThreadId: Schema.NullOr(ThreadId),
   inheritedProviderInstanceId: Schema.NullOr(ProviderInstanceId),
   inheritedModel: Schema.NullOr(Schema.String),

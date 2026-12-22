@@ -106,7 +106,6 @@ func _ready() -> void:
     list.add_child(_rows)
     _note = LineEdit.new()
     _note.placeholder_text = "What would you change?"
-    _note.max_length = 500
     list.add_child(_note)
     if ResourceLoader.exists("res://addons/glitchless/bug_report.gd") and DisplayServer.get_name() != "headless":
         _attach = _button("Attach screenshot", _toggle_screenshot)
@@ -294,6 +293,9 @@ func _submit() -> void:
     if _sending or _capturing:
         return
     var feedback := _feedback()
+    if feedback.note.to_utf16_buffer().size() > 16000 * 2:
+        _status.text = "Use up to 16,000 characters. Shorten or split your note."
+        return
     if not feedback.note and not _screenshot and not _controls.any(func(item): return item.bar.value != item.initial):
         feedback.controls = []
     _sending = true

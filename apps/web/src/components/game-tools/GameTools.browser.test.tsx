@@ -6,6 +6,9 @@ import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ServerProvider,
   ThreadId,
   type AuthSessionState,
   type McpServers,
@@ -477,6 +480,27 @@ it.each([1320, 375])(
     const create = vi.fn<(request: NewProjectRequest) => void>();
     const begin = vi.fn<(message: string) => void>();
     const insert = vi.fn();
+    const account = (id: string, displayName: string, slugs: string[]): ServerProvider => ({
+      instanceId: ProviderInstanceId.make(id),
+      driver: ProviderDriverKind.make(id),
+      displayName,
+      enabled: true,
+      installed: true,
+      status: "ready",
+      version: null,
+      auth: { status: "authenticated" },
+      checkedAt: "2026-12-21T00:00:00.000Z",
+      models: slugs.map((slug) => ({ slug, name: slug, isCustom: false, capabilities: null })),
+      slashCommands: [],
+      skills: [],
+    });
+    const claude = account("claudeAgent", "Claude", [
+      "claude-opus-5-5",
+      "claude-opus-5-6",
+      "claude-sonnet-5-6",
+    ]);
+    const codex = account("codex", "Codex", ["gpt-6.3-astra"]);
+    const lead = { instanceId: claude.instanceId, model: "claude-opus-5-6" };
     const idea = "Make a moon racer in Godot";
     const mode = width === 375 ? "guided" : "prompt";
     const previous = getClientSettings();
@@ -514,6 +538,7 @@ it.each([1320, 375])(
       host.panel(
         <div className="w-full max-w-xl">
           <NewProjectSummary
+            providers={[claude, codex]}
             environmentId={environmentId}
             projectsRoot="/games"
             environments={[]}
@@ -551,6 +576,17 @@ it.each([1320, 375])(
     await expect.element(field).toHaveValue("All right, let’s make a moon racer");
     expect(meter.isConnected).toBe(false);
     await screen.getByText("Options", { exact: true }).click();
+    await screen.getByRole("combobox", { name: "Lead model" }).click();
+    await page.getByRole("option", { name: /claude-opus-5-6/ }).click();
+    await button(/Worker models.*Astra 6.3.*Sonnet 5.6/).click();
+    await expect.element(button("Sonnet 5.6")).toHaveAttribute("aria-pressed", "true");
+    await expect.element(button("Astra 6.3")).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("combobox", { name: "Story and dialogue" }).click();
+    await page.getByRole("option", { name: /Sonnet 5.6/ }).click();
+    await page.getByRole("combobox", { name: "Game Historian" }).click();
+    await page.getByRole("option", { name: /Astra 6.3/ }).click();
+    await button("Use once").click();
+    await expect.element(button(/Worker models.*Astra 6.3.*Sonnet 5.6/)).toBeVisible();
     await expect.element(button("Browser")).toHaveAttribute("aria-pressed", "true");
     await expect
       .element(screen.getByRole("textbox", { name: "Game name" }))
@@ -569,7 +605,21 @@ it.each([1320, 375])(
       .click();
     expect(create).toHaveBeenCalledExactlyOnceWith({
       name: "Saturn Run",
-      start: { idea, engine: "unity", mode },
+      start: {
+        idea,
+        engine: "unity",
+        mode,
+        lead,
+        crew: {
+          mode: "swarm",
+          writer: { instanceId: codex.instanceId, model: "gpt-6.3-astra" },
+          storyWriter: { instanceId: claude.instanceId, model: "claude-sonnet-5-6" },
+          workers: [
+            { instanceId: codex.instanceId, model: "gpt-6.3-astra" },
+            { instanceId: claude.instanceId, model: "claude-sonnet-5-6" },
+          ],
+        },
+      },
       includeGlitchless: false,
       publishTo: null,
     });
@@ -579,7 +629,9 @@ it.each([1320, 375])(
         simple
         environmentId={environmentId}
         projectId={game.id}
-        driver="codex"
+        driver="claudeAgent"
+        selectedInstanceId={lead.instanceId}
+        selectedModel={lead.model}
         prompt=""
         fresh
         begin={begin}
@@ -602,6 +654,31 @@ it.each([1320, 375])(
     expect(getFirstIdea(environmentId, game.id)).toBe(idea);
     await screen.rerender(<div />);
     await screen.rerender(prompt);
+    expect(begin).toHaveBeenCalledOnce();
+    markNewGame(environmentId, game.id, {
+      ...create.mock.calls[0]![0].start,
+      lead: { ...lead, instanceId: codex.instanceId },
+    });
+    readyNewGame(environmentId, game.id);
+    await screen.rerender(
+      host.panel(
+        <GameToolsPrompt
+          simple
+          environmentId={environmentId}
+          projectId={game.id}
+          driver="claudeAgent"
+          selectedInstanceId={lead.instanceId}
+          selectedModel={lead.model}
+          prompt=""
+          fresh
+          begin={begin}
+          insert={insert}
+          focusComposer={vi.fn()}
+        />,
+        "Unity",
+      ),
+    );
+    await vi.waitFor(() => expect(insert).toHaveBeenCalledOnce());
     expect(begin).toHaveBeenCalledOnce();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
   },

@@ -23,6 +23,13 @@ import { createContext, use } from "react";
 import { takeName } from "./storyboard";
 import type { ThreadNowItem } from "../chat/ThreadNow";
 import type { ActionContext } from "./nextActions";
+export type SendFeedback = (
+  text: string,
+  images?: readonly UploadChatAttachment[],
+  localPlaytest?: LocalPlaytestReport | null,
+  messageId?: MessageId,
+) => Promise<void | "queued">;
+
 export const GameContext = createContext<{
   readonly project?: GameProfile | undefined;
   readonly nativeReview?: PlaytestReview | undefined;
@@ -54,6 +61,8 @@ export const GameContext = createContext<{
         | "glitchlessResearcher"
         | "glitchlessFolder"
         | "gameSkills"
+        | "glitchlessKeepAwake"
+        | "completionDelivery"
         | "glitchlessSharedWriter"
         | "glitchlessWriterBase"
         | "completedAt"
@@ -88,19 +97,16 @@ export const GameContext = createContext<{
   readonly quest?: GameQuest | undefined;
   readonly onQuestLog?: () => void;
   readonly spectator?: Spectator | null;
+  readonly pendingVersion?: { path: string; name: string } | undefined;
   readonly chosenVersion?: string | undefined;
   readonly onStoryboard?: (() => void) | undefined;
   readonly onReview?: (proposal: DirectionProposal) => void;
   readonly onCompare?: (() => void) | undefined;
   readonly request?: ActionContext["request"];
   readonly suggestion?: ActionContext["suggestion"];
-  readonly onSendFeedback?:
-    | ((
-        text: string,
-        images?: readonly UploadChatAttachment[],
-        localPlaytest?: LocalPlaytestReport | null,
-        messageId?: MessageId,
-      ) => Promise<void | "queued">)
+  readonly onSendFeedback?: SendFeedback | undefined;
+  readonly builderForFeedback?:
+    | ((path: string) => { label: string; send: SendFeedback } | undefined)
     | undefined;
   readonly onDraft?: ((prompt: string, origin?: "play", images?: File[]) => boolean) | undefined;
   readonly onSettings?: (to: "/settings/providers" | "/settings/tools") => void;

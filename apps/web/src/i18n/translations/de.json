@@ -12335,6 +12335,9 @@
   "dbc0288da29ce1d4": "Nachrichten werden durchsucht…",
   "360702bf29668cf7": "Ordner werden geladen...",
   "4ed38c1a6fa4aa3a": "Host für das neue Repository",
+  "3be6c4a37fb3465c": "Leitmodell",
+  "7649181bd2173f19": "Automatisch",
+  "15166c1be00d83be": "Nicht verfügbar",
   "0bb6802e0d86404d": "Gib dem Spiel einen Namen",
   "00811fa11a79d82c": "Was möchtest du entwickeln?",
   "59c96c6af039f7b0": "Spielname",
@@ -12355,6 +12358,8 @@
   "0e59b6d0cf6e03d1": "Beantworte ein paar Fragen und erstelle dann deine erste Version.",
   "bce6813fbe74628c": "Direkt loslegen",
   "3b8ed8e7b2888c99": "Schick Glitchy deine Idee und leg direkt los.",
+  "82e53722137f3938": "Wähle vor dem Start verfügbare Modelle für die Leitung und die Aufgaben aus.",
+  "64753ec75eb36427": "Das Leitmodell plant das Spiel und verteilt Aufgaben. Die Auswahl der Helfer gilt für die erste Nachricht.",
   "7e1628e78b2e4870": "Optionen",
   "d7e31cf6bfbdd20a": "Spielname",
   "b857766236065999": "Spiel-Engine",
@@ -14078,6 +14083,7 @@
   "81637e5d81ca080e": "Verbinde",
   "290697130e4e1406": "Verbindung wird wiederhergestellt",
   "63017a5a1c6eb4e8": "Offline",
+  "5b20176f6dde1511": "In Arbeit",
   "6268469827bc3657": "Plan bereit",
   "1afc6188772d29dd": "Thread konnte nicht zurückgestellt werden",
   "feb74aaaa671c005": "Dieser Zeitpunkt ist bereits vorbei. Wähle einen anderen.",
@@ -14230,7 +14236,6 @@
   "a23adc330fb9a3a3": "Weniger anzeigen",
   "1c8202dc72ed807c": "Angeheftet",
   "3b9253caa570fffe": "Aktiv",
-  "abfca5724188e907": "In Arbeit",
   "738ac7479292dfc6": "Zurückgestellt",
   "e795903e21f2e7ef": "Archiv",
   "3fa8f2db539948b2": "Wird geladen",
@@ -19146,7 +19151,6 @@
   "8c4d63afc3ec27fc": "Wenig Speicherplatz",
   "6db1a671fe0d556c": "Rechnerauslastung",
   "a249c54a2e2de3b4": "CPU",
-  "15166c1be00d83be": "Nicht verfügbar",
   "9086c514bf648d6b": [
     [
       "count",
@@ -22976,45 +22980,38 @@
   "4091ae0987229343": "Das quadratische Cover wird nur auf diesem Gerät gespeichert. Wähle ein PNG-, JPEG- oder WebP-Bild mit bis zu 12 MB.",
   "391dace978fc4877": "Entwurf öffnen",
   "6b29b4a746766c96": "Modelle der Helfer",
-  "b73f50845746e83f": "Autor mit Neon High",
+  "fd941c76206ac9fb": [
+    "Geschichte · ",
+    [
+      "model"
+    ]
+  ],
   "98c670af7c48b541": "Wie die Leitung",
+  "cb488f11efc75351": "Neon High",
+  "e0c9ea9885ac855d": "Geschichte und Dialoge",
+  "dbfbf1361a403019": "Grafik",
+  "80eea8bf570080ab": "Prüfen",
   "4f8a909c1f788928": "Zerg-Rush",
   "4eb1f1a2e9e05918": "Pixelsprung",
   "b7ba67724938e57d": "Ohne Animation",
+  "9fe911de64aa0c48": [
+    "Entwickler ",
+    [
+      "position"
+    ]
+  ],
   "b911f82d9f651b6d": "Modelle suchen…",
-  "a7673fd0cfdf285c": [
-    "Die Helfer wechseln sich der Reihe nach ab. ",
-    [
-      "providers"
-    ],
-    " können den Spielordner und die Aufgabenbeschreibung lesen."
-  ],
-  "aa163dfc78123350": [
-    [
-      "model"
-    ],
-    " für die Spielchronik verwenden"
-  ],
-  "76a80bdd9b72b239": "Wähle vor dem Senden einen verfügbaren Prüfer oder den Hauptanbieter.",
-  "a8e1628ee4517160": [
-    "Wenn du ",
-    [
-      "name"
-    ],
-    " auswählst, erhält dieser Anbieter Lesezugriff auf den Spielordner und den Prüfauftrag dieses Threads."
-  ],
   "90c5dc0d6860410a": "Designanimation",
   "cf4db17550a706de": "Modelle für Helfer",
+  "da81805383cfdb2e": "Leitung",
+  "a3121fadc4119101": "Entwickler",
   "c5414ab830c1401e": "Wie die Teamleitung",
   "58446203070ec536": "Weitere Modelle",
   "2839caaf91c11d1a": "Keine passenden Modelle",
-  "2476b9d0fc6fc06e": "Wähle verfügbare Helfer oder verwende das Modell der Teamleitung.",
-  "603644b55e93d0cb": "Die Entwickler nutzen das im Chat gewählte Modell.",
-  "b231063064eb7817": "Jeder Helfer nutzt dein Kontingent beim Anbieter.",
-  "bcc15b97b813bf7b": "Neon High für Geschichte und Dialoge verwenden",
-  "2b7c22a6bd24fdce": "Anbieter für Prüfungen",
-  "3060049f94feb41b": "Hauptanbieter",
-  "60e6b9b917117bf4": "Ohne andere Auswahl übernimmt der Anbieter der Leitung die Prüfung.",
+  "40442f052246b764": "Die Versionen werden in der Reihenfolge vergeben, in der du die Entwickler auswählst.",
+  "fd0b2c3df7b99961": "Wähle mehrere Modelle aus, um spielbare Versionen zu vergleichen.",
+  "131375362a998212": "Ein ausgewähltes Modell ist nicht verfügbar. Verbinde es erneut oder wähle ein anderes Modell.",
+  "5d2e90dbdcde569a": "Die ausgewählten Modelle können den Spielordner und das Konzept lesen. Jedes Modell verbraucht einen Teil deines Kontingents beim Anbieter.",
   "36b99731fed66f04": "Auftritt",
   "1a3c0335eddffddd": "Glitchy entscheiden lassen",
   "e6853dc1119385ef": "Einmal verwenden",
@@ -23054,6 +23051,10 @@
   "1435ad11b1e8a56b": "Schwarm",
   "1f10e89dd6e464a1": "In Arbeit",
   "fa7abddc6635a0c7": "Vorschau",
+  "97c992c9af5659c7": "Wer soll aufhören?",
+  "002b627df4223176": "Stoppe nur Glitchy, damit die anderen Entwickler ihre Arbeit abschließen können. Ihre Ergebnisse können Glitchy wieder aktivieren.",
+  "a99b47611015a476": "Alle stoppen",
+  "820c25e60e8e08d1": "Glitchy stoppen",
   "1f43815debf2f947": [
     [
       "running"
@@ -23083,6 +23084,7 @@
   "45a10661e5110c3a": "Schreibt",
   "48573375a9f866fd": "Erstellt das Spiel",
   "5fd3e9d8430ef53c": "In Warteschlange",
+  "7283cc1db6431d18": "Bereit für Feedback",
   "f109a0fc6954b480": "Teamstudio öffnen",
   "a83e9b3f55e8a93e": [
     [
@@ -23100,7 +23102,6 @@
   "7d56fa7caeae378e": "Glitchy arbeitet",
   "fb140a574e7e249a": "Assets",
   "b279f3558e8e53b6": "Glitchy sitzt am mittleren Tisch. Helfer erscheinen hier, sobald sie eine Aufgabe beginnen.",
-  "5b20176f6dde1511": "Los geht’s!",
   "879e4616c9c496c7": "Schwarm",
   "eef559e1fd1b2b7a": "Teamleitung",
   "604d4990aac82760": "Idee aus dem Chat!",
@@ -23148,6 +23149,12 @@
       "number"
     ]
   ],
+  "22ae9762e95ef89e": [
+    [
+      "edition"
+    ],
+    " spielen"
+  ],
   "bb3ee89c022e610d": [
     "Version ",
     [
@@ -23156,7 +23163,7 @@
     " spielen · geladen"
   ],
   "4c5b52f8b13a1278": "Spielen · geladen",
-  "b0159604fa361f4e": "Version 1 wird geprüft",
+  "464cc871ac923150": "Spielanleitung ausblenden",
   "bd7e6dbacf4ad276": "Build wird geprüft",
   "3c899909c06486b7": "Dieser Build konnte nicht wiederhergestellt werden. Dein aktuelles Spiel bleibt unverändert.",
   "797679af59677993": [
@@ -23166,15 +23173,14 @@
     ]
   ],
   "3dcbf796dc55097f": "Wähle eine Richtung",
-  "196cd42f56e6eb83": "Version 1 wird erstellt",
+  "5d3a9db42ba88e3b": "Wird erstellt",
   "022058df9fcc0a2a": "Erste spielbare Version",
   "04e3a057ef04e876": "Mit Glitchy beheben",
   "16c560e294ca8546": "Kontrollpunkt nicht verfügbar",
   "ce6b75e313936385": "Lokal geladen. Online-Funktionen wurden nicht geprüft.",
-  "93c61706ff6f4819": "Version 1 wird geprüft",
+  "9200c021797a42c3": "Build wird geprüft",
   "88e5182a2eb3b806": "Kontrollpunkt wird gespeichert",
   "5d4db4629a5480b5": "Drücke F8 für Änderungen",
-  "9200c021797a42c3": "Build wird geprüft",
   "2c9c4843393df775": "Spielbare Kontrollpunkte",
   "e44ccb1c1fb7319e": "Beim Wiederherstellen öffnet sich eine separate Kopie. Dein aktuelles Spiel bleibt unverändert.",
   "1df1937b7efc65ab": "Kopie wiederherstellen",
@@ -23183,6 +23189,11 @@
   "1667ae45bc4c002c": "Regen",
   "eb797dcc1e15ba5b": "Polarlicht",
   "ec5a1bf7db7944d7": "Sonnenuntergang",
+  "4616c103ef1be129": "Pixelwelt",
+  "4e9e0a2220dc03ce": "Dem Chronisten folgen",
+  "152d842cb554a1ad": "Wald",
+  "5972f0e9c46a7acb": "Stadt",
+  "c7853585ea4f0563": "Vulkan",
   "726e44c1a56e4a44": "Hintergrund",
   "a84968b2e0b44ae9": "Akzent",
   "b4949a7024aeaef2": "Beides",
@@ -23190,6 +23201,7 @@
   "e102b750ec7217b3": "Bild vom Agenten",
   "617c8e8bdc3d5571": "Ein Hafen im Mondlicht, goldene Lichter und sanfter Regen…",
   "78a199d031393647": "Chat-Hintergrund",
+  "c7e95508f1c992e4": "Der Chronist nutzt dein gespeichertes Spieldesign. Wenn Glitchy arbeitet, geht das Licht an. Für jeden aktiven Helfer erscheint ein Bot.",
   "7d28cd66f69e526a": "App-Design verwenden",
   "496aaf33cbdcc04a": "Bewegung",
   "086195fdcfe0e2ab": "Nur die Chats dieses Spiels auf diesem Gerät ändern sich. Für Animationen gelten die Systemeinstellungen.",
@@ -23206,7 +23218,6 @@
   "dfa0a9cb571a87d9": "Spielmechanik",
   "059416765cdb2019": "Geschichte",
   "a55d79c1c777350c": "Technik",
-  "dbfbf1361a403019": "Grafik",
   "599cdf26066991e6": "Questlog",
   "8294ae231cb1b239": "SDK ausstehend",
   "8c38cac879cbf354": "Glitchless aus",
@@ -23317,8 +23328,30 @@
       "option"
     ]
   ],
+  "3acb3ded546dd009": [
+    "Version ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "29ff40fda597dce4": [
+    "Erstellt · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "613076212d18b7cf": "Designrunden",
   "fafb84c35e1cd95d": "Neueste zuerst",
+  "d5e8a72884dd59ef": [
+    "Frühere Versionen (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
   "05ef8b9a6213beb9": "Idee",
   "75933a2e2c568f7b": "Ausgewählt",
   "da048c35113aca82": "Verworfen",
@@ -23374,7 +23407,19 @@
   "6523cbe2ff363b25": "Aktuelles Konzept anzeigen",
   "c900161c719cc3f2": "Die Pinnwand hat sich geändert. Prüfe die letzte Änderung und versuche es erneut.",
   "11e019994db0f4fe": "Pinnwand konnte nicht gespeichert werden",
+  "b29e8a539f3e812e": [
+    [
+      "seconds"
+    ],
+    " s"
+  ],
+  "c8a1811683f037e8": "Quest-Update ausblenden",
   "ce4cf983b04128ed": "Chronik-Update ausblenden",
+  "9503ed1708437567": "Quest",
+  "7b6da76073c3d47d": "Letzter Spieltest",
+  "76de33cb595e2355": "Unvollständige Aufzeichnung",
+  "4f7db369cd39d2fd": "Questlog",
+  "d196bbded33998b4": "Als erledigt markieren",
   "3ec3db10d46c452a": "Pinnwand konnte nicht aktualisiert werden",
   "43ea7be871b1771d": "So verstehe ich das:",
   "40fe604eb1e8c32d": "Spielchronik aktualisiert:",
@@ -23508,6 +23553,7 @@
   "da42d4223e4ef2b8": "Hauptspiel",
   "f10d3b69032abd76": "Ausgewählt",
   "8dcb6743dc763353": "Neueste",
+  "e2257ee438ba5d45": "Noch in Arbeit",
   "d4b38e8a38943ef4": [
     [
       "engine"
@@ -23584,7 +23630,6 @@
   "16995488ff193c16": "Aktuelles Ziel",
   "771129628f3ad646": "Prototyping",
   "f87e7c2f4ba4da1c": "Den Grafikstil festlegen",
-  "7649181bd2173f19": "Automatisch",
   "9ccfd9ebee09c2d9": "Ideen / Als Nächstes",
   "1aa8ed6d5ef93be5": "Neue Idee",
   "10254c228fa19d0a": "Was probieren wir später aus?",
@@ -23603,7 +23648,6 @@
     " entfernen"
   ],
   "a1249db1e78f7737": "Teamfortschritt",
-  "4f7db369cd39d2fd": "Questlog",
   "40f02d3564346749": "Aktuelles Ziel",
   "ff302d88a298eb04": "Quest bearbeiten",
   "f07b682d502ea48f": "Phase",
@@ -23665,11 +23709,37 @@
   "9378f024ff71413b": "Füge ein Spiel hinzu, um es zu testen und das Spielerfeedback zu lesen.",
   "068774681628f870": "KI-Tools",
   "10089cfd0cf3b722": "Terminalbereich umschalten",
+  "a332eed697ed08c1": [
+    "Dein Entwurf ist vollständig erhalten. Kürze ihn oder teile ihn vor dem Senden auf (",
+    [
+      "count"
+    ],
+    "/",
+    [
+      "limit"
+    ],
+    " Zeichen)."
+  ],
   "4b20f457b0da1d43": "Markierung entfernen",
   "815d5ba7db8dac96": "Im Spiel markieren",
   "cbc8c349c33c0b8b": "Mehr",
   "ede1d24ea53c41bf": "An Glitchy senden",
+  "f7634d852b17c6a0": [
+    "An ",
+    [
+      "model"
+    ],
+    " gesendet"
+  ],
   "698890a0c835b510": "An Glitchy gesendet",
+  "8649fc56a3421ebe": "Direkt an den Entwickler dieser Version senden",
+  "657cb283de82ad1b": [
+    "An ",
+    [
+      "model"
+    ],
+    " senden"
+  ],
   "57ab0729a31e606c": "Spiel prüfen",
   "d30a0aed858db06c": "Was würdest du ändern?",
   "c5800c3005402a57": "Markierung setzen",
@@ -23909,6 +23979,12 @@
     " gestartet"
   ],
   "15609d794b18553a": "Ergebnisse der Helfer prüfen",
+  "b8a6e10031556651": [
+    "Durchlauf ",
+    [
+      "id"
+    ]
+  ],
   "ad964275f2336df8": [
     "Langsames Frame · ",
     [
@@ -23916,6 +23992,7 @@
     ],
     " ms"
   ],
+  "7fa1f5a068be21a2": "Früherer lokaler Spieltest",
   "cbdcbbf660a7ce50": "Letzter lokaler Spieltest",
   "afa762c982bfd3e0": "Lokalen Spieltest ansehen",
   "5b7428aafbcf3274": [
@@ -23948,18 +24025,26 @@
   ],
   "0dada56fbfe8c0fe": "Kein Bildratensignal",
   "a5dbaa0ffbff71e2": "Bildrate wird geprüft…",
-  "e8699a4f678a10c3": "Diesen Spieltest nach Möglichkeit meinem Feedback beifügen",
+  "e066145cfe2d3aa5": "Version unbekannt",
+  "240de7b49e07c974": "Diesen Spieltest mit meinem Feedback senden",
   "6fefc607cf09e2f3": "Letzten lokalen Spieltest dieses Spiels im Chat mit dem ausgewählten Modell teilen",
+  "ec33d4a4ae7269e2": "Der Agent erhält diesen Bericht nicht.",
+  "cd811c30bffc5038": "Für diesen Durchlauf liegen noch keine Messwerte vor. Der Agent erhält keinen Bericht.",
+  "2c254639976ef847": "Keine Messwerte gespeichert. Der Agent erhält auch keinen früheren Durchlauf.",
   "340b458a19c376d2": "Auf diesem Gerät ist kein lokaler Spieltest für dieses Spiel gespeichert.",
   "82f70a50364b9d1d": "Zeitachse",
   "b3481abb98960bd9": "Summen",
   "ebaef26153e9b411": "Unvollständige Aufzeichnung. Einige Ereignisse können fehlen.",
   "b03bbed263143df7": "Laufzeitfehler",
   "29864be585e777be": "Noch keine Spielereignisse.",
-  "7b6da76073c3d47d": "Letzter Spieltest",
+  "4e766985cb0f2531": "Früherer Spieltest",
   "88516c68e8bb86e0": "Lokal",
   "5e5709b19027f229": "Lokaler Spieltest",
-  "86e93349f90caa70": "Nur der letzte Durchlauf wird hier gespeichert. Glitchless Cloud ist aus.",
+  "2deff9d8d4174243": "In deiner Nachricht enthalten.",
+  "8665bb95ffd283e2": "Dieser frühere Durchlauf bleibt auf diesem Gerät. Beim letzten Durchlauf gab es keine Messwerte.",
+  "fdffacfec89c684b": "Auf diesem Gerät gespeichert. Füge den Bericht einer Nachricht bei, damit der Agent ihn lesen kann.",
+  "18992d0f5feacafe": "Lokale Aufzeichnung läuft. Füge den Bericht deinem Feedback bei, damit der Agent ihn lesen kann.",
+  "c1ff2af211c96d64": "Die Freigabe über Glitchless Cloud erfolgt separat.",
   "de3d0b86123a1a87": "FPS",
   "6624c5ce73d2272c": "Sekunden",
   "98068bbcd3a5d20a": "Fehler",
@@ -24046,12 +24131,6 @@
   ],
   "f4d397246a8c0976": "Laufzeitfehler",
   "fff9264f8f0bb504": "Ohne Zeitangabe",
-  "b29e8a539f3e812e": [
-    [
-      "seconds"
-    ],
-    " s"
-  ],
   "0488845ad34496cf": "Vorheriges Ereignis",
   "e0ba2eb44b07fa67": "Aufgezeichnete Ereignisse",
   "9dd67de8997e4ce4": "Nächstes Ereignis",
@@ -24102,6 +24181,7 @@
   ],
   "8c0f8e20c9dcd4d9": "Zeit zurücksetzen",
   "ea9c8d8831c40a88": "Neue Werte testen",
+  "638936bdd3324e37": "Auf diesem Gerät gespeichert. Diese Nachricht enthielt den Bericht nicht.",
   "49b9455912ef0a3c": "Spiele eine Version mit Live-Reglern. Kehre dann zum Chat zurück, um neue Werte zu testen.",
   "6406ce09f5754cea": "Keine Spielereignisse aufgezeichnet.",
   "33f47c5f56f04d3c": "Wellenabstand",
@@ -24721,7 +24801,6 @@
   "957b40384b1a35ef": "Spielen öffnet den neuesten Build. Unter „Versionen“ kannst du Varianten ausprobieren, vergleichen oder einen gespeicherten Build erneut spielen.",
   "797a9ff1236fe580": "Wähle „Versionen“, um einen älteren Build zu öffnen, ohne den aktuellen zu ändern.",
   "768b89bb3699e4fe": "Teste eine separate Kopie des Zwischenstands. Manches kann noch unfertig sein.",
-  "80eea8bf570080ab": "Prüfen",
   "1abbdb55c6be0d4a": "Tippe oder diktiere im Spiel eine Notiz. Wähle vor dem Verlassen „An Glitchy senden“.",
   "d23bbda18ad81e2c": "Mach die erste Kurve breiter.",
   "2964b213637768e3": "Ein Neon-Rennspiel, in dem Driften einen Turbo auflädt.",
@@ -34043,7 +34122,7 @@
   "6a994710fa6038b8": "In-App-Benachrichtigungen",
   "34e6a30e96e3a25c": "Projektgruppierung",
   "c1ad7ceaf68ebad5": "Projektreihenfolge",
-  "557a6e22489fb58d": "Bereich „In Arbeit“",
+  "7e17f4cba504f94e": "Bereich „In Arbeit“",
   "c848e84ddf8a10e1": "Inaktive Threads automatisch archivieren",
   "388f38e8ab00ab3f": "Threads mit PR behalten",
   "e51c6054153ffd0e": "Threads nach dem Merge automatisch archivieren",
@@ -34094,7 +34173,7 @@
   "d3fcfd3978110b84": "Projektgruppierung auf Standard zurücksetzen",
   "dc07aa37cbf0c321": "Projektgruppierung",
   "2d56fec612cd7754": "Projektreihenfolge auf Standard zurücksetzen",
-  "a5169b903d6a9126": "Bereich „In Arbeit“ auf Standard zurücksetzen",
+  "ef838ed84f7c4a35": "Bereich „In Arbeit“ zurücksetzen",
   "3ab816eed991790d": "Bestätigungen",
   "4eb6ec087020ac5a": "Bestätigung beim Loslösen auf Standard zurücksetzen",
   "9bbc5272ef9e9c14": "Loslösen von Threads bestätigen",
@@ -34258,7 +34337,7 @@
   "cbf6a6bbc17e75e1": "Einen Hinweis anzeigen, wenn ein anderer Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet, während die App aktiv ist.",
   "83ca942c7163904f": "Gleiche Repositorys aus verschiedenen Umgebungen zusammenfassen.",
   "609da998ca13521e": "Reihenfolge der Projekte in der Projektauswahl der Seitenleiste und in der Befehlspalette.",
-  "b4c541137a76b351": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie rücken im Posteingang wieder nach oben, sobald sie dich brauchen. Die schlichte Seitenleiste unter Labs hat keinen Bereich „In Arbeit“.",
+  "28908ca9adccf4ad": "Aktive und wartende Threads unter „In Arbeit“ gruppieren. Der Zähler zeigt die aktiven Threads. Wenn sie dich brauchen, erscheinen sie wieder oben im Posteingang. Außerhalb der Projektansicht verfügbar.",
   "e815f49e5abedcfd": "Vor dem Loslösen eines Threads aus dem Bereich „Angeheftet“ nachfragen.",
   "41210f99adeeba78": "Einen zweiten Klick auf die Archivieren-Aktion verlangen, bevor ein Thread archiviert wird.",
   "84f3d2cefc8d2a74": "Vor dem Löschen eines Threads samt Chatverlauf nachfragen.",
@@ -34545,7 +34624,7 @@
   "7d30d1a52baa9b9e": "Wähle, was jede Thread-Zeile zeigt und wo.",
   "5a0b65cefe9ba43f": "Anordnung · Elemente zum Verschieben ziehen",
   "7a867ef413c4517b": "Abstand",
-  "0f7bd4a3bc5eb8e5": "Der Status eines Threads, etwa „Arbeitet“ oder „Fertig“, erscheint anstelle der Zeit. Ist die Zeit ausgeblendet, bleibt der Status am Ende der oberen Zeile.",
+  "3fae53033f40f4ab": "Der Status eines Threads, etwa „In Arbeit“ oder „Fertig“, erscheint anstelle der Zeit. Ist die Zeit ausgeblendet, bleibt der Status am Ende der oberen Zeile.",
   "53943fffe1a49f5a": "Lege ein Element hier ab, um es auszublenden.",
   "a6fdb122dbfc803d": "Abstand",
   "25432b92f63341de": "Zufällig",
@@ -37086,7 +37165,7 @@
   "f1057208d1899124": "zurückstellen vorlagen zeiten später heute abend morgen nächste woche erinnern",
   "79cc709a153be9b7": "nutzung kontingent rate limit zurücksetzen aufwecken wiederherstellen fortsetzen",
   "97159b8f9c3349a4": "nutzung kontingent rate limit zurücksetzen wiederherstellen fortsetzen",
-  "cac7d70a0cd22347": "ausblenden einklappen laufende überwachende threads posteingang seitenleiste in arbeit ablage",
+  "dc5bb32c6f191fa7": "arbeitet ausblenden einklappen laufende überwachende threads posteingang seitenleiste in arbeit ablage",
   "743dda5e37bdd614": "beta ordner projektbaum klassische seitenleiste",
   "cb6e8342b756a092": "beta gruppe zusammengehörige threads seitenleiste rechner",
   "43eeee8c6cc810b8": "beta schlichte seitenleiste ordner zeilen mehrzeilig branch pull request details",
@@ -37605,7 +37684,6 @@
   "f923e3ed6cf7fd31": "Thread zurückstellen",
   "9440a93941cd8f94": "Wird eingerichtet",
   "9d97a7f9e1151ede": "Ziel",
-  "a64bf8a49e0b84ca": "Arbeitet",
   "9842880493c5d4b3": "Wartet",
   "4e36ecfa529e06a6": "Genehmigung",
   "853f8ef3cf7eddc8": "Eingabe",

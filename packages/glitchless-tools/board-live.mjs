@@ -59,7 +59,8 @@ const css = `
   #feature .stage { border:0; padding:0; width:100%; height:100%; cursor:zoom-in; position:relative }
   #feature .stage img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; max-height:none; image-rendering:auto }
   #feature .stage span { position:absolute; bottom:9px; right:10px; padding:4px 10px; border-radius:8px; background:rgb(5 12 28 / 82%); color:white; font-size:13px }
-  #feature audio { max-width:80%; width:540px; height:50px }
+  #feature .clip { display:grid; place-items:center; gap:14px; width:min(90%,540px); min-width:0; overflow-wrap:anywhere }
+  #feature audio { width:100%; min-width:0; height:50px }
   #take-meta { margin-block:12px }
   #take-title { flex:1 1 200px; min-width:0; display:grid; overflow-wrap:anywhere }
   #take-name { font-size:clamp(17px,2vw,21px); line-height:1.3; letter-spacing:-.02em }
@@ -71,7 +72,7 @@ const css = `
   #feed .r[aria-pressed=true] { color:var(--navy-2); background:#ff9485; border-color:#ff9485 }
   #files:empty { display:none }
   #files { gap:4px }
-  #files .btn { font-size:14px; padding-inline:10px; min-width:38px }
+  #files .btn { font-size:14px; padding-inline:10px; min-width:38px; max-width:100%; white-space:normal; overflow-wrap:anywhere }
   #decide input { flex:2 1 260px; min-width:0; color:white; min-height:42px; border-color:#364c73; background:var(--navy-2); padding-inline:12px }
   #decide input::placeholder { color:#97aaca }
   #decide button { flex:1 1 92px; max-width:166px }
@@ -123,6 +124,7 @@ const feed = (() => {
     !/(?:token|secret|password|prompt|api[-_ ]?key|[\da-z]{24})/i.test(value)
       ? value.replaceAll('_', ' ') : fallback;
   const matching = (file) => file?.src && !file.audio && /\.(png|jpe?g|webp)$/i.test(file.name);
+  const clipName = (file, i) => label(file.name?.replace(/\.(wav|mp3|ogg)$/i, ''), 'Sound ' + (i + 1));
   const fileAt = () => current.take.files[fileIndex];
   function paint() {
     const delta = held() ? numbers.size - pausedAt : 0;
@@ -167,7 +169,9 @@ const feed = (() => {
       player.preload = 'none';
       player.src = file.src;
       player.addEventListener('play', pause);
-      feature.append(player);
+      const title = clipName(file, fileIndex);
+      player.setAttribute('aria-label', title);
+      feature.append(el('div', 'clip', title, player));
     } else {
       const image = el('img');
       image.alt = name;
@@ -179,8 +183,8 @@ const feed = (() => {
     }
     $('files').replaceChildren();
     if (take.files.length > 1) take.files.forEach((part, i) => {
-      const button = el('button','btn', String(i + 1));
-      button.setAttribute('aria-label', (part.audio ? 'Sound ' : 'Image ') + (i + 1));
+      const button = el('button','btn', part.audio ? clipName(part, i) : String(i + 1));
+      button.setAttribute('aria-label', part.audio ? clipName(part, i) : 'Image ' + (i + 1));
       button.setAttribute('aria-pressed', String(i === fileIndex));
       button.onclick = () => { pause(); fileIndex = i; present(); paint(); };
       $('files').append(button);
@@ -211,7 +215,8 @@ const feed = (() => {
           if (!take.available) continue;
           const type = section.kind === 'captures' ? 'Gameplay frame' : take.files[0]?.audio ? 'Sound' : 'Artwork';
           const by = take.by === 'project' ? 'Project' : label(take.by, 'Crew');
-          next.push({ id:item.id, take, name:label(take.title, type), by, type });
+          const name = take.files[0]?.audio ? clipName(take.files[0], 0) : type;
+          next.push({ id:item.id, take, name:label(take.title, name), by, type });
         }
       }
     }

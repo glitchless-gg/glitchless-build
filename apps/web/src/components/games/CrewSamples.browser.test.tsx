@@ -31,8 +31,94 @@ import { CrewSamples, CrewReviewProvider } from "./CrewSamples";
 import { GameRail } from "./GameRail";
 import { LiveCrew } from "./LiveCrew";
 import { CrewStudio } from "./CrewStudio";
+import { useCrewStop } from "./CrewStop";
+import { feedbackBuilder } from "./feedbackBuilder";
 import { storyboardConcepts } from "./storyboard";
 import { readBroadcastMode, setBroadcastMode } from "~/broadcast/broadcastMode";
+
+it("only routes play feedback to the current local owner of the exact version", () => {
+  const owner = makeThreadFixture({ id: ThreadId.make("owner") }).source;
+  const child = {
+    ...makeThreadFixture({
+      id: ThreadId.make("child"),
+      projectId: owner.projectId,
+      lineage: {
+        parentThreadId: owner.id,
+        rootThreadId: owner.id,
+        relationshipToParent: "subagent",
+      },
+    }).source,
+    creationSource: "mcp" as const,
+    runtimeMode: "auto" as const,
+    interactionMode: "default" as const,
+    glitchlessCrew: { mode: "solo" as const },
+  };
+  const lead = {
+    ...owner,
+    runtimeMode: "full-access" as const,
+    interactionMode: "default" as const,
+    glitchlessCrew: { mode: "swarm" as const, workers: [child.modelSelection] },
+  };
+  const task = {
+    origin: "app_owned",
+    status: "completed",
+    glitchlessFolder: "playable-version-3-round-3-6qvbFn",
+    childThreadId: child.id,
+  } as const;
+  const path = task.glitchlessFolder + "/index.html";
+  expect(feedbackBuilder(path, lead, [task], [child])).toBe(child);
+  expect(feedbackBuilder(path, lead, [{ ...task, status: "running" }], [child])).toBe(child);
+  for (const other of ["index.html", "playable-version-3/index.html", path + "/../index.html"]) {
+    expect(feedbackBuilder(other, lead, [task], [child])).toBeUndefined();
+  }
+  expect(
+    feedbackBuilder(path, lead, [task, { ...task, status: "interrupted" }], [child]),
+  ).toBeUndefined();
+  for (const invalid of [
+    { ...child, projectId: ProjectId.make("other") },
+    { ...child, runtimeMode: "full-access" as const },
+    { ...child, creationSource: "provider" as const },
+    { ...child, archivedAt: child.createdAt },
+  ])
+    expect(feedbackBuilder(path, lead, [task], [invalid])).toBeUndefined();
+});
+
+it.each([1320, 375])("chooses who stops and ignores a stale lead at %i px", async (width) => {
+  const original = [innerWidth, innerHeight] as const;
+  await page.viewport(width, 820);
+  await using _viewport = { [Symbol.asyncDispose]: () => page.viewport(...original) };
+  const onStop = vi.fn();
+  const lead = RunId.make("lead-run");
+  function Controls({ run }: { run: RunId | null }) {
+    const { request, dialog } = useCrewStop(run, onStop);
+    return (
+      <>
+        <button onClick={request}>Stop</button>
+        {dialog}
+      </>
+    );
+  }
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await using screen = await render(<Controls run={lead} />);
+  await button("Stop").click();
+  await expect.element(button("Stop Glitchy")).toBeVisible();
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+  await button("Cancel").click();
+  expect(onStop).not.toHaveBeenCalled();
+  await button("Stop").click();
+  await button("Stop Glitchy").click();
+  expect(onStop).toHaveBeenCalledExactlyOnceWith(lead);
+  await button("Stop").click();
+  await button("Stop everyone").click();
+  expect(onStop).toHaveBeenLastCalledWith(undefined);
+  await button("Stop").click();
+  await screen.rerender(<Controls run={RunId.make("different-run")} />);
+  await expect.element(button("Stop everyone")).not.toBeInTheDocument();
+  expect(onStop).toHaveBeenCalledTimes(2);
+  await screen.rerender(<Controls run={null} />);
+  await button("Stop").click();
+  expect(onStop).toHaveBeenCalledTimes(3);
+});
 
 const game = {
   id: ProjectId.make("sample-game"),
@@ -385,6 +471,22 @@ it.each([1320, 375])(
               runId: RunId.make("old"),
               status: "failed",
             },
+            ...[true, false].map((glitchlessKeepAwake) => ({
+              ...active,
+              status: "completed" as const,
+              childThreadId: ThreadId.make("released"),
+              id: NodeId.make("past-" + String(glitchlessKeepAwake)),
+              title: "Earlier pass",
+              glitchlessKeepAwake,
+            })),
+            {
+              ...active,
+              id: NodeId.make("kept"),
+              childThreadId: ThreadId.make("kept"),
+              title: "Tune the jumps",
+              status: "completed",
+              glitchlessKeepAwake: true,
+            },
             { ...active, id: NodeId.make("idle"), title: "Idle task", status: "idle" },
             { ...active, id: NodeId.make("stopped"), title: "Stopped task", status: "cancelled" },
             ...(failure
@@ -431,6 +533,9 @@ it.each([1320, 375])(
     }
     await expect.element(screen.getByText("Glitchy working")).toBeVisible();
     expect(screen.container.textContent).toContain("Artist · Waiting");
+    await expect.element(screen.getByText("Tune the jumps")).toBeVisible();
+    expect(screen.container.textContent).toContain("Available for feedback");
+    expect(screen.container.textContent).not.toContain("Earlier pass");
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
     expect(screen.container.textContent).not.toContain("untrusted-skill");
     await screen.getByRole("button", { name: "View crew studio" }).click();

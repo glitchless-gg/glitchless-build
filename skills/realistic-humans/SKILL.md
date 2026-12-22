@@ -1,11 +1,11 @@
 ---
 name: realistic-humans
-description: Make rigged humans with Humanoit from a brief or 2 to 6 photos. New Human wizard, MCP or WebMCP. Add skin and eye shading, cloth, strand hair, MP3 or ElevenLabs speech and Blender mocap for Three.js and Unreal. Check Humanoit updates on GitHub.
+description: Make rigged humans with Humanoit from a brief or 2 to 6 photos. Local GNM, wizard, MCP or WebMCP. Add skin and eye shading, cloth, strand hair, MP3 or ElevenLabs speech and Blender mocap for Three.js and Unreal. Check Humanoit updates on GitHub.
 ---
 
 # Realistic humans
 
-New Human uses action studio with references and brief. Set autoReview for delegated reviews. Reuse connections. See [Wizard](wizard.md) for action wizard. Use glitchless_human action make, new out. Set web or unreal true. Keep GLB, timing, recipe and notices. See [Strand export](strand-hair.md).
+New Human uses action studio with references and brief. Delegate via autoReview. Reuse accounts. See [Wizard](wizard.md) for action wizard. Use glitchless_human action make, new out. Set web or unreal true. Keep GLB, timing, recipe and notices. See [Strand export](strand-hair.md).
 
 For Humanoit updates use action check-updates. See [Updates](updates.md).
 
@@ -15,7 +15,7 @@ Design each adult in recipe JSON. Give each actor a distinct face and silhouette
 
 ## From photos
 
-Omit character. Use 2 to 6 private game-relative JPEG or PNG views of one authorized adult, front and angled. Repeat --photo locally. Use shirt true for waist shots, blender true for portraits. See [Head fit](head-fit.md) for verify-head.
+Omit character. Use 2 to 6 private game-relative JPEG or PNG views of one authorized adult, front and angled. Repeat --photo locally. Use shirt true for waist shots, blender true for portraits. See [Head fit](head-fit.md) for verify-head. GNM is opt-in. Check gnm-status. Download only on request.
 
 ## Wardrobe
 

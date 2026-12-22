@@ -14,7 +14,7 @@ import { projectEnvironment } from "~/state/projects";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { toastManager } from "../ui/toast";
-import { playVersion, type StudySettings } from "./storyboard";
+import { playEdition, playVersion, type StudySettings } from "./storyboard";
 import { GameContext } from "./gameContext";
 import { gamePagePath } from "./playTarget";
 import { requestGameUsage, type GameLaunch } from "./gameUsage";
@@ -177,6 +177,7 @@ export function useBuildCopies(
         typeof target === "string"
           ? undefined
           : playVersion(routes, snapshot.sourcePath, target.version);
+      const label = playEdition(routes, snapshot.sourcePath) ?? version;
       onReady(
         {
           ...snapshot,
@@ -192,8 +193,8 @@ export function useBuildCopies(
           label:
             typeof target === "string"
               ? gt`Snapshot · untested`
-              : version
-                ? gt`${{ version }} · loaded`
+              : label
+                ? gt`${{ version: label }} · loaded`
                 : gt`Build ${{ number: target.number }}`,
         },
         trial,

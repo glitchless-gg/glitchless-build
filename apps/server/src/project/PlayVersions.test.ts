@@ -9,7 +9,12 @@ import * as Schema from "effect/Schema";
 import * as NodeFSP from "node:fs/promises";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Compare the launcher's canonical absolute paths with the host paths used to create fixtures.
 import * as NodePath from "node:path";
-import { discoverPlayVersions, nativeGameEntry, webGameEntry } from "./PlayVersions.ts";
+import {
+  activeWebDefault,
+  discoverPlayVersions,
+  nativeGameEntry,
+  webGameEntry,
+} from "./PlayVersions.ts";
 
 const project = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -42,6 +47,16 @@ it.effect("checks only the selected web entry and confines version helpers to th
         await configure({ versions: [page] });
         expect(await webGameEntry(cwd, page.path)).toBe(page.path);
         expect(await webGameEntry(cwd, page.path, folder)).toBeUndefined();
+        const worker = { glitchlessFolder: folder, completedAt: null };
+        const opus = { ...page, id: "opus", name: "Opus · Round 2", path: entry };
+        await configure({ default: opus.id, versions: [page, opus] });
+        expect(await activeWebDefault(cwd, entry, [{ ...worker, status: "running" }])).toBe(false);
+        expect(await activeWebDefault(cwd, entry, [{ ...worker, status: "completed" }])).toBe(true);
+        expect(await activeWebDefault(cwd, page.path, [])).toBe(false);
+        await configure({ default: page.id, versions: [page, opus] });
+        expect(await activeWebDefault(cwd, entry, [{ ...worker, status: "completed" }])).toBe(
+          false,
+        );
         expect(await webGameEntry(cwd, "playable-version-1-ABC123/index.html")).toBeUndefined();
         expect(await webGameEntry(cwd, "private/index.html")).toBeUndefined();
         expect(await webGameEntry(cwd, "../index.html")).toBeUndefined();

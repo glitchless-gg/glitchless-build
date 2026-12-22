@@ -10,7 +10,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
-import { historianEdit, reviseDirection } from "@t3tools/shared/gameDirection";
+import { historianEdit } from "@t3tools/shared/gameDirection";
 import { buildSkillKey } from "@t3tools/shared/gameSkills";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -33,6 +33,7 @@ import {
   historianAssignment,
   historianPrompt,
   historianQueue,
+  historianSource,
   recoverHistorianRetry,
   requestedRetries,
   reviewedDuringUpdate,
@@ -518,6 +519,17 @@ it.effect("requires verified evidence or the creator's word to finish a quest", 
 );
 
 it("only follows an authorized game lead and never changes the selected account or effort", () => {
+  const initial = { ...run, startedAt: DateTime.makeUnsafe(1000) };
+  const cancelled = { ...run, status: "cancelled", startedAt: null } as const;
+  const feedback = { ...initial, glitchlessCrew: undefined };
+  expect(historianSource([initial, cancelled, feedback, feedback])).toBe(initial);
+  expect(historianSource([cancelled, feedback])).toBeUndefined();
+  expect(historianSource([initial, { ...cancelled, startedAt: initial.startedAt }])).not.toBe(
+    initial,
+  );
+  expect(historianSource([initial, { ...initial, status: "interrupted" }, cancelled])).not.toBe(
+    initial,
+  );
   expect(historianAssignment(lead, run)).toEqual(writer);
   expect(
     historianAssignment(lead, { ...run, glitchlessCrew: { mode: "auto", historian: true } }),
@@ -526,8 +538,11 @@ it("only follows an authorized game lead and never changes the selected account 
     { ...crew, mode: "solo" as const },
     { ...crew, historian: false },
     { mode: "auto" as const },
-  ])
+  ]) {
+    const disabled = { ...cancelled, glitchlessCrew: other };
+    expect(historianSource([initial, disabled, feedback])).toBe(disabled);
     expect(historianAssignment(lead, { ...run, glitchlessCrew: other })).toBeUndefined();
+  }
   expect(historianAssignment({ ...lead, interactionMode: "plan" }, run)).toBeUndefined();
   expect(historianAssignment({ ...lead, glitchlessRole: "writer" }, run)).toBeUndefined();
   expect(historianAssignment(lead, { ...run, status: "interrupted" })).toBeUndefined();
@@ -737,9 +752,13 @@ it.effect(
         quest,
       });
       const old = start.projectSettingsOverrides[id];
-      const done = reviseDirection(old, 1, old!.gameDirection!.current, undefined, undefined, {
-        quest: { ...quest, done: true },
-      })!;
+      const complete = { type: "completeQuest", quest } as const;
+      expect(historianEdit(old, 0, complete)).toBeNull();
+      expect(
+        historianEdit(old, 1, { ...complete, quest: { ...quest, objective: "Another route" } }),
+      ).toBeNull();
+      const done = historianEdit(old, 1, complete)!;
+      expect(historianEdit(done, 2, complete)).toBeNull();
       const after = yield* settings.updateSettings({ projectSettingsOverrides: { [id]: done } });
       expect(completedQuests(start, after)).toEqual([id]);
       expect(completedQuests(after, after)).toEqual([]);

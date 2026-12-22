@@ -72,7 +72,7 @@ export function GameVersionMenu({
               (item.icon ?? (saved ? <HistoryIcon aria-hidden /> : <PlayIcon aria-hidden />))
             )}
             <MenuItemLabel>
-              <span className={item.saved ? undefined : "block truncate first-letter:uppercase"}>
+              <span className="block whitespace-normal wrap-anywhere first-letter:uppercase">
                 {item.name}
               </span>
             </MenuItemLabel>

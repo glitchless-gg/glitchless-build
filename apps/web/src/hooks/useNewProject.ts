@@ -161,13 +161,21 @@ export function useNewProject() {
       return true;
     }
     const settings = readEnvironment(projectRef.environmentId)?.serverConfig?.settings;
-    if (settings) {
-      seedNewGameCoordinator(projectRef, {
-        settings,
-        providers: readEnvironmentProviders(projectRef.environmentId) ?? [],
-      });
-    }
-    readyNewGame(projectRef.environmentId, projectId);
+    const seeded =
+      settings &&
+      seedNewGameCoordinator(
+        projectRef,
+        {
+          settings,
+          providers: readEnvironmentProviders(projectRef.environmentId) ?? [],
+        },
+        input.gameStart,
+      );
+    readyNewGame(
+      projectRef.environmentId,
+      projectId,
+      !seeded && !!(input.gameStart?.lead || input.gameStart?.crew),
+    );
     return true;
   };
 }

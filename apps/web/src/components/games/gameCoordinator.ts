@@ -12,21 +12,29 @@ function ready(entry: Pick<Catalog, "enabled" | "installed" | "isAvailable" | "s
 
 // AGY may advertise separate High/Medium slugs or a base model with
 // a thought_level selector. Its Orchestrator delegates outside the Build crew.
-const neonHigh = /^(?:gemini[ -]4[ -])?neon[ -]\(?high\)?$/i;
-const neonBase = /^(?:gemini[ -]4[ -])?neon$/i;
+const neonHigh = /^(?:gemini[ -]\d+(?:\.\d+)?[ -])?neon[ -]\(?high\)?$/i;
+const neonBase = /^(?:gemini[ -]\d+(?:\.\d+)?[ -])?neon$/i;
 const neonAtAnyEffort =
-  /^(?:gemini[ -]4[ -])?neon(?:[ -]\(?(?:low|medium|high|xhigh|extra[ -]?high)\)?)?$/i;
+  /^(?:gemini[ -]\d+(?:\.\d+)?[ -])?neon(?:[ -]\(?(?:low|medium|high|xhigh|extra[ -]?high)\)?)?$/i;
+function neonVersion(model: Catalog["models"][number]) {
+  const match = /gemini[ -](\d+)(?:\.(\d+))?[ -]neon/i.exec(model.slug + " " + model.name);
+  return Number(match?.[1] ?? 0) * 1000 + Number(match?.[2] ?? 0);
+}
 export function neonWriter(entries: readonly Catalog[]): ModelSelection | null {
   for (const entry of entries) {
     if (entry.driverKind !== "antigravity" || !ready(entry)) continue;
-    const candidates = entry.models.filter(
-      (m) => !m.isCustom && !/orchestrator/i.test(m.slug + " " + m.name),
-    );
-    const exact =
-      candidates.find((m) => neonHigh.test(m.slug)) ??
-      candidates.find((m) => neonHigh.test(m.name) && !neonAtAnyEffort.test(m.slug));
-    if (exact) return { instanceId: entry.instanceId, model: exact.slug };
+    const candidates = availableWorkerModels(entry)
+      .filter(
+        (m) => m.supportsTextGeneration !== false && !/orchestrator/i.test(m.slug + " " + m.name),
+      )
+      .toSorted((a, b) => neonVersion(b) - neonVersion(a));
     for (const model of candidates) {
+      if (
+        neonHigh.test(model.slug) ||
+        (neonHigh.test(model.name) && !neonAtAnyEffort.test(model.slug))
+      ) {
+        return { instanceId: entry.instanceId, model: model.slug };
+      }
       if (
         !neonBase.test(model.slug) &&
         !(neonBase.test(model.name) && !neonAtAnyEffort.test(model.slug))
@@ -46,20 +54,44 @@ export function neonWriter(entries: readonly Catalog[]): ModelSelection | null {
   return null;
 }
 
-function opusWriter(entries: readonly Catalog[]): ModelSelection | null {
-  const opus = entries.find(
-    (e) =>
-      e.driverKind === "claudeAgent" &&
-      ready(e) &&
-      e.models.some(
-        (m) => m.slug === "claude-opus-5-5" && !m.isCustom && m.supportsTextGeneration !== false,
-      ),
-  );
-  return opus ? { instanceId: opus.instanceId, model: "claude-opus-5-5" } : null;
+// Match stable provider IDs only. A dated build, a preview or an alias with a
+// similar display name must never opt a different account or model into a game.
+const families = {
+  Astra: { driver: "codex", slug: /^gpt-(\d{1,3})(?:\.(\d{1,3}))?-astra$/ },
+  Opus: { driver: "claudeAgent", slug: /^claude-opus-(\d{1,3})(?:-(\d{1,3}))?$/ },
+  Sonnet: { driver: "claudeAgent", slug: /^claude-sonnet-(\d{1,3})(?:-(\d{1,3}))?$/ },
+} as const;
+
+function latest(entries: readonly Catalog[], family: keyof typeof families, forWriting = false) {
+  const { driver, slug } = families[family];
+  for (const entry of entries) {
+    if (entry.driverKind !== driver) continue;
+    let best: { rank: number; label: string; model: ModelSelection } | undefined;
+    for (const model of availableWorkerModels(entry)) {
+      if (forWriting && model.supportsTextGeneration === false) continue;
+      const match = slug.exec(model.slug);
+      if (!match) continue;
+      const [, major, minor] = match;
+      const rank = Number(major) * 1000 + Number(minor ?? 0);
+      if (best && best.rank >= rank) continue;
+      best = {
+        rank,
+        label: family + " " + major + (minor ? "." + minor : ""),
+        model: { instanceId: entry.instanceId, model: model.slug },
+      };
+    }
+    if (best) return { label: best.label, model: best.model };
+  }
+  return null;
+}
+
+function opusWriter(entries: readonly Catalog[]) {
+  return latest(entries, "Opus", true)?.model ?? null;
 }
 
 export function preferredWriter(entries: readonly Catalog[]): ModelSelection | null {
-  return opusWriter(entries) ?? neonWriter(entries);
+  const supported = entries.filter(supportsGamePage);
+  return opusWriter(supported) ?? neonWriter(supported);
 }
 
 export function preferredCoordinator(entries: readonly Catalog[]): ModelSelection | null {
@@ -67,30 +99,19 @@ export function preferredCoordinator(entries: readonly Catalog[]): ModelSelectio
 }
 
 export function workerOptions(entries: readonly Catalog[]) {
-  const options = [];
-  // Respect the project's instance order. Never send a brief to a different
-  // account on the strength of a similar display name or a custom alias.
-  for (const [driver, slug, label] of [
-    ["codex", "gpt-6.3-astra", "Astra 6.3"],
-    ["claudeAgent", "claude-opus-5-5", "Opus 5.5"],
-  ] as const) {
-    const entry = entries.find(
-      (e) =>
-        e.driverKind === driver && ready(e) && e.models.some((m) => m.slug === slug && !m.isCustom),
-    );
-    if (entry) options.push({ label, model: { instanceId: entry.instanceId, model: slug } });
-  }
-  return options;
+  return (["Astra", "Opus", "Sonnet"] as const)
+    .map((family) => latest(entries, family))
+    .filter((item) => item !== null);
 }
 
 export type WorkerCatalog = Pick<
   Catalog,
   "enabled" | "installed" | "isAvailable" | "status" | "instanceId"
 > &
-  Partial<Pick<Catalog, "models">> & {
+  Partial<Pick<Catalog, "models" | "driverKind">> & {
     snapshot?: Pick<
       ProviderInstanceEntry["snapshot"],
-      "auth" | "subProviders" | "compatibilityAdvisory"
+      "auth" | "subProviders" | "compatibilityAdvisory" | "supportsTextGeneration"
     >;
   };
 
@@ -108,6 +129,27 @@ export function availableWorkerModels(entry: WorkerCatalog) {
         (sub) => sub.name === m.subProvider && sub.unavailableReason !== undefined,
       ),
   );
+}
+
+// The background page renderer is only implemented by these drivers.
+// Story runs as a regular narrative assignment, independent of the page.
+function supportsGamePage(entry: WorkerCatalog) {
+  return (
+    !!entry.driverKind &&
+    ["codex", "claudeAgent", "antigravity"].includes(entry.driverKind) &&
+    (!entry.snapshot || entry.snapshot.auth.status === "authenticated") &&
+    entry.snapshot?.supportsTextGeneration !== false
+  );
+}
+
+export function gamePageModels(entry: WorkerCatalog) {
+  return supportsGamePage(entry)
+    ? availableWorkerModels(entry).filter((m) => m.supportsTextGeneration !== false)
+    : [];
+}
+
+export function canWriteGamePage(entry: WorkerCatalog, model: string) {
+  return gamePageModels(entry).some((m) => m.slug === model);
 }
 
 export function sameWorker(a: ModelSelection, b: ModelSelection) {
@@ -155,16 +197,18 @@ export function crewWithWorkers(
   const entry = entries.find((e) => e.instanceId === lead);
   if (!entry || !ready(entry)) return crew;
   const selected = entry.models.find((m) => m.slug === model || m.aliases?.includes(model));
-  if (
-    !selected ||
-    selected.isCustom ||
-    (!(entry.driverKind === "claudeAgent" && selected.slug === "claude-opus-5-5") &&
-      (entry.driverKind !== "antigravity" ||
-        /orchestrator/i.test(selected.slug + " " + selected.name) ||
-        (!neonAtAnyEffort.test(selected.slug) && !neonAtAnyEffort.test(selected.name))))
-  )
-    return crew;
-  const workers = workerOptions(entries).map((w) => w.model);
+  if (!selected || selected.isCustom) return crew;
+  const isOpus = entry.driverKind === "claudeAgent" && families.Opus.slug.test(selected.slug);
+  const isSonnet = entry.driverKind === "claudeAgent" && families.Sonnet.slug.test(selected.slug);
+  const isNeon =
+    entry.driverKind === "antigravity" &&
+    !/orchestrator/i.test(selected.slug + " " + selected.name) &&
+    (neonAtAnyEffort.test(selected.slug) || neonAtAnyEffort.test(selected.name));
+  if (!isOpus && !isSonnet && !isNeon) return crew;
+  const claude =
+    (isOpus ? latest(entries, "Sonnet") : latest(entries, "Opus")) ??
+    latest(entries, isOpus ? "Opus" : "Sonnet");
+  const workers = [latest(entries, "Astra"), claude].flatMap((pick) => (pick ? [pick.model] : []));
   return workers.length ? { ...crew, workers } : crew;
 }
 
@@ -176,21 +220,18 @@ export function crewForMessage(
   lead: ProviderInstanceId | undefined,
   model: string,
 ): GlitchlessCrew {
-  // A custom roster specifies the two writing jobs independently. An empty
-  // roster is the explicit "Same as lead" choice.
+  // An explicit roster keeps each role independent, including a cleared selection.
   const canPick = lead && entries.some((e) => e.instanceId === lead && ready(e));
   const custom = stored?.workers !== undefined;
-  const writer = canPick
-    ? (stored?.writer ?? (custom ? undefined : preferredWriter(entries)))
-    : undefined;
-  const storyWriter = canPick
-    ? (stored?.storyWriter ?? (custom ? undefined : neonWriter(entries)))
-    : undefined;
+  const writer = stored?.writer ?? (canPick && !custom ? preferredWriter(entries) : undefined);
+  const storyWriter = stored?.storyWriter ?? (canPick && !custom ? neonWriter(entries) : undefined);
   return crewWithWorkers(
     {
       mode: "swarm",
       ...(storyWriter ? { storyWriter } : {}),
       ...(writer ? { writer } : {}),
+      ...(stored?.artist ? { artist: stored.artist } : {}),
+      ...(stored?.reviewModel ? { reviewModel: stored.reviewModel } : {}),
       ...(stored?.reviewer ? { reviewer: stored.reviewer } : {}),
       ...(stored?.workers ? { workers: stored.workers } : {}),
     },

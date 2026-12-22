@@ -1,6 +1,6 @@
 import type { GlitchlessCrew, ProviderInstanceId } from "@t3tools/contracts";
 import { create } from "zustand";
-import { availableWorkerModels, type WorkerCatalog } from "./gameCoordinator";
+import { availableWorkerModels, canWriteGamePage, type WorkerCatalog } from "./gameCoordinator";
 
 // An override is scoped to one composer's next send. A prior run's crew is
 // display state, never permission to delegate the next request.
@@ -35,7 +35,8 @@ export function crewAtLaunch(
   if (
     [
       ...(choice.workers ?? []),
-      ...(choice.writer ? [choice.writer] : []),
+      ...(choice.artist ? [choice.artist] : []),
+      ...(choice.reviewModel ? [choice.reviewModel] : []),
       ...(choice.storyWriter ? [choice.storyWriter] : []),
     ].some(
       (w) =>
@@ -47,6 +48,13 @@ export function crewAtLaunch(
     )
   )
     return null;
+  const writer = choice.writer;
+  if (
+    writer &&
+    !entries.some((e) => e.instanceId === writer.instanceId && canWriteGamePage(e, writer.model))
+  )
+    return null;
+  if (choice.reviewModel) return choice.reviewer === choice.reviewModel.instanceId ? choice : null;
   if (
     choice.reviewer &&
     entries.some((entry) => entry.instanceId === choice.reviewer && availableReviewer(entry, lead))

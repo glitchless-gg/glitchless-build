@@ -253,6 +253,8 @@ export function GameToolsPrompt({
         {firstGame ? (
           <GameWalkthrough
             key={game?.game.id}
+            leadAccount={selectedInstanceId}
+            leadModel={selectedModel}
             imageTool={imageTool}
             begin={projectId ? begin : undefined}
             guide={

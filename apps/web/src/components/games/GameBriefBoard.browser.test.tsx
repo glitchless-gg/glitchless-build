@@ -16,7 +16,8 @@ import { render } from "../../../test/render";
 import { GameContext } from "./gameContext";
 import { historianEnabled, historianKey } from "./storyBrief";
 import { GameBriefBoard } from "./GameBriefBoard";
-import { HistorianNotice } from "./GameHistorian";
+import { HistorianNotice, QuestNotice } from "./GameHistorian";
+import { playtestKey, playtestRun, savePlaytest } from "./playtestContext";
 import { GameDesignPage } from "./GameDesignPage";
 import { RoundArchive } from "./GameDesignRounds";
 import { historianEdit, reviseDirection } from "@t3tools/shared/gameDirection";
@@ -286,6 +287,7 @@ it.each([1280, 375])(
     await page.viewport(width, 812);
     const onAssets = vi.fn();
     const onStudio = vi.fn();
+    const onQuestLog = vi.fn();
     const panel = (
       where:
         | "rail"
@@ -294,6 +296,9 @@ it.each([1280, 375])(
         | "assets"
         | "quest"
         | "references"
+        | "chatQuest"
+        | "chatNext"
+        | "chatComplete"
         | "notice"
         | "illustrated"
         | "milestone",
@@ -310,6 +315,11 @@ it.each([1280, 375])(
       const registry = AtomRegistry.make({
         defaultIdleTTL: 60000,
         initialValues: [
+          Atom.initialValue(
+            serverEnvironment.updateSettings.permissionAtom(game.environmentId),
+            writable,
+            fixed,
+          ),
           Atom.initialValue(
             serverEnvironment.settingsValueAtom(game.environmentId),
             DEFAULT_SERVER_SETTINGS,
@@ -399,6 +409,18 @@ it.each([1280, 375])(
               onDraft: vi.fn(),
               onAssets,
               onStudio,
+              ...(where.startsWith("chat")
+                ? {
+                    onQuestLog,
+                    quest: {
+                      phase: "Prototype",
+                      action: "play" as const,
+                      objective:
+                        where === "chatQuest" ? "Finish a race in the orchard" : "Beat the ghost",
+                      done: where === "chatComplete",
+                    },
+                  }
+                : {}),
               onStoryboard: vi.fn(),
               directionVersion: where === "milestone" ? 5 : where === "illustrated" ? 4 : 1,
               historian: {
@@ -412,7 +434,9 @@ it.each([1280, 375])(
               },
             }}
           >
-            {where === "notice" || where === "illustrated" || where === "milestone" ? (
+            {where.startsWith("chat") ? (
+              <QuestNotice />
+            ) : where === "notice" || where === "illustrated" || where === "milestone" ? (
               <HistorianNotice />
             ) : where === "rail" ? (
               <GameRail compact />
@@ -499,6 +523,44 @@ it.each([1280, 375])(
     await expect.element(board()).toBeVisible();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
     localStorage.removeItem(historianKey(game) + ":seen");
+    const seen = historianKey(game) + ":quest-seen";
+    const result = playtestKey(game);
+    localStorage.removeItem(seen);
+    localStorage.removeItem(result);
+    await screen.rerender(panel("chatQuest"));
+    await expect.element(page.getByText(/Finish a race in the orchard/)).toBeVisible();
+    await button(/^Quest log$/).click();
+    expect(onQuestLog).toHaveBeenCalledOnce();
+    const run = playtestRun(undefined, "game/index.html");
+    savePlaytest(result, run, {
+      ...run,
+      version: "v4",
+      versionName: "Sonnet · Round 3",
+      seconds: 18,
+      errors: 0,
+      fps: 60,
+      p95: 17,
+      events: [{ name: "race_finished", count: 1 }],
+    });
+    await expect.element(page.getByText(/Sonnet · Round 3/)).toBeVisible();
+    await expect.element(page.getByText("race finished × 1")).toBeVisible();
+    await expect.element(button(/^Mark done$/)).toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    savePlaytest(result, playtestRun(undefined, "game/index.html"));
+    await expect.element(page.getByText(/Sonnet · Round 3/)).not.toBeInTheDocument();
+    await button(/^Dismiss quest update$/).click();
+    await screen.rerender(panel("chatQuest", false));
+    await expect.element(page.getByText(/Finish a race in the orchard/)).not.toBeInTheDocument();
+    expect(localStorage.getItem(seen)).not.toContain("orchard");
+    await screen.rerender(panel("chatNext", false));
+    await expect.element(page.getByText(/Beat the ghost/)).toBeVisible();
+    await expect.element(button(/^Mark done$/)).not.toBeInTheDocument();
+    await button(/^Dismiss quest update$/).click();
+    await screen.rerender(panel("chatComplete"));
+    await expect.element(page.getByText("Quest complete")).toBeVisible();
+    await expect.element(button(/^Mark done$/)).not.toBeInTheDocument();
+    localStorage.removeItem(seen);
+    localStorage.removeItem(result);
     await screen.rerender(panel("notice"));
     await expect.element(page.getByText(/Keep the orchard shortcut/)).toBeVisible();
     await button(/^Hide Historian update$/).click();
@@ -939,6 +1001,10 @@ it.each([1320, 375])(
     const initial: GameDirection = {
       current: "Hold the valley",
       revision: 2,
+      storyboard: {
+        html: "<main>Version one</main>",
+        images: [".glitchless-art/v1/captures/bridge.png"],
+      },
       rounds: [
         round,
         {
@@ -946,6 +1012,17 @@ it.each([1320, 375])(
           id: "path",
           question: "Should the stream be passable?",
           options: round.options.map((option) => ({ ...option, label: "Earlier " + option.label })),
+        },
+        {
+          ...round,
+          id: "brute",
+          question: "How can players spot the shield?",
+          images: [],
+          options: round.options.map((option) => ({
+            ...option,
+            label: option.id === "bridge" ? "The Walking Door" : option.label,
+            version: "playable-version-3-rival-Qwert1/index.html",
+          })),
         },
       ],
     };
@@ -1026,6 +1103,15 @@ it.each([1320, 375])(
     await expect
       .element(archive.getByText("Clear the camps", { exact: true }))
       .not.toBeInTheDocument();
+    await expect.element(archive.getByText("The Walking Door")).not.toBeInTheDocument();
+    await archive.getByText(/Earlier versions/).click();
+    const other = button(/Version 3.*spot the shield/);
+    await expect.element(other).toHaveAttribute("aria-expanded", "false");
+    await other.click();
+    await expect
+      .element(archive.getByText("The Walking Door", { exact: true }).first())
+      .toBeVisible();
+    await expect.element(button(/Choose this · Bluff/)).not.toBeInTheDocument();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
   },
 );

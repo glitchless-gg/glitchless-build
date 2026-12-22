@@ -2,6 +2,10 @@
 
 Generate a clothed, rigged human from 2 to 6 photos or JSON with Node.js. [Humanoit](https://github.com/azakhary/humanoit) supplies the Momentum body evaluator. This adapter runs the evaluator in memory, fits the suit, eyes and hair, bakes textures, evaluates poses, and writes a binary glTF. The base path uses Node alone. For portraits, add an optional headless Blender step to improve the game mesh and produce an editable Cycles scene. Neither path opens an editor or requires a service. Viewing uses a GPU or WebGL software renderer.
 
+## Optional Google GNM
+
+[Local GNM setup and comparison](skills/realistic-humans/head-fit.md#optional-local-gnm-face-fit) adds a CPU refinement pass to photo rigs. Standard fitting and packaging need no GNM installation. Only `install-gnm` fetches the pinned [Google GNM](https://github.com/google/GNM) source, GLR, GMR and GNM head weights, and isolated Python dependencies. Files live under `~/.cache/glitchless-human/gnm` or an absolute `GLITCHLESS_GNM_HOME`. With fitting stopped, remove the versioned head folder to reclaim space. Keep the emitted notices with the character.
+
 ## One local start
 
 Run `glitchless-human studio --status`. On a new machine prepare a trusted clean Humanoit checkout at b995bd48d308169952dcdb6736ffc3e80d6711f3 with its locked dependencies. Run `glitchless-human studio --configure --root /absolute/editor --data /absolute/Humanoit` once. The data root contains the creator’s separately installed and licensed PrivateAssets. Omit data for the default. No keys, personal references or licensed character packs belong in the kit.

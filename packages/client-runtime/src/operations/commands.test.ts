@@ -1002,6 +1002,30 @@ describe("V2 environment commands", () => {
       }).pipe(Effect.provide(layerTestRandom)),
   );
 
+  it.effect("a lead-only stop stays scoped to the named turn even with thread stop available", () =>
+    Effect.gen(function* () {
+      const commands: OrchestrationV2Command[] = [];
+      const supervisor = yield* makeSupervisor({
+        commands,
+        projects: [],
+        advertiseThreadStop: true,
+      });
+      const leadRunId = RunId.make("lead-only");
+      yield* interruptThreadTurn({ threadId: v2ThreadId, leadRunId }).pipe(
+        Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+      );
+      expect(commands).toEqual([
+        {
+          type: "run.interrupt",
+          threadId: v2ThreadId,
+          commandId: expect.any(String),
+          runId: leadRunId,
+          keepDelegatedTasks: true,
+        },
+      ]);
+    }).pipe(Effect.provide(layerTestRandom)),
+  );
+
   it.effect("stops a thread without relying on background work in the history window", () =>
     Effect.gen(function* () {
       const commands: OrchestrationV2Command[] = [];

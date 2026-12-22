@@ -1,4 +1,5 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { requestsLocalPlaytest } from "@t3tools/shared/gameSkills";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { use, useRef, useState } from "react";
@@ -17,12 +18,13 @@ import { toastManager } from "../ui/toast";
 import { useStudyControls } from "./useStudyControls";
 import { GameFeedbackField, GamePin, FeedbackForm } from "./GameReview";
 import { GamePlayStage } from "./GamePlayStage";
+import type { PlaytestSession } from "./LocalPlaytest";
 import { GameVersionMenu } from "./GameVersionMenu";
 import { matchFeedback, useMatchShot } from "./MatchShot";
 import { GameContext } from "./gameContext";
 import { storyDraft, type StoryTake } from "./storyboard";
 
-const Notes = Schema.Record(Schema.String, Schema.String.check(Schema.isMaxLength(240)));
+const Notes = Schema.Record(Schema.String, Schema.String);
 const percent = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(100));
 const Pins = Schema.Record(Schema.String, Schema.Struct({ x: percent, y: percent }));
 type Source = {
@@ -64,8 +66,8 @@ export function GameStoryboard({
   const [favorite, setFavorite] = useLocalStorage(key + ":pick", "", Schema.String);
   const [pins, setPins] = useLocalStorage(key + ":pins", {}, Pins);
   const [placing, place] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
-  const [chosen, select] = useState(context?.chosenVersion ?? favorite);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [chosen, select] = useState(context?.chosenVersion ?? context?.lastBuild ?? favorite);
   const take =
     takes.find((t) => t.path === chosen) ??
     takes.find((t) => t.path === context?.lastBuild) ??
@@ -86,9 +88,13 @@ export function GameStoryboard({
   };
   const tuning = useStudyControls(take?.path ?? "", draftMessage);
   const frame = useRef<HTMLIFrameElement>(null);
+  const session = useRef<PlaytestSession | null>(null);
   const match = useMatchShot(frame, take?.path ?? "", 0, {});
   if (!take) return null;
   const pin = pins[take.path];
+  const note = notes[take.path] ?? "";
+  const sampleFrames =
+    take.path.startsWith("playable-") && !!context?.starter && context.starter.status !== "off";
   const index = takes.indexOf(take);
   const pick = context?.chosenVersion ?? favorite;
   const choose = () => {
@@ -110,9 +116,8 @@ export function GameStoryboard({
       {...source}
       path={take.path}
       studyFrame={frame}
-      sampleFrames={
-        take.path.startsWith("playable-") && !!context?.starter && context.starter.status !== "off"
-      }
+      studySession={session}
+      sampleFrames={sampleFrames}
       onDraft={insert}
       onStudyLoad={tuning.onLoad}
       close={close}
@@ -143,8 +148,7 @@ export function GameStoryboard({
             field={field}
             label={gt`Feedback for ${{ name: take.name }}`}
             placeholder={gt`What would you change?`}
-            value={notes[take.path] ?? ""}
-            maxLength={240}
+            value={note}
             onChange={(note) => {
               setNotes((old) =>
                 Object.fromEntries(
@@ -242,7 +246,7 @@ export function GameStoryboard({
                             aria-hidden
                           />
                         )}
-                        <span className="truncate">{t.name}</span>
+                        <span className="min-w-0 whitespace-normal wrap-anywhere">{t.name}</span>
                         {pick === t.path && (
                           <CheckIcon aria-hidden className="size-4 shrink-0 text-primary" />
                         )}
@@ -262,7 +266,12 @@ export function GameStoryboard({
                       );
                     else place(!placing);
                   }}
-                  note={notes[take.path] ?? ""}
+                  note={note}
+                  playtest={
+                    sampleFrames && requestsLocalPlaytest(note, true)
+                      ? { question: note, session }
+                      : undefined
+                  }
                   pin={pin}
                   settings={tuning.sliders ? tuning.settings[take.path] : undefined}
                   pending={pending}

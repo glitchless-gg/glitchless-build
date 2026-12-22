@@ -2,7 +2,9 @@ import type { ScopedProjectRef, ServerConfig } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 
-import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
+import { composerTargetKey, type DraftId, useComposerDraftStore } from "../composerDraftStore";
+import { setCrewOverride } from "../components/games/crewChoice";
+import type { GameLineup } from "../components/games/newGameStart";
 import { preferredCoordinator } from "../components/games/gameCoordinator";
 import {
   providerInstanceEntriesFor,
@@ -16,9 +18,23 @@ type GameProviders = Pick<ServerConfig, "settings" | "providers">;
 
 // On the first game the landing page can already have opened a draft before
 // the creation RPC returns. Apply the lead to that same draft, whichever route won.
-export function seedNewGameCoordinator(projectRef: ScopedProjectRef, config: GameProviders): void {
+export function seedNewGameCoordinator(
+  projectRef: ScopedProjectRef,
+  config: GameProviders,
+  lineup?: GameLineup,
+): boolean {
   const draft = useComposerDraftStore.getState().getDraftSessionByProjectRef(projectRef);
-  if (draft) seedDraftModelSelection(draft.draftId, projectRef, config);
+  if (!draft) return false;
+  if (lineup?.crew) setCrewOverride(composerTargetKey(draft.draftId), lineup.crew);
+  if (lineup?.lead) {
+    useComposerDraftStore.getState().setModelSelection(draft.draftId, lineup.lead, {
+      explicit: true,
+      replaceOptions: true,
+    });
+  } else {
+    seedDraftModelSelection(draft.draftId, projectRef, config);
+  }
+  return true;
 }
 
 /** Gives a new game or a draft that moved project or machine its initial model. */

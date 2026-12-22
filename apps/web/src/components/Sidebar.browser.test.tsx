@@ -319,7 +319,7 @@ it("jumps to the game waiting for a decision ahead of a completed game and a bus
   const openGame = (game: string) =>
     page.getByRole("button", { name: "Open " + game, exact: true });
   expect(openGame("Orbit").element().textContent).toContain("Needs you");
-  expect(openGame("Racer").element().textContent).toContain("Working");
+  expect(openGame("Racer").element().textContent).toContain("Cooking");
   expect(openGame("Tower").element().textContent).toContain("Ready");
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
   await openGame("Tower").click();
@@ -1211,7 +1211,7 @@ describe("sidebar thread card layout", () => {
         </div>
       </SidebarProvider>,
     );
-    const working = screen.getByRole("button", { name: "Working 1" });
+    const working = screen.getByRole("button", { name: "Cooking 1" });
     if (working.element().getAttribute("aria-expanded") !== "true") await userEvent.click(working);
     for (const state of states) {
       await expect.element(screen.getByText(thread(state).title).first()).toBeVisible();
@@ -1273,7 +1273,7 @@ describe("sidebar thread card layout", () => {
         const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
         let working: Node | null = null;
         while (working === null && walker.nextNode()) {
-          if (walker.currentNode.textContent === "Working") working = walker.currentNode;
+          if (walker.currentNode.textContent === "Cooking") working = walker.currentNode;
         }
         const lines = [...card.children];
         const statusLine = lines.findIndex((line) => line.contains(working));
@@ -1301,9 +1301,13 @@ describe("sidebar thread card layout", () => {
     }
   });
 
-  it("shows the running subagents badge on a Working thread with no pending background tasks", async () => {
+  it("counts cooking threads separately from waiting and shows the running subagents badge", async () => {
     await using _viewport = await useDesktopViewport();
     using stack = new DisposableStack();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
@@ -1360,6 +1364,12 @@ describe("sidebar thread card layout", () => {
     vi.mocked(useQuietThreadShells).mockReturnValue([
       workingWithSubagents,
       workingWithoutSubagents,
+      {
+        ...workingWithoutSubagents,
+        id: ThreadId.make("thread-waiting-playtest"),
+        title: "Waiting for playtest",
+        blockedOnThreadWait: true,
+      },
     ]);
     vi.mocked(useThreadRouteTarget).mockReturnValue(null);
     vi.mocked(useHandleNewThread).mockReturnValue({
@@ -1380,7 +1390,7 @@ describe("sidebar thread card layout", () => {
       </SidebarProvider>,
     );
 
-    const workingToggle = screen.getByRole("button", { name: /^Working\s*2$/ });
+    const workingToggle = screen.getByRole("button", { name: /^Cooking\s*2\s*\/\s*3$/ });
     if (workingToggle.element().getAttribute("aria-expanded") !== "true") {
       await userEvent.click(workingToggle);
     }
@@ -1388,6 +1398,7 @@ describe("sidebar thread card layout", () => {
     await expect.element(screen.getByText(workingWithSubagents.title)).toBeVisible();
     await expect.element(screen.getByText(workingWithoutSubagents.title)).toBeVisible();
 
+    await expect.element(screen.getByText("Waiting for playtest")).toBeVisible();
     const withBadgeRow = screen.container.querySelector<HTMLElement>(
       '[data-thread-item$="thread-working-subagents"]',
     )!;

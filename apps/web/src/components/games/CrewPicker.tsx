@@ -1,12 +1,20 @@
 import type { GlitchlessCrew, ModelSelection, ProviderInstanceId } from "@t3tools/contracts";
 
 import { T, useGT } from "gt-react";
-import { CheckIcon, ChevronDownIcon, UsersRoundIcon } from "lucide-react";
+import {
+  BookOpenIcon,
+  ChevronDownIcon,
+  ClipboardCheckIcon,
+  PaletteIcon,
+  ScrollTextIcon,
+  UsersRoundIcon,
+} from "lucide-react";
 import { useState } from "react";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import {
   Dialog,
   DialogFooter,
@@ -15,12 +23,12 @@ import {
   DialogTitle,
   DialogPanel,
 } from "../ui/dialog";
-import { availableReviewer, crewAtLaunch, setCrewOverride, useCrewOverrides } from "./crewChoice";
+import { crewAtLaunch, setCrewOverride, useCrewOverrides } from "./crewChoice";
 import {
   crewForMessage,
   moreWorkerOptions,
   neonWriter,
-  preferredWriter,
+  gamePageModels,
   sameWorker,
   workerOptions,
   type WorkerModelMenu,
@@ -29,17 +37,40 @@ import { CrewRoom } from "./CrewScene";
 import { effects, saveStudioEffect, savedStudioEffect, useCrewTheme } from "./crewThemes";
 
 type Props = {
-  target: string;
   providers: readonly ProviderInstanceEntry[];
   modelOptionsByInstance: WorkerModelMenu;
   lead: ProviderInstanceId | undefined;
   leadModel: string;
 };
 
-export function CrewPicker({ target, providers, lead, leadModel, modelOptionsByInstance }: Props) {
+export function CrewPicker({ target, ...props }: Props & { target: string }) {
+  const stored = useCrewOverrides((s) => s.get(target));
+  return (
+    <CrewSelection
+      {...props}
+      stored={stored}
+      onChange={(value) => setCrewOverride(target, value)}
+    />
+  );
+}
+
+type SelectionProps = Props & {
+  multiline?: boolean;
+  stored: GlitchlessCrew | undefined;
+  onChange: (value: GlitchlessCrew | undefined) => void;
+};
+
+export function CrewSelection({
+  multiline,
+  stored,
+  onChange,
+  providers,
+  lead,
+  leadModel,
+  modelOptionsByInstance,
+}: SelectionProps) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
-  const stored = useCrewOverrides((s) => s.get(target));
   const choice = crewForMessage(stored, providers, lead, leadModel);
   const pool = workerOptions(providers);
   const roster = choice.workers
@@ -51,7 +82,7 @@ export function CrewPicker({ target, providers, lead, leadModel, modelOptionsByI
     )
     .join(" + ");
   const unavailable = crewAtLaunch(choice, providers, lead) === null;
-  const reviewer = providers.find((p) => p.instanceId === choice.reviewer);
+  const story = choice.storyWriter;
   const title = gt`Worker models`;
   return (
     <>
@@ -59,31 +90,30 @@ export function CrewPicker({ target, providers, lead, leadModel, modelOptionsByI
         variant="ghost"
         type="button"
         title={title}
-        size="sm"
+        size={multiline ? "sm-multiline" : "sm"}
         className="max-w-full"
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
         <UsersRoundIcon aria-hidden className="text-primary" />
-        <span className="min-w-0 truncate">
+        <span className={multiline ? "min-w-0 wrap-anywhere text-start" : "min-w-0 truncate"}>
           {title}
           {unavailable
             ? " · " + gt`Crew unavailable`
             : roster
               ? " · " + roster
-              : choice.storyWriter
-                ? " · " + gt`Writer on Neon High`
-                : reviewer
-                  ? " · " + reviewer.displayName
-                  : " · " + gt`Same as lead`}
+              : story
+                ? " · " +
+                  gt`Story · ${{ model: modelOptionsByInstance.get(story.instanceId)?.find((m) => m.slug === story.model)?.name ?? story.model }}`
+                : " · " + gt`Same as lead`}
         </span>
         <ChevronDownIcon aria-hidden className="size-3 opacity-60" />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         {open && (
           <Setup
-            target={target}
+            onChange={onChange}
             providers={providers}
             modelOptionsByInstance={modelOptionsByInstance}
             lead={lead}
@@ -97,14 +127,19 @@ export function CrewPicker({ target, providers, lead, leadModel, modelOptionsByI
   );
 }
 
+function modelKey(selection: ModelSelection) {
+  return JSON.stringify([selection.instanceId, selection.model]);
+}
+
 function Setup({
-  target,
+  onChange,
   providers,
   modelOptionsByInstance,
   lead,
+  leadModel,
   choice,
   close,
-}: Props & { choice: GlitchlessCrew; close: () => void }) {
+}: Props & { choice: GlitchlessCrew; onChange: SelectionProps["onChange"]; close: () => void }) {
   const gt = useGT();
   const mode = choice.mode;
   const pool = workerOptions(providers);
@@ -144,17 +179,77 @@ function Setup({
             part.toLowerCase().includes(query),
           ),
         );
-  const suggestedWriter = preferredWriter(providers);
-  const [writer, setWriter] = useState(choice.writer);
-  const suggestedStory = neonWriter(providers);
   const [storyWriter, setStoryWriter] = useState(choice.storyWriter);
+  const [writer, setWriter] = useState(choice.writer);
+  const [artist, setArtist] = useState(choice.artist);
+  const [reviewModel, setReviewModel] = useState(choice.reviewModel);
+  const sameAsLead = gt`Same as lead`;
+  const next: GlitchlessCrew = {
+    mode,
+    workers,
+    ...(writer ? { writer } : {}),
+    ...(storyWriter ? { storyWriter } : {}),
+    ...(artist ? { artist } : {}),
+    ...(reviewModel ? { reviewModel, reviewer: reviewModel.instanceId } : {}),
+  };
+  const byAccount = providers.map((p) => neonWriter([p])).filter((p) => p !== null);
+  const pageModels = new Map(
+    providers.map((p) => [p.instanceId, new Set(gamePageModels(p).map((m) => m.slug))]),
+  );
+  const choices = [...pool, ...extra].map(({ model, label }) => {
+    const high = byAccount.find((item) => sameWorker(model, item));
+    return {
+      key: modelKey(model),
+      model: high ?? model,
+      label: high ? gt`Neon High` : label,
+      provider: account(model.instanceId),
+      historian: pageModels.get(model.instanceId)?.has(model.model),
+    };
+  });
+  const roles = [
+    {
+      name: gt`Story and dialogue`,
+      icon: ScrollTextIcon,
+      value: storyWriter,
+      set: setStoryWriter,
+      fallback: sameAsLead,
+      options: choices,
+    },
+    {
+      name: gt`Art`,
+      icon: PaletteIcon,
+      value: artist,
+      set: setArtist,
+      fallback: gt`Automatic`,
+      options: choices,
+    },
+    {
+      name: gt`Game Historian`,
+      icon: BookOpenIcon,
+      value: writer,
+      set: setWriter,
+      fallback: sameAsLead,
+      options: choices.filter((item) => item.historian),
+    },
+    {
+      name: gt`Review`,
+      icon: ClipboardCheckIcon,
+      value: reviewModel,
+      set: setReviewModel,
+      fallback: sameAsLead,
+      options: choices,
+    },
+  ];
   const missingWorker =
-    crewAtLaunch(
-      { mode, workers, ...(writer ? { writer } : {}), ...(storyWriter ? { storyWriter } : {}) },
-      providers,
-      lead,
-    ) === null;
-  const [reviewer, setReviewer] = useState(choice.reviewer);
+    !crewAtLaunch(next, providers, lead) ||
+    roles.some(
+      ({ value, options }) => value && !options.some((item) => sameWorker(value, item.model)),
+    );
+  const leadLabel =
+    choices.find((item) => item.model.instanceId === lead && item.model.model === leadModel)
+      ?.label ??
+    (lead && modelOptionsByInstance.get(lead)?.find((m) => m.slug === leadModel)?.name) ??
+    leadModel;
   const theme = useCrewTheme();
   const [initialEffect] = useState(savedStudioEffect);
   const [effect, setEffect] = useState(initialEffect);
@@ -163,35 +258,33 @@ function Setup({
     : effects;
 
   const effectLabels = { rush: gt`Zerg rush`, warp: gt`Pixel warp`, quiet: gt`Quiet` };
-  const candidates = providers.filter((p) => availableReviewer(p, lead));
-  const leadName = providers.find((p) => p.instanceId === lead)?.displayName;
-  const selected = candidates.find((p) => p.instanceId === reviewer);
-
   const apply = () => {
-    const next: GlitchlessCrew = {
-      mode,
-      ...(reviewer ? { reviewer } : {}),
-      ...(writer ? { writer } : {}),
-      ...(storyWriter ? { storyWriter } : {}),
-      workers,
-    };
-    setCrewOverride(target, next);
+    onChange(next);
     saveStudioEffect(effect);
     close();
   };
   return (
-    <DialogPopup className="max-w-md">
+    <DialogPopup className="max-w-lg">
       <DialogHeader>
-        <DialogTitle>
-          <T>Worker models</T>
-        </DialogTitle>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pr-5">
+          <DialogTitle>
+            <T>Worker models</T>
+          </DialogTitle>
+          {leadLabel && (
+            <span className="max-w-full truncate text-xs text-muted-foreground">
+              <T>Lead</T> · <span className="font-medium text-foreground">{leadLabel}</span>
+            </span>
+          )}
+        </div>
       </DialogHeader>
       <DialogPanel>
         <div className="space-y-3">
-          <CrewRoom preview key={mode + effect} mode={mode} rows={[]} effect={effect} />
+          <div className="flex max-h-32 flex-col justify-end overflow-hidden rounded-xl [&>*]:shrink-0">
+            <CrewRoom preview key={mode + effect} mode={mode} rows={[]} effect={effect} />
+          </div>
           <fieldset className="min-w-0 space-y-1.5">
-            <legend className="sr-only">
-              <T>Worker models</T>
+            <legend className="text-sm font-semibold">
+              <T>Builders</T>
             </legend>
             <div className="flex flex-wrap gap-1.5">
               <Button
@@ -199,16 +292,13 @@ function Setup({
                 size="sm"
                 variant={!workers.length ? "secondary" : "outline"}
                 aria-pressed={!workers.length}
-                onClick={() => {
-                  setWorkers([]);
-                  setWriter(undefined);
-                  setStoryWriter(undefined);
-                }}
+                onClick={() => setWorkers([])}
               >
                 <T>Same as lead</T>
               </Button>
               {buttons.map(({ model, label }) => {
-                const enabled = isPicked(model);
+                const position = workers.findIndex((w) => sameWorker(w, model));
+                const enabled = position >= 0;
                 return (
                   <Button
                     key={JSON.stringify([model.instanceId, model.model])}
@@ -217,10 +307,20 @@ function Setup({
                     variant={enabled ? "secondary" : "outline"}
                     className="max-w-full"
                     title={account(model.instanceId)}
+                    aria-description={
+                      enabled ? gt`Builder ${{ position: position + 1 }}` : undefined
+                    }
                     aria-pressed={enabled}
                     onClick={() => toggle(model)}
                   >
-                    {enabled && <CheckIcon aria-hidden className="text-primary" />}
+                    {enabled && (
+                      <span
+                        aria-hidden
+                        className="inline-grid size-4 shrink-0 place-items-center rounded-full bg-primary/15 text-3xs font-semibold tabular-nums text-primary"
+                      >
+                        {position + 1}
+                      </span>
+                    )}
                     <span className="truncate">
                       {label}
                       {buttons.some((b) => b.label === label && !sameWorker(model, b.model))
@@ -274,92 +374,88 @@ function Setup({
                 </div>
               </div>
             )}
-            {missingWorker ? (
-              <p role="status" className="text-xs text-warning-foreground">
-                <T>Choose available workers or use the lead model.</T>
-              </p>
-            ) : (
-              <p className="wrap-anywhere text-xs leading-relaxed text-muted-foreground">
-                {workers.length ? (
-                  gt`Helpers alternate in order. ${{ providers: workers.map((w) => account(w.instanceId)).join(" + ") }} can read the game folder and brief.`
-                ) : (
-                  <T>Builders use the model selected in chat.</T>
-                )}{" "}
-                <T>Each helper uses your provider allowance.</T>
-              </p>
-            )}
-            {(suggestedStory || storyWriter || choice.storyWriter) && (
-              <label className="flex cursor-pointer items-center gap-2 pt-1 text-xs">
-                <Checkbox
-                  checked={!!storyWriter}
-                  onCheckedChange={(v) =>
-                    setStoryWriter(
-                      v ? (choice.storyWriter ?? suggestedStory ?? undefined) : undefined,
-                    )
-                  }
-                />
-                <T>Use Neon High for story and dialogue</T>
-              </label>
-            )}
-            {(suggestedWriter || writer || choice.writer) && (
-              <label className="flex cursor-pointer items-center gap-2 pt-1 text-xs">
-                <Checkbox
-                  checked={!!writer}
-                  onCheckedChange={(v) =>
-                    setWriter(v ? (choice.writer ?? suggestedWriter ?? undefined) : undefined)
-                  }
-                />
-                {gt`Use ${{ model: (writer ?? choice.writer ?? suggestedWriter)?.model === "claude-opus-5-5" ? "Opus 5.5" : "Neon High" }} for the Game Historian`}
-              </label>
-            )}
-          </fieldset>
-          <fieldset className="min-w-0">
-            <legend className="mb-1 text-xs font-semibold">
-              <T>Review provider</T>
-            </legend>
-            <div className="flex flex-wrap gap-1.5">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                aria-pressed={!reviewer}
-                onClick={() => setReviewer(undefined)}
-                className="max-w-full"
-              >
-                <span className="truncate">
-                  <T>Lead provider</T>
-                  {leadName ? " · " + leadName : ""}
-                </span>
-                {!reviewer && <CheckIcon className="text-primary" aria-hidden />}
-              </Button>
-              {candidates.map((p) => (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  key={p.instanceId}
-                  aria-pressed={p === selected}
-                  onClick={() => setReviewer(p.instanceId)}
-                  className="max-w-full"
-                >
-                  <span className="truncate">{p.displayName}</span>
-                  {p === selected && <CheckIcon aria-hidden className="text-primary" />}
-                </Button>
-              ))}
-            </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-              {reviewer && !selected ? (
-                <span
-                  role="status"
-                  className="text-warning-foreground"
-                >{gt`Choose a ready reviewer or select the lead provider before sending.`}</span>
-              ) : selected ? (
-                gt`Choosing ${{ name: selected.displayName }} lets it read the game folder and review brief for this thread.`
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {workers.length > 1 ? (
+                <T>Versions are assigned in the order you pick the builders.</T>
               ) : (
-                <T>Reviews use the lead provider unless you choose another one.</T>
+                <T>Pick multiple models to compare playable versions.</T>
               )}
             </p>
           </fieldset>
+          <div className="space-y-2 border-y py-3">
+            {roles.map(({ name, icon: Icon, value, set, fallback, options }) => {
+              const selected = value && options.find((item) => sameWorker(value, item.model));
+              const text = selected
+                ? selected.label +
+                  (options.some(
+                    (item) => item.label === selected.label && item.key !== selected.key,
+                  )
+                    ? " · " + selected.provider
+                    : "")
+                : value
+                  ? gt`Unavailable` + " · " + value.model
+                  : fallback;
+              return (
+                <div
+                  key={name}
+                  className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] items-center gap-2"
+                >
+                  <span className="flex items-center gap-2 text-xs font-medium sm:text-sm">
+                    <Icon
+                      aria-hidden
+                      className="hidden size-4 shrink-0 text-muted-foreground sm:block"
+                    />
+                    {name}
+                  </span>
+                  <Select
+                    value={selected?.key ?? (value ? "missing" : "auto")}
+                    onValueChange={(key) => {
+                      if (key === "auto") set(undefined);
+                      else {
+                        const item = options.find((o) => o.key === key);
+                        if (item) set(item.model);
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label={name}
+                      size="sm"
+                      title={text}
+                      className="min-w-0"
+                      aria-invalid={!!value && !selected}
+                    >
+                      <SelectValue>
+                        <span className="block truncate">{text}</span>
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectPopup align="end" alignItemWithTrigger={false}>
+                      <SelectItem value="auto">{fallback}</SelectItem>
+                      {options.map((item) => (
+                        <SelectItem key={item.key} value={item.key}>
+                          <span className="block wrap-anywhere">
+                            {item.label}{" "}
+                            <span className="text-xs text-muted-foreground">· {item.provider}</span>
+                          </span>
+                        </SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
+                </div>
+              );
+            })}
+          </div>
+          {missingWorker ? (
+            <p role="status" className="text-xs text-warning-foreground">
+              <T>A selected model is unavailable. Reconnect it or choose another model.</T>
+            </p>
+          ) : (
+            <p className="wrap-anywhere text-xs leading-relaxed text-muted-foreground">
+              <T>
+                Selected models can read the game folder and brief. Each uses your provider
+                allowance.
+              </T>
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-1 pt-0.5">
             <span className="text-xs font-medium">
               <T>Entrance</T>
@@ -381,22 +477,23 @@ function Setup({
           </div>
         </div>
       </DialogPanel>
-      <DialogFooter>
+      <DialogFooter className="flex-row flex-wrap justify-end">
         <Button
+          size="compact"
           type="button"
           variant="ghost"
           onClick={() => {
-            setCrewOverride(target, undefined);
+            onChange(undefined);
             saveStudioEffect(effect);
             close();
           }}
         >
           <T>Let Glitchy decide</T>
         </Button>
-        <Button type="button" variant="ghost" onClick={close}>
+        <Button type="button" size="sm" variant="ghost" onClick={close}>
           <T>Cancel</T>
         </Button>
-        <Button type="button" disabled={missingWorker || (!!reviewer && !selected)} onClick={apply}>
+        <Button type="button" size="sm" disabled={missingWorker} onClick={apply}>
           <T>Use once</T>
         </Button>
       </DialogFooter>

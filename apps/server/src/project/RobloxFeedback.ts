@@ -12,6 +12,7 @@ import plugin from "./robloxFeedbackPlugin.generated.json" with { type: "json" }
 
 const filename = "GlitchlessBuildFeedback.rbxmx";
 const previousPlugins = new Set([
+  "22d973f4de3a6a6ab00e8ad653c521fdbb7cc32533ac931a0f044fe0a0c73dfc",
   "a4a25f52b214f975ac9bfb468503e9726bfe1d23bab6b125cc42351cd1fb0fe4",
   "0cc20937e8f9fcbce98d8921af34886d73d154c7124963f5256819971608bfba",
 ]);

@@ -84,6 +84,7 @@ export type Seat = {
   readonly key: string;
   readonly status: OrchestrationV2TurnItemStatus | "idle";
   readonly active: boolean;
+  readonly available?: boolean;
   readonly attention?: "approval" | "user_input" | null;
   readonly sortTimeMs: number;
   readonly title: string;

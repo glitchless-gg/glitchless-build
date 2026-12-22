@@ -45,7 +45,7 @@ import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
-import { providerMessageContext } from "./providerMessageContext.ts";
+import { crewMessageRoutes, providerMessageContext } from "./providerMessageContext.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -1977,7 +1977,12 @@ it.effect(
         worktreePath: null,
         createdBy: "user",
         creationSource: "web",
-        glitchlessCrew: { mode: "auto", reviewer, writer },
+        glitchlessCrew: {
+          mode: "auto",
+          reviewer,
+          writer,
+          storyWriter: { instanceId: reviewer, model: "claude-sonnet-5-6" },
+        },
       });
       yield* orchestrator.dispatch({
         type: "message.dispatch",
@@ -2105,7 +2110,10 @@ it.effect(
           })
           .pipe(Effect.flip);
         assert.equal(refused._tag, "OrchestratorDispatchError");
-        assert.include(String(refused.cause), "selected builder");
+        assert.include(
+          String(refused.cause),
+          index === 0 ? "selected builder" : "model chosen for this role",
+        );
       }
       yield* orchestrator.dispatch({ ...writing, commandId: CommandId.make("crew-author") });
       const author = (yield* store.getThreadRecords(parentThreadId, ["subagents"])).subagents.find(
@@ -2113,6 +2121,26 @@ it.effect(
       );
       assert.equal(author?.providerInstanceId, writer.instanceId);
       assert.equal(author?.glitchlessSharedWriter, undefined);
+      const story = {
+        ...writing,
+        task: "Write the kingpin’s dialogue.",
+        glitchlessRole: "story",
+        modelSelection: { instanceId: reviewer, model: "claude-sonnet-5-6" },
+      } as const;
+      yield* orchestrator.dispatch({ ...story, commandId: CommandId.make("crew-story") });
+      const dialogue = (yield* store.getThreadRecords(parentThreadId, [
+        "subagents",
+      ])).subagents.find((job) => job.glitchlessRole === "story");
+      assert.deepEqual(dialogue?.modelSelection, story.modelSelection);
+      assert.isUndefined(dialogue?.glitchlessWriterBase);
+      const duplicateStory = yield* orchestrator
+        .dispatch({
+          ...story,
+          task: "Write another line.",
+          commandId: CommandId.make("crew-story-again"),
+        })
+        .pipe(Effect.flip);
+      assert.include(String(duplicateStory.cause), "already working");
       const duplicateAuthor = yield* orchestrator
         .dispatch({
           ...writing,
@@ -2150,6 +2178,158 @@ it.effect(
         ),
       ),
     ),
+);
+
+it.effect.each(["release", "stop", "lead-only stop"] as const)(
+  "retains a builder for another playtest and honors %s without starting a background turn",
+  (action) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const eventSink = yield* EventSink.EventSinkV2;
+      const parentThreadId = ThreadId.make("thread:crew");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create-crew"),
+        threadId: parentThreadId,
+        projectId: ProjectId.make("project:crew"),
+        title: "Playtest",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+        glitchlessCrew: { mode: "swarm", workers: [modelSelection] },
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("start-crew"),
+        threadId: parentThreadId,
+        messageId: MessageId.make("message:crew"),
+        text: "Build a playable.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      const parent = yield* store.getThreadRecords(parentThreadId, ["runs", "messages"]);
+      const run = parent.runs[0]!;
+      yield* orchestrator.dispatch({
+        type: "delegated_task.request",
+        commandId: CommandId.make("crew-build"),
+        parentThreadId,
+        parentRunId: run.id,
+        parentNodeId: run.rootNodeId!,
+        task: "Implement wave one",
+        completionWake: "always",
+        modelSelection,
+        runtimeMode: "auto",
+        interactionMode: "default",
+        createdBy: "agent",
+        creationSource: "mcp",
+        ...(action !== "release" ? { glitchlessKeepAwake: true } : {}),
+      });
+      const tasks = store.getThreadRecords(parentThreadId, ["subagents"]);
+      const initial = (yield* tasks).subagents[0]!;
+      const child = initial.childThreadId!;
+      const toggle = (taskId: NodeId, keepAwake: boolean, request: string) =>
+        orchestrator.dispatch({
+          type: "delegated_task.keep-awake",
+          commandId: CommandId.make(request),
+          parentThreadId,
+          parentRunId: run.id,
+          taskId,
+          keepAwake,
+        });
+      assert.equal(initial.glitchlessKeepAwake, action !== "release");
+      if (action === "release") yield* toggle(initial.id, true, "reserve");
+      const childRuns = store.getThreadRecords(child, ["runs"]);
+      const finish = Effect.gen(function* () {
+        const now = yield* DateTime.now;
+        const latest = (yield* childRuns).runs.at(-1)!;
+        yield* eventSink.write({
+          commandId: CommandId.make("command:runtime-reconcile:" + latest.id),
+          events: [
+            {
+              id: EventId.make("event:finished:" + latest.id),
+              type: "run.updated",
+              threadId: child,
+              runId: latest.id,
+              occurredAt: now,
+              payload: { ...latest, status: "completed", startedAt: now, completedAt: now },
+            },
+          ],
+        });
+        yield* orchestrator.recoverDelegatedTasks;
+        return latest;
+      });
+      const routes = crewMessageRoutes(store, parent.messages[0]!, run).pipe(
+        Effect.map((note) => JSON.parse(note!.text)),
+      );
+      const first = yield* finish;
+      assert.lengthOf((yield* childRuns).runs, 1);
+      assert.deepEqual((yield* routes).idleRecipients, [
+        {
+          taskId: initial.id,
+          threadId: child,
+          keepAwake: true,
+          status: "completed",
+          model: modelSelection.model,
+        },
+      ]);
+      const feedback = (id: string) =>
+        orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(id),
+          threadId: child,
+          senderThreadId: parentThreadId,
+          messageId: MessageId.make("message:" + id),
+          text: "Shorten the first wave.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "agent",
+          creationSource: "mcp",
+        });
+      yield* feedback("feedback");
+      const followup = (yield* tasks).subagents.find((t) => t.id !== initial.id)!;
+      assert.equal(followup.childThreadId, child);
+      assert.isTrue(followup.glitchlessKeepAwake);
+      assert.isFalse(
+        (yield* tasks).subagents.find((t) => t.id === initial.id)!.glitchlessKeepAwake,
+      );
+      assert.isUndefined((yield* routes).idleRecipients);
+      assert.equal((yield* routes).activeRecipients[0].taskId, followup.id);
+      const second = yield* finish;
+      assert.equal(second.providerThreadId, first.providerThreadId);
+      assert.equal((yield* routes).idleRecipients[0].taskId, followup.id);
+      yield* toggle(initial.id, false, "stale").pipe(Effect.flip);
+      if (action === "lead-only stop") {
+        yield* orchestrator.dispatch({
+          type: "run.interrupt",
+          threadId: parentThreadId,
+          runId: run.id,
+          commandId: CommandId.make("stop-lead"),
+          keepDelegatedTasks: true,
+          holdQueue: true,
+        });
+        assert.equal((yield* routes).idleRecipients[0].taskId, followup.id);
+        assert.lengthOf((yield* childRuns).runs, 2);
+        return;
+      }
+      if (action === "release") yield* toggle(followup.id, false, "release");
+      else
+        yield* orchestrator.dispatch({
+          type: "thread.stop",
+          threadId: parentThreadId,
+          commandId: CommandId.make("stop-crew"),
+        });
+      assert.isUndefined((yield* routes).idleRecipients);
+      assert.deepEqual((yield* routes).activeRecipients, []);
+      yield* feedback("late-feedback").pipe(Effect.flip);
+      assert.lengthOf((yield* childRuns).runs, 2);
+    }).pipe(Effect.provide(layerTest)),
 );
 
 it.effect("starts, finishes and follows up a task without reading the parent's history", () =>

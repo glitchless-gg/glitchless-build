@@ -255,7 +255,7 @@ export const Thread = {
 
   interrupt: (
     threadId: ThreadId,
-    options: { readonly holdQueue?: boolean } = {},
+    options: { readonly holdQueue?: boolean; readonly keepDelegatedTasks?: boolean } = {},
   ): CommandBuilder => ({
     _tag: "CommandBuilder",
     label: "run.interrupt",
@@ -270,7 +270,7 @@ export const Thread = {
         commandId: ctx.nextCommandId("interrupt"),
         threadId: tid,
         runId,
-        ...(options.holdQueue === undefined ? {} : { holdQueue: options.holdQueue }),
+        ...options,
       };
     }),
   }),

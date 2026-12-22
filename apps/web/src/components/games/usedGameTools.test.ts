@@ -28,6 +28,19 @@ it("refreshes Play for completed map saves across single and batched file edits"
       { type: "dynamic_tool", toolName: "write", status: "completed", output: save.fileName },
     ]),
   ).toBe(batch);
+  const shell = {
+    ...save,
+    type: "command_execution" as const,
+    input: "node -e 'fs.writeFileSync(\".glitchless/play.json\", contents)'",
+  };
+  expect(
+    latestPlayMapWrite([
+      batch,
+      shell,
+      { ...shell, exitCode: 1 },
+      { ...shell, input: "echo .glitchless/play.json.bak" },
+    ]),
+  ).toBe(shell);
 });
 
 it("uses completed provider calls without inferring usage from text, discovery, failed calls or connected accounts", () => {

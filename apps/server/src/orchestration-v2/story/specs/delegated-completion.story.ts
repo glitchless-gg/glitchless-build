@@ -196,6 +196,40 @@ describe("Spec: Delegated Completion Delivery", () => {
     },
   );
 
+  it.effect("stopping only the lead keeps two builders running and delivers their results", () => {
+    const parent = Thread.ref("lead-only");
+    const first = Thread.ref("first-builder");
+    const second = Thread.ref("second-builder");
+    return story(
+      Story.runningTurn(parent, "Build two versions"),
+      Story.when(Thread.delegate(parent, "first version", { as: first, completionWake: "always" })),
+      Story.turnStarts(first, /first version/),
+      Story.when(
+        Thread.delegate(parent, "second version", { as: second, completionWake: "always" }),
+      ),
+      Story.turnStarts(second, /second version/),
+      Story.when(Thread.interrupt(parent, { keepDelegatedTasks: true })),
+      Story.turnInterrupts(parent),
+      Story.runs(parent, ["interrupted"]),
+      Story.runs(first, ["running"]),
+      Story.runs(second, ["running"]),
+      Story.emit(Provider.assistantMessage(first, "FIRST_READY")),
+      Story.emit(Provider.turnCompleted(first)),
+      Story.turnStarts(parent, /FIRST_READY/),
+      Story.emit(Provider.turnCompleted(parent)),
+      Story.emit(Provider.assistantMessage(second, "SECOND_READY")),
+      Story.emit(Provider.turnCompleted(second)),
+      Story.turnStarts(parent, /SECOND_READY/),
+      Story.emit(Provider.turnCompleted(parent)),
+      Story.projection(parent, (p) => {
+        assert.deepEqual(
+          p.subagents.map((task) => task.completionDelivery?.state),
+          ["delivered", "delivered"],
+        );
+      }),
+    );
+  });
+
   it.effect(
     "interrupting a completion wake disposes both cohorts and ignores late child results",
     () => {

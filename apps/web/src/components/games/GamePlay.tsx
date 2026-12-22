@@ -42,7 +42,13 @@ import { LastPlaytest } from "./LocalPlaytest";
 import { playtestKey } from "./playtestContext";
 import { GamePlayStage } from "./GamePlayStage";
 import { GameVersionMenu, type VersionChoice } from "./GameVersionMenu";
-import { numberedTake, playVersion, type playableVersions, type StudySettings } from "./storyboard";
+import {
+  numberedTake,
+  playEdition,
+  playVersion,
+  type playableVersions,
+  type StudySettings,
+} from "./storyboard";
 import { useBuildCopies, type PlayCopy } from "./useBuildCopies";
 import { useShotSession } from "./MatchShot";
 import { completeFirstBuild } from "./newGameStart";
@@ -174,7 +180,7 @@ export function GamePlayButton({ rail = false }: { rail?: boolean }) {
       ) : (
         <PlayIcon aria-hidden className="fill-current" />
       )}
-      <span className={rail ? "truncate" : "max-sm:hidden"}>{label}</span>
+      <span className={rail ? "truncate" : "max-w-48 truncate max-sm:hidden"}>{label}</span>
     </Button>
   );
   const hasVersions =
@@ -402,7 +408,9 @@ export function GamePlayProvider({
     checked?.path,
     checked?.saved?.version ?? checked?.version,
   );
-  const checkedLabel = number !== undefined ? versionName(number) : checked && take(checked.path);
+  const checkedEdition = playEdition(context?.playVersions, checked?.path);
+  const checkedLabel =
+    checkedEdition ?? (number !== undefined ? versionName(number) : checked && take(checked.path));
   const pendingLabel = checking && take(checking.path);
   const testing = checking
     ? pendingLabel
@@ -445,7 +453,9 @@ export function GamePlayProvider({
         usage: opened.usage,
         settings,
         latestAtLaunch: opened.latestAtLaunch,
-        playing: opened.version !== undefined ? versionName(opened.version) : undefined,
+        playing:
+          playEdition(context?.playVersions, opened.sourcePath) ??
+          (opened.version !== undefined ? versionName(opened.version) : undefined),
         known: checked,
         revision: pageRevision(opened.sourcePath),
       });
@@ -588,17 +598,22 @@ export function GamePlayProvider({
   const primaryChecked = !native && !target && !primaryLast ? checked : undefined;
   const versionLabel = (value: string) => gt`Play ${{ version: versionName(value) }}`;
   const lastVersion = playVersion(context?.playVersions, last?.sourcePath, last?.version);
+  const lastEdition = playEdition(context?.playVersions, last?.sourcePath);
   const lastLabel = primary
     ? gt`Play game`
-    : lastVersion
-      ? versionLabel(lastVersion)
-      : gt`Play last build`;
+    : lastEdition
+      ? gt`Play ${{ edition: lastEdition }}`
+      : lastVersion
+        ? versionLabel(lastVersion)
+        : gt`Play last build`;
   const checkedVersion = primaryChecked && number;
   const playLabel = primaryLast
     ? lastLabel
-    : checkedVersion !== undefined
-      ? versionLabel(checkedVersion)
-      : gt`Play game`;
+    : primaryChecked && checkedEdition
+      ? gt`Play ${{ edition: checkedEdition }}`
+      : checkedVersion !== undefined
+        ? versionLabel(checkedVersion)
+        : gt`Play game`;
   const manual = target?.kind === "page" && selected?.kind === "page" ? selected.path : null;
   const source = manual ?? context?.snapshotPath ?? context?.lastBuild;
   const snapshotPath = source && /(?:^|\/)index\.html$/.test(source) && gamePagePath(source);
@@ -676,6 +691,16 @@ export function GamePlayProvider({
               play: () => (tested ? playChecked(path, tested.revision) : playPage(path)),
             };
           });
+  const pending = context?.pendingVersion;
+  if (pending && !choices.some((item) => item.id === pending.path)) {
+    choices.unshift({
+      id: "pending:" + pending.path,
+      name: pending.name,
+      detail: gt`Still building`,
+      disabled: true,
+      play: () => {},
+    });
+  }
   const nativeChoices = routes.map((route) => ({
     id: "launch:" + route.id,
     name: route.name,
@@ -699,8 +724,14 @@ export function GamePlayProvider({
       const savedVersion = playVersion(context?.playVersions, item.sourcePath, item.version);
       choices.push({
         id: item.commit,
-        name: savedVersion ?? gt`Build ${{ number: item.number }}`,
-        detail: savedVersion ? gt`Build ${{ number: item.number }}` : undefined,
+        name:
+          playEdition(context?.playVersions, item.sourcePath) ??
+          savedVersion ??
+          gt`Build ${{ number: item.number }}`,
+        detail:
+          savedVersion || playEdition(context?.playVersions, item.sourcePath)
+            ? gt`Build ${{ number: item.number }}`
+            : undefined,
         current: copy?.commit === item.commit,
         saved: true,
         play: () => void copies.launch(item),

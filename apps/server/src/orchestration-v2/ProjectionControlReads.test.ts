@@ -1,3 +1,5 @@
+import { designChoiceMessage } from "@t3tools/shared/gameDirection";
+import { ServerSettingsService } from "../serverSettings.ts";
 import { assert, it } from "@effect/vitest";
 import {
   EventId,
@@ -57,6 +59,7 @@ function fixtureEvents(now: DateTime.Utc): ReadonlyArray<OrchestrationV2DomainEv
         id: threadId,
         projectId: ProjectId.make("project:control-reads"),
         title: "Control reads",
+        glitchlessCrew: { mode: "swarm" },
         providerInstanceId,
         modelSelection,
         createdBy: "user",
@@ -291,6 +294,7 @@ it.effect.each(storageCases)(
                 calls.push("interrupt");
               }),
             steerTurn: (input: {
+              appContext?: readonly { key: string; text: string }[];
               message: {
                 text: string;
               };
@@ -298,6 +302,15 @@ it.effect.each(storageCases)(
             }) =>
               Effect.sync(() => {
                 assert.equal(input.runId, runId);
+                if (input.message.text === designChoiceMessage("brute", "door")) {
+                  const pick = input.appContext?.find(
+                    (entry) => entry.key === "glitchless_decisions",
+                  );
+                  assert.include(pick?.text ?? "", "The Walking Door");
+                  assert.include(pick?.text ?? "", "Covers the front");
+                  assert.include(pick?.text ?? "", "Can hide the windup");
+                  assert.notInclude(pick?.text ?? "", "Smaller shield");
+                }
                 calls.push(input.message.text);
               }),
             respondToRuntimeRequest: () =>
@@ -339,6 +352,21 @@ it.effect.each(storageCases)(
         });
         yield* reply.respond({ threadId, providerSessionId, requestId, decision: "accept" });
         assert.deepEqual(calls, ["interrupt", "Use the smaller fix.", "reply"]);
+        const pickMessage = designChoiceMessage("brute", "door");
+        const previous = events.find((e) => e.type === "message.updated")!;
+        yield* store.apply({
+          ...previous,
+          id: EventId.make("control:choice"),
+          payload: { ...previous.payload, text: pickMessage },
+        });
+        yield* control.steer({
+          threadId,
+          providerThreadId,
+          providerTurnId,
+          providerSessionId,
+          messageId,
+        });
+        assert.equal(calls.pop(), pickMessage);
         const wrongSession = ProviderSessionId.make("session:wrong");
         assert.equal(
           (yield* Effect.exit(
@@ -399,7 +427,52 @@ it.effect.each(storageCases)(
         Effect.provide(
           Layer.merge(ProviderTurnControlService.layer, RuntimeRequestService.layer).pipe(
             Layer.provide(
-              Layer.mergeAll(layerSessions, layerEvents, McpAppModelContext.layerEmpty),
+              Layer.mergeAll(
+                layerSessions,
+                layerEvents,
+                McpAppModelContext.layerEmpty,
+                ServerSettingsService.layerTest({
+                  projectSettingsOverrides: {
+                    [ProjectId.make("project:control-reads")]: {
+                      gameDirection: {
+                        revision: 3,
+                        current: "Boxing",
+                        rounds: [
+                          {
+                            id: "brute",
+                            question: "Which shield?",
+                            images: [],
+                            references: [],
+                            options: [
+                              {
+                                id: "door",
+                                label: "The Walking Door",
+                                play: "Covers the front",
+                                risk: "Can hide the windup",
+                                state: "Chosen",
+                              },
+                              {
+                                id: "small",
+                                label: "Smaller shield",
+                                play: "Moves faster",
+                                risk: "Less clear",
+                                state: "Rejected",
+                              },
+                              {
+                                id: "none",
+                                label: "No shield",
+                                play: "Never blocks",
+                                risk: "Too easy",
+                                state: "Idea",
+                              },
+                            ],
+                          },
+                        ],
+                      },
+                    },
+                  },
+                }),
+              ),
             ),
           ),
         ),

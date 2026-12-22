@@ -102,9 +102,8 @@ export function GameLookProposal({
       });
     } catch {
       setFailure(gt`Couldn’t save the preview on this device.`);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   return (
     <section className="my-3 grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-border bg-card p-3 text-card-foreground">
@@ -112,7 +111,7 @@ export function GameLookProposal({
         <img alt="" src="/glitchless/glitchy.webp" className="size-7" />
         <span className="truncate">{gt`Design preview for ${{ name: game.title }}`}</span>
       </div>
-      <LookPreview theme={proposal.theme ?? theme} cover={art ?? cover} />
+      <LookPreview game={game} theme={proposal.theme ?? theme} cover={art ?? cover} />
       <div className="flex flex-wrap gap-2">
         {proposal.image && !image ? (
           <Button size="sm" disabled={busy} onClick={() => void preview()}>

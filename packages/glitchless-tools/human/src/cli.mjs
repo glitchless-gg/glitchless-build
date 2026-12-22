@@ -1,3 +1,4 @@
+import { gnmStatus, installGnm, requireGnm, refineGnm, gnmNotice } from './gnm/local.mjs'
 import { mkdirSync, readFileSync, existsSync, writeFileSync, cpSync, rmSync } from 'node:fs'
 import { segmentReady } from './photo/segment.mjs'
 import { photoReady, maxPhotos } from './photo/detect.mjs'
@@ -160,6 +161,7 @@ export async function run(args) {
       motion: { type: 'string', multiple: true },
       blender: { type: 'boolean' },
       identity: { type: 'string' },
+      gnm: { type: 'boolean' },
       photo: { type: 'string', multiple: true },
       glasses: { type: 'string' },
       shirt: { type: 'boolean' },
@@ -187,6 +189,8 @@ export async function run(args) {
     return {
       commands: [
         'describe',
+        'gnm-status',
+        'install-gnm',
         'performances --source lines.json --out NEW_DIRECTORY',
         'studio --reference IMAGE [--reference IMAGE] --brief TEXT [--auto-review]',
         'studio --session ID [--method METHOD --input JSON --source FILE]',
@@ -198,12 +202,16 @@ export async function run(args) {
         'portrait [--source LOOK.json] --out NEW_DIRECTORY',
         'groom --source EXTRACTED_RUNTIME_DATA --out NEW_DIRECTORY',
         'editor --root ABSOLUTE_HUMANOIT_CHECKOUT [--port 5848]',
-        'make --photo FRONT --photo SECOND [--photo EXTRA ...] [--head-scan REGISTERED.json] --out NEW_DIRECTORY [--glasses auto|black|off] [--shirt] [--web] [--unreal] [--blender]',
+        'make --photo FRONT --photo SECOND [--photo EXTRA ...] [--head-scan REGISTERED.json | --gnm] --out NEW_DIRECTORY [--glasses auto|black|off] [--shirt] [--web] [--unreal] [--blender]',
         'analyze --audio FILE [--gaze camera|left|right] [--tags FILE | --no-sidecar] [--emotion auto|off|STYLE]',
         'make --out NEW_DIRECTORY [--recipe FILE_OR_-] [--garment panels.json] [--wardrobe ranger|civic|rain|guild|boxing|athletic] [--cloth | --no-cloth] [--tails] [--web] [--unreal] [--blender] [--locomotion] [--actions] [--sword] [--sword-cuts FILE.json] [--motion NAME=FILE[#ACTION]] [--travel] [--identity DIRECTORY] [--dialogue FILE] [--audio FILE] [--gaze camera|left|right] [--soundtrack FILE] [--tags FILE | --no-sidecar] [--emotion auto|off|STYLE]',
       ],
       ready,
     }
+  if (['gnm-status', 'install-gnm'].includes(command)) {
+    if (args.length !== 1) throw Error('Use ' + command + ' alone, without game inputs.')
+    return command === 'gnm-status' ? gnmStatus() : installGnm()
+  }
   if (positionals.length !== 1 || !['describe', 'make', 'analyze'].includes(command))
     throw Error('Expected describe, wizard, wizard-mcp, check-updates, verify-head, editor, groom, portrait, analyze or make. Run with --help for usage.')
   if (
@@ -211,6 +219,11 @@ export async function run(args) {
     (command !== 'make' || values.photo.length < 2 || values.photo.length > maxPhotos || values.identity)
   )
     throw Error('Use make with 2 to ' + maxPhotos + ' --photo arguments, without --identity.')
+  if (values.gnm) {
+    if (!values.photo || values['head-scan'] !== undefined)
+      throw Error('Use --gnm with make and photos, without --head-scan.')
+    requireGnm()
+  }
   if (values['head-scan'] !== undefined && !values.photo) throw Error('--head-scan requires --photo inputs.')
   if ((values.shirt || values.glasses !== undefined) && !values.photo)
     throw Error('--shirt and --glasses require photos.')
@@ -265,6 +278,7 @@ export async function run(args) {
       features: { defaults: faceControls, min: -1, max: 1 },
       photos: {
         ready: photoReady(),
+        gnm: gnmStatus(),
         hairSegmentation: photoReady() && segmentReady(),
         multiView: 'Two or more clear, distinct angles. Inspect geometry.alignment in fit.json.',
         hairFit:
@@ -331,7 +345,7 @@ export async function run(args) {
     if ('body' in input) object(input.body, limits, 'body')
     if ('features' in input) object(input.features, faceControls, 'features')
     const { photoFit } = await import('./photo/measure.mjs')
-    fit = await photoFit(values.photo, { glasses: values.glasses, shirt: values.shirt })
+    fit = await photoFit(values.photo, { gnm: values.gnm, glasses: values.glasses, shirt: values.shirt })
     if (values['head-scan'] !== undefined) {
       const { registeredScan } = await import('./photo/head-check.mjs')
       fit.scan = registeredScan(values['head-scan'])
@@ -405,6 +419,10 @@ export async function run(args) {
     custom,
     values.travel,
   )
+  if (values.gnm) {
+    glb = refineGnm(glb, fit, body)
+    fit.report.geometry.headReviewStage = 'before GNM'
+  }
   let swordCuts
   if (values.sword || values['sword-cuts']) {
     const { bakeSword, swordDefaults } = await import('./sword.mjs')
@@ -491,6 +509,7 @@ export async function run(args) {
     if (html) writeFileSync(join(target, 'index.html'), html, { flag: 'wx' })
     writeFileSync(join(target, 'recipe.json'), JSON.stringify(spec, null, 2) + '\n', { flag: 'wx' })
     cpSync(new URL('../runtime/notices', import.meta.url), join(target, 'notices'), { recursive: true })
+    if (values.gnm) gnmNotice(join(target, 'notices'))
     if (summary.locomotion)
       cpSync(
         new URL('../src/Motion-NOTICE.txt', import.meta.url),

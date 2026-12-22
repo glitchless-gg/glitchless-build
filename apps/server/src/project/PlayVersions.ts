@@ -1,4 +1,5 @@
-import type { PlayVersion } from "@t3tools/contracts";
+import { isOrchestrationV2WorkActive, type PlayVersion } from "@t3tools/contracts";
+import { playHandoffs } from "@t3tools/shared/gamePlay";
 import * as Schema from "effect/Schema";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Convert only a checked in-memory binary plist with the platform utility, never a path supplied by the game.
@@ -383,6 +384,41 @@ export async function webGameEntry(cwd: string, requested: string, assignment?: 
   const config = await manifest(root).catch(() => undefined);
   if (config?.versions.some((v) => v.engine === "web" && "path" in v && v.path === entry))
     return entry;
+}
+
+// Re-read the map after the probe. Never treat file creation, a requested
+// default, or a probe of a worker's scratch version alone as a handoff.
+export async function activeWebDefault(
+  cwd: string,
+  path: string,
+  assignments: Parameters<typeof playHandoffs>[0],
+) {
+  const root = await gameRoot(cwd).catch(() => undefined);
+  if (!root) return false;
+  const config = await manifest(root).catch(() => undefined);
+  if (!config?.default) return false;
+  const selected = config.versions.find(
+    (v) => "path" in v && v.path === path && v.engine === "web",
+  );
+  if (selected?.id !== config.default) return false;
+  const entry = await checked(root, path).catch(() => undefined);
+  if (!entry) return false;
+  if (
+    assignments.some(
+      (job) =>
+        isOrchestrationV2WorkActive(job.status) &&
+        job.glitchlessSharedWriter &&
+        !job.glitchlessRole,
+    )
+  )
+    return false;
+  const folder = path.split("/")[0];
+  const assigned = assignments.some((item) => item.glitchlessFolder === folder);
+  const takePath = assigned ? folder + "/index.html" : path;
+  return playHandoffs(assignments).available(
+    takePath,
+    takePath === path ? Math.floor(entry.info.mtimeMs) : 0,
+  );
 }
 
 export async function nativeGameEntry(

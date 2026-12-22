@@ -40,11 +40,19 @@ end
 local request = Instance.new("BindableFunction")
 request.Name = "GlitchlessBuildReview"
 
-local function review(player, note)
-	if type(note) ~= "string" or #note > 2000
-		or (utf8.len(note) or math.huge) > 500 then
-		return "invalid"
+-- Build counts UTF-16 units. Each unit occupies at most three UTF-8 bytes.
+local function validNote(text)
+	if type(text) ~= "string" or #text > 48000 or not utf8.len(text) then return false end
+	local units = 0
+	for _, point in utf8.codes(text) do
+		units += if point > 0xFFFF then 2 else 1
+		if units > 16000 then return false end
 	end
+	return true
+end
+
+local function review(player, note)
+	if not validNote(note) then return "invalid" end
 	local includeValues = note:match("%S") ~= nil
 	if not includeValues then
 		for _, control in controls do

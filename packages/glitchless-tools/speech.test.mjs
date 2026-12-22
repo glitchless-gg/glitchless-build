@@ -248,6 +248,22 @@ NodeTest.test("a Humanoit update check accepts no game inputs or remote override
   NodeAssert.deepEqual(await NodeFSP.readdir(game), []);
 });
 
+NodeTest.test("local GNM setup is separate from photos and accepts no endpoint", async (t) => {
+  const { game, home } = await local(t);
+  const photos = ["front.jpg", "angle.jpg"];
+  for (const action of ["gnm-status", "install-gnm"]) {
+    await NodeAssert.rejects(humanRequest(game, { action, photos }, home), /alone/);
+    await NodeAssert.rejects(humanRequest(game, { action, url: "https://example.invalid" }, home));
+  }
+  for (const args of [{}, { photos, headScan: "scan.json" }]) {
+    await NodeAssert.rejects(
+      humanRequest(game, { action: "make", gnm: true, ...args }, home),
+      /Use gnm with make/,
+    );
+  }
+  NodeAssert.deepEqual(await NodeFSP.readdir(game), []);
+});
+
 NodeTest.test("a groom only reads its game folder and cannot consume a voice take", async (t) => {
   const { game, home } = await local(t);
   const bake = { action: "groom", source: "HairBake", out: "HairWeb" };

@@ -1,46 +1,99 @@
 import {
   LocalPlaytestMetrics,
   PLAYTEST_TIMELINE_LIMIT,
-  type LocalPlaytestReport as Report,
+  LocalPlaytestReport as Report,
 } from "@t3tools/contracts";
-import { Last, playtestKey, sharePlaytestKey } from "./playtestContext";
+import {
+  playtestKey,
+  playtestRun,
+  savePlaytest,
+  sharePlaytestKey,
+  useLastPlaytest,
+  type PlaytestRun,
+} from "./playtestContext";
 import { gameRequests } from "./gameRequests";
 import { Checkbox } from "../ui/checkbox";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { ActivityIcon, ChevronDownIcon } from "lucide-react";
-import { use, useEffect, useState, type RefObject } from "react";
-import { useLocalStorage, writeLocalStorageValue } from "~/hooks/useLocalStorage";
+import { use, useEffect, useState, useSyncExternalStore, type RefObject } from "react";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { GameContext } from "./gameContext";
 import type { GameLaunch } from "./gameUsage";
 
 const isMetrics = Schema.is(LocalPlaytestMetrics);
+const isVersion = Schema.is(Report.fields.version);
+const sameReport = Schema.toEquivalence(Report);
 type Readout = { fps: number; local: boolean } | "focus" | null | undefined;
+
+export function PlaytestReceipt({
+  report,
+}: {
+  report: Partial<PlaytestRun> & { version?: string };
+}) {
+  const gt = useGT();
+  const name = report.versionName ?? report.versionId;
+  return (
+    <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-1 text-xs wrap-anywhere text-muted-foreground">
+      {name && <bdi>{name}</bdi>}
+      {report.version && report.version !== name && (
+        <>
+          {name && <span>·</span>}
+          <span>{report.version}</span>
+        </>
+      )}
+      {!name && !report.version && <T>Version unknown</T>}
+      {report.sessionId && <span>· {gt`Run ${{ id: report.sessionId.slice(0, 8) }}`}</span>}
+    </span>
+  );
+}
 
 export function PlaytestDisclosure({
   game,
-  live = false,
+  live,
 }: {
   game: { environmentId: string; id: string };
-  live?: boolean;
+  live?: Report | null;
 }) {
-  const [report] = useLocalStorage(playtestKey(game), null, Last);
+  const { report, missing } = useLastPlaytest(playtestKey(game));
   const [include, setInclude] = useLocalStorage(sharePlaytestKey(game), true, Schema.Boolean);
-  return live || report ? (
-    <label className="flex cursor-pointer items-center gap-2 px-2 py-1 text-xs">
-      <Checkbox checked={include} onCheckedChange={(value) => setInclude(value === true)} />
-      {live ? (
-        <T>Include this playtest with my feedback if available</T>
+  const source = live === undefined ? report : live;
+  return (
+    <div className="min-w-0 px-2 py-1 text-xs">
+      {source ? (
+        <>
+          <label className="flex cursor-pointer items-center gap-2">
+            <Checkbox checked={include} onCheckedChange={(value) => setInclude(value === true)} />
+            {live ? (
+              <T>Include this playtest with my feedback</T>
+            ) : (
+              <T>Include this game’s last local playtest in chat with the selected model</T>
+            )}
+          </label>
+          <PlaytestReceipt report={source} />
+          {!include && (
+            <p>
+              <T>The agent won’t receive this report.</T>
+            </p>
+          )}
+        </>
       ) : (
-        <T>Include this game’s last local playtest in chat with the selected model</T>
+        <p role="status" className="text-muted-foreground">
+          {live !== undefined ? (
+            <T>No sample from this run yet. The agent won’t receive a report.</T>
+          ) : missing ? (
+            <>
+              <PlaytestReceipt report={missing} />{" "}
+              <T>No sample saved. The agent won’t receive an earlier run.</T>
+            </>
+          ) : (
+            <T>No local playtest saved for this game on this device.</T>
+          )}
+        </p>
       )}
-    </label>
-  ) : (
-    <p className="px-2 py-1 text-xs text-muted-foreground">
-      <T>No local playtest saved for this game on this device.</T>
-    </p>
+    </div>
   );
 }
 
@@ -132,32 +185,57 @@ function ReportButton({
   report,
   clear,
   close,
+  previous,
 }: {
   report: Report;
   clear?: () => void;
   close?: (() => void) | undefined;
+  previous?: boolean;
 }) {
   const context = use(GameContext);
   const draft = context?.onDraft;
   const [open, setOpen] = useState(false);
+  // A message may hold an earlier sample of this run. Only claim the actual
+  // report was attached if its contents match the saved one.
+  const included =
+    open &&
+    report.sessionId &&
+    context?.storyMessages?.some((message) => {
+      const attached = message.context?.localPlaytest;
+      return (
+        message.role === "user" &&
+        attached &&
+        attached.sessionId === report.sessionId &&
+        sameReport(attached, report)
+      );
+    });
   const gt = useGT();
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
           clear ? (
-            <Button variant="ghost-muted" size="sm-touch" className="mt-1 w-full" />
+            <Button variant="ghost-muted" size="sm-multiline" className="mt-1 w-full" />
           ) : (
             <Button variant="link" size="compact" className="max-w-full" />
           )
         }
-        aria-label={clear ? gt`Last local playtest` : gt`View local playtest`}
+        aria-label={
+          previous
+            ? gt`Earlier local playtest`
+            : clear
+              ? gt`Last local playtest`
+              : gt`View local playtest`
+        }
       >
         {clear ? (
           <>
             <ActivityIcon className="size-3.5" />
-            <span className="me-auto">
-              <T>Last playtest</T>
+            <span className="me-auto min-w-0 text-start whitespace-normal">
+              {previous ? <T>Earlier playtest</T> : <T>Last playtest</T>}
+              <span className="block">
+                <PlaytestReceipt report={report} />
+              </span>
             </span>
           </>
         ) : (
@@ -170,17 +248,24 @@ function ReportButton({
       </PopoverTrigger>
       <PopoverPopup width="md" align="start" className="max-w-[calc(100vw-2rem)]">
         {/* Keep the actions in reach even when Play options opens in a phone drawer. */}
-        <div className="flex max-h-[calc(var(--available-height)-2rem)] flex-col">
-          <div className="flex items-center justify-between gap-2">
+        <div className="flex max-h-[calc(var(--available-height)-2rem)] flex-col overflow-y-auto">
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
             <PopoverTitle>
               <T>Local playtest</T>
             </PopoverTitle>
-            {report.version && (
-              <span className="text-xs tabular-nums text-muted-foreground">{report.version}</span>
-            )}
+            <PlaytestReceipt report={report} />
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            <T>Only the latest run is saved here. Glitchless Cloud is off.</T>
+            {included ? (
+              <T>Included with your message.</T>
+            ) : previous ? (
+              <T>This earlier run stays on this device. The latest run had no sample.</T>
+            ) : clear ? (
+              <T>Saved on this device. Include the report in a message so the agent can read it.</T>
+            ) : (
+              <T>Recording locally. Include the report in feedback so the agent can read it.</T>
+            )}{" "}
+            <T>Glitchless Cloud sharing is separate.</T>
           </p>
           <div className="mt-3 grid grid-cols-3 gap-1 rounded-lg bg-primary/5 p-2 text-center text-xs tabular-nums">
             <span>
@@ -200,7 +285,7 @@ function ReportButton({
           <Events report={report} />
           {clear && (
             <div className="mt-3 flex flex-wrap justify-between gap-2">
-              {draft && (
+              {draft && !previous && (
                 <Button
                   size="xs"
                   onClick={() => {
@@ -225,39 +310,79 @@ function ReportButton({
 }
 
 export function LastPlaytest({ storageKey, close }: { storageKey: string; close?: () => void }) {
-  const [report, set] = useLocalStorage(storageKey, null, Last);
-  return report ? <ReportButton report={report} clear={() => set(null)} close={close} /> : null;
+  const { report, previous, missing, clear } = useLastPlaytest(storageKey);
+  if (report) return <ReportButton report={report} clear={clear} close={close} />;
+  if (!missing) return null;
+  return (
+    <div className="min-w-0 px-2 py-1 text-xs">
+      <PlaytestReceipt report={missing} />
+      <p>
+        <T>No sample saved. The agent won’t receive an earlier run.</T>
+      </p>
+      {previous ? (
+        <ReportButton report={previous} previous clear={clear} close={close} />
+      ) : (
+        <Button size="xs" variant="ghost" onClick={clear}>
+          <T>Dismiss</T>
+        </Button>
+      )}
+    </div>
+  );
 }
 
 export type PlaytestSession = {
   read: () => Report | null;
+  subscribe: (notify: () => void) => () => void;
   finish: (leave: (report?: Report) => void) => void;
 };
+
+export function LivePlaytestDisclosure({
+  session,
+  game,
+}: {
+  session: RefObject<PlaytestSession | null>;
+  game: { environmentId: string; id: string };
+}) {
+  const report = useSyncExternalStore(
+    (notify) => session.current?.subscribe(notify) ?? (() => {}),
+    () => session.current?.read() ?? null,
+  );
+  return <PlaytestDisclosure game={game} live={report} />;
+}
 
 export function FrameReadout({
   frame,
   sessionRef,
   usage,
   path,
+  sourcePath,
   fileRevision,
 }: {
   usage?: GameLaunch | undefined;
   path: string;
+  sourcePath: string;
   fileRevision?: string | undefined;
   frame: RefObject<HTMLIFrameElement | null>;
   sessionRef: RefObject<PlaytestSession | null>;
 }) {
   const gt = useGT();
-  const game = use(GameContext)?.game;
+  const context = use(GameContext);
+  const game = context?.game;
   const key = game && playtestKey(game);
   const [sample, setSample] = useState<Readout>();
   const [report, update] = useState<Report>();
   // Keep the signed asset paired with the frame's original URL across refreshes.
-  const [launched] = useState({ path, fileRevision });
+  const [launched] = useState(() => ({
+    path,
+    fileRevision,
+    run: playtestRun(context?.playVersions, sourcePath),
+  }));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Sample the active opaque frame and save only its final bounded report when the play view closes.
   useEffect(() => {
     const owner = frame.current?.ownerDocument.defaultView ?? window;
     let latest: Report | undefined;
+    const listeners = new Set<() => void>();
+    let focused = false;
     let misses = 0;
     let pending = false;
     let leaving: ((report?: Report) => void) | undefined;
@@ -302,7 +427,7 @@ export function FrameReadout({
         !pending ||
         event.origin !== "null" ||
         active.ownerDocument.hidden ||
-        (!latest && active.ownerDocument.activeElement !== active) ||
+        (!focused && active.ownerDocument.activeElement !== active) ||
         !Array.isArray(signal.events) ||
         signal.events.length > 16 ||
         (signal.timeline !== undefined &&
@@ -314,11 +439,7 @@ export function FrameReadout({
       misses = 0;
       const now = performance.now();
       if (start === undefined) start = now;
-      const version =
-        typeof event.data.version === "string" &&
-        /^v?\d{1,5}(?:\.\d{1,5}){1,3}$/.test(event.data.version)
-          ? event.data.version
-          : "";
+      const version = isVersion(event.data.version) ? event.data.version : "";
       // Never persist the message itself. The game can include arbitrary fields.
       const events: Report["events"] = signal.events;
       const counts = new Map(events.map(({ name, count }) => [name, count] as const));
@@ -336,6 +457,7 @@ export function FrameReadout({
         return { name, atMs: time, ...(name === null && frameMs ? { frameMs } : {}) };
       });
       latest = {
+        ...launched.run,
         version,
         seconds,
         ...(timeline ? { timeline } : {}),
@@ -346,11 +468,13 @@ export function FrameReadout({
         events: Array.from(counts, ([name, count]) => ({ name, count })),
       };
       update(latest);
+      for (const notify of listeners) notify();
       if (signal.fps > 0) usage?.running(launched.fileRevision, version, launched.path);
       complete();
     };
     const sampleFrames = () => {
       if (owner.document.hidden || !owner.document.hasFocus()) return;
+      if (owner.document.activeElement === frame.current) focused = true;
       misses += 1;
       if (misses > 3) setSample(null);
       pending = true;
@@ -360,27 +484,36 @@ export function FrameReadout({
     // unmounting, but a suspended game must never trap the creator in Play.
     const finish: PlaytestSession["finish"] = (leave) => {
       if (leaving) return;
-      if (!latest || !frame.current?.contentWindow || owner.document.hidden) return leave(latest);
+      if (!frame.current?.contentWindow || owner.document.hidden) return leave(latest);
       leaving = leave;
       deadline = owner.setTimeout(complete, 120);
       pending = true;
       frame.current.contentWindow.postMessage("glitchless-build:sample", "*");
     };
-    sessionRef.current = { read: () => latest ?? null, finish };
+    sessionRef.current = {
+      read: () => latest ?? null,
+      subscribe: (notify) => {
+        listeners.add(notify);
+        return () => listeners.delete(notify);
+      },
+      finish,
+    };
     const save = () => {
-      if (key && latest) writeLocalStorageValue(key, latest, null, Last);
+      if (key && (latest || focused)) savePlaytest(key, launched.run, latest);
     };
     owner.addEventListener("pagehide", save);
     owner.addEventListener("message", receive);
     // An early loss or F8 can move focus out of the game before the first tick.
     const gameFrame = frame.current;
     gameFrame?.addEventListener("load", sampleFrames);
+    gameFrame?.addEventListener("focus", sampleFrames);
     const timer = owner.setInterval(sampleFrames, 1000);
     return () => {
       sessionRef.current = null;
       owner.clearTimeout(deadline);
       owner.clearInterval(timer);
       gameFrame?.removeEventListener("load", sampleFrames);
+      gameFrame?.removeEventListener("focus", sampleFrames);
       owner.removeEventListener("message", receive);
       owner.removeEventListener("pagehide", save);
       save();

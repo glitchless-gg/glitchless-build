@@ -554,6 +554,10 @@ export interface ProjectionRecordFilter {
   readonly subagentIds?: ReadonlyArray<NodeId>;
   readonly subagentRunIds?: ReadonlyArray<RunId>;
   readonly subagentChildThreadIds?: ReadonlyArray<ThreadId>;
+  /** Latest local assignment per worker. An interrupted follow-up supersedes any prior retention. */
+  readonly crewRecipientsOnly?: boolean;
+  /** Latest local assignment, including terminal states that bar reuse of a previous assignment. */
+  readonly latestCrewTaskFor?: ThreadId;
   readonly nodeIds?: ReadonlyArray<NodeId>;
   readonly nodeRunId?: RunId;
   readonly turnItemRequestIds?: ReadonlyArray<RuntimeRequestId>;
@@ -5261,6 +5265,21 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               ${filter?.subagentIds === undefined ? sql`` : sql`AND subagent_id IN (SELECT value FROM json_each(${encodeIdList(filter.subagentIds)}))`}
               ${filter?.subagentChildThreadIds === undefined ? sql`` : sql`AND child_thread_id IN (SELECT value FROM json_each(${encodeIdList(filter.subagentChildThreadIds)}))`}
               ${filter?.subagentRunIds === undefined ? sql`` : sql`AND run_id IN (SELECT value FROM json_each(${encodeIdList(filter.subagentRunIds)}))`}
+              ${
+                filter?.latestCrewTaskFor
+                  ? sql`AND rowid = (
+                SELECT max(rowid) FROM orchestration_v2_projection_subagents
+                WHERE thread_id = ${threadId} AND origin = 'app_owned' AND child_thread_id = ${filter.latestCrewTaskFor}
+              )`
+                  : filter?.crewRecipientsOnly
+                    ? sql`AND rowid IN (
+                SELECT max(rowid) FROM orchestration_v2_projection_subagents
+                WHERE thread_id = ${threadId} AND origin = 'app_owned' AND child_thread_id IS NOT NULL
+                GROUP BY child_thread_id
+              ) AND (status IN ('pending','running','waiting')
+                OR (status = 'completed' AND json_extract(payload_json, '$.glitchlessKeepAwake') = 1))`
+                    : sql``
+              }
               ${
                 filter?.omitSettledSubagents === true
                   ? sql`AND subagent.rowid IN (${unsettledSubagentRowids(threadId)})`

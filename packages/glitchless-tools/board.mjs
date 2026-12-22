@@ -55,6 +55,10 @@ export function boardTarget(cwd, parent, files) {
         throw new Error("Use files relative to the current assignment.");
       const full = NodePath.resolve(work, relative);
       requireLocal(work, full);
+      if (parent && !NodeFS.statSync(full, { throwIfNoEntry: false })?.isFile())
+        throw new Error(
+          "File missing in this assignment. Post files relative to your own folder. For shared game files, send the exact paths to the lead to post from the game root.",
+        );
       return NodePath.relative(root, full);
     }),
   };
@@ -155,6 +159,8 @@ async function otherBoard(config) {
 // Board 0.1 serves one nonce-protected HTML file. Extend its existing style
 // and toolbar without introducing a second script or changing the review API.
 const fitStyle = `
+  .clip-label { display:grid; gap:4px; min-width:0; overflow-wrap:anywhere }
+  .clip-label audio { width:100%; max-width:100% }
   .board-details { margin: 0 0 12px; overflow-wrap: anywhere }
   .board-details:not(:has(#msgs:not(:empty), #problems:not(:empty))) { display: none }
   .board-details summary { color: var(--mint); cursor: pointer; padding: 8px 0 }
@@ -248,6 +254,10 @@ function fitBoard(html) {
   return liveBoard(
     html
       .replaceAll("Glitchless Board", "Assets")
+      .replace(
+        "a.src = f.src; return a;",
+        "a.src = f.src; a.setAttribute('aria-label', f.name); return el('div', 'clip-label', f.name, a);",
+      )
       .replace("Glitchless <span>Board</span>", "<span>Assets</span>")
       .replace("</style>", fitStyle + "</style>")
       .replace(

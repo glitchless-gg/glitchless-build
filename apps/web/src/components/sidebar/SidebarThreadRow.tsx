@@ -51,6 +51,7 @@ import {
   CircleDashedIcon,
   CircleDotDashedIcon,
   ClockIcon,
+  FlameIcon,
   FolderGit2Icon,
   GitBranchIcon,
   MessageCircleQuestionIcon,
@@ -661,7 +662,8 @@ const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
 
 const TOP_STATUS_ICONS = {
   connection: UnplugIcon,
-  working: CircleDashedIcon,
+  preparing: CircleDashedIcon,
+  working: FlameIcon,
   waiting: CircleDotDashedIcon,
   input: MessageCircleQuestionIcon,
   action: UserExclamationIcon,
@@ -929,13 +931,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     wokeAtDate !== null &&
     (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
     thread.settledOverride !== "settled";
-  const shouldRecede = shouldRecedeThreadListRow({
-    status,
-    isUnread,
-    isWoke,
-    isActive: props.isActive,
-    isSelected,
-  });
+  const cooking = status === "working";
+  const shouldRecede =
+    !cooking &&
+    shouldRecedeThreadListRow({
+      status,
+      isUnread,
+      isWoke,
+      isActive: props.isActive,
+      isSelected,
+    });
   const runStatus =
     status === "preparing" || status === "working"
       ? {
@@ -944,9 +949,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               ? gt`Setting up`
               : thread.goal?.status === "active"
                 ? gt({ context: "thread status: working on a goal" })`Goal`
-                : gt({ context: "thread status" })`Working`,
-          icon: "working" as const,
-          className: "text-info-foreground",
+                : gt`Cooking`,
+          icon: cooking ? ("working" as const) : ("preparing" as const),
+          className: cooking
+            ? "rounded-md bg-success/12 px-1.5 text-sm leading-5 font-semibold text-success-foreground [&_svg]:fill-success/25"
+            : "text-info-foreground",
         }
       : status === "waiting"
         ? {
@@ -1200,7 +1207,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
             : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
     shouldRecede &&
-      (status === "preparing" || status === "working") &&
+      status === "preparing" &&
       "opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
     isFileDragOver && "ring-1 ring-inset ring-primary/70",
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
@@ -1553,7 +1560,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             timeline speak status changes instead. */}
         {topStatus.label}
         {status === "preparing" || status === "working" ? (
-          <span aria-hidden>
+          <span aria-hidden className={cooking ? "text-xs font-medium" : undefined}>
             <WorkingDuration
               environmentId={thread.environmentId}
               startedAt={resolveWorkingStartedAt(thread)}

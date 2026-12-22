@@ -422,7 +422,7 @@ describe("server browser snapshot screenshot", () => {
     // ServerBrowserContexts launches with these, and the capture scale depends on them.
     browser = await chromium.launch({
       headless: true,
-      args: ["--disable-gpu", "--force-device-scale-factor=2"],
+      args: ["--disable-gpu", "--force-device-scale-factor=2", "--mute-audio"],
     });
   });
   afterAll(async () => {
@@ -449,9 +449,14 @@ describe("server browser snapshot screenshot", () => {
     <div class="half" style="left: 640px; background: #ef4444"></div>
     <div class="overlay"></div>`;
 
-  const screenshotOf = async (html: string) => {
+  const screenshotOf = async (html: string, background = false) => {
     const page = await context.newPage();
     await page.setContent(html);
+    if (background) {
+      const other = await context.newPage();
+      await other.setContent("<body style='background:green'>Foreground</body>");
+      await other.bringToFront();
+    }
     const input = {
       page,
       cdp: await context.newCDPSession(page),
@@ -494,8 +499,8 @@ describe("server browser snapshot screenshot", () => {
     }).toEqual({ size: [1280, 800], colors: ["blue", "red", "red"] });
   });
 
-  it("captures a plain page at the shrunk size with its content in place", async () => {
-    const { screenshot, fullScreenshot, pixels, input } = await screenshotOf(halves(""));
+  it("captures the requested background page at the shrunk size with its content in place", async () => {
+    const { screenshot, fullScreenshot, pixels, input } = await screenshotOf(halves(""), true);
     const metadata = await ServerBrowserPage.snapshotMetadata(input);
 
     expect({

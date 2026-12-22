@@ -56,9 +56,19 @@ local function cleanSample(data)
 	return { elapsedMs = data.elapsedMs, frames = frames, events = events, partial = data.partial == true }
 end
 
+-- Build counts UTF-16 units. Each unit occupies at most three UTF-8 bytes.
+local function validNote(text)
+	if type(text) ~= "string" or #text > 48000 or not utf8.len(text) then return false end
+	local units = 0
+	for _, point in utf8.codes(text) do
+		units += if point > 0xFFFF then 2 else 1
+		if units > 16000 then return false end
+	end
+	return true
+end
+
 local function cleanFeedback(note, values)
-	if type(note) ~= "string" or #note > 2000 or (utf8.len(note) or math.huge) > 500
-		or type(values) ~= "table" or #values > 3 then return nil end
+	if not validNote(note) or type(values) ~= "table" or #values > 3 then return nil end
 	local controls = {}
 	for i = 1, #values do
 		local v = values[i]

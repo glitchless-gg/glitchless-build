@@ -25,6 +25,7 @@ import { liveThreadShell } from "./McpToolAccess.testkit.ts";
 
 const supervisedThreadId = ThreadId.make("thread:supervised");
 const crewThreadId = ThreadId.make("thread:crew");
+const builderThreadId = ThreadId.make("thread:builder");
 const planThreadId = ThreadId.make("thread:plan");
 const fullAccessThreadId = ThreadId.make("thread:full-access");
 const endedThreadId = ThreadId.make("thread:ended");
@@ -41,6 +42,19 @@ const backgroundShell = (threadId: ThreadId, providerInstanceId: ProviderInstanc
 });
 
 const shells = new Map([
+  [
+    builderThreadId,
+    {
+      ...liveThreadShell(builderThreadId, { runtimeMode: "approval-required" }),
+      lineage: {
+        rootThreadId: crewThreadId,
+        parentThreadId: crewThreadId,
+        relationshipToParent: "subagent" as const,
+      },
+      creationSource: "mcp" as const,
+      glitchlessCrew: { mode: "solo" as const },
+    },
+  ],
   [
     crewThreadId,
     {
@@ -131,6 +145,10 @@ const ProbeToolkit = Toolkit.make(
   ),
   Tool.make("writes", probe),
   Tool.make("writes_with_capability", probe),
+  Tool.make("sends_followup", {
+    ...probe,
+    parameters: Schema.Struct({ threadId: ThreadId }),
+  }),
   Tool.make("writes_threads", {
     ...probe,
     parameters: Schema.Struct({ threadId: Schema.optional(ThreadId) }),
@@ -152,6 +170,11 @@ const probeHandlers: McpToolAccess.Handlers<typeof ProbeToolkit.tools> = {
   acts_as_caller: McpToolAccess.actsAsCaller(() => ran),
   writes: McpToolAccess.writes(() => ran),
   writes_with_capability: McpToolAccess.writesWithCapability(() => ran),
+  sends_followup: McpToolAccess.writesThreads(
+    (input) => [input.threadId],
+    () => ran,
+    "crew-follow-up",
+  ),
   writes_threads: McpToolAccess.writesThreads(
     (input) => [input.threadId],
     () => ran,
@@ -320,6 +343,25 @@ it.effect.each([
   ["writes_threads", supervised, { threadId: "thread:missing" }, "ran"],
 
   ["starts_threads", threadCaller(crewThreadId), {}, "capability_denied"],
+  ["sends_followup", threadCaller(crewThreadId), { threadId: builderThreadId }, "ran"],
+  [
+    "writes_threads",
+    threadCaller(crewThreadId),
+    { threadId: builderThreadId },
+    "capability_denied",
+  ],
+  [
+    "sends_followup",
+    threadCaller(builderThreadId),
+    { threadId: crewThreadId },
+    "capability_denied",
+  ],
+  [
+    "sends_followup",
+    threadCaller(crewThreadId),
+    { threadId: supervisedThreadId },
+    "capability_denied",
+  ],
   [
     "writes_threads",
     threadCaller(crewThreadId),

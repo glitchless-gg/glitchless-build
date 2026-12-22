@@ -1,3 +1,5 @@
+import { GAME_CHECK_TIMEOUT_MS } from "@t3tools/shared/gamePlay";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -25,6 +27,10 @@ const actorMotion = Schema.Struct({
 const isActorMotion = Schema.is(actorMotion);
 
 export const Result = Schema.Struct({
+  queueMs: Schema.optionalKey(Schema.Number),
+  probeMs: Schema.optionalKey(Schema.Number),
+  shared: Schema.optionalKey(Schema.Boolean),
+  active: Schema.optionalKey(Schema.Boolean),
   actor: Schema.optionalKey(actorMotion),
   ready: Schema.Boolean,
   localPlaytest: Schema.Boolean,
@@ -68,6 +74,7 @@ export const Result = Schema.Struct({
       "entry",
       "unavailable",
       "timeout",
+      "stale",
       "asset",
       "blocked",
       "scene",
@@ -91,7 +98,14 @@ export const failed = (reason: NonNullable<Result["reason"]>): Result => ({
 
 export class GameCheckBrowser extends Context.Service<
   GameCheckBrowser,
-  { readonly check: (url: string, local: boolean, testMovement?: boolean) => Effect.Effect<Result> }
+  {
+    readonly check: (
+      url: string,
+      local: boolean,
+      testMovement?: boolean,
+      revision?: string,
+    ) => Effect.Effect<Result>;
+  }
 >()("t3/preview/GameCheckBrowser") {}
 
 // Only local requests observed by the browser. Discard the signed prefix,
@@ -318,21 +332,36 @@ export const make = Effect.fn("GameCheckBrowser.make")(function* (
   scratchPage: () => Promise<Page>,
 ) {
   const active = yield* Semaphore.make(2);
-  return GameCheckBrowser.of({
-    check: Effect.fn("GameCheckBrowser.check")((url, local, testMovement = false) =>
-      active.withPermits(1)(
-        Effect.acquireUseRelease(
+  const inFlight = new Map<string, Effect.Effect<Result>>();
+  const run = Effect.fn("GameCheckBrowser.probe")(function* (
+    url: string,
+    local: boolean,
+    testMovement: boolean,
+  ) {
+    const queued = yield* Clock.currentTimeMillis;
+    return yield* active.withPermits(1)(
+      Effect.gen(function* () {
+        const queueMs = Math.max(0, (yield* Clock.currentTimeMillis) - queued);
+        const result = yield* Effect.acquireUseRelease(
           Effect.tryPromise({ try: scratchPage, catch: () => failed("unavailable") }),
           (page) =>
-            Effect.tryPromise({
-              try: () => probe(page, url, local, testMovement),
-              catch: () => failed("unavailable"),
-            }).pipe(
-              Effect.timeoutOrElse({
-                duration: testMovement ? "50 seconds" : "12 seconds",
-                orElse: () => Effect.succeed(failed("timeout")),
-              }),
-            ),
+            Effect.gen(function* () {
+              const started = yield* Clock.currentTimeMillis;
+              const outcome = yield* Effect.tryPromise({
+                try: () => probe(page, url, local, testMovement),
+                catch: () => failed("unavailable"),
+              }).pipe(
+                Effect.timeoutOrElse({
+                  duration: testMovement ? "50 seconds" : GAME_CHECK_TIMEOUT_MS,
+                  orElse: () => Effect.succeed(failed("timeout")),
+                }),
+                Effect.catch((failure) => Effect.succeed(failure)),
+              );
+              return {
+                ...outcome,
+                probeMs: Math.max(0, (yield* Clock.currentTimeMillis) - started),
+              };
+            }),
           (page) =>
             Effect.promise(() =>
               page
@@ -340,8 +369,30 @@ export const make = Effect.fn("GameCheckBrowser.make")(function* (
                 .close()
                 .catch(() => undefined),
             ),
-        ).pipe(Effect.catch((failure) => Effect.succeed(failure))),
-      ),
-    ),
+        ).pipe(Effect.catch((failure) => Effect.succeed(failure)));
+        return { ...result, queueMs };
+      }),
+    );
+  });
+  return GameCheckBrowser.of({
+    check: Effect.fn("GameCheckBrowser.check")(function* (
+      url,
+      local,
+      testMovement = false,
+      revision,
+    ) {
+      const work = run(url, local, testMovement);
+      // Asset revisions are unique across documents and cover observed dependencies.
+      // Signed URL leases differ across callers. Untracked documents cannot be shared.
+      if (!revision) return yield* work;
+      const key = [revision, local, testMovement].join(":");
+      const fresh = yield* Effect.cached(
+        work.pipe(Effect.ensuring(Effect.sync(() => inFlight.delete(key)))),
+      );
+      const current = inFlight.get(key);
+      if (current) return { ...(yield* current), shared: true };
+      inFlight.set(key, fresh);
+      return yield* fresh;
+    }),
   });
 });

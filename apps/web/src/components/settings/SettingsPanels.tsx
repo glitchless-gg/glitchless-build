@@ -567,7 +567,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Project order`]
       : []),
     ...(settings.sidebarWorkingShelfEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled
-      ? [gt`Working section`]
+      ? [gt`Cooking section`]
       : []),
     ...(settings.sidebarAutoSettleAfterDays !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
       ? [gt`Auto-archive inactive threads`]
@@ -1010,15 +1010,16 @@ export function GeneralSettingsPanel() {
           {...setting("working-shelf")}
           description={
             <T>
-              Fold working and monitoring threads into a Working section. They return to the top of
-              the inbox when they need you. The boring sidebar in Labs has no Working section.
+              Group active and waiting threads under Cooking. The count shows how many are active.
+              Threads return to the top of the inbox when they need you. Available outside project
+              view.
             </T>
           }
           resetAction={
             settings.sidebarWorkingShelfEnabled !==
             DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled ? (
               <SettingResetButton
-                ariaLabel={gt`Reset working section to default`}
+                ariaLabel={gt`Reset Cooking section to default`}
                 onClick={() =>
                   updateSettings({
                     sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
@@ -1033,7 +1034,7 @@ export function GeneralSettingsPanel() {
               onCheckedChange={(checked) =>
                 updateSettings({ sidebarWorkingShelfEnabled: Boolean(checked) })
               }
-              aria-label={gt`Working section`}
+              aria-label={gt`Cooking section`}
             />
           }
         />

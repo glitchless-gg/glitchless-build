@@ -262,7 +262,7 @@ public sealed class GlitchlessPlaytest : MonoBehaviour
         GUILayout.Space(10);
         GUILayout.Label("What would you change?");
         GUI.enabled = !sending;
-        note = GUILayout.TextArea(note, 500, GUILayout.Height(68));
+        note = GUILayout.TextArea(note, GUILayout.Height(68));
 #if GLITCHLESS_GAME_SDK
         if (GUILayout.Button(screenshot.Length > 0 ? "Remove screenshot" : "Attach screenshot", GUILayout.Height(30)))
         {
@@ -311,6 +311,11 @@ public sealed class GlitchlessPlaytest : MonoBehaviour
     async void Review()
     {
         if (sending) return;
+        if (note.Trim().Length > 16000)
+        {
+            status = "Use up to 16,000 characters. Shorten or split your note.";
+            return;
+        }
         if (!Regex.IsMatch(Channel, @"\A[0-9a-f]{24}-[0-9a-f]{24}\z"))
         {
             status = Offline;

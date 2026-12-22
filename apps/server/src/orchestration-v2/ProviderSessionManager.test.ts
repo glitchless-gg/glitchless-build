@@ -9,6 +9,7 @@ import { assert, it } from "@effect/vitest";
 import {
   EnvironmentId,
   EventId,
+  NodeId,
   type ModelSelection,
   type OrchestrationV2AppThread,
   type OrchestrationV2ProviderCapabilities,
@@ -1402,6 +1403,113 @@ it.effect(
         assert.equal((yield* startOnReleasedRuntime)._tag, "ProviderAdapterTurnStartError");
         assert.isTrue(yield* release(sibling));
       }).pipe(Effect.provide(layerTest({ state, idleTimeoutMs: 60 * 60_000 })));
+    }),
+);
+
+it.effect.each([
+  { kind: "shared", capabilities: CodexCapabilities, release: true },
+  { kind: "dedicated", capabilities: ExclusiveCapabilities, release: false },
+])(
+  "keeps a $kind session between playtests until release or the idle pin cap",
+  ({ capabilities, release }) =>
+    Effect.gen(function* () {
+      const state = yield* Ref.make(emptyState);
+      yield* Effect.gen(function* () {
+        const eventSink = yield* EventSink.EventSinkV2;
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const now = yield* DateTime.now;
+        const nodeId = NodeId.make("node:playtest");
+        const threadId = ThreadId.make("thread:builder");
+        const parent = yield* makeThreadCreatedEvent({
+          idAllocator,
+          threadId: ThreadId.make("thread:lead"),
+          now,
+        });
+        const child = yield* makeThreadCreatedEvent({
+          idAllocator,
+          threadId,
+          delegatedBy: parent.threadId,
+          projectId: parent.payload.projectId,
+          crew: true,
+          now,
+        });
+        const providerSessionId = yield* idAllocator.allocate.providerSession({
+          providerInstanceId: modelSelection.instanceId,
+          threadId,
+        });
+        yield* eventSink.write({
+          events: [
+            {
+              ...parent,
+              payload: {
+                ...parent.payload,
+                glitchlessCrew: { mode: "swarm", workers: [modelSelection] },
+              },
+            },
+            {
+              ...child,
+              payload: {
+                ...child.payload,
+                createdBy: "agent",
+                creationSource: "mcp",
+                runtimeMode: "auto",
+                forkedFrom: { type: "node", nodeId },
+              },
+            },
+          ],
+        });
+        const setAwake = (keepAwake: boolean) =>
+          eventSink.write({
+            events: [
+              {
+                type: "subagent.updated",
+                id: EventId.make("event:worker:" + keepAwake),
+                threadId: parent.threadId,
+                nodeId,
+                occurredAt: now,
+                payload: {
+                  id: nodeId,
+                  threadId: parent.threadId,
+                  runId: null,
+                  parentNodeId: NodeId.make("node:lead"),
+                  origin: "app_owned",
+                  createdBy: "agent",
+                  driver: CODEX_DRIVER,
+                  providerInstanceId: modelSelection.instanceId,
+                  providerThreadId: null,
+                  childThreadId: threadId,
+                  nativeTaskRef: null,
+                  prompt: "Build wave one.",
+                  title: null,
+                  model: modelSelection.model,
+                  modelSelection,
+                  status: "completed",
+                  glitchlessKeepAwake: keepAwake,
+                  completionDelivery: { state: "acknowledged", observedByRunId: null },
+                  result: "Wave one ready.",
+                  startedAt: now,
+                  completedAt: now,
+                  updatedAt: now,
+                },
+              },
+            ],
+          });
+        yield* setAwake(true);
+        yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+        yield* TestClock.adjust("1 minute");
+        assert.isTrue(yield* manager.isLive(providerSessionId));
+        if (release) yield* setAwake(false);
+        yield* TestClock.adjust("1 minute");
+        assert.equal(yield* manager.isLive(providerSessionId), !release);
+        if (!release) yield* TestClock.adjust("1 minute");
+        assert.isFalse(yield* manager.isLive(providerSessionId));
+        assert.equal((yield* Ref.get(state)).closeCount, 1);
+      }).pipe(
+        Effect.provide(
+          layerTest({ state, capabilities, idleTimeoutMs: 60_000, maxIdlePinMs: 180_000 }),
+        ),
+      );
     }),
 );
 

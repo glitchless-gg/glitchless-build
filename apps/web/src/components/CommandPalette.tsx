@@ -3437,6 +3437,7 @@ function OpenCommandPaletteDialog(props: {
       <NewProjectSummary
         environmentId={environmentId}
         initialIdea={initialIdea}
+        providers={providersByEnvironment.get(environmentId) ?? []}
         attachingDraft={addProjectDraftId !== null}
         projectsRoot={newProjectsRoot}
         projects={projects}

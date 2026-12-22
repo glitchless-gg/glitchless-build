@@ -9,7 +9,14 @@ import { readWriterPage } from "../project/WriterPage.ts";
 import { historianEvidence } from "./HistorianEvidence.ts";
 import { designPaths } from "@t3tools/shared/gameDirection";
 import { verifiedReport, verifyDesignAssets } from "../project/GameDesignAssets.ts";
-import { crewRefusal, crewRole, workerCeiling } from "@t3tools/shared/glitchlessCrew";
+import {
+  canMessageCrewAssignment,
+  crewRefusal,
+  crewRole,
+  crewRoleModel,
+  matchesCrewBuilder,
+  workerCeiling,
+} from "@t3tools/shared/glitchlessCrew";
 import type {
   OrchestrationV2ThreadLinkMetadata,
   GuestShareId,
@@ -822,6 +829,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "delegated_task.remote.complete":
     case "delegated_task.remote.start":
     case "delegated_task.remote.stop":
+    case "delegated_task.keep-awake":
     case "delegated_task.wake-policy":
     case "delegated_task.completion-delivery.acknowledge":
     case "delegated_task.completion-delivery.dispose":
@@ -4204,6 +4212,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     const updatedTask: OrchestrationV2Subagent = {
       ...task,
+      ...(state === "disposed" && task.glitchlessKeepAwake ? { glitchlessKeepAwake: false } : {}),
       completionDelivery: {
         state,
         observedByRunId:
@@ -11169,6 +11178,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       // here, before any provider, checkout or child work is scheduled.
       // The active assignment owns the worker choices, even during a queued send.
       const activeCrew = parentRun.glitchlessCrew ?? parentProjection.thread.glitchlessCrew;
+      if (command.glitchlessKeepAwake && (!activeCrew || command.creationSource !== "mcp")) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Only a local Build crew can keep a worker available.",
+        });
+      }
       const artist = command.glitchlessRole === "artist";
       const narrative = command.glitchlessRole === "story";
       const writer = command.glitchlessRole === "writer" || narrative;
@@ -11188,13 +11204,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         });
       }
       if (activeCrew) {
-        const writingModel = narrative ? activeCrew.storyWriter : activeCrew.writer;
+        const assignedModel = crewRoleModel(
+          activeCrew,
+          command.glitchlessReview ? "review" : command.glitchlessRole,
+        );
+        if (assignedModel && !matchesCrewBuilder(assignedModel, command.modelSelection)) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause:
+              "Use the model chosen for this role. Leave the target unset so Build can assign it.",
+          });
+        }
         const selectedWorker =
-          (writer &&
-            !!writingModel &&
-            modelSelectionsEqual(writingModel, command.modelSelection)) ||
+          !!assignedModel ||
           (activeCrew.workers?.some((worker) =>
-            modelSelectionsEqual(worker, command.modelSelection),
+            writer
+              ? modelSelectionsEqual(worker, command.modelSelection)
+              : matchesCrewBuilder(worker, command.modelSelection),
           ) ??
             false);
         const history = yield* projectionStore
@@ -11216,10 +11243,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           {
             selectedWorker,
             writer,
+            narrative,
             researcher,
             editsAllowed: parentProjection.thread.interactionMode === "default",
             task: command.task,
             provider: command.modelSelection.instanceId,
+            ...(command.glitchlessPrototype
+              ? { prototypeModel: command.modelSelection.model }
+              : {}),
             review: command.glitchlessReview === true,
             isolated:
               !!command.glitchlessPrototype ||
@@ -11364,6 +11395,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const task: OrchestrationV2Subagent = {
         ...(writerBase !== undefined ? { glitchlessWriterBase: writerBase } : {}),
         ...(command.glitchlessRole ? { glitchlessRole: command.glitchlessRole } : {}),
+        ...(activeCrew ? { glitchlessKeepAwake: command.glitchlessKeepAwake ?? false } : {}),
         ...(prototypeFolder ? { glitchlessFolder: prototypeFolder } : {}),
         ...(activeCrew &&
         !prototypeFolder &&
@@ -11652,6 +11684,49 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     const owner = followUpOwnerRun(parent.runs);
     if (owner === null || owner.rootNodeId === null) return;
+    const crew = owner.glitchlessCrew ?? parent.thread.glitchlessCrew;
+    const latest = child.glitchlessCrew
+      ? (yield* projectionStore
+          .getThreadRecords(parentThreadId, ["subagents"], { latestCrewTaskFor: child.id })
+          .pipe(mapDispatchError(command))).subagents.at(-1)
+      : undefined;
+    // Stop, release or reassignment may have landed after the MCP check. These
+    // commands serialize on the parent lock before creating another child run.
+    if (crew && command.createdBy === "agent" && command.senderThreadId === parentThreadId) {
+      if (
+        !latest ||
+        !canMessageCrewAssignment(parent.thread, crew, child, latest) ||
+        (yield* stopReachedRun(command, parentThreadId, owner.id))
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "This worker is no longer available for crew feedback.",
+        });
+      }
+      if (
+        latest.status === "completed" &&
+        (latest.glitchlessSharedWriter || crewRole(latest) === "writer")
+      ) {
+        const other = (yield* projectionStore
+          .getThreadRecords(parentThreadId, ["subagents"], { omitSettledSubagents: true })
+          .pipe(mapDispatchError(command))).subagents.some(
+          (job) =>
+            job.childThreadId !== child.id &&
+            isOrchestrationV2WorkActive(job.status) &&
+            (latest.glitchlessSharedWriter
+              ? job.glitchlessSharedWriter
+              : crewRole(job) === "writer" &&
+                (job.glitchlessRole === "story") === (latest.glitchlessRole === "story")),
+        );
+        if (other)
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: "Another crew member is writing here. Let that assignment finish first.",
+          });
+      }
+    }
     const ownerRecords = yield* projectionStore
       .getRunProviderRecords(parentThreadId, owner.id, owner.rootNodeId)
       .pipe(mapDispatchError(command));
@@ -11660,6 +11735,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const taskId = idAllocator.derive.delegatedTaskNode({ commandId: command.commandId });
     const task: OrchestrationV2Subagent = {
       ...original,
+      glitchlessKeepAwake: latest?.glitchlessKeepAwake,
+      ...(original.glitchlessWriterBase !== undefined
+        ? {
+            glitchlessWriterBase:
+              (yield* serverSettings.getSettings.pipe(Effect.orDie)).projectSettingsOverrides[
+                child.projectId
+              ]?.gameDirection?.revision ?? 0,
+          }
+        : {}),
       gameSkills: undefined,
       createdBy: command.createdBy,
       driver: adapter.driver,
@@ -11724,6 +11808,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       result: null,
     };
     const emitEvent = emit(events, command);
+    // Transfer the reservation to this turn. A past task must not appear
+    // available after its replacement has ended or been interrupted.
+    if (latest?.glitchlessKeepAwake && latest.status === "completed") {
+      yield* emitEvent({
+        type: "subagent.updated",
+        threadId: parentThreadId,
+        ...(latest.runId === null ? {} : { runId: latest.runId }),
+        nodeId: latest.id,
+        providerInstanceId: latest.providerInstanceId,
+        occurredAt: now,
+        payload: { ...latest, glitchlessKeepAwake: false, updatedAt: now },
+      });
+    }
     // Stop disposed the results owed at the time; a follow-up started after it is owed a wake again.
     // Re-read the owner so a terminal update since `parent` was read is kept.
     const currentOwner =
@@ -12421,6 +12518,60 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       },
     });
   });
+
+  const dispatchWorkerAvailability = Effect.fn("Orchestrator.dispatchWorkerAvailability")(
+    function* (
+      command: Extract<OrchestrationV2InternalCommand, { type: "delegated_task.keep-awake" }>,
+      events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    ) {
+      const { thread, runs, subagents } = yield* loadProjectionForCommand(
+        command,
+        ["runs", "subagents"],
+        {
+          runIds: [command.parentRunId],
+          subagentIds: [command.taskId],
+        },
+      );
+      const run = runs[0];
+      const crew = run?.glitchlessCrew ?? thread.glitchlessCrew;
+      const task = subagents[0];
+      const child =
+        task?.childThreadId && task.origin === "app_owned" && !task.remoteChild
+          ? yield* projectionStore.getThread(task.childThreadId).pipe(mapDispatchError(command))
+          : undefined;
+      if (
+        !run ||
+        !isActiveRun(run) ||
+        !crew ||
+        !task ||
+        !child ||
+        !canMessageCrewAssignment(thread, crew, child, task) ||
+        (yield* stopReachedRun(command, thread.id, run.id)) ||
+        (yield* loadProjectionForCommand(command, ["subagents"], {
+          latestCrewTaskFor: child.id,
+        })).subagents.at(-1)?.id !== task.id
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Use the latest task ID of an active or retained worker on your current crew.",
+        });
+      }
+      const now = yield* DateTime.now;
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "subagent.updated",
+        threadId: thread.id,
+        ...(task.runId === null ? {} : { runId: task.runId }),
+        nodeId: task.id,
+        providerInstanceId: task.providerInstanceId,
+        occurredAt: now,
+        payload: { ...task, glitchlessKeepAwake: command.keepAwake, updatedAt: now },
+      });
+    },
+  );
 
   // After blocking waits time out, enable later completions to wake the parent.
   // Hold the parent dispatch lock shared with finalization to serialize full-row writes.
@@ -15548,6 +15699,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         },
       });
     }
+    // Keep completion deliveries open when stopping only the lead. The queue
+    // above still holds unsent messages until the creator resumes.
+    if (input.command.type === "run.interrupt" && input.command.keepDelegatedTasks)
+      return yield* closePendingLinkRequests({ ...input, threadId: thread.id });
+    if (thread.glitchlessCrew) {
+      for (const task of subagents) {
+        if (!task.glitchlessKeepAwake) continue;
+        yield* emitEvent({
+          type: "subagent.updated",
+          threadId: thread.id,
+          ...(task.runId === null ? {} : { runId: task.runId }),
+          nodeId: task.id,
+          providerInstanceId: task.providerInstanceId,
+          occurredAt: input.now,
+          payload: { ...task, glitchlessKeepAwake: false, updatedAt: input.now },
+        });
+      }
+    }
     const cohortRunIds = new Set(input.cohortRunIds);
     for (const run of runs) {
       if (run.delegatedCompletion?.delivery != null) cohortRunIds.add(run.id);
@@ -15929,7 +16098,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       run?.providerThreadId === null
         ? undefined
         : projection.providerThreads.find((candidate) => candidate.id === run?.providerThreadId);
-    if (run === undefined || rootNode === undefined || providerThread === undefined) {
+    if (
+      run === undefined ||
+      rootNode === undefined ||
+      providerThread === undefined ||
+      (command.keepDelegatedTasks && !isLiveRun(run))
+    ) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
         commandType: command.type,
@@ -15975,7 +16149,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
     const completionCohortRunId = completionMessage?.delegatedCompletion?.parentRunId ?? run.id;
     const stopRemainingWork = () =>
-      (command.holdQueue === true
+      (command.holdQueue === true || command.keepDelegatedTasks === true
         ? holdStoppedThread({
             command,
             events,
@@ -17246,7 +17420,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   // A finished delegate otherwise keeps its provider process until the idle timeout. Callers hold
   // the parent lock; the child lock orders this after any follow-up that started a run meanwhile.
   const releaseFinishedDelegateSessions = Effect.fn("Orchestrator.releaseFinishedDelegateSessions")(
-    function* (childThreadId: ThreadId, resultRunId: RunId, taskId: NodeId) {
+    function* (childThreadId: ThreadId, releaseId: RunId | CommandId, taskId: NodeId) {
       yield* threadDispatch.withLock(
         childThreadId,
         Effect.gen(function* () {
@@ -17277,7 +17451,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             yield* dispatchWithReceiptEffect({
               type: "provider-session.detach",
               commandId: CommandId.make(
-                `command:system:delegated-task-release:${resultRunId}:${session.id}`,
+                `command:system:delegated-task-release:${releaseId}:${session.id}`,
               ),
               threadId: childThreadId,
               providerSessionId: session.id,
@@ -17642,6 +17816,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const updatedTask: OrchestrationV2Subagent = {
         ...task,
         ...(childRun.gameSkills !== undefined ? { gameSkills: childRun.gameSkills } : {}),
+        ...(task.glitchlessKeepAwake && terminalStatus !== "completed"
+          ? { glitchlessKeepAwake: false }
+          : {}),
         providerThreadId: childRun.providerThreadId,
         status: terminalStatus,
         result: result.text,
@@ -17753,9 +17930,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         },
       ];
       yield* writeSystemEvents(completionEvents, [], { updateDelegatedCompletionOnly: true });
-      yield* releaseFinishedDelegateSessions(childThreadId, childRun.id, task.id);
+      const retained =
+        completionPlan.task.glitchlessKeepAwake &&
+        completionPlan.task.completionDelivery?.state !== "disposed";
+      if (!retained) yield* releaseFinishedDelegateSessions(childThreadId, childRun.id, task.id);
       const art = childControls.thread.glitchlessArt;
-      if (art && task.glitchlessFolder === art) {
+      if (!retained && art && task.glitchlessFolder === art) {
         const project = yield* projects
           .get(childControls.thread.projectId)
           .pipe(Effect.orElseSucceed(() => Option.none()));
@@ -18641,7 +18821,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           break;
         }
         cancelUnsettledEffects = yield* dispatchRunInterrupt(command, events, effects);
-        if (command.holdQueue === true) {
+        if (command.holdQueue === true && !command.keepDelegatedTasks) {
           // Stop must still commit when a child can't be read, so a failed repair's
           // partial events are dropped.
           const repairEvents = yield* Ref.make(yield* Ref.get(events));
@@ -18865,6 +19045,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "delegated_task.remote.stop":
         yield* dispatchRemoteDelegatedTaskStop(command, events);
+        break;
+      case "delegated_task.keep-awake":
+        yield* dispatchWorkerAvailability(command, events);
         break;
       case "delegated_task.wake-policy":
         updateDelegatedCompletionOnlyRunId = yield* dispatchDelegatedTaskWakePolicy(
@@ -19203,6 +19386,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         receiptThreadId: committed.receipt.threadId,
         commandThreadId: commandThreadId(command),
       });
+    }
+    if (committed.committed && command.type === "delegated_task.keep-awake" && !command.keepAwake) {
+      for (const { event } of committed.storedEvents) {
+        if (
+          event.type === "subagent.updated" &&
+          event.payload.status === "completed" &&
+          event.payload.childThreadId
+        ) {
+          yield* releaseFinishedDelegateSessions(
+            event.payload.childThreadId,
+            command.commandId,
+            event.payload.id,
+          );
+        }
+      }
     }
     // No run update follows a Stop that reaches a failed restart continuation before its retry.
     if (command.type === "thread.stop" || command.type === "run.interrupt") {

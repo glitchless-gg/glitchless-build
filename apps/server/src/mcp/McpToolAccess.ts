@@ -7,6 +7,7 @@ import {
   type RuntimeMode,
   type ThreadId,
 } from "@t3tools/contracts";
+import { isDirectCrewChild } from "@t3tools/shared/glitchlessCrew";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -234,6 +235,7 @@ export const writesWithCapability = <P, A, E, R>(handle: (params: P) => Effect.E
 export const writesThreads = <P, A, E, R>(
   threads: (params: P) => ReadonlyArray<ThreadId | undefined>,
   handle: (params: P) => Effect.Effect<A, E, R>,
+  purpose?: "crew-follow-up",
 ) =>
   declare(
     (params: P) =>
@@ -241,10 +243,17 @@ export const writesThreads = <P, A, E, R>(
         const caller = yield* writingCaller;
         for (const threadId of threads(params)) {
           if (threadId === undefined || threadId === caller.scope.thread?.threadId) continue;
-          yield* assertWithinCrew(caller);
+          if (purpose !== "crew-follow-up") yield* assertWithinCrew(caller);
           const target = yield* caller.threads
             .getThreadShell(threadId)
             .pipe(Effect.mapError(unavailable));
+          if (
+            caller.caller?.glitchlessCrew &&
+            (caller.caller.glitchlessCrew.mode === "solo" ||
+              !target ||
+              !isDirectCrewChild(caller.caller, target))
+          )
+            yield* assertWithinCrew(caller);
           if (target !== null && target.deletedAt === null) {
             yield* assertTargetWithinLimits(caller.limits, target, caller.scope.client);
             yield* assertSameLink(caller, target);
@@ -281,7 +290,7 @@ function assertWithinCrew(caller: Caller) {
         new OrchestratorMcpFailure({
           code: "capability_denied",
           message:
-            "Crew threads cannot start separate threads, change other threads or launch workflows. Use delegate_task for approved helpers.",
+            "This action is outside the crew. A lead can use t3_thread_send for its own eligible helpers and delegate_task for new work.",
         }),
       )
     : Effect.void;

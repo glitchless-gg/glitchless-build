@@ -1,17 +1,21 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { type GameDirection, isManagedSettingPath } from "@t3tools/contracts";
-import { historianEdit } from "@t3tools/shared/gameDirection";
+import { type GameDirection, type GameQuest, isManagedSettingPath } from "@t3tools/contracts";
+import { historianEdit, sameQuest } from "@t3tools/shared/gameDirection";
 import * as Hash from "effect/Hash";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
 import {
   BookOpenCheckIcon,
+  FlagIcon,
+  TrophyIcon,
   MessageCircleQuestionIcon,
   RotateCcwIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import { use, useState } from "react";
+import { useBroadcastMode } from "~/broadcast/broadcastMode";
+import { playtestKey, useLastPlaytest } from "./playtestContext";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { formatEnvironmentQueryError } from "~/state/query";
@@ -69,6 +73,125 @@ export function useHistorianEdit({ environmentId, id }: EnvironmentProject, base
     return true;
   };
   return { edit: allowed && settings ? edit : undefined, busy };
+}
+
+export function QuestNotice() {
+  const context = use(GameContext);
+  const play = useGamePlay();
+  const broadcast = useBroadcastMode();
+  if (!context?.quest || !context.onQuestLog || play?.playing) return null;
+  if (broadcast && !sameQuest(context.quest, context.spectator?.shared)) return null;
+  return (
+    <QuestUpdate
+      game={context.game}
+      quest={context.quest}
+      broadcast={broadcast}
+      revision={context.directionVersion ?? 0}
+      open={context.onQuestLog}
+    />
+  );
+}
+
+function QuestUpdate({
+  game,
+  quest,
+  broadcast,
+  revision,
+  open,
+}: {
+  game: EnvironmentProject;
+  quest: GameQuest;
+  broadcast: boolean;
+  revision: number;
+  open: () => void;
+}) {
+  const gt = useGT();
+  const { edit, busy } = useHistorianEdit(game, revision);
+  const { report } = useLastPlaytest(playtestKey(game));
+  const [hidden, dismiss] = useLocalStorage(historianKey(game) + ":quest-seen", "", Schema.String);
+  // Art refreshes, chat replies and repeat plays should not revive the same dismissed goal.
+  const stamp = String(
+    Hash.string(JSON.stringify([quest.phase, quest.objective, quest.action, quest.done])),
+  );
+  if (hidden === stamp) return null;
+  const recent =
+    !broadcast && !quest.done && (quest.action === "play" || quest.action === "prototypes")
+      ? report
+      : null;
+  const version = recent?.versionName || recent?.version;
+  const lastEvent = recent?.timeline?.findLast((item) => item.name)?.name;
+  const event =
+    recent?.events.find((item) => item.name === lastEvent) ??
+    (recent?.events.length === 1 ? recent.events[0] : undefined);
+  return (
+    <ComposerBanner.Root
+      detached
+      variant={quest.done ? "success" : "default"}
+      className="mx-1 mb-1"
+    >
+      <ComposerBanner.Row layout="wrap-actions" className="gap-y-1">
+        <ComposerBanner.Icon>
+          {quest.done ? (
+            <TrophyIcon className="text-primary" />
+          ) : (
+            <FlagIcon className="text-primary" />
+          )}
+        </ComposerBanner.Icon>
+        <ComposerBanner.Content role="status">
+          <span className="grid min-w-0 gap-0.5">
+            <span className="wrap-anywhere">
+              <strong className="font-medium text-primary">
+                {quest.done ? <T>Quest complete</T> : <T>Quest</T>}
+              </strong>
+              {" · "}
+              {quest.objective}
+            </span>
+            {recent && (
+              <span className="text-xs text-muted-foreground wrap-anywhere">
+                <T>Last playtest</T>
+                {version && <> · {version}</>} · {gt`${{ seconds: recent.seconds }} s`}
+                {event && (
+                  <>
+                    {" "}
+                    ·{" "}
+                    <bdi>
+                      {event.name.replaceAll("_", " ")} × {event.count}
+                    </bdi>
+                  </>
+                )}
+                {recent.partial && (
+                  <>
+                    {" "}
+                    · <T>Partial recording</T>
+                  </>
+                )}
+              </span>
+            )}
+          </span>
+        </ComposerBanner.Content>
+        <ComposerBanner.Actions>
+          <Button type="button" size="compact" variant="ghost" onClick={open}>
+            <T>Quest log</T>
+          </Button>
+          {edit && !quest.done && (
+            <Button
+              type="button"
+              size="compact"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void edit({ type: "completeQuest", quest })}
+            >
+              <T>Mark done</T>
+            </Button>
+          )}
+          <ComposerBanner.Dismiss
+            aria-label={gt`Dismiss quest update`}
+            onClick={() => dismiss(stamp)}
+          />
+        </ComposerBanner.Actions>
+      </ComposerBanner.Row>
+    </ComposerBanner.Root>
+  );
 }
 
 export function HistorianNotice() {

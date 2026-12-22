@@ -152,8 +152,58 @@ export const makeDownloadGate = Effect.gen(function* () {
       : undefined;
 });
 
+const tripoUrl = gameProviders.find(({ id }) => id === "tripo")?.url;
+const modelCall = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      method: Schema.Literal("tools/call"),
+      params: Schema.Struct({
+        name: Schema.Literals([
+          "tripo_text_to_model",
+          "tripo_image_to_model",
+          "tripo_multiview_to_model",
+        ]),
+      }),
+    }),
+  ),
+);
+
+// Share backpressure between crew members, not between unrelated tools.
+// Serialize just the submission handshake. The jobs themselves can run together.
+// Never replay a submission, even when a connection drops before its ID arrives.
+export const makeTripoGate = Effect.gen(function* () {
+  const lock = yield* Semaphore.make(1);
+  const cooldown = 12_000;
+  let next = 0;
+  return (url: string, body: Uint8Array | undefined) => {
+    if (url !== tripoUrl || !body || Option.isNone(modelCall(new TextDecoder().decode(body))))
+      return;
+    const reserve = Effect.gen(function* () {
+      yield* Effect.acquireRelease(lock.take(1), () => lock.release(1), { interruptible: true });
+      const delay = next - (yield* Clock.currentTimeMillis);
+      if (delay > 0) yield* Effect.sleep(Math.min(delay, cooldown));
+    });
+    // MCP can return a normal 200 with a capacity error split across SSE chunks.
+    // Keep only a short overlap, and never log the request or response.
+    const decoder = new TextDecoder();
+    let tail = "";
+    let limited = false;
+    const observe = Effect.fnUntraced(function* (status: number, bytes: Uint8Array) {
+      if (limited) return;
+      const text = tail + decoder.decode(bytes, { stream: true });
+      tail = text.slice(-48);
+      if (status !== 429 && !/concurrency_limit_reached|all task concurrency slots/i.test(text))
+        return;
+      limited = true;
+      next = (yield* Clock.currentTimeMillis) + cooldown;
+    });
+    return { reserve, observe };
+  };
+});
+
 const makeHandler = Effect.gen(function* () {
   const waitForDownload = yield* makeDownloadGate;
+  const modelGate = yield* makeTripoGate;
   const settings = yield* ServerSettings.ServerSettingsService;
   const registry = yield* McpSessionRegistry.McpSessionRegistry;
   const gateway = yield* McpGateway.McpGateway;
@@ -316,7 +366,8 @@ const makeHandler = Effect.gen(function* () {
     if (token === undefined) return revokedResponse;
     if (token.value === undefined) return yield* signInRequired;
     // Check that the same session still has access after any wait.
-    const wait = waitForDownload(upstream.transport.url, body);
+    const model = modelGate(upstream.transport.url, body);
+    const wait = model?.reserve ?? waitForDownload(upstream.transport.url, body);
     if (wait && !(yield* whileRouted(wait))) return revokedResponse;
     if (!(yield* authorized)) return revokedResponse;
     const sent = yield* whileRouted(send(token.value));
@@ -359,6 +410,7 @@ const makeHandler = Effect.gen(function* () {
       response.status === 200
         ? observeSpeech(runtime, route.speechGame, body, headers["content-type"] ?? "")
         : undefined;
+    if (model && response.status === 429) yield* model.observe(429, new Uint8Array());
     const stream = observe
       ? response.stream.pipe(
           Stream.tap((chunk) =>
@@ -368,7 +420,9 @@ const makeHandler = Effect.gen(function* () {
             }).pipe(Effect.catch(() => Effect.logWarning("mcp-gateway.speech-unavailable"))),
           ),
         )
-      : response.stream;
+      : model
+        ? response.stream.pipe(Stream.tap((chunk) => model.observe(response.status, chunk)))
+        : response.stream;
     return HttpServerResponse.stream(
       // Revoking the credential or changing settings ends a stream already open.
       stream.pipe(Stream.interruptWhen(route.ended)),

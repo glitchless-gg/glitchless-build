@@ -195,6 +195,41 @@ NodeTest.test("an Artist can list before setup and post only to the selected gam
       NodeAssert.equal(item.takes.at(-1).files[0].name, "tree.webp");
       NodeAssert.deepEqual(value.problems, []);
       NodeAssert.equal(NodeFS.existsSync(NodePath.join(folder, "glitchless.board.json")), false);
+
+      const voices = Array.from({ length: 15 }, (_, index) => "Suzu_line_" + (index + 1) + ".mp3");
+      for (const voice of voices) NodeFS.writeFileSync(NodePath.join(folder, voice), "fixture");
+      const post = async (files, item) =>
+        (
+          await ask(
+            "tools/call",
+            {
+              name: "glitchless_board",
+              arguments: { action: "post", files, title: "Suzu lines", by: "Artist", item },
+            },
+            4,
+          )
+        ).result;
+      const refused = await post([...voices, "../other/secret.mp3"]);
+      NodeAssert.equal(refused.isError, true);
+      const absent = await post([...voices, ".glitchless-art/v3/missing.png"]);
+      NodeAssert.match(absent.content[0].text, /send the exact paths to the lead/);
+      NodeAssert.equal((await post(voices, posted.posted)).isError, true);
+      const before = await list({ state: "all" });
+      NodeAssert.doesNotMatch(before.content[0].text, /Suzu lines/);
+      const sent = await post(voices);
+      NodeAssert.ok(!sent.isError, sent.content[0].text);
+      const receipt = JSON.parse(sent.content[0].text);
+      NodeAssert.equal(receipt.files, 15);
+      NodeAssert.equal(new Set(receipt.posted).size, 2);
+      const updated = await (await fetch("http://127.0.0.1:" + port + "/api/state")).json();
+      const takes = updated.sections
+        .flatMap((section) => section.items)
+        .flatMap(({ takes }) => takes.filter((take) => take.title?.includes("Suzu lines")));
+      NodeAssert.deepEqual(takes.map((take) => take.files.length).sort(), [7, 8]);
+      NodeAssert.deepEqual(
+        takes.flatMap((take) => take.files.map((clip) => clip.name)).sort(),
+        voices.toSorted(),
+      );
     } finally {
       child.stdin.end();
     }
@@ -460,6 +495,41 @@ NodeTest.test(
         await board.getByRole("button", { name: "Grid", exact: true }).click();
         await board.locator("#root .stage img").first().click();
         await board.locator("#art-preview[open]").waitFor();
+        await board.keyboard.press("Escape");
+
+        const audio = NodePath.join(game, "audio");
+        NodeFS.mkdirSync(audio);
+        const files = ["Suzu_attack_1.wav", "Suzu_attack_2.wav"];
+        for (const file of files) NodeFS.writeFileSync(NodePath.join(audio, file), "fixture");
+        const voice = await (
+          await fetch(base + "/mcp", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id: 6,
+              method: "tools/call",
+              params: {
+                name: "board_post",
+                arguments: {
+                  title: "Suzu battle cries",
+                  files: files.map((file) => "audio/" + file),
+                },
+              },
+            }),
+          })
+        ).json();
+        NodeAssert.ok(!voice.result?.isError);
+        await board.reload();
+        await board.locator("#root audio[aria-label='Suzu_attack_1.wav']").first().waitFor();
+        await board.getByRole("button", { name: "Live", exact: true }).click();
+        await board.getByRole("button", { name: "Suzu attack 2", exact: true }).click();
+        const player = board.locator("#feature audio[aria-label='Suzu attack 2']");
+        await player.waitFor();
+        NodeAssert.match(decodeURIComponent(await player.getAttribute("src")), /Suzu_attack_2/);
+        NodeAssert.equal(await player.getAttribute("preload"), "none");
+        NodeAssert.equal(await player.evaluate((clip) => clip.paused && clip.controls), true);
+        NodeAssert.equal(await board.evaluate(() => document.documentElement.scrollWidth), width);
         NodeAssert.deepEqual(errors, []);
       } finally {
         await board.close();

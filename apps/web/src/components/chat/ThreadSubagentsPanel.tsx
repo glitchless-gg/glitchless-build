@@ -824,7 +824,7 @@ function SubagentRowItem(props: {
 }
 
 import { useBroadcastMode } from "~/broadcast/broadcastMode";
-import { AttachedGuides, CrewStudio, IdleCrewToggle } from "../games/CrewStudio";
+import { AttachedGuides, availableCrew, CrewStudio, IdleCrewToggle } from "../games/CrewStudio";
 import { GameContext } from "../games/gameContext";
 
 export function ThreadSubagentsPanel({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
@@ -922,12 +922,16 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
   const [expanded, setExpanded] = useState<string | null>(null);
   const rosterKey = JSON.stringify([environmentId, threadId, crewRun?.id]);
   const showIdle = expanded === rosterKey;
+  const retained = new Set(
+    availableCrew(game?.research ?? projection?.subagents ?? []).map((task) => task.id),
+  );
   const seats =
     crew || game
       ? workingCrewRows(
           overview.rows,
           (row) =>
             row.active ||
+            (!!row.subagent && retained.has(row.subagent.id)) ||
             row.status === "failed" ||
             !!row.workflowGroup ||
             !!(row.childShell && subagentRequest(row.childShell)),
@@ -974,6 +978,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
           gameSkills: row.subagent?.gameSkills,
           role: (row.subagent && crewRole(row.subagent)) ?? "builder",
           active: row.active,
+          available: !row.active && !!row.subagent && retained.has(row.subagent.id),
           attention: row.childShell ? subagentRequest(row.childShell) : null,
           sortTimeMs: row.sortTimeMs,
           title,

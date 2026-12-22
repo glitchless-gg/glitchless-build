@@ -159,7 +159,7 @@ export function GameLibrary({
   const selected = current ? library.find((g) => belongs(g, current)) : undefined;
   const activity = gameActivity(library, selected, activeThreads, visits);
   const next = activity.next;
-  const labels = { attention: gt`Needs you`, ready: gt`Ready`, working: gt`Working` };
+  const labels = { attention: gt`Needs you`, ready: gt`Ready`, working: gt`Cooking` };
   const game = editing ? library.find((g) => g.projectKey === editing) : undefined;
   const change = (visible: boolean) => {
     setOpen(visible);

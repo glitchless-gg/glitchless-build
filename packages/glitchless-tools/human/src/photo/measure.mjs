@@ -339,6 +339,7 @@ export async function photoFit(paths, options) {
   const profiles = faces.filter((f) => f.outline)
   const views = faces.filter((f) => !f.outline).map((f) => ({ ...measure(f), digest: f.digest }))
   const fit = combine(views.length === 2 ? views : selectViews(views), options, views, profiles.length > 0)
+  if (options?.gnm) fit.gnmViews = views
   const single = views.length === 1
   const surfaces = single ? [fit.neutral] : [fit.neutral, fit.second]
   fit.lowerLids = [145, 374].map((i) => lowerLidTone(surfaces, i))

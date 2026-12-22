@@ -1076,11 +1076,17 @@ export const make = Effect.gen(function* () {
     });
 
     if (environment.platform === "darwin") {
-      // Mouse drivers can deliver Back/Forward as macOS swipe gestures instead of buttons.
-      window.on("swipe", (_event, direction) => {
-        const history = window.webContents.navigationHistory;
-        if (direction === "left" && history.canGoBack()) history.goBack();
-        else if (direction === "right" && history.canGoForward()) history.goForward();
+      // A thumb press can navigate the outer window even from the game iframe.
+      // Some drivers send a native swipe instead. Leave that event unbound.
+      // Trackpad scrolling and the embedded browser handle their own navigation.
+      window.webContents.on("before-mouse-event", (event, mouse) => {
+        // Electron sends these two button names even though its typings omit them.
+        const button: string | undefined = mouse.button;
+        if (
+          (button === "back" || button === "forward") &&
+          (mouse.type === "mouseDown" || mouse.type === "mouseUp")
+        )
+          event.preventDefault();
       });
       window.on("enter-full-screen", () => {
         window.webContents.send(WINDOW_FULLSCREEN_STATE_CHANNEL, true);

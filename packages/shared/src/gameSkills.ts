@@ -270,9 +270,33 @@ function asksAboutGameplay(request: string) {
   );
 }
 
+// Spoken follow-ups can name the data without saying "playtest". Require
+// both a particular run and a request to retrieve its data.
+function asksForRunData(request: string) {
+  if (
+    request.length > 600 ||
+    /["“”<>\x60]|\b(?:players?|builds?|servers?|tests?|deployment|another|someone|example|label|button|write|implement|integrate|install|add)\b/.test(
+      request,
+    )
+  )
+    return false;
+  const specificRun =
+    /\b(?:(?:my|our|this|that) (?:(?:last|latest|previous|most recent) )?(?:run|round|session|match)|(?:i|we) (?:just |last )?played)\b/.test(
+      request,
+    );
+  if (!specificRun) return false;
+  return (
+    /\b(?:what did|did) glitchless (?:get|see|record|save|capture|track|log)\b/.test(request) ||
+    (/\b(?:data|telemetry|stats|statistics|metrics|fps|logs?|report|timeline)\b/.test(request) &&
+      /\b(?:get|got|show|see|check|pull|review|capture|record|save|collect|read|look at|find|receive|fetch)\b/.test(
+        request,
+      ))
+  );
+}
+
 // Gate disclosure at Send. Only a request about the creator's own recorded run
 // can attach it. Asking for a new bot run or working on playtest UI is unrelated.
-export function requestsLocalPlaytest(text: string) {
+export function requestsLocalPlaytest(text: string, inGame = false) {
   const message = text.trim().toLowerCase();
   const full = message.replace(/\s+/g, " ");
   // Honor opt-outs anywhere, including after a pasted F8 note. “Without a
@@ -300,6 +324,13 @@ export function requestsLocalPlaytest(text: string) {
         .trim()
         .replace(/\s+/g, " ")
     : full;
+  // Explicitly asking for Cloud, CI or bot results takes precedence over
+  // “my last run”. A local request can explicitly exclude Cloud.
+  const sources = request.replace(
+    /\b(?:without going to|don['’]?t use|do not use|without|skip|avoid|no) (?:glitchless )?cloud\b/g,
+    "",
+  );
+  if (/\b(?:ci|bots?|automated|synthetic|benchmarks?|cloud)\b/.test(sources)) return false;
   const own =
     /\b(?:my|our|the|this|that) (?:very )?(?:(?:last|latest|recent|previous|local|saved|most recent) ){1,3}(?:play[ -]?test|playthrough|play session|(?:game|playtest) session)\b|\b(?:my|our|this|that) (?:play[ -]?test|playthrough)\b|\b(?:my|our) (?:last|previous|latest) (?:run|match)\b|^(?:last|latest|previous) (?:local )?play[ -]?test\b/.test(
       request,
@@ -310,7 +341,16 @@ export function requestsLocalPlaytest(text: string) {
     )
   )
     return false;
-  if (!own) return asksAboutGameplay(request);
+  // A live difficulty question can be followed by unrelated edit requests.
+  // Only consider the creator's first question, never game-supplied details.
+  if (
+    (inGame || feedback) &&
+    /^(?:v\d+(?:\.\d+)* · loaded · )?(?:is|was|does|did) (?:this|that|it|the game) (?:feel |seem |made )?too (?:easy|hard|difficult)\?/.test(
+      request,
+    )
+  )
+    return true;
+  if (!own) return asksForRunData(sources) || asksAboutGameplay(request);
   return /\b(?:what|why|when|where|how|did|was|were|review|analy[sz]e|inspect|check|explain|diagnose|debug|recap|summari[sz]e|show|read|look (?:at|through|into)|tell me|break down|walk me through|timeline|went wrong|happened|lost|failed|crashed|died|stuttered)\b/.test(
     request,
   );
@@ -381,6 +421,19 @@ function selectGuides({
     if (!avoidPaid && /\b(?:tripo|tripio)\b/.test(request)) add("game-asset-production");
     else if (driver === "antigravity" && !avoidImages && /\b(?:nano[ _-]?banana|nb3)/.test(request))
       add("antigravity-image-generation");
+    return [...selected];
+  }
+  // A named local face fit can arrive without the words "3D character".
+  if (
+    (!role || role === "artist") &&
+    (/\b(?:install-gnm|gnm-status)\b/.test(request) ||
+      (/\bgnm\b/.test(request) &&
+        /\b(?:install|download|fit|fitting|faces?|head|likeness|photos?|pics?|selfies?)\b/.test(
+          request,
+        ) &&
+        !/\b(?:icons?|posters?|draw|illustrations?|sprites?)\b/.test(request)))
+  ) {
+    add("realistic-humans");
     return [...selected];
   }
   // Humanoit's copied handoff mentions portraits and image providers as inputs.

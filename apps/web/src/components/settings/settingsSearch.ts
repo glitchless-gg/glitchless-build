@@ -549,9 +549,9 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "working-shelf",
-    title: msg("Working section"),
+    title: msg("Cooking section"),
     to: "/settings/general",
-    searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
+    searchTerms: [msg("working hide fold running monitoring threads inbox sidebar shelf")],
   },
   {
     id: "boring-sidebar",

@@ -12441,6 +12441,9 @@
   "dbc0288da29ce1d4": "Buscando mensajes…",
   "360702bf29668cf7": "Cargando carpetas...",
   "4ed38c1a6fa4aa3a": "Host del nuevo repositorio",
+  "3be6c4a37fb3465c": "Modelo principal",
+  "7649181bd2173f19": "Automático",
+  "15166c1be00d83be": "No disponible",
   "0bb6802e0d86404d": "Ponle nombre al juego",
   "00811fa11a79d82c": "¿Qué quieres crear?",
   "59c96c6af039f7b0": "Nombre del juego",
@@ -12460,6 +12463,8 @@
   "0e59b6d0cf6e03d1": "Responde a unas preguntas y crea tu primera versión.",
   "bce6813fbe74628c": "Escribir un prompt",
   "3b8ed8e7b2888c99": "Envía tu idea a Glitchy y empieza a crear ya.",
+  "82e53722137f3938": "Elige un modelo principal y ayudantes disponibles antes de empezar.",
+  "64753ec75eb36427": "El modelo principal planifica el juego y reparte las tareas. Los ayudantes elegidos se usan en el primer mensaje.",
   "7e1628e78b2e4870": "Opciones",
   "d7e31cf6bfbdd20a": "Nombre del juego",
   "b857766236065999": "Motor del juego",
@@ -14176,6 +14181,7 @@
   "81637e5d81ca080e": "Conectando",
   "290697130e4e1406": "Reconectando",
   "63017a5a1c6eb4e8": "Sin conexión",
+  "5b20176f6dde1511": "Preparando",
   "6268469827bc3657": "Plan listo",
   "1afc6188772d29dd": "No se pudo posponer el hilo",
   "feb74aaaa671c005": "Esa hora para posponer ya pasó. Elige otra.",
@@ -14334,7 +14340,6 @@
   "a23adc330fb9a3a3": "Mostrar menos",
   "1c8202dc72ed807c": "Fijados",
   "3b9253caa570fffe": "Activos",
-  "abfca5724188e907": "En curso",
   "738ac7479292dfc6": "Pospuestos",
   "e795903e21f2e7ef": "Archivo",
   "3fa8f2db539948b2": "Cargando",
@@ -19199,7 +19204,6 @@
   "8c4d63afc3ec27fc": "Poco espacio en disco",
   "6db1a671fe0d556c": "Carga del equipo",
   "a249c54a2e2de3b4": "CPU",
-  "15166c1be00d83be": "No disponible",
   "9086c514bf648d6b": [
     [
       "count",
@@ -22993,46 +22997,38 @@
   "4091ae0987229343": "La portada cuadrada solo se guarda en este dispositivo. Elige un archivo PNG, JPEG o WebP de hasta 12 MB.",
   "391dace978fc4877": "Abrir borrador",
   "6b29b4a746766c96": "Modelos de los ayudantes",
-  "b73f50845746e83f": "Guionista con Neon High",
+  "fd941c76206ac9fb": [
+    "Historia · ",
+    [
+      "model"
+    ]
+  ],
   "98c670af7c48b541": "Igual que el coordinador",
+  "cb488f11efc75351": "Neon High",
+  "e0c9ea9885ac855d": "Historia y diálogos",
+  "dbfbf1361a403019": "Arte",
+  "80eea8bf570080ab": "Revisar",
   "4f8a909c1f788928": "Avalancha zerg",
   "4eb1f1a2e9e05918": "Salto de píxeles",
   "b7ba67724938e57d": "Sin animación",
+  "9fe911de64aa0c48": [
+    "Desarrollador ",
+    [
+      "position"
+    ]
+  ],
   "b911f82d9f651b6d": "Buscar modelos…",
-  "a7673fd0cfdf285c": [
-    "Los ayudantes se turnan en orden. ",
-    [
-      "providers"
-    ],
-    " pueden leer la carpeta del juego y las instrucciones."
-  ],
-  "aa163dfc78123350": [
-    "Usar ",
-    [
-      "model"
-    ],
-    " para el historial del juego"
-  ],
-  "76a80bdd9b72b239": "Antes de enviar, elige un revisor disponible o el proveedor principal.",
-  "a8e1628ee4517160": [
-    "Si eliges ",
-    [
-      "name"
-    ],
-    ", podrá leer la carpeta del juego y las instrucciones de revisión de este hilo."
-  ],
   "90c5dc0d6860410a": "Animación del tema",
   "cf4db17550a706de": "Modelos de los ayudantes",
+  "da81805383cfdb2e": "Coordinador",
+  "a3121fadc4119101": "Desarrolladores",
   "c5414ab830c1401e": "Igual que el coordinador",
   "58446203070ec536": "Más modelos",
   "2839caaf91c11d1a": "No hay modelos que coincidan",
-  "2476b9d0fc6fc06e": "Elige ayudantes disponibles o usa el modelo del coordinador.",
-  "603644b55e93d0cb": "Los desarrolladores usan el modelo elegido en el chat.",
-  "b231063064eb7817": "Cada ayudante consume parte de tu cuota con el proveedor.",
-  "bcc15b97b813bf7b": "Usar Neon High para la historia y los diálogos",
-  "2b7c22a6bd24fdce": "Proveedor de revisión",
-  "3060049f94feb41b": "Proveedor principal",
-  "60e6b9b917117bf4": "Las revisiones usan el proveedor principal salvo que elijas otro.",
+  "40442f052246b764": "Las versiones se asignan en el orden en que eliges a los desarrolladores.",
+  "fd0b2c3df7b99961": "Elige varios modelos para comparar versiones jugables.",
+  "131375362a998212": "Uno de los modelos seleccionados no está disponible. Vuelve a conectarlo o elige otro modelo.",
+  "5d2e90dbdcde569a": "Los modelos seleccionados pueden leer la carpeta del juego y el resumen. Cada uno consume parte de tu cuota con el proveedor.",
   "36b99731fed66f04": "Entrada",
   "1a3c0335eddffddd": "Que decida Glitchy",
   "e6853dc1119385ef": "Usar una vez",
@@ -23071,6 +23067,10 @@
   "1435ad11b1e8a56b": "Enjambre",
   "1f10e89dd6e464a1": "Preparando",
   "fa7abddc6635a0c7": "Vista previa",
+  "97c992c9af5659c7": "¿A quién quieres detener?",
+  "002b627df4223176": "Detén solo a Glitchy para que los demás desarrolladores puedan terminar. Sus resultados pueden reactivar a Glitchy.",
+  "a99b47611015a476": "Detener a todos",
+  "820c25e60e8e08d1": "Detener a Glitchy",
   "1f43815debf2f947": [
     [
       "running"
@@ -23100,6 +23100,7 @@
   "45a10661e5110c3a": "Escribiendo",
   "48573375a9f866fd": "Creando el juego",
   "5fd3e9d8430ef53c": "En cola",
+  "7283cc1db6431d18": "Disponible para recibir comentarios",
   "f109a0fc6954b480": "Ver el estudio del equipo",
   "a83e9b3f55e8a93e": [
     "Iniciados ",
@@ -23117,7 +23118,6 @@
   "7d56fa7caeae378e": "Glitchy está trabajando",
   "fb140a574e7e249a": "Recursos",
   "b279f3558e8e53b6": "Glitchy está en la mesa central. Los ayudantes aparecerán aquí al iniciar una tarea.",
-  "5b20176f6dde1511": "Cocinando",
   "879e4616c9c496c7": "Enjambre",
   "eef559e1fd1b2b7a": "Líder",
   "604d4990aac82760": "¡Idea del chat!",
@@ -23165,6 +23165,12 @@
       "number"
     ]
   ],
+  "22ae9762e95ef89e": [
+    "Jugar a ",
+    [
+      "edition"
+    ]
+  ],
   "bb3ee89c022e610d": [
     "Jugar versión ",
     [
@@ -23173,7 +23179,7 @@
     " · cargada"
   ],
   "4c5b52f8b13a1278": "Jugar · cargado",
-  "b0159604fa361f4e": "Comprobando la versión 1",
+  "464cc871ac923150": "Ocultar las instrucciones de juego",
   "bd7e6dbacf4ad276": "Comprobando la versión",
   "3c899909c06486b7": "No se pudo restaurar esta versión. El juego actual sigue intacto.",
   "797679af59677993": [
@@ -23183,15 +23189,14 @@
     ]
   ],
   "3dcbf796dc55097f": "Elige un rumbo",
-  "196cd42f56e6eb83": "Creando la versión 1",
+  "5d3a9db42ba88e3b": "Creando",
   "022058df9fcc0a2a": "Primer prototipo jugable",
   "04e3a057ef04e876": "Corregir con Glitchy",
   "16c560e294ca8546": "Punto de control no disponible",
   "ce6b75e313936385": "Se cargó en este dispositivo. No se comprobaron las funciones en línea.",
-  "93c61706ff6f4819": "Comprobando la versión 1",
+  "9200c021797a42c3": "Comprobando la versión",
   "88e5182a2eb3b806": "Guardando punto de control",
   "5d4db4629a5480b5": "Pulsa F8 para cambiar algo",
-  "9200c021797a42c3": "Comprobando la versión",
   "2c9c4843393df775": "Puntos de control jugables",
   "e44ccb1c1fb7319e": "Al restaurar se abre una copia aparte. Tu juego actual se mantiene intacto.",
   "1df1937b7efc65ab": "Restaurar copia",
@@ -23200,6 +23205,11 @@
   "1667ae45bc4c002c": "Lluvia",
   "eb797dcc1e15ba5b": "Aurora",
   "ec5a1bf7db7944d7": "Atardecer",
+  "4616c103ef1be129": "Mundo de píxeles",
+  "4e9e0a2220dc03ce": "Seguir al historiador",
+  "152d842cb554a1ad": "Bosque",
+  "5972f0e9c46a7acb": "Ciudad",
+  "c7853585ea4f0563": "Volcán",
   "726e44c1a56e4a44": "Fondo",
   "a84968b2e0b44ae9": "Acento",
   "b4949a7024aeaef2": "Ambos",
@@ -23207,6 +23217,7 @@
   "e102b750ec7217b3": "Imagen del agente",
   "617c8e8bdc3d5571": "Un puerto a la luz de la luna, luces doradas y lluvia suave…",
   "78a199d031393647": "Fondo del chat",
+  "c7e95508f1c992e4": "El historiador usa el diseño guardado del juego. Las luces se encienden cuando Glitchy trabaja y aparecen robots al unirse los ayudantes.",
   "7d28cd66f69e526a": "Usar tema de la aplicación",
   "496aaf33cbdcc04a": "Movimiento",
   "086195fdcfe0e2ab": "Solo cambian los chats de este juego en este dispositivo. El movimiento sigue los ajustes del sistema.",
@@ -23223,7 +23234,6 @@
   "dfa0a9cb571a87d9": "Mecánicas",
   "059416765cdb2019": "Historia",
   "a55d79c1c777350c": "Técnica",
-  "dbfbf1361a403019": "Arte",
   "599cdf26066991e6": "Diario de misiones",
   "8294ae231cb1b239": "SDK pendiente",
   "8c38cac879cbf354": "Glitchless desactivado",
@@ -23332,8 +23342,30 @@
       "option"
     ]
   ],
+  "3acb3ded546dd009": [
+    "Versión ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "29ff40fda597dce4": [
+    "Creada · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "613076212d18b7cf": "Rondas de diseño",
   "fafb84c35e1cd95d": "Más recientes primero",
+  "d5e8a72884dd59ef": [
+    "Versiones anteriores (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
   "05ef8b9a6213beb9": "Idea",
   "75933a2e2c568f7b": "Elegida",
   "da048c35113aca82": "Descartada",
@@ -23389,7 +23421,19 @@
   "6523cbe2ff363b25": "Ver visión actual",
   "c900161c719cc3f2": "El tablero ha cambiado. Revisa la última actualización e inténtalo de nuevo.",
   "11e019994db0f4fe": "No se pudo guardar el tablero",
+  "b29e8a539f3e812e": [
+    [
+      "seconds"
+    ],
+    " s"
+  ],
+  "c8a1811683f037e8": "Ocultar la actualización de la misión",
   "ce4cf983b04128ed": "Ocultar la actualización del cronista",
+  "9503ed1708437567": "Misión",
+  "7b6da76073c3d47d": "Última prueba",
+  "76de33cb595e2355": "Grabación parcial",
+  "4f7db369cd39d2fd": "Diario de misiones",
+  "d196bbded33998b4": "Marcar como completada",
   "3ec3db10d46c452a": "No se pudo actualizar el tablero",
   "43ea7be871b1771d": "Así lo entendí:",
   "40fe604eb1e8c32d": "Actualización del cronista:",
@@ -23522,6 +23566,7 @@
   "da42d4223e4ef2b8": "Juego principal",
   "f10d3b69032abd76": "Elegida",
   "8dcb6743dc763353": "Última",
+  "e2257ee438ba5d45": "En desarrollo",
   "d4b38e8a38943ef4": [
     [
       "engine"
@@ -23599,7 +23644,6 @@
   "16995488ff193c16": "Objetivo actual",
   "771129628f3ad646": "Prototipado",
   "f87e7c2f4ba4da1c": "Definir la dirección artística",
-  "7649181bd2173f19": "Automático",
   "9ccfd9ebee09c2d9": "Ideas / Próximos pasos",
   "1aa8ed6d5ef93be5": "Nueva idea",
   "10254c228fa19d0a": "¿Qué probamos más adelante?",
@@ -23617,7 +23661,6 @@
     ]
   ],
   "a1249db1e78f7737": "Avance del equipo",
-  "4f7db369cd39d2fd": "Diario de misiones",
   "40f02d3564346749": "Objetivo actual",
   "ff302d88a298eb04": "Editar misión",
   "f07b682d502ea48f": "Fase",
@@ -23679,11 +23722,35 @@
   "9378f024ff71413b": "Añade un juego para probarlo y consultar los comentarios de los jugadores.",
   "068774681628f870": "Herramientas de IA",
   "10089cfd0cf3b722": "Mostrar u ocultar el panel de terminal",
+  "a332eed697ed08c1": [
+    "Tu borrador está completo. Acórtalo o divídelo antes de enviarlo (",
+    [
+      "count"
+    ],
+    "/",
+    [
+      "limit"
+    ],
+    " caracteres)."
+  ],
   "4b20f457b0da1d43": "Quitar marcador",
   "815d5ba7db8dac96": "Marcar en el juego",
   "cbc8c349c33c0b8b": "Más",
   "ede1d24ea53c41bf": "Enviar a Glitchy",
+  "f7634d852b17c6a0": [
+    "Enviado a ",
+    [
+      "model"
+    ]
+  ],
   "698890a0c835b510": "Enviado a Glitchy",
+  "8649fc56a3421ebe": "Enviar directamente al desarrollador de esta versión",
+  "657cb283de82ad1b": [
+    "Enviar a ",
+    [
+      "model"
+    ]
+  ],
   "57ab0729a31e606c": "Revisar juego",
   "d30a0aed858db06c": "¿Qué cambiarías?",
   "c5800c3005402a57": "Colocar marcador",
@@ -23923,6 +23990,12 @@
     " iniciados"
   ],
   "15609d794b18553a": "Revisar resultados de los asistentes",
+  "b8a6e10031556651": [
+    "Partida ",
+    [
+      "id"
+    ]
+  ],
   "ad964275f2336df8": [
     "Fotograma lento · ",
     [
@@ -23930,6 +24003,7 @@
     ],
     " ms"
   ],
+  "7fa1f5a068be21a2": "Prueba local anterior",
   "cbdcbbf660a7ce50": "Última prueba local",
   "afa762c982bfd3e0": "Ver prueba local",
   "5b7428aafbcf3274": [
@@ -23962,18 +24036,26 @@
   ],
   "0dada56fbfe8c0fe": "Sin señal de fotogramas",
   "a5dbaa0ffbff71e2": "Comprobando fotogramas…",
-  "e8699a4f678a10c3": "Incluir esta prueba en mis comentarios si está disponible",
+  "e066145cfe2d3aa5": "Versión desconocida",
+  "240de7b49e07c974": "Incluir esta prueba con mis comentarios",
   "6fefc607cf09e2f3": "Incluir la última prueba local de este juego en el chat con el modelo elegido",
+  "ec33d4a4ae7269e2": "El agente no recibirá este informe.",
+  "cd811c30bffc5038": "Todavía no hay muestras de esta partida. El agente no recibirá ningún informe.",
+  "2c254639976ef847": "No se guardó ninguna muestra. El agente tampoco recibirá una partida anterior.",
   "340b458a19c376d2": "No se ha guardado ninguna prueba local de este juego en este dispositivo.",
   "82f70a50364b9d1d": "Cronología",
   "b3481abb98960bd9": "Totales",
   "ebaef26153e9b411": "Registro parcial. Pueden faltar eventos.",
   "b03bbed263143df7": "Error de ejecución",
   "29864be585e777be": "Aún no hay eventos del juego.",
-  "7b6da76073c3d47d": "Última prueba",
+  "4e766985cb0f2531": "Prueba anterior",
   "88516c68e8bb86e0": "Local",
   "5e5709b19027f229": "Prueba local",
-  "86e93349f90caa70": "Aquí solo se guarda la última partida. Glitchless Cloud está desactivado.",
+  "2deff9d8d4174243": "Se incluyó en tu mensaje.",
+  "8665bb95ffd283e2": "Esta partida anterior se queda en este dispositivo. La última partida no tuvo muestras.",
+  "fdffacfec89c684b": "Guardado en este dispositivo. Incluye el informe en un mensaje para que el agente pueda leerlo.",
+  "18992d0f5feacafe": "Grabación local en curso. Incluye el informe en tus comentarios para que el agente pueda leerlo.",
+  "c1ff2af211c96d64": "El contenido se comparte en Glitchless Cloud por separado.",
   "de3d0b86123a1a87": "FPS",
   "6624c5ce73d2272c": "Segundos",
   "98068bbcd3a5d20a": "Errores",
@@ -24060,12 +24142,6 @@
   ],
   "f4d397246a8c0976": "Error de ejecución",
   "fff9264f8f0bb504": "Sin tiempo",
-  "b29e8a539f3e812e": [
-    [
-      "seconds"
-    ],
-    " s"
-  ],
   "0488845ad34496cf": "Evento anterior",
   "e0ba2eb44b07fa67": "Eventos registrados",
   "9dd67de8997e4ce4": "Evento siguiente",
@@ -24117,6 +24193,7 @@
   ],
   "8c0f8e20c9dcd4d9": "Restablecer tiempo",
   "ea9c8d8831c40a88": "Probar nuevos valores",
+  "638936bdd3324e37": "Guardado en este dispositivo. El mensaje no incluía el informe.",
   "49b9455912ef0a3c": "Juega una versión con controles en vivo y vuelve al chat para probar nuevos valores.",
   "6406ce09f5754cea": "No se registraron eventos de juego.",
   "33f47c5f56f04d3c": "Ritmo de las oleadas",
@@ -24730,7 +24807,6 @@
   "957b40384b1a35ef": "Jugar abre la versión más reciente. En Versiones puedes probar otras variantes, compararlas o volver a jugar una versión guardada.",
   "797a9ff1236fe580": "Elige «Versiones» para volver a una versión anterior sin cambiar la actual.",
   "768b89bb3699e4fe": "Prueba una copia aparte del trabajo en curso. Puede que aún falten algunos retoques.",
-  "80eea8bf570080ab": "Revisar",
   "1abbdb55c6be0d4a": "En tu juego, escribe o dicta una nota. Elige «Enviar a Glitchy» antes de salir.",
   "d23bbda18ad81e2c": "Haz más ancha la primera curva.",
   "2964b213637768e3": "Un juego de carreras de neón en el que derrapar recarga el turbo.",
@@ -34084,7 +34160,7 @@
   "6a994710fa6038b8": "Notificaciones en la app",
   "34e6a30e96e3a25c": "Agrupación de proyectos",
   "c1ad7ceaf68ebad5": "Orden de proyectos",
-  "557a6e22489fb58d": "Sección En curso",
+  "7e17f4cba504f94e": "Sección Preparando",
   "c848e84ddf8a10e1": "Archivar hilos inactivos automáticamente",
   "388f38e8ab00ab3f": "Mantener los hilos con PR",
   "e51c6054153ffd0e": "Archivar hilos tras la fusión",
@@ -34135,7 +34211,7 @@
   "d3fcfd3978110b84": "Restablecer la agrupación de proyectos al valor predeterminado",
   "dc07aa37cbf0c321": "Agrupación de proyectos",
   "2d56fec612cd7754": "Restablecer el orden de proyectos al valor predeterminado",
-  "a5169b903d6a9126": "Restablecer la sección En curso al valor predeterminado",
+  "ef838ed84f7c4a35": "Restablecer la sección Preparando",
   "3ab816eed991790d": "Confirmaciones",
   "4eb6ec087020ac5a": "Restablecer la confirmación al desfijar al valor predeterminado",
   "9bbc5272ef9e9c14": "Confirmar al desfijar hilos",
@@ -34298,7 +34374,7 @@
   "cbf6a6bbc17e75e1": "Muestra un aviso cuando otro hilo termina, falla o necesita una respuesta o aprobación mientras la app está en primer plano.",
   "83ca942c7163904f": "Combina los repositorios coincidentes de distintos entornos.",
   "609da998ca13521e": "Orden de los proyectos en el selector de la barra lateral y en la paleta de comandos.",
-  "b4c541137a76b351": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven arriba de la bandeja de entrada cuando te necesitan. La barra lateral simple (en Experimentos) no tiene sección En curso.",
+  "28908ca9adccf4ad": "Agrupa los hilos activos y en espera en Preparando. El contador indica cuántos están activos. Cuando te necesitan, vuelven al principio de la bandeja de entrada. Disponible fuera de la vista de proyectos.",
   "e815f49e5abedcfd": "Pregunta antes de desfijar un hilo de la sección de fijados.",
   "41210f99adeeba78": "Pide un segundo clic en la acción de archivar antes de archivar un hilo.",
   "84f3d2cefc8d2a74": "Pregunta antes de eliminar un hilo y su historial de chat.",
@@ -34587,7 +34663,7 @@
   "7d30d1a52baa9b9e": "Elige qué muestra cada fila de hilo y dónde.",
   "5a0b65cefe9ba43f": "Disposición · arrastra los elementos para moverlos",
   "7a867ef413c4517b": "Espaciador",
-  "0f7bd4a3bc5eb8e5": "El estado de un hilo, como Trabajando o Listo, aparece en lugar de su hora. Si ocultas la hora, el estado queda al final de la línea superior.",
+  "3fae53033f40f4ab": "El estado de un hilo, como Preparando o Listo, aparece en lugar de su hora. Si ocultas la hora, el estado queda al final de la línea superior.",
   "53943fffe1a49f5a": "Suelta un elemento aquí para ocultarlo.",
   "a6fdb122dbfc803d": "espacio",
   "25432b92f63341de": "Aleatorio",
@@ -37117,7 +37193,7 @@
   "f1057208d1899124": "posponer valores predefinidos horas más tarde esta noche mañana la próxima semana recordar",
   "79cc709a153be9b7": "uso cuota límite de uso restablecer reactivar recuperar continuar",
   "97159b8f9c3349a4": "uso cuota límite de uso restablecer recuperar continuar",
-  "cac7d70a0cd22347": "ocultar agrupar en ejecución seguimiento hilos bandeja de entrada barra lateral estante en curso",
+  "dc5bb32c6f191fa7": "trabajando ocultar agrupar en ejecución seguimiento hilos bandeja de entrada barra lateral estante en curso",
   "743dda5e37bdd614": "beta carpetas proyecto árbol barra lateral clásica",
   "cb6e8342b756a092": "beta grupo hilos relacionados barra lateral máquinas",
   "43eeee8c6cc810b8": "beta barra lateral simple boring sidebar filas de carpetas multilínea rama pull request detalles",
@@ -37636,7 +37712,6 @@
   "f923e3ed6cf7fd31": "Posponer hilo",
   "9440a93941cd8f94": "Preparando",
   "9d97a7f9e1151ede": "Objetivo",
-  "a64bf8a49e0b84ca": "Trabajando",
   "9842880493c5d4b3": "Esperando",
   "4e36ecfa529e06a6": "Aprobación",
   "853f8ef3cf7eddc8": "Respuesta",

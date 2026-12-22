@@ -78,6 +78,7 @@ import { liveThreadShell } from "./McpToolAccess.testkit.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { resolveRuntimeMode } from "./delegatedTaskModes.ts";
 import type { ProjectionRecordFilter } from "../orchestration-v2/ProjectionStore.ts";
+import { crewMessageRoutes } from "../orchestration-v2/providerMessageContext.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
 const decodeTarget = Schema.decodeUnknownEffect(OrchestratorMcpTarget);
@@ -1254,6 +1255,7 @@ describe("OrchestratorMcpService provider resolution", () => {
     Layer.mock(ProviderRegistry.ProviderRegistry)({
       getProviders: Effect.succeed(providers),
       refreshInstance: () => Effect.succeed(providers),
+      refreshWorkspaceSnapshot: () => Effect.succeed(providers),
     });
 
   const adapterRegistryLayer = (instanceIds: ReadonlyArray<ProviderInstanceId>) =>
@@ -2432,6 +2434,11 @@ describe("OrchestratorMcpService provider resolution", () => {
         let crewMode: "auto" | "swarm" | undefined;
         const writer = { instanceId: antigravityInstanceId, model: "gemini-4-neon-high" };
         let workers: readonly (typeof writer)[] | undefined;
+        let roles: {
+          artist?: typeof writer;
+          reviewModel?: typeof writer;
+          reviewer?: ProviderInstanceId;
+        } = {};
         let leadMode: "full-access" | "auto-accept-edits" | "approval-required" = "full-access";
         const commands: Array<unknown> = [];
         const task = {
@@ -2458,6 +2465,8 @@ describe("OrchestratorMcpService provider resolution", () => {
                           ...parent.thread,
                           worktreePath: null,
                           branch: "release",
+                          archivedAt: null,
+                          deletedAt: null,
                           runtimeMode: leadMode,
                           ...(crewMode
                             ? {
@@ -2466,6 +2475,7 @@ describe("OrchestratorMcpService provider resolution", () => {
                                   writer,
                                   storyWriter: writer,
                                   workers,
+                                  ...roles,
                                 },
                               }
                             : {}),
@@ -2501,6 +2511,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           ]),
           adapterRegistryLayer([codexInstanceId, antigravityInstanceId]),
           Layer.mock(ProjectService.ProjectService)({
+            workspaceScanDirectory: (cwd) => Effect.succeed(cwd),
             getById: () =>
               Effect.succeedSome({ id: projectId, title: "parent", workspaceRoot } as never),
           }),
@@ -2520,6 +2531,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             mode: "async",
             clientRequestId: "worktree-parent-branch",
           });
+          yield* service.setTaskAwake(scope, { taskId, keepAwake: true }).pipe(Effect.flip);
           const workspaceStrategy = (commands[0] as { workspaceStrategy?: unknown })
             .workspaceStrategy;
           assert.include(
@@ -2561,14 +2573,92 @@ describe("OrchestratorMcpService provider resolution", () => {
           commands.length = 0;
           crewMode = "auto";
           const codex = { instanceId: codexInstanceId, model: "gpt-5.4" };
+          // Each role binds its own exact account. A guessed target from the
+          // coordinator cannot redirect a selected job or grant it more access.
+          roles = { artist: writer, reviewModel: writer, reviewer: writer.instanceId };
+          workers = [codex];
+          const inspect = (requiredTool: "nano-banana" | "codex-image" | "tripo") =>
+            service
+              .capabilities(scope, { requiredTool })
+              .pipe(Effect.map((response) => response.artist));
+          assert.deepEqual(yield* inspect("codex-image"), {
+            requiredTool: "codex-image",
+            state: "no_match",
+            targets: [],
+          });
+          assert.deepEqual(yield* inspect("nano-banana"), {
+            requiredTool: "nano-banana",
+            state: "available",
+            targets: [{ providerInstanceId: writer.instanceId, model: writer.model }],
+          });
+          assert.isEmpty(commands);
+          for (const role of ["story", "writer", "design", "artist", "review"] as const) {
+            yield* service.delegateTask(scope, {
+              task: "Route the chosen " + role,
+              role,
+              clientRequestId: "picked-" + role,
+              target: { providerInstanceId: codexInstanceId, model: codex.model },
+            });
+            assert.deepInclude(commands.at(-1), {
+              modelSelection: { ...writer, options: [] },
+              interactionMode: role === "review" ? "plan" : "default",
+            });
+          }
+          const wrongTool = yield* Effect.flip(
+            service.delegateTask(scope, {
+              role: "artist",
+              task: "Draw the scene",
+              requiredTool: "codex-image",
+            }),
+          );
+          assert.include(wrongTool.message, "No helper started");
+          roles = {};
           workers = [codex, writer];
+          assert.deepEqual(yield* inspect("codex-image"), {
+            requiredTool: "codex-image",
+            state: "available",
+            targets: [{ providerInstanceId: codex.instanceId, model: codex.model }],
+          });
+          assert.deepEqual((yield* inspect("tripo"))?.targets, []);
+          for (const [index, target] of [
+            { model: writer.model },
+            { providerInstanceId: writer.instanceId },
+          ].entries()) {
+            yield* service.delegateTask(scope, {
+              task: "Make another playable.",
+              role: "implementation",
+              isolation: "prototype",
+              target,
+              clientRequestId: "selected-by-hint-" + index,
+            });
+            assert.deepInclude(commands.at(-1), {
+              modelSelection: { ...writer, options: [] },
+              glitchlessPrototype: true,
+            });
+          }
           const draw = { task: "Illustrate our map.", role: "artist" } as const;
-          yield* service.delegateTask(scope, { ...draw, requiredTool: "nano-banana" });
+          yield* service.delegateTask(scope, {
+            ...draw,
+            requiredTool: "nano-banana",
+            keepAwake: true,
+          });
           assert.deepInclude(commands.at(-1), {
+            glitchlessKeepAwake: true,
             modelSelection: { ...writer, options: [] },
             runtimeMode: "auto",
           });
           assert.include((commands.at(-1) as { task: string }).task, "Required tool: nano-banana");
+          assert.deepEqual(yield* service.setTaskAwake(scope, { taskId, keepAwake: false }), {
+            taskId,
+            keepAwake: false,
+          });
+          assert.deepInclude(commands.at(-1), {
+            type: "delegated_task.keep-awake",
+            parentThreadId,
+            parentRunId,
+            taskId,
+            keepAwake: false,
+          });
           yield* service.delegateTask(scope, { ...draw, requiredTool: "codex-image" });
           assert.equal(
             (commands.at(-1) as { modelSelection: typeof codex }).modelSelection.instanceId,
@@ -2584,6 +2674,14 @@ describe("OrchestratorMcpService provider resolution", () => {
           );
           assert.include(pinned.message, "Antigravity");
           workers = [codex];
+          const outside = yield* Effect.flip(
+            service.delegateTask(scope, {
+              ...draw,
+              requiredTool: "nano-banana",
+              target: { providerInstanceId: writer.instanceId, model: writer.model },
+            }),
+          );
+          assert.equal(outside.code, "capability_denied");
           const missing = yield* Effect.flip(
             service.delegateTask(scope, { ...draw, requiredTool: "nano-banana" }),
           );
@@ -4462,6 +4560,7 @@ describe("OrchestratorMcpService thread lookup", () => {
     shells: ReadonlyArray<OrchestrationV2ThreadShell>,
     sent: Ref.Ref<number>,
     overrides: Partial<ThreadManagementService.ThreadManagementService["Service"]> = {},
+    settings: Parameters<typeof ServerSettings.layerTest>[0] = {},
   ) =>
     layerOrchestratorService.pipe(
       Layer.provide(
@@ -4474,7 +4573,7 @@ describe("OrchestratorMcpService thread lookup", () => {
             sendToThread: () => Ref.update(sent, (count) => count + 1).pipe(Effect.as({} as never)),
             ...overrides,
           }),
-          ServerSettings.layerTest(),
+          ServerSettings.layerTest(settings),
           Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
           Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
             list: () => Effect.succeed([]),
@@ -4486,6 +4585,316 @@ describe("OrchestratorMcpService thread lookup", () => {
         ),
       ),
     );
+
+  it.effect(
+    "returns the accepted Game design to the waiting lead without copying the Writer's HTML",
+    () =>
+      Effect.gen(function* () {
+        const lead = liveThreadShell(bareId);
+        const child = {
+          ...liveThreadShell(ThreadId.make("board-writer")),
+          lineage: {
+            parentThreadId: bareId,
+            rootThreadId: bareId,
+            relationshipToParent: "subagent" as const,
+          },
+          glitchlessRole: "writer" as const,
+        };
+        const taskId = NodeId.make("writer-result");
+        const scope = {
+          ...client,
+          thread: {
+            threadId: bareId,
+            providerInstanceId: lead.providerInstanceId,
+            providerSessionId: "lead",
+          },
+          client: undefined,
+        };
+        const parent = {
+          thread: lead,
+          subagents: [
+            {
+              id: taskId,
+              threadId: bareId,
+              childThreadId: child.id,
+              origin: "app_owned",
+              status: "completed",
+              glitchlessWriterBase: 13,
+              result: "Game storyboard updated.",
+              completionDelivery: { state: "acknowledged" },
+            },
+          ],
+        };
+        const result = {
+          thread: child,
+          runs: [],
+          messages: [],
+          subagents: [],
+          contextTransfers: [],
+          providerThreads: [],
+          providerTurns: [],
+          runtimeRequests: [],
+          nodes: [],
+        };
+        const sent = yield* Ref.make(0);
+        const report = yield* Effect.gen(function* () {
+          const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+          return yield* mcp.taskStatus(scope, taskId);
+        }).pipe(
+          Effect.provide(
+            service(
+              [lead, child],
+              sent,
+              {
+                getThreadRecords: (id) =>
+                  Effect.succeed(
+                    (id === bareId ? parent : result) as unknown as OrchestrationV2ThreadProjection,
+                  ),
+              },
+              {
+                projectSettingsOverrides: {
+                  [lead.projectId]: {
+                    gameDirection: {
+                      revision: 14,
+                      current: "Bowling",
+                      storyboard: {
+                        html: "<main><h1>New stages</h1><script>ignored()</script></main>",
+                        images: ["art/alley.png"],
+                      },
+                    },
+                  },
+                },
+              },
+            ),
+          ),
+        );
+        assert.include(report.summary!, "New stages");
+        assert.include(report.summary!, "art/alley.png");
+        assert.notInclude(report.summary!, "ignored()");
+        assert.equal(parent.subagents[0]!.result, "Game storyboard updated.");
+      }),
+  );
+
+  it.effect(
+    "routes a lead follow-up to both active versions and excludes stopped and unrelated workers",
+    () =>
+      Effect.gen(function* () {
+        const providerInstanceId = ProviderInstanceId.make("claudeAgent");
+        const workers = ["claude-opus-5-6", "claude-sonnet-5-6"].map((model) => ({
+          instanceId: providerInstanceId,
+          model,
+        }));
+        const lead = {
+          ...liveThreadShell(bareId, { runtimeMode: "full-access" }),
+          providerInstanceId,
+          modelSelection: workers[0]!,
+          glitchlessCrew: { mode: "swarm" as const, workers },
+        };
+        const builders = workers.map((modelSelection, i) => ({
+          ...liveThreadShell(ThreadId.make("builder-" + i), { runtimeMode: "auto" }),
+          modelSelection,
+          providerInstanceId,
+          lineage: {
+            parentThreadId: lead.id,
+            rootThreadId: lead.id,
+            relationshipToParent: "subagent" as const,
+          },
+          glitchlessCrew: { mode: "solo" as const },
+          glitchlessPrototype: "playable-version-" + (i + 1) + "-round-3-Abc123",
+          creationSource: "mcp" as const,
+        }));
+        const stopped = { ...builders[0]!, id: ThreadId.make("stopped") };
+        const foreign = {
+          ...builders[0]!,
+          id: ThreadId.make("foreign"),
+          projectId: ProjectId.make("other"),
+        };
+        const all = [...builders, stopped, foreign];
+        const parent = {
+          thread: lead,
+          runs: [{ id: lead.activeRunId, status: "running", providerInstanceId }],
+          messages: [{ createdBy: "user", text: "Give both builds new upgrade card art" }],
+          subagents: all.map((child) => ({
+            origin: "app_owned",
+            threadId: lead.id,
+            childThreadId: child.id,
+            status: "running",
+            prompt: "private task text",
+            glitchlessFolder: child.glitchlessPrototype,
+            ...(child === stopped ? { cancelledRunId: "cancelled" } : {}),
+          })),
+        } as unknown as OrchestrationV2ThreadProjection;
+        const scope = {
+          ...client,
+          thread: { threadId: lead.id, providerInstanceId, providerSessionId: "lead" },
+          client: undefined,
+        };
+        const shells = [lead, ...all];
+        const sent = yield* Ref.make(0);
+        const calls: string[] = [];
+        const msg = { ...parent.messages[0]!, threadId: lead.id };
+        const reads: Parameters<typeof crewMessageRoutes>[0] = {
+          getThreadShell: (id) => Effect.succeed(shells.find((s) => s.id === id) ?? null),
+          getThreadRecords: () => Effect.succeed(parent),
+        };
+        const start = yield* crewMessageRoutes(reads, msg, parent.runs[0]!, lead);
+        const steer = yield* crewMessageRoutes(reads, msg, parent.runs[0]!);
+        assert.deepEqual(steer, start);
+        assert.isDefined(start);
+        assert.deepEqual(JSON.parse(start!.text), {
+          tool: "t3_thread_send",
+          mode: "auto",
+          selectedModels: {
+            buildersInOrder: workers.map((w) => ({
+              providerInstanceId: w.instanceId,
+              model: w.model,
+            })),
+          },
+          activeRecipients: builders.toReversed().map((child) => ({
+            threadId: child.id,
+            model: child.modelSelection.model,
+            folder: child.glitchlessPrototype,
+            status: "running",
+          })),
+        });
+        yield* Effect.gen(function* () {
+          const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+          for (const child of builders)
+            yield* mcp.sendToThread(scope, {
+              threadId: child.id,
+              message: msg.text,
+              mode: "steer",
+            });
+          yield* mcp
+            .sendToThread(scope, { threadId: stopped.id, message: msg.text })
+            .pipe(Effect.flip);
+          assert.deepEqual(
+            calls,
+            builders.map((child) => child.id),
+          );
+        }).pipe(
+          Effect.provide(
+            service(shells, sent, {
+              getThreadRecords: () => Effect.succeed(parent),
+              getProjectThreadRecords: ({ threadId }) =>
+                Effect.succeed({
+                  ...parent,
+                  thread: all.find((c) => c.id === threadId)!,
+                } as unknown as OrchestrationV2ThreadProjection),
+              sendToThread: (request) => {
+                assert.equal(request.senderThreadId, lead.id);
+                assert.equal(request.text, msg.text);
+                assert.equal(request.mode, "steer");
+                calls.push(request.threadId);
+                return Effect.succeed({
+                  run: { id: RunId.make("followup"), status: "running" },
+                  delivery: "steered",
+                } as never);
+              },
+            }),
+          ),
+        );
+      }),
+  );
+
+  it.effect("lets a lead steer and wake its selected builder without starting a replacement", () =>
+    Effect.gen(function* () {
+      const lead = {
+        ...liveThreadShell(bareId),
+        providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+        glitchlessCrew: {
+          mode: "swarm" as const,
+          workers: [liveThreadShell(bareId).modelSelection],
+        },
+      };
+      const child = {
+        ...liveThreadShell(ThreadId.make("builder"), { runtimeMode: "auto" }),
+        lineage: {
+          parentThreadId: bareId,
+          rootThreadId: bareId,
+          relationshipToParent: "subagent" as const,
+        },
+        glitchlessCrew: { mode: "solo" as const },
+        glitchlessPrototype: "playable-version-3",
+        creationSource: "mcp" as const,
+      };
+      const scope = {
+        ...client,
+        thread: {
+          threadId: bareId,
+          providerInstanceId: lead.providerInstanceId,
+          providerSessionId: "lead",
+        },
+        client: undefined,
+      };
+      const sent = yield* Ref.make(0);
+      let status = "running";
+      let keepAwake: boolean | undefined;
+      const calls: string[] = [];
+      const input = { threadId: child.id, message: "Make wave two harder" };
+      const parent = () =>
+        ({
+          thread: lead,
+          runs: [
+            {
+              id: lead.activeRunId,
+              status: "running",
+              providerInstanceId: lead.providerInstanceId,
+            },
+          ],
+          subagents: [
+            {
+              origin: "app_owned",
+              childThreadId: child.id,
+              threadId: lead.id,
+              status,
+              glitchlessKeepAwake: keepAwake,
+              glitchlessFolder: child.glitchlessPrototype,
+            },
+          ],
+        }) as unknown as OrchestrationV2ThreadProjection;
+      yield* Effect.gen(function* () {
+        const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+        yield* mcp.sendToThread(scope, { ...input, mode: "steer" });
+        status = "completed";
+        yield* mcp.sendToThread(scope, input);
+        for (const extra of [{ freshContext: true }, { mode: "restart" as const }]) {
+          const error = yield* mcp.sendToThread(scope, { ...input, ...extra }).pipe(Effect.flip);
+          assert.equal(error.code, "capability_denied");
+        }
+        status = "interrupted";
+        yield* mcp.sendToThread(scope, input).pipe(Effect.flip);
+        status = "completed";
+        keepAwake = false;
+        yield* mcp.sendToThread(scope, input).pipe(Effect.flip);
+        keepAwake = true;
+        yield* mcp.sendToThread(scope, input);
+        lead.glitchlessCrew.workers = [];
+        yield* mcp.sendToThread(scope, input).pipe(Effect.flip);
+        assert.deepEqual(calls, ["steer", "auto", "auto"]);
+      }).pipe(
+        Effect.provide(
+          service([lead, child], sent, {
+            getThreadRecords: () => Effect.succeed(parent()),
+            getProjectThreadRecords: () =>
+              Effect.succeed({
+                ...parent(),
+                thread: child,
+              } as unknown as OrchestrationV2ThreadProjection),
+            sendToThread: (request) => {
+              assert.equal(request.threadId, child.id);
+              assert.equal(request.senderThreadId, lead.id);
+              calls.push(request.mode);
+              return Effect.succeed({
+                run: { id: RunId.make("followup"), status: "running" },
+                delivery: "started",
+              } as never);
+            },
+          }),
+        ),
+      );
+    }),
+  );
 
   it.effect("refuses waiting without orchestration capability before reading the target", () =>
     Effect.gen(function* () {

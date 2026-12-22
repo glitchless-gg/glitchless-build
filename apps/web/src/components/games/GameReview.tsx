@@ -1,8 +1,8 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import { COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS, type EnvironmentId } from "@t3tools/contracts";
 import { requestsLocalPlaytest } from "@t3tools/shared/gameSkills";
 import { T, useGT } from "gt-react";
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { studyChanges, type StudySettings } from "./storyboard";
+import { playEdition, studyChanges, type StudySettings } from "./storyboard";
 import {
   CheckIcon,
   SendIcon,
@@ -19,10 +19,11 @@ import {
 } from "~/speech/useTextFieldSpeech";
 import { SnapFrame } from "./SnapFrame";
 import { Button } from "../ui/button";
+import { Textarea } from "../ui/textarea";
 import { GameContext } from "./gameContext";
 import { beginFeedbackUsage, feedbackDispatched } from "./gameUsage";
 import { GameMessageProblem } from "./GameMessageProblem";
-import { PlaytestDisclosure, type PlaytestSession } from "./LocalPlaytest";
+import { LivePlaytestDisclosure, type PlaytestSession } from "./LocalPlaytest";
 import { playtestForQuestion } from "./playtestContext";
 import { matchFeedback, photoAttachment, useMatchShot, type MatchProps } from "./MatchShot";
 import { useStudyControls } from "./useStudyControls";
@@ -48,23 +49,24 @@ export function GameFeedbackField({
   placeholder,
   value,
   offerVoiceSetup,
-  maxLength,
+  disabled = false,
   onChange,
   children,
 }: {
   environmentId: EnvironmentId;
-  field: RefObject<HTMLInputElement | null>;
+  field: RefObject<HTMLTextAreaElement | null>;
   label: string;
   placeholder: string;
   value: string;
   offerVoiceSetup?: boolean;
-  maxLength: number;
+  disabled?: boolean;
   onChange: (text: string) => void;
   children: (controls: ReactNode, pending: boolean, dictated: boolean) => ReactNode;
 }) {
   const id = useId();
+  const gt = useGT();
   const game = use(GameContext)?.game;
-  const full = value.length >= maxLength;
+  const tooLong = value.length > COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS;
   const [dictated, setDictated] = useState(false);
   if (!value && dictated) setDictated(false);
   const pressedHere = useRef(new Set<string>());
@@ -81,18 +83,20 @@ export function GameFeedbackField({
     },
     appendOnly: true,
     offerSetup: offerVoiceSetup ?? false,
-    disabled: full,
+    disabled: disabled || tooLong,
   });
   return children(
     <>
-      <div className="relative h-9 min-w-0 flex-1">
-        <input
+      <div className="relative min-w-0 flex-1 [&_textarea]:max-h-24">
+        <Textarea
           ref={field}
+          rows={1}
           value={value}
-          maxLength={maxLength}
+          aria-invalid={tooLong}
+          aria-describedby={tooLong ? id : undefined}
           aria-label={label}
           placeholder={placeholder}
-          readOnly={speech.freezesEditor}
+          readOnly={disabled || speech.freezesEditor}
           onBlur={() => pressedHere.current.clear()}
           onKeyUp={(e) => pressedHere.current.delete(e.code)}
           onKeyDown={(e) => {
@@ -100,16 +104,25 @@ export function GameFeedbackField({
             else if (!pressedHere.current.has(e.code) && !e.nativeEvent.isComposing) {
               e.preventDefault();
               e.stopPropagation();
+              return;
+            }
+            if (e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.form) {
+              e.preventDefault();
+              if (!e.repeat) e.currentTarget.form.requestSubmit();
             }
           }}
-          onChange={(e) => onChange(e.currentTarget.value)}
-          className="h-full w-full min-w-0 rounded-md border bg-card px-3 text-sm focus-visible:outline-ring"
+          onChange={(e) => onChange(e.currentTarget.value.replace(/[\r\n]+/g, " "))}
         />
         <TextFieldSpeechMeter speech={speech} overlay />
+        {tooLong && (
+          <p id={id} role="alert" className="mt-1 text-xs wrap-anywhere text-destructive">
+            {gt`Your full draft is here. Shorten or split it before sending (${{ count: value.length }}/${{ limit: COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS }} characters).`}
+          </p>
+        )}
       </div>
-      <TextFieldSpeechControls speech={speech} disabled={full} floatingStatus />
+      <TextFieldSpeechControls speech={speech} disabled={disabled || tooLong} floatingStatus />
     </>,
-    speech.blocksSubmission,
+    speech.blocksSubmission || tooLong,
     dictated,
   );
 }
@@ -151,6 +164,9 @@ export function FeedbackForm({
   const gt = useGT();
   const context = use(GameContext);
   const send = context?.onSendFeedback;
+  const builder = send && context?.builderForFeedback?.(path);
+  const builderLabel = builder && (playEdition(context?.playVersions, path) ?? builder.label);
+  const [recipient, setRecipient] = useState<string>();
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<"sent" | "queued" | "failed">();
   const [more, setMore] = useState(false);
@@ -175,8 +191,9 @@ export function FeedbackForm({
     const timer = window.setTimeout(() => setResult(undefined), 2200);
     return () => window.clearTimeout(timer);
   }, [result]);
-  const submit = async () => {
+  const submit = async (target?: typeof builder) => {
     if (disabled || !send) return;
+    const deliver = target?.send ?? send;
     const changes = settings && studyChanges(settings);
     const text = [
       feedbackText(path, pin, note.trim() || screenshotNote),
@@ -207,16 +224,17 @@ export function FeedbackForm({
           : undefined;
       prepared = true;
       const delivery = id
-        ? await send(caption, images, report, id)
+        ? await deliver(caption, images, report, id)
         : report !== undefined
-          ? await send(caption, images, report)
+          ? await deliver(caption, images, report)
           : images
-            ? await send(caption, images)
-            : await send(caption);
+            ? await deliver(caption, images)
+            : await deliver(caption);
       if (context) feedbackDispatched(context.game.id, id);
       if (current() === snapshot && currentImage() === image) {
         if (screenshot) match.removeScreenshot();
         clear();
+        setRecipient(target ? builderLabel : undefined);
         setResult(delivery === "queued" ? "queued" : "sent");
       }
     } catch {
@@ -231,7 +249,12 @@ export function FeedbackForm({
     setSending(false);
   };
   const sent = (result === "sent" || result === "queued") && !note && !image && !pending;
-  const confirmation = result === "queued" ? gt`Queued` : gt`Sent to Glitchy`;
+  const confirmation =
+    result === "queued"
+      ? gt`Queued`
+      : recipient
+        ? gt`Sent to ${{ model: recipient }}`
+        : gt`Sent to Glitchy`;
   return (
     <form
       className="mx-auto flex max-w-5xl flex-wrap items-center gap-2"
@@ -256,20 +279,43 @@ export function FeedbackForm({
         {match.camera}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{children}</div>
       </div>
-      <Button
-        type="submit"
-        size="sm"
-        aria-label={sendLabel}
-        title={send ? sendLabel : gt`Messages from apps need a started thread.`}
-        disabled={disabled}
+      <div
+        className={
+          builder
+            ? "flex max-w-full flex-wrap items-center gap-2 max-sm:basis-full max-sm:[&>button]:grow"
+            : "contents"
+        }
       >
-        {sent ? <CheckIcon aria-hidden /> : <SendIcon aria-hidden />}
-        {sent ? confirmation : sendLabel}
-      </Button>
+        {builder && builderLabel && (
+          <Button
+            type="button"
+            size="sm"
+            className="max-w-full"
+            variant="outline"
+            title={gt`Send directly to the builder of this version`}
+            disabled={disabled}
+            onClick={() => void submit(builder)}
+          >
+            <span className="truncate">
+              {sent && recipient ? confirmation : gt`Send to ${{ model: builderLabel }}`}
+            </span>
+          </Button>
+        )}
+        <Button
+          type="submit"
+          size="sm"
+          aria-label={sendLabel}
+          title={send ? sendLabel : gt`Messages from apps need a started thread.`}
+          disabled={disabled}
+        >
+          {sent && !recipient ? <CheckIcon aria-hidden /> : <SendIcon aria-hidden />}
+          {sent && !recipient ? confirmation : sendLabel}
+        </Button>
+      </div>
       {actions}
       {playtest && context && send && (
         <div className="basis-full">
-          <PlaytestDisclosure game={context.game} live />
+          <LivePlaytestDisclosure game={context.game} session={playtest.session} />
         </div>
       )}
       {result === "failed" && (
@@ -353,7 +399,7 @@ export function useGameReview(
 ) {
   const gt = useGT();
   const id = useId();
-  const field = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
   const [preference, prefer] = useState<boolean>();
   const [placing, place] = useState(false);
   const [pin, setPin] = useState<Pin>();
@@ -366,10 +412,7 @@ export function useGameReview(
   const [reaction, reactTo] = useState<{ build: string; value: "Fun" | "Not yet" }>();
   const build = JSON.stringify([path, runId, revision]);
   const feeling = reaction?.build === build ? reaction.value : undefined;
-  const short = runId?.replace(/[^a-z0-9]/gi, "").slice(-8);
-  const reactionNote = feeling
-    ? [feeling, short ? "Build " + short : "", note.trim()].filter(Boolean).join(" · ")
-    : note.trim();
+  const reactionNote = [feeling, note.trim()].filter(Boolean).join(" · ");
   const detail =
     reactionNote ||
     (match.shot?.before ? "Match this shot." : match.screenshot ? screenshotNote : "");
@@ -488,7 +531,6 @@ export function useGameReview(
             environmentId={environmentId}
             field={field}
             value={note}
-            maxLength={480}
             label={prompt}
             placeholder={placing ? gt`Click a spot in the game` : prompt}
             onChange={(text) => {
@@ -507,7 +549,9 @@ export function useGameReview(
                   note={annotated}
                   input={dictated ? "Voice" : note.trim() ? "Text" : "Other"}
                   playtest={
-                    session && requestsLocalPlaytest(note) ? { question: note, session } : undefined
+                    session && requestsLocalPlaytest(note, true)
+                      ? { question: note, session }
+                      : undefined
                   }
                   pin={pin}
                   placing={placing}

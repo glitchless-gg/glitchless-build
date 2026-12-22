@@ -2157,7 +2157,9 @@ describe("AssetAccess", () => {
         Effect.promise(() => chromium.launch({ headless: true, args: ["--mute-audio"] })),
         (instance) => Effect.promise(() => instance.close()),
       );
+      let launched = 0;
       const check = yield* GameCheckBrowser.make(async () => {
+        launched++;
         const page = await browser.newPage();
         await page.route("**/*", async (route) => {
           const request = route.request();
@@ -2195,12 +2197,25 @@ describe("AssetAccess", () => {
             issued.relativeUrl +
             "?glitchless-play=probe" +
             (local ? "&glitchless-local=1" : "");
-          const result = yield* check.check(url, local, testMovement);
+          const inspect = check.check(url, local, testMovement, issued.fileRevision);
+          const result = yield* inspect;
+          if (launched === 1) {
+            expect(issued.fileRevision).toBeDefined();
+            expect(yield* inspect).toMatchObject(result);
+            const burst = yield* Effect.all([inspect, inspect, inspect], {
+              concurrency: "unbounded",
+            });
+            expect(launched).toBe(3);
+            expect(burst.filter((item) => item.shared)).toHaveLength(2);
+            for (const item of burst) expect(item).toMatchObject(result);
+          }
           expect(browser.contexts()).toHaveLength(0);
           expect(yield* fs.readFileString(file)).toBe(html);
           return result;
         });
       expect(yield* run(pair.replaceAll('src="./', 'src="../'))).toEqual({
+        queueMs: expect.any(Number),
+        probeMs: expect.any(Number),
         ready: true,
         reason: null,
         localPlaytest: true,

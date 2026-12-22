@@ -358,6 +358,17 @@ export const LocalPlaytestMetrics = Schema.Struct({
 });
 export const LocalPlaytestReport = Schema.Struct({
   ...LocalPlaytestMetrics.fields,
+  // Build supplies these. A game's SDK version alone cannot identify a parallel take.
+  sessionId: Schema.optionalKey(Schema.String.check(Schema.isUUID())),
+  versionId: Schema.optionalKey(
+    Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/)),
+  ),
+  versionName: Schema.optionalKey(
+    Schema.String.check(
+      Schema.isMaxLength(80),
+      Schema.isPattern(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’_!&()+:·–—-]*$/u),
+    ),
+  ),
   // Some native playtest kits cannot observe engine errors.
   errors: Schema.NullOr(playtestCount),
   seconds: playtestCount,

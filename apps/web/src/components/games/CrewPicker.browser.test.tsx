@@ -14,7 +14,9 @@ const account = (id: string, name: string, models: string[]) =>
     {
       instanceId: ProviderInstanceId.make(id),
       displayName: name,
-      driver: ProviderDriverKind.make(id === "codex" || id === "antigravity" ? id : "cursor"),
+      driver: ProviderDriverKind.make(
+        id === "codex" || id === "antigravity" || id === "claudeAgent" ? id : "cursor",
+      ),
       enabled: true,
       installed: true,
       version: null,
@@ -38,6 +40,7 @@ it.each([1280, 375])(
     const saved = [themeKey, fxKey].map((key) => [key, localStorage.getItem(key)] as const);
     const lead = account("codex", "Codex", ["gpt-6.3-astra"]);
     const neon = account("antigravity", "Antigravity", ["gemini-4-neon-high"]);
+    const claude = account("claudeAgent", "Claude", ["claude-opus-5-6", "claude-sonnet-5-6"]);
     const work = account("cursor-work", "Grok Work", ["Grok One", "Grok Two"]);
     const personal = account("cursor", "Grok Personal", ["Grok One"]);
     const picker = (providers: (typeof lead)[]) => (
@@ -52,7 +55,7 @@ it.each([1280, 375])(
     try {
       selectCrewTheme("pond");
       localStorage.setItem(fxKey, "warp");
-      await using screen = await render(picker([lead, personal, work, neon]));
+      await using screen = await render(picker([lead, personal, work, neon, claude]));
       await button(/Worker models/).click();
       await expect.element(button("Theme animation")).toHaveAttribute("aria-pressed", "true");
       await button("Quiet").click();
@@ -63,10 +66,26 @@ it.each([1280, 375])(
       expect(document.querySelector('[data-crew="room"]')?.getAttribute("data-effect")).toBe(
         "bounce",
       );
-      const writer = page.getByRole("checkbox", { name: /story and dialogue/ });
-      await expect.element(writer).toBeChecked();
-      await page.getByRole("checkbox", { name: /for the Game Historian/ }).click();
-      await expect.element(writer).toBeChecked();
+      const role = (name: string) => page.getByRole("combobox", { name, exact: true });
+      const choose = async (name: string, option: RegExp) => {
+        await role(name).click();
+        await page.getByRole("option", { name: option }).click();
+      };
+      await expect.element(role("Story and dialogue")).toHaveTextContent("Neon High");
+      await expect.element(role("Game Historian")).toHaveTextContent("Opus 5.6");
+      await choose("Story and dialogue", /Sonnet 5.6/);
+      await choose("Game Historian", /Astra 6.3/);
+      await choose("Art", /Neon High/);
+      await choose("Review", /Opus 5.6/);
+      await button("Opus 5.6").click();
+      await button("Sonnet 5.6").click();
+      await button("Astra 6.3").click();
+      const panel = page.getByRole("dialog").element();
+      expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+      await button("Same as lead").click();
+      await expect.element(role("Story and dialogue")).toHaveTextContent("Sonnet 5.6");
+      await expect.element(role("Game Historian")).toHaveTextContent("Astra 6.3");
       await button("More models").click();
       const search = page.getByRole("searchbox");
       await search.fill("Work");
@@ -82,15 +101,21 @@ it.each([1280, 375])(
       expect(useCrewOverrides.getState().get(target)?.workers).toEqual([
         { instanceId: work.instanceId, model: "Grok One" },
       ]);
-      expect(useCrewOverrides.getState().get(target)?.writer).toBeUndefined();
-      expect(useCrewOverrides.getState().get(target)?.storyWriter).toEqual({
-        instanceId: neon.instanceId,
-        model: "gemini-4-neon-high",
+      expect(useCrewOverrides.getState().get(target)).toMatchObject({
+        writer: { instanceId: lead.instanceId, model: "gpt-6.3-astra" },
+        storyWriter: { instanceId: claude.instanceId, model: "claude-sonnet-5-6" },
+        artist: { instanceId: neon.instanceId, model: "gemini-4-neon-high" },
+        reviewModel: { instanceId: claude.instanceId, model: "claude-opus-5-6" },
+        reviewer: claude.instanceId,
       });
       await screen.rerender(picker([lead, personal, neon]));
       await button(/Crew unavailable/).click();
       await expect.element(button("Use once")).toBeDisabled();
       await button("Same as lead").click();
+      await expect.element(button("Use once")).toBeDisabled();
+      await expect.element(role("Story and dialogue")).toHaveAttribute("aria-invalid", "true");
+      await choose("Story and dialogue", /Same as lead/);
+      await choose("Review", /Same as lead/);
       await button("Use once").click();
       expect(useCrewOverrides.getState().get(target)?.workers).toEqual([]);
     } finally {

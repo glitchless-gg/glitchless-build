@@ -199,6 +199,22 @@ const native = {
   roblox: { folder: "src/ReplicatedStorage/Glitchless", entry: "init.luau" },
 } as const;
 
+// Only in the new game's root. Roles and current decisions can change every turn.
+const projectGuide = `# Working on this game
+
+Glitchless Build sends your current assignment with the task. Game design has the latest direction, and the current quest suggests what to try next.
+
+## Playtesting
+
+The README describes the starter. When present, \`.glitchless/play.json\` lists playable versions. Each browser version runs from its own folder.
+
+A useful handoff names the version, what the player can try, what you verified and what still needs a playtest.
+
+## Project notes
+
+Add shared conventions and useful playtest tips here as the game evolves.
+`;
+
 export const createStarter = Effect.fn("NewGame.createStarter")(function* (
   fs: FileSystem.FileSystem,
   path: Path.Path,
@@ -207,6 +223,11 @@ export const createStarter = Effect.fn("NewGame.createStarter")(function* (
   enabled: boolean,
 ) {
   const files = [manifest];
+  const guide = path.join(cwd, "AGENTS.md");
+  if (!(yield* fs.exists(guide))) {
+    yield* fs.writeFileString(guide, projectGuide, { flag: "wx" });
+    files.push("AGENTS.md");
+  }
   yield* fs.writeFileString(
     path.join(cwd, manifest),
     encodeConfig({ engine, includeGlitchless: enabled }) + "\n",

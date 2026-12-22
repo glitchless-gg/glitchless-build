@@ -23,6 +23,22 @@ Read warnings, selected views and alignment in `fit.json`. Save the recipe and n
 - `geometry.detail.photo` reports root mean square error on fixed samples set aside for the local corrections. They come from the same input photos. Values use a nominal 64 mm eye spacing. Never quote them as identity accuracy or physical measurements. Check individual regions and the rendered result even when the total improves.
 - Accepted steps check for new triangle folds during blink, smile, jaw opening and combined poses. Also inspect teeth, lip contact, lid edges, hair and glasses in motion. A numerical check cannot rule out all clipping.
 
+## Optional local GNM face fit
+
+Use standard fitting by default. For a requested GNM comparison, first make the standard rig. Check `gnm-status` without a download. If missing, explain the size and install only when the user requests the download. Setup requires uv on PATH and about 6 GB free for the isolated Python 3.12 environment, dependencies and 1.96 GB of model data. Use a private, writable cache outside the game. The host can set GLITCHLESS_GNM_HOME to an absolute path before setup and keep it set for subsequent runs.
+
+In Build call `{"action":"gnm-status"}`, then `{"action":"install-gnm"}` only as needed. These actions take no photos. Once ready, use `{"action":"make","photos":["front.jpg","turn.jpg"],"gnm":true,"out":"ActorGNM","web":true,"unreal":true}`. For the standalone CLI use the same inputs and a new output folder.
+
+```sh
+glitchless-human gnm-status
+glitchless-human install-gnm
+glitchless-human make --photo front.jpg --photo turn.jpg --gnm --web --unreal --out ActorGNM
+```
+
+Use at least two views showing both eyes. Add profiles only as extra references. The CPU pass estimates one neutral head, then adjusts the rigged face, mouth and expression shapes. Fitting stays local. On failure explain what happened and offer standard fitting. Never silently substitute a different fit or upload the photos. Omit headScan for this pass.
+
+Review `fit.json` under `gnm`. The before and after errors measure distance to the estimated profile in rig millimeters. They cannot establish likeness. The original headReview precedes refinement. Compare both final GLBs with verify-head and inspect matched front, turn, blink, smile and speech. Look for lip gaps, glasses clipping and changes around the eyes. Keep the preferred result and record the flag with the recipe for future runs.
+
 ## Recheck without refitting
 
 Keep the original bind pose, vertex order, UVs, scale and transforms. Use the kit's uncompressed character GLBs before Blender remeshing or engine conversion. The check evaluates the head surface of the first body primitive. It excludes hair, eyes, clothes and materials. Use the same baseline for successive edits.

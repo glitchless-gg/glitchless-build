@@ -1,7 +1,16 @@
-import { providerMessageContext } from "./providerMessageContext.ts";
+import { savedBoardContext } from "../project/WriterPage.ts";
+import {
+  canSupplyLeadContext,
+  crewMessageRoutes,
+  providerMessageContext,
+} from "./providerMessageContext.ts";
+import { activeDesignChoice } from "@t3tools/shared/gameDirection";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { ServerSettingsService } from "../serverSettings.ts";
 import { gameGuideContext } from "@t3tools/shared/gameSkills";
 import { Quiescence } from "@t3tools/shared/Quiescence";
 import {
+  isDelegatedAppThread,
   MessageId,
   type ModelSelection,
   type NodeId,
@@ -109,6 +118,7 @@ export const layer: Layer.Layer<
   ProviderTurnControlServiceV2,
   never,
   | EventSink.EventSinkV2
+  | ServerSettingsService
   | McpAppModelContext.McpAppModelContext
   | ProjectionStore.ProjectionStoreV2
   | ProviderSessionManager.ProviderSessionManagerV2
@@ -117,6 +127,7 @@ export const layer: Layer.Layer<
   Effect.gen(function* () {
     const eventSink = yield* EventSink.EventSinkV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const settings = yield* ServerSettingsService;
     const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const mcpAppModelContext = yield* McpAppModelContext.McpAppModelContext;
 
@@ -436,6 +447,43 @@ export const layer: Layer.Layer<
             ...(yield* McpAppModelContext.forProvider(mcpAppModelContext, input.threadId)),
             ...gameGuideContext(input.gameSkills ?? [], message.text),
           ];
+          // A steer skips the new-turn briefing. Read the accepted page again
+          // on creator input and on an owned worker return, including a Writer.
+          if (canSupplyLeadContext(message)) {
+            const thread = yield* projections
+              .getThreadShell(input.threadId)
+              .pipe(Effect.orElseSucceed(() => null));
+            if (thread?.glitchlessCrew && !isDelegatedAppThread(thread)) {
+              const routes = yield* crewMessageRoutes(projections, message, run, thread);
+              if (routes) appContext.push(routes);
+              const choice =
+                message.createdBy === "user" && message.text.startsWith("I chose option ");
+              const current = yield* settings.getSettings.pipe(
+                Effect.catch((cause) =>
+                  choice
+                    ? Effect.fail(
+                        new ProviderTurnControlError({
+                          threadId: input.threadId,
+                          operation: "steer",
+                          providerTurnId: input.providerTurnId,
+                          steerDeclined: true,
+                          cause,
+                        }),
+                      )
+                    : Effect.undefined,
+                ),
+              );
+              const saved =
+                current &&
+                resolveProjectSettings(current, thread.projectId).overrides.gameDirection;
+              const board = savedBoardContext(saved);
+              if (board) appContext.push(board);
+              if (choice) {
+                const pick = activeDesignChoice(saved, message.text);
+                if (pick) appContext.push({ key: "glitchless_decisions", text: pick });
+              }
+            }
+          }
           const text = yield* providerMessageContext(projections, message, run);
           // A question can open after dispatch while the steer waits in the outbox.
           // Decline delivery before touching the adapter. EffectWorker queues this same

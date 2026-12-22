@@ -155,6 +155,6 @@ export function taskPrompt(input: OrchestratorMcpDelegateTaskInput): string {
       ? input.task
       : `Act as the ${input.role} sub-agent for this task.\n\n${input.task}`;
   return input.requiredTool
-    ? `${prompt}\n\nRequired tool: ${input.requiredTool}. Confirm it is actually loaded in this session before starting. If missing or forbidden, immediately return the blocker and one working alternative to the lead. Never silently switch tools, spend credits or archive the task.`
+    ? `${prompt}\n\nRequired tool: ${input.requiredTool}. Confirm it is actually loaded in this session before starting. If missing or forbidden, immediately return the blocker and one working alternative to the lead. This requirement grants no permission to spend, upload or change tools. Never repeat a job with uncertain status.`
     : prompt;
 }

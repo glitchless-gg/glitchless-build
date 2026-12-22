@@ -1,4 +1,4 @@
-import type { ThreadId } from "@t3tools/contracts";
+import { isDelegatedAppThread, type ThreadId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as HttpServer from "effect/http/HttpServer";
@@ -13,7 +13,7 @@ import { ServerSettingsService } from "../serverSettings.ts";
 import { loopbackUrlHostForAddress } from "../startupAccess.ts";
 import { ManagedProjectFolders } from "./ManagedProjectFolders.ts";
 import { inspectStarter } from "./NewGame.ts";
-import { webGameEntry } from "./PlayVersions.ts";
+import { activeWebDefault, webGameEntry } from "./PlayVersions.ts";
 import { ProjectService } from "./ProjectService.ts";
 
 export class GameCheck extends Context.Service<
@@ -32,7 +32,8 @@ const run = Effect.fn("GameCheck.run")(function* (
   if (typeof address === "string" || !("port" in address)) return failed("unavailable");
   const host = loopbackUrlHostForAddress(address);
   if (host !== "127.0.0.1" && host !== "[::1]") return failed("unavailable");
-  const thread = yield* (yield* ProjectionStoreV2).getThread(id);
+  const projections = yield* ProjectionStoreV2;
+  const thread = yield* projections.getThread(id);
   if (thread.deletedAt || thread.archivedAt || thread.glitchlessArt) return failed("entry");
   const project = yield* (yield* ProjectService).getById(thread.projectId);
   if (Option.isNone(project) || project.value.archivedAt || project.value.deletedAt)
@@ -57,14 +58,28 @@ const run = Effect.fn("GameCheck.run")(function* (
     (starter.engine === "web" ||
       starter.engine === "undecided" ||
       /^(browser|web)$/i.test(preferred ?? ""));
-  const asset = yield* issueAssetUrl({
+  const issue = issueAssetUrl({
     resource: { _tag: "workspace-file", threadId: thread.id, path: entry },
     workspaceRoot,
   });
+  const asset = yield* issue;
   const url = new URL(asset.relativeUrl, `http://${host}:${address.port}`);
   url.searchParams.set("glitchless-play", "probe");
   if (local) url.searchParams.set("glitchless-local", "1");
-  return yield* (yield* GameCheckBrowser).check(url.href, local, testMovement);
+  const result = yield* (yield* GameCheckBrowser).check(
+    url.href,
+    local,
+    testMovement,
+    asset.fileRevision,
+  );
+  if (!result.ready) return result;
+  if (asset.fileRevision && (yield* issue).fileRevision !== asset.fileRevision)
+    return { ...result, ready: false, reason: "stale" as const };
+  if (isDelegatedAppThread(thread) || thread.glitchlessPrototype) return result;
+  if (starter?.status === "starter" && entry === "index.html") return { ...result, active: false };
+  const { subagents } = yield* projections.getThreadRecords(id, ["subagents"]);
+  const active = yield* Effect.promise(() => activeWebDefault(workspaceRoot, entry, subagents));
+  return { ...result, active };
 });
 
 export const layer = Layer.effect(

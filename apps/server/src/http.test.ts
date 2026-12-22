@@ -488,6 +488,7 @@ it.effect("samples local Play without sending event fields or recording a Cloud 
             pendingHitches:[{ts:performance.timeOrigin,duration_ms:187.2,ctx:{player:"private"}}],
             history:[{type:"custom",ts:performance.timeOrigin,name:"match_start",secret:"never pass"},{type:"custom",name:"api_key"},{type:"error",message:"private"},{type:"death",cause:"private",x:77},{type:"custom",name:"match_start",attrs:{account:"hidden"}}]};
           addEventListener("message", e=>{
+            if(e.data==="version")document.querySelector('meta[name="glitchless-version"]').content="v3-astra-6.3";
             if(e.data==="burst")glitchless.history.push(...Array.from({length:120},()=>({type:"custom",name:"jump"})));
             if(e.data==="optout")glitchless.playerOff=true;
             if(e.data==="cloud"){glitchless.playerOff=false;glitchless.opts.intake="https://example.invalid";}
@@ -505,7 +506,7 @@ it.effect("samples local Play without sending event fields or recording a Cloud 
       </script><iframe sandbox="allow-scripts" src="${base}index.html" onload="
         this.focus();
         const sample='glitchless-build:sample';
-        for(const data of [sample,sample,'burst',sample,'optout',sample,'cloud',sample,'finish'])this.contentWindow.postMessage(data,'*');
+        for(const data of [sample,sample,'version','burst',sample,'optout',sample,'cloud',sample,'finish'])this.contentWindow.postMessage(data,'*');
       "></iframe>`);
       await page.waitForFunction("document.title.length>0", undefined, { timeout: 5000 });
       const sample = {
@@ -534,6 +535,7 @@ it.effect("samples local Play without sending event fields or recording a Cloud 
         sample,
         {
           ...sample,
+          version: "v3",
           partial: true,
           events: [...sample.events, { name: "jump", count: 120 }],
           timeline: Array.from({ length: 96 }, () => ({ name: "jump", atMs: null })),

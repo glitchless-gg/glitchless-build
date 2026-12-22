@@ -96,6 +96,18 @@ function production(job: Job) {
 
 type Trigger = "turn" | "evidence" | "retry" | "quest";
 
+// A queued steer can be cancelled without ever running. It cannot replace
+// the active crew, but explicit opt-outs and a stopped crew remain barriers.
+export function historianSource<
+  R extends Pick<OrchestrationV2Run, "glitchlessCrew" | "status" | "startedAt">,
+>(runs: readonly R[]) {
+  return runs.findLast(
+    ({ glitchlessCrew: crew, status, startedAt }) =>
+      !!crew &&
+      (crew.mode === "solo" || !crew.historian || status !== "cancelled" || startedAt !== null),
+  );
+}
+
 export function historianAssignment(thread: Lead, run: Assignment) {
   const crew = run.glitchlessCrew;
   if (
@@ -559,7 +571,7 @@ export const make = Effect.gen(function* () {
       Effect.map(({ thread, runs }) => ({
         thread,
         runs,
-        run: runs.findLast((r) => r.glitchlessCrew),
+        run: historianSource(runs),
       })),
     );
 
@@ -583,14 +595,18 @@ export const make = Effect.gen(function* () {
     reviewedRevision?: number,
   ) {
     const { thread, run, runs } = yield* latest(threadId);
-    if (!run || run.id !== id) return;
+    if (!run || run.id !== id)
+      return yield* Effect.annotateCurrentSpan("historian.skipped", run ? "superseded" : "no-crew");
     const selection = historianAssignment(thread, run);
     if (
       !selection ||
       (settings.managedPolicy &&
         isManagedSettingPath(settings.managedPolicy, "projectSettingsOverrides"))
     )
-      return;
+      return yield* Effect.annotateCurrentSpan(
+        "historian.skipped",
+        selection ? "managed" : "inactive",
+      );
     const { projectId } = thread;
     const { instanceId } = selection;
     const current = yield* settings.getSettings;

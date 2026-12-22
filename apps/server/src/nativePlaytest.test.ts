@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { ProjectId } from "@t3tools/contracts";
+import { COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS, ProjectId } from "@t3tools/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -343,7 +343,11 @@ it.layer(NodeServices.layer)("native playtest feedback", (it) => {
       expect(
         (yield* post(port, game.key, { note: "", screenshot: "A".repeat(210000) })).status,
       ).toBe(413);
-      const frame = { note: "", screenshot: jpeg(960) };
+      const ending = "Delegate the last lap commentary to the audio worker.";
+      const frame = {
+        note: "界".repeat(COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS - ending.length) + ending,
+        screenshot: jpeg(960),
+      };
       const saved = yield* post(port, game.key, frame);
       expect(saved).toMatchObject({ status: 200, text: "" });
       const pending = (yield* control(check))!.pending!;
@@ -354,6 +358,41 @@ it.layer(NodeServices.layer)("native playtest feedback", (it) => {
       expect((yield* control(check))?.pending).toEqual(pending);
       expect((yield* post(port, game.key, { ...frame, screenshot: jpeg(640) })).status).toBe(409);
       expect((yield* control({ ...check, reviewed: pending.id }))?.pending).toBeUndefined();
+    }),
+  );
+
+  it.effect("accepts full-length escaped and multibyte engine notes without clipping", () =>
+    Effect.gen(function* () {
+      const game = yield* fixture("long-note");
+      const control = yield* makeNativePlaytest();
+      const check = { ...game.owner, action: "check" as const };
+      yield* control(game.start, game.root);
+      const port = yield* discover(game.ready);
+      const submit = (body: string) =>
+        request(
+          port,
+          "/feedback/compose",
+          { "content-type": "application/json", "x-glitchless-pair": game.key },
+          body,
+        );
+      const limit = COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS;
+      const ending = "Do not remove the shop.";
+      const multibyte =
+        "🚀".repeat(Math.floor((limit - ending.length) / 2)) +
+        "界".repeat((limit - ending.length) % 2) +
+        ending;
+      for (const value of ["界".repeat(limit), multibyte]) {
+        const full = { note: value, controls: note.controls };
+        const body = JSON.stringify(full);
+        for (const encoded of [body, body.replaceAll("界", "\\u754c")]) {
+          expect((yield* submit(encoded)).status).toBe(200);
+          const pending = (yield* control(check))!.pending!;
+          expect(pending.feedback).toEqual(full);
+          yield* control({ ...check, reviewed: pending.id });
+        }
+        expect((yield* post(port, game.key, { note: value + "!" })).status).toBe(400);
+        expect((yield* control(check))?.pending).toBeUndefined();
+      }
     }),
   );
 
@@ -386,10 +425,10 @@ it.layer(NodeServices.layer)("native playtest feedback", (it) => {
         expect((yield* post(port, game.key, note, { "content-type": "text/plain" })).status).toBe(
           415,
         );
-        expect((yield* post(port, game.key, { note: "a".repeat(8193) })).status).toBe(413);
+        expect((yield* post(port, game.key, { note: "a".repeat(110_000) })).status).toBe(413);
         for (const invalid of [
           { note: "" },
-          { note: "a".repeat(501) },
+          { note: "a".repeat(COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS + 1) },
           { ...note, folder: take },
           {
             ...note,

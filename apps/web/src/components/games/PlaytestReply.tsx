@@ -15,7 +15,8 @@ import { Button } from "../ui/button";
 import { GameContext } from "./gameContext";
 import { GameMessageProblem } from "./GameMessageProblem";
 import { useGamePlay, type PlayTrial as Trial } from "./GamePlay";
-import { Last, playtestKey, sharePlaytestKey } from "./playtestContext";
+import { playtestKey, sharePlaytestKey, useLastPlaytest } from "./playtestContext";
+import { PlaytestReceipt } from "./LocalPlaytest";
 import { waveControl, waveTiming, type WaveTiming } from "./waveTiming";
 
 const sameReport = Schema.toEquivalence(Report);
@@ -54,12 +55,12 @@ export function PlaytestReply(props: Props) {
 }
 
 function LocalRun({ game, mode, report }: Props & { game: { id: string; environmentId: string } }) {
-  const [latest] = useLocalStorage(playtestKey(game), null, Last);
+  const { report: latest, previous } = useLastPlaytest(playtestKey(game));
   const [sharing] = useLocalStorage(sharePlaytestKey(game), true, Schema.Boolean);
   const play = useGamePlay();
   // A reply to a historical question must never describe a newer run. Clearing
   // a recording or disabling sharing also removes its interactive display.
-  if (!sharing || report === null || (!latest && report)) return null;
+  if (!sharing || report === null || (!latest && !previous && report)) return null;
   const run = report ?? latest;
   const trial = play?.trial;
   const matching = run
@@ -91,9 +92,18 @@ function LocalRun({ game, mode, report }: Props & { game: { id: string; environm
             </strong>
           </>
         )}
-        {run?.version && <span className="text-muted-foreground">{run.version}</span>}
+        {run && <PlaytestReceipt report={run} />}
         {run && <Metrics run={run} />}
       </header>
+      {mode === "playtest" && run && (
+        <p className="text-xs text-muted-foreground">
+          {report ? (
+            <T>Included with your message.</T>
+          ) : (
+            <T>Saved on this device. This message didn’t include the report.</T>
+          )}
+        </p>
+      )}
       {mode === "tune" ? (
         active ? (
           <Tune trial={active} />

@@ -40,6 +40,8 @@ import { guidedGameDraft, startGameDraft, type StartKind, type ArtChoice } from 
 
 type Props = {
   begin?: ((text: string) => void) | undefined;
+  leadAccount?: string | undefined;
+  leadModel?: string | undefined;
   insert: (text: string) => void;
   focusComposer: () => void;
   starter?: GameStarter | undefined;
@@ -98,6 +100,8 @@ function Illustration({
 
 export function GameWalkthrough({
   begin,
+  leadAccount,
+  leadModel,
   insert,
   focusComposer,
   starter,
@@ -125,17 +129,24 @@ export function GameWalkthrough({
     )
       return;
     dismissNewGame(game.environmentId, game.id);
-    const { idea, mode, engine } = launch.start;
+    const { idea, mode, engine, lead } = launch.start;
     const format = gameEngineName(engine);
     rememberSetup(game, [idea, format]);
     const message =
       mode === "guided" ? guidedGameDraft(idea, format, true, imageTool ? true : "auto") : idea;
-    if (begin) begin(message);
+    // A provider may disappear while the folder is being created. Keep the
+    // draft for review instead of sending the idea to an unselected account.
+    if (
+      begin &&
+      !launch.review &&
+      (!lead || (lead.instanceId === leadAccount && lead.model === leadModel))
+    )
+      begin(message);
     else {
       insert(message);
       focusComposer();
     }
-  }, [launch, game, begin, insert, focusComposer, imageTool]);
+  }, [launch, game, begin, insert, focusComposer, imageTool, leadAccount, leadModel]);
   const [stage, setStage] = useState<"start" | Step | "review">("start");
   const [editing, setEditing] = useState(false);
   const [answers, setAnswers] = useState<Partial<Record<Step, Choice>>>({});

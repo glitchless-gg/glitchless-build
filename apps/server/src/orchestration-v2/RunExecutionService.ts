@@ -13,6 +13,7 @@ import {
   directionHandoff,
   writerContext,
 } from "@t3tools/shared/gameDirection";
+import { savedBoardContext } from "../project/WriterPage.ts";
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
@@ -689,6 +690,9 @@ export interface RunExecutionServiceV2StartRootRunInput {
     ReadonlyArray<InheritedBackgroundTurnItemRoute>,
     unknown
   >;
+  readonly leadContext?:
+    | { readonly routes: { readonly key: string; readonly text: string } | undefined }
+    | undefined;
   readonly relatedThreadIds?: ReadonlyArray<ThreadId>;
   readonly relatedProviderThreadIds?: ReadonlyArray<ProviderThreadId>;
   readonly readLatestProviderTurnOrdinal?: ProviderAdapter.ProviderAdapterV2TurnInput["readLatestProviderTurnOrdinal"];
@@ -2385,6 +2389,13 @@ export const layer: Layer.Layer<
                       preparation.creativeTools,
                     )
                   : undefined;
+        const board =
+          !role &&
+          input.appThread.glitchlessCrew &&
+          !isDelegatedAppThread(input.appThread) &&
+          input.leadContext
+            ? savedBoardContext(preparation.gameDirection)
+            : undefined;
         const loadFailure =
           !role && !isDelegatedAppThread(input.appThread)
             ? yield* playableChecks.latest(input.appThread)
@@ -2416,10 +2427,20 @@ export const layer: Layer.Layer<
               )
             : []),
           ...(assignment ? [assignment] : []),
+          ...(input.leadContext?.routes ? [input.leadContext.routes] : []),
+          ...(board ? [board] : []),
           ...(!role &&
           isDelegatedAppThread(input.appThread) &&
           preparation.gameDirection?.rounds?.length
-            ? [{ key: "glitchless_decisions", text: decisionHandoff(preparation.gameDirection) }]
+            ? [
+                {
+                  key: "glitchless_decisions",
+                  text: decisionHandoff(
+                    preparation.gameDirection,
+                    input.appThread.glitchlessPrototype,
+                  ),
+                },
+              ]
             : []),
           ...(role
             ? []

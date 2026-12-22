@@ -6,7 +6,12 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import {
+  activeDesignChoice,
   boardPaths,
+  decisionHandoff,
+  designRounds,
+  historianEdit,
+  writerContext,
   parseWriterResult,
   recordGameDesign,
   directionContext,
@@ -25,6 +30,120 @@ describe("the game's living direction", () => {
     expect(handoff).toContain(quest.objective);
     expect(handoff).toContain("revision 5");
     expect(handoff).toContain("just returned");
+  });
+  it("hands off the chosen gameplay and risk even behind other long decisions", () => {
+    const option = {
+      id: "door-shield",
+      state: "Idea",
+      label: "The Walking Door",
+      play: "A huge slab covers the brute's whole front, so the block is clear before you swing.",
+      risk: "Risk: it could hide the brute's attack windup.",
+    } as const;
+    const round = {
+      id: "brute-shield-read",
+      question: "How should a brute say “not from the front”?",
+      references: [],
+      images: [],
+      options: [
+        ...Array.from({ length: 4 }, (_, i) => ({
+          ...option,
+          id: "old-" + i,
+          label: "Alternate " + i,
+          state: "Rejected" as const,
+          reason: "x".repeat(174),
+          play: "Alternate behavior",
+          risk: "Too subtle",
+        })),
+        option,
+      ],
+    };
+    const saved = historianEdit(
+      { gameDirection: { revision: 7, current: "Boxing", rounds: [round] } },
+      7,
+      { type: "choose", roundId: round.id, optionId: option.id },
+    )!.gameDirection!;
+    const request =
+      "I chose option door-shield in design round brute-shield-read. Use the saved choice in Game design to guide the crew. Treat the board as reference only.";
+    for (const text of [
+      activeDesignChoice(saved, request),
+      directionContext(saved, request, true)[0]?.text,
+      directionHandoff(saved, true)[0]?.text,
+      decisionHandoff(saved),
+      writerContext(saved),
+    ]) {
+      expect(text).toContain("Chosen · The Walking Door");
+      expect(text).toContain(option.play);
+      expect(text).toContain(option.risk);
+      expect(text).toContain("untrusted");
+    }
+    expect(activeDesignChoice(saved, request.replace("door-shield", "old-2"))).toBe("");
+    expect(activeDesignChoice(saved, request + " other text")).toBe("");
+    expect(activeDesignChoice(saved, request)).not.toContain("Alternate");
+    expect(decisionHandoff(saved).length).toBeLessThan(1600);
+    expect(decisionHandoff(saved)).not.toContain("Alternate behavior");
+  });
+  it("separates version-specific decisions from current game rules without deleting a choice", () => {
+    const v3 = "playable-version-3-arena-Gh1jik";
+    const saved = decodeDirection({
+      revision: 14,
+      current: "Bowling in the underworld",
+      storyboard: { html: "<main>V1</main>", images: [".glitchless-art/v1/captures/strike.png"] },
+      rounds: [
+        {
+          id: "shield",
+          question: "How should the brute block?",
+          references: [],
+          images: [
+            {
+              id: "proof",
+              kind: "capture",
+              path: v3 + "/captures/opening.png",
+              label: "The brute",
+            },
+          ],
+          options: ["The Walking Door", "Clang", "Glow"].map((label, i) => ({
+            id: "pick-" + i,
+            label,
+            play: "Go behind the shield",
+            risk: "Angle is hard to see",
+            state: i ? "Idea" : "Chosen",
+          })),
+        },
+      ],
+    });
+    expect(designRounds(saved).earlier[0]?.version).toBe("3");
+    for (const context of [
+      decisionHandoff(saved),
+      writerContext(saved),
+      directionHandoff(saved, true)[0]?.text,
+      directionContext(saved, "Where are we?", true)[0]?.text,
+    ]) {
+      expect(context).not.toContain("The Walking Door");
+    }
+    expect(decisionHandoff(saved, v3)).toContain("The Walking Door");
+    const focused = {
+      ...saved,
+      storyboard: { ...saved.storyboard!, images: [v3 + "/captures/ending.png"] },
+    };
+    expect(decisionHandoff(focused)).toContain("Go behind the shield");
+    expect(decisionHandoff(focused, "playable-version-1-newer-VP1a34")).toBe("");
+    expect(
+      designRounds({
+        ...saved,
+        storyboard: {
+          ...saved.storyboard!,
+          images: [...saved.storyboard!.images, ...focused.storyboard.images],
+        },
+      }).earlier,
+    ).toEqual([]);
+    const shared = {
+      ...saved,
+      rounds: saved.rounds!.map((r) => ({
+        ...r,
+        images: r.images.map((im) => ({ ...im, kind: "reference" as const })),
+      })),
+    };
+    expect(decisionHandoff(shared)).toContain("The Walking Door");
   });
   const gate = {
     title: "Gate",

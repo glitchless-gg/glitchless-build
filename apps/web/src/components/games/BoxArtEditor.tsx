@@ -192,6 +192,7 @@ export function BoxArtEditor({
             <AgentDesignBrief brief={brief} change={setBrief} />
           ) : page === "theme" ? (
             <GameAppearance
+              game={game}
               theme={theme === undefined ? savedTheme : theme}
               change={setTheme}
               cover={current}

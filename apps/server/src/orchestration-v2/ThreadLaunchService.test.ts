@@ -19,6 +19,7 @@ import {
   CommandId,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  EventId,
   GitCommandError,
   MessageId,
   ProjectId,
@@ -1300,6 +1301,107 @@ it.effect("queues a crew as a new assignment without changing the current Solo t
     assert.equal(after.runs[1]?.status, "queued");
     assert.equal(after.runs[1]?.steerWhenReadyRunId, undefined);
   }).pipe(Effect.provide(harness.layer));
+});
+
+it.effect("keeps an approved builder when the lead adds a reasoning level", () => {
+  const harness = makeHarness({ adapters: [adapter, claudeAdapter] });
+  return Effect.gen(function* () {
+    const launches = yield* ThreadLaunch.ThreadLaunchService;
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    const builder = { ...modelSelection, model: "gpt-6.3-astra" };
+    const opus = { ...claudeModelSelection, model: "claude-opus-5-6" };
+    const sonnet = { ...claudeModelSelection, model: "claude-sonnet-5-6" };
+    const fs = yield* FileSystem.FileSystem;
+    const workspaceRoot = yield* fs.makeTempDirectoryScoped({ prefix: "build-crew-" });
+    const projects = yield* ProjectStore.make;
+    yield* projects.apply({
+      aggregateKind: "project",
+      aggregateId: projectId,
+      sequence: 1,
+      occurredAt: project.createdAt,
+      eventId: EventId.make("crew-project"),
+      commandId: null,
+      causationEventId: null,
+      correlationId: null,
+      metadata: {},
+      type: "project.created",
+      payload: {
+        projectId,
+        title: project.title,
+        workspaceRoot,
+        defaultModelSelection: null,
+        scripts: [],
+        createdAt: project.createdAt,
+        updatedAt: project.updatedAt,
+      },
+    });
+    const { threadId } = yield* launches.launch({
+      ...launchInput({
+        command: "command:crew:reasoning",
+        thread: "thread:crew:reasoning",
+        message: "Build a version with each selected worker",
+      }),
+      modelSelection: claudeModelSelection,
+      glitchlessCrew: { mode: "swarm", workers: [builder, opus, sonnet] },
+    });
+    const run = (yield* threads.getThreadProjection(threadId)).runs[0]!;
+    const high = { id: "reasoningEffort", value: "high" };
+    const request = {
+      type: "delegated_task.request",
+      commandId: CommandId.make("command:crew:build"),
+      parentThreadId: threadId,
+      parentRunId: run.id,
+      parentNodeId: run.rootNodeId!,
+      task: "Build the third version",
+      glitchlessPrototype: true,
+      completionWake: "always",
+      modelSelection: { ...builder, options: [high] },
+      runtimeMode: "auto",
+      interactionMode: "default",
+      createdBy: "agent",
+      creationSource: "mcp",
+    } as const;
+    for (const [i, change] of [
+      { model: "different-model" },
+      { options: [high, { id: "fastMode", value: true }] },
+      { options: [{ id: "mode", value: "full-access" }] },
+    ].entries()) {
+      const refused = yield* threads
+        .dispatch({
+          ...request,
+          commandId: CommandId.make("command:crew:refused:" + i),
+          modelSelection: { ...request.modelSelection, ...change },
+        })
+        .pipe(Effect.flip);
+      assert.include(String(refused.cause), "selected builder");
+    }
+    yield* threads.dispatch(request);
+    yield* threads.dispatch(request);
+    const parent = yield* threads.getThreadProjection(threadId);
+    assert.equal(parent.subagents.length, 1);
+    const child = yield* threads.getThreadProjection(parent.subagents[0]!.childThreadId!);
+    assert.deepEqual(child.thread.modelSelection, request.modelSelection);
+    assert.equal(child.thread.runtimeMode, "auto");
+    // The same creative brief is deliberate when comparing three playable versions.
+    for (const pick of [opus, sonnet]) {
+      yield* threads.dispatch({
+        ...request,
+        commandId: CommandId.make("version:" + pick.model),
+        modelSelection: pick,
+      });
+    }
+    const replay = yield* threads
+      .dispatch({ ...request, commandId: CommandId.make("repeat-opus"), modelSelection: opus })
+      .pipe(Effect.flip);
+    assert.include(String(replay.cause), "already attempted");
+    const versions = (yield* threads.getThreadProjection(threadId)).subagents;
+    assert.deepEqual(
+      versions.map((v) => v.modelSelection?.model).sort(),
+      [builder.model, opus.model, sonnet.model].sort(),
+    );
+    assert.equal(new Set(versions.map((v) => v.glitchlessFolder)).size, 3);
+    for (const v of versions) assert.match(v.glitchlessFolder!, /^playable-/);
+  }).pipe(Effect.provide(Layer.mergeAll(harness.layer, NodeServices.layer)), Effect.scoped);
 });
 
 it.effect(

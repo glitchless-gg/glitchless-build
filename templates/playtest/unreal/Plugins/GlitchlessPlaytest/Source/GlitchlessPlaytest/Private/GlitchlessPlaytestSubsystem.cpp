@@ -348,9 +348,9 @@ private:
     {
         const FString Text = Note->GetText().ToString().TrimStartAndEnd();
         if (bSending) return FReply::Handled();
-        if (Text.Len() > 500)
+        if (Text.Len() > 16000)
         {
-            Status = LOCTEXT("Length", "Enter a note up to 500 characters.");
+            Status = LOCTEXT("Length", "Use up to 16,000 characters. Shorten or split your note.");
             return FReply::Handled();
         }
         FString Body;

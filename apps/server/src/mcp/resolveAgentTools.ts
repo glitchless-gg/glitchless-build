@@ -1,5 +1,6 @@
 import { boardSession } from "../gameLibrary.ts";
 import { isPosixAbsolutePath, isWindowsAbsolutePath } from "@t3tools/shared/path";
+import { gameProfile } from "@t3tools/shared/gameSkills";
 import { localEditorTools, localGameTools, referenceProjectKey } from "@t3tools/shared/glitchless";
 import * as NodeURL from "node:url";
 import {
@@ -92,6 +93,46 @@ export function isLocalGameTool({ transport }: ResolvedMcpServer) {
     (localGameTools.some((id) => id === transport.args[1]) ||
       localEditorTools.some((tool) => tool.bridge === "native" && tool.id === transport.args[1]))
   );
+}
+
+function editorPreset(server: ResolvedMcpServer) {
+  const { transport } = server;
+  if (transport.type !== "http" || transport.headers.length || transport.oauth) return;
+  return localEditorTools.find(
+    (tool) =>
+      tool.category === "engine" &&
+      tool.bridge === "http" &&
+      tool.id === server.name &&
+      tool.url === transport.url,
+  );
+}
+
+export function hasEditorPreset(tools: McpProviderSessionTools) {
+  return tools.servers.some(editorPreset);
+}
+
+// A global editor connection stays available in its own games. Only scope
+// exact presets, and let a project or thread deliberately connect both.
+export function scopeGameEditors(
+  tools: McpProviderSessionTools,
+  entries: readonly string[],
+  project: ServerSettings["projectSettingsOverrides"][ProjectId] | undefined,
+  thread: ThreadToolOverrides | undefined,
+): McpProviderSessionTools {
+  const choice = project?.gameDirection?.engine?.trim().toLowerCase();
+  if (!choice && !entries.includes("glitchless.build.json")) return tools;
+  const detected = gameProfile(entries);
+  const engine = choice === "browser" ? "web" : choice || detected;
+  if (!["web", "unity", "unreal", "godot", "roblox"].includes(engine)) return tools;
+  const servers = tools.servers.filter((server) => {
+    if (project?.mcpServers?.[server.name] || thread?.mcpServers?.[server.name]) return true;
+    const preset = editorPreset(server);
+    if (!preset || !("engineKey" in preset)) return true;
+    return preset.engineKey === engine || preset.engineKey === detected;
+  });
+  return servers.length === tools.servers.length
+    ? tools
+    : agentTools(servers, tools.disabledSkills, tools.disabledAgentMcpServers);
 }
 
 export function scopeLocalGameTools(

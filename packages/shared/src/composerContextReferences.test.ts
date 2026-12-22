@@ -55,6 +55,9 @@ describe("href codec", () => {
       records: [],
       localPlaytest: {
         version: "v1",
+        sessionId: "cfd1c096-9a18-4c0f-9961-9a022fd819ec",
+        versionName: "Opus · Round 2",
+        versionId: "opus-r2",
         fps: 60,
         p95: 18,
         seconds: 5,
@@ -64,6 +67,8 @@ describe("href codec", () => {
       },
     });
     expect(prompt).toContain("Version v1");
+    expect(prompt).toContain("Local run cfd1c096-9a18-4c0f-9961-9a022fd819ec");
+    expect(prompt).toContain("Opus · Round 2 · opus-r2");
     expect(prompt).toContain("4.1s wave_lost");
     expect(prompt).toContain("error count unavailable");
     expect(prompt).not.toContain("0 errors");

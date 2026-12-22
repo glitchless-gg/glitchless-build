@@ -10,7 +10,7 @@ import { use } from "react";
 import { cn } from "../../lib/utils";
 import { ComposerBanner } from "../chat/ComposerBanner";
 import { Button } from "../ui/button";
-import { CrewActivity, CrewWork, CrewRoom } from "./CrewStudio";
+import { availableCrew, CrewActivity, CrewWork, CrewRoom } from "./CrewStudio";
 import { useStudioPreference } from "./crewThemes";
 import { GameContext } from "./gameContext";
 
@@ -37,7 +37,8 @@ export function LiveCrew({ rail = false }: { rail?: boolean }) {
     (t) => run && t.runId === run.id && (t.status === "failed" || t.status === "interrupted"),
   );
   if (!rail && !tasks.length && !incomplete && !failures.length) return null;
-  const rows = tasks.map((task, index) => {
+  const retained = rail ? availableCrew(context.research ?? all) : [];
+  const rows = [...tasks, ...retained].map((task, index) => {
     const shell =
       task.childThreadId && !task.remoteChild ? byId.get(task.childThreadId) : undefined;
     return {
@@ -55,7 +56,8 @@ export function LiveCrew({ rail = false }: { rail?: boolean }) {
       gameSkills: task.gameSkills,
       title: task.title ?? "",
       status: task.status,
-      active: true,
+      active: index < tasks.length,
+      available: index >= tasks.length,
       sortTimeMs: index,
     };
   });
@@ -92,7 +94,7 @@ export function LiveCrew({ rail = false }: { rail?: boolean }) {
                 key={run?.id}
                 mode={mode}
                 speech={rail}
-                helpers={tasks.length}
+                helpers={rows.length}
                 rows={rows}
                 maxDesks={10}
                 effect={effect}

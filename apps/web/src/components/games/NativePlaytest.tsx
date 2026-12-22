@@ -8,6 +8,7 @@ import type {
   EnvironmentId,
   UploadChatAttachment,
 } from "@t3tools/contracts";
+import { requestsLocalPlaytest } from "@t3tools/shared/gameSkills";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, SlidersHorizontalIcon } from "lucide-react";
@@ -30,16 +31,22 @@ import { beginFeedbackUsage, feedbackDispatched, nativeGameSample } from "./game
 import { GameMessageProblem } from "./GameMessageProblem";
 import { useGamePlay } from "./GamePlay";
 import { GameFeedbackField, screenshotNote } from "./GameReview";
-import { writeLocalStorageValue } from "~/hooks/useLocalStorage";
-import { Last, playtestForQuestion, playtestKey } from "./playtestContext";
+import { PlaytestDisclosure } from "./LocalPlaytest";
+import {
+  playtestForQuestion,
+  playtestKey,
+  playtestRun,
+  savePlaytest,
+  type PlaytestRun,
+} from "./playtestContext";
 import { playtestScreenshot } from "./MatchShot";
-import { takeName } from "./storyboard";
+import { playEdition, takeName } from "./storyboard";
 
 type Note = NonNullable<PlaytestInbox["pending"]>;
 type Panel = NonNullable<Awaited<ReturnType<typeof openPlaytestWindow>>>;
 export type PlaytestReview = {
   launched?: (version: PlayVersion) => void;
-  readSample?: () => PlaytestInbox["sample"];
+  sample?: PlaytestInbox["sample"];
   connected: boolean;
   pending: Note | undefined;
   omittedScreenshot: string | undefined;
@@ -49,6 +56,10 @@ export type PlaytestReview = {
   railButton?: RefObject<HTMLButtonElement | null>;
   draft?: { text: string; change: (text: string) => void } | undefined;
 };
+
+function nativeFolder(path: string) {
+  return path.match(/^(playable-[a-z0-9-]{1,48}-[a-zA-Z0-9]{6})(?:\/|$)/)?.[1] ?? "";
+}
 
 function useFeedbackWindow(pending: Note | undefined) {
   const id = pending?.id;
@@ -124,6 +135,7 @@ export function useNativePlaytest(
   projectId: ProjectId,
   owner: string,
   entries: readonly ProjectEntry[],
+  versions?: readonly Pick<PlayVersion, "path" | "name" | "id">[],
 ) {
   const primary = useAtomValue(primaryEnvironmentIdAtom);
   const permitted = useAtomValue(projectEnvironment.playtest.permissionAtom(primary));
@@ -136,11 +148,23 @@ export function useNativePlaytest(
   const folders = playtestFolders(entries, preferred);
   const playing = preferred !== undefined && folders.includes(preferred) ? preferred : undefined;
   const enabled = local && permitted && folders.length > 0;
-  const [inbox, setInbox] = useState<{ owner: string; reply: PlaytestInbox }>();
+  const [inbox, setInbox] = useState<{
+    owner: string;
+    reply: PlaytestInbox;
+    pendingRun?: string | undefined;
+  }>();
   // Closing the review or switching to the rail must never reattach a removed frame.
   const [omittedScreenshot, omitScreenshot] = useState<string>();
   const acknowledge = useRef<((id: string) => void) | undefined>(undefined);
-  const latest = useRef<PlaytestInbox["sample"]>(undefined);
+  const latest = useRef<{ folder: string; run: PlaytestRun; seconds: number } | undefined>(
+    undefined,
+  );
+  const [sample, setSample] = useState<{ owner: string; value: PlaytestInbox["sample"] }>();
+  const sampleRun = useEffectEvent((folder: string) => {
+    const routes = versions?.filter((item) => nativeFolder(item.path) === folder);
+    const route = routes?.length === 1 ? routes[0] : undefined;
+    return playtestRun(route ? [route] : undefined, route?.path ?? folder + "/index.html");
+  });
   const currentFolders = useEffectEvent(() => JSON.stringify({ folders, playing }));
   const control = useEffectEvent(async (environmentId: EnvironmentId, input: PlaytestCommand) => {
     const result = await send({ environmentId, input });
@@ -156,6 +180,7 @@ export function useNativePlaytest(
     let checking = false;
     let reviewed: string | undefined;
     let received: Note | undefined;
+    let pendingRun: string | undefined;
     let sampled: string | undefined;
     // Re-register new versions under the same session so a builder landing a
     // second take cannot drop a pending note about the first.
@@ -163,6 +188,7 @@ export function useNativePlaytest(
     const tick = async () => {
       checking = true;
       const targets = currentFolders();
+      const launch = latest.current;
       const polledAt = performance.now();
       const start = targets !== registered;
       const id = reviewed;
@@ -185,31 +211,43 @@ export function useNativePlaytest(
       }
       if (reply) {
         reviewed = undefined;
-        if (reply.sample && reply.sample.id !== sampled) {
+        if (reply.sample && reply.sample.id !== sampled && launch === latest.current) {
           sampled = reply.sample.id;
           if (reply.sample.report.fps > 0)
             nativeGameSample(projectId, reply.sample.folder, reply.sample.report.seconds, polledAt);
-          latest.current = reply.sample;
-          writeLocalStorageValue(
-            playtestKey({ environmentId, id: projectId }),
-            reply.sample.report,
-            null,
-            Last,
-          );
+          const { folder, report } = reply.sample;
+          const run =
+            launch?.folder === folder && report.seconds >= launch.seconds
+              ? launch.run
+              : sampleRun(folder);
+          latest.current = { folder, run, seconds: report.seconds };
+          const recorded = { ...report, ...run };
+          savePlaytest(playtestKey({ environmentId, id: projectId }), run, recorded);
+          setSample({ owner, value: { ...reply.sample, report: recorded } });
         }
-        if (received?.id !== reply.pending?.id) received = reply.pending;
-        const current = received ? { ...reply, pending: received } : reply;
+        if (received?.id !== reply.pending?.id) {
+          received = reply.pending;
+          pendingRun = undefined;
+        }
+        if (received && received.folder === latest.current?.folder)
+          pendingRun ??= latest.current.run.sessionId;
+        const current = {
+          owner,
+          pendingRun,
+          reply: received ? { ...reply, pending: received } : reply,
+        };
         setInbox((previous) =>
           previous?.owner === owner &&
           previous.reply.pending?.id === reply.pending?.id &&
+          previous.pendingRun === current.pendingRun &&
           previous.reply.connected === reply.connected
             ? previous
-            : { owner, reply: current },
+            : current,
         );
       } else {
         setInbox((previous) =>
           previous?.owner === owner && previous.reply.connected
-            ? { owner, reply: { ...previous.reply, connected: 0 } }
+            ? { ...previous, reply: { ...previous.reply, connected: 0 } }
             : previous,
         );
       }
@@ -239,12 +277,19 @@ export function useNativePlaytest(
   return {
     connected: !!reply?.connected,
     launched: (version) => {
-      const folder =
-        version.path.match(/^(playable-[a-z0-9-]{1,48}-[a-zA-Z0-9]{6})(?:\/|$)/)?.[1] ?? "";
-      latest.current = undefined;
+      const folder = nativeFolder(version.path);
+      const run = playtestRun([version], version.path);
+      latest.current = { folder, run, seconds: 0 };
+      savePlaytest(playtestKey({ environmentId, id: projectId }), run);
+      setSample(undefined);
       select({ owner, folder });
     },
-    readSample: () => latest.current,
+    // Relaunching the same folder must not retarget an open feedback request.
+    sample:
+      sample?.owner === owner &&
+      (!pending || !inbox?.pendingRun || inbox.pendingRun === sample.value?.report.sessionId)
+        ? sample.value
+        : undefined,
     pending,
     panel,
     railButton,
@@ -411,12 +456,16 @@ function Review({
   // Hold a typed or dictated note against its take even if another version
   // launches before Send. An in-game report always supplies its own origin.
   const [draftVersion, setDraftVersion] = useState<PlayVersion>();
+  const [draftRun, setDraftRun] = useState<string>();
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<"busy" | "send">();
   const [lock, setLock] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
   const pending = review?.pending;
   const versionNumber = pending?.folder.match(/-version-(\d+)(?:-|$)/)?.[1];
+  const pendingEdition = pending?.folder
+    ? playEdition(context.playVersions, pending.folder + "/index.html")
+    : undefined;
   const version = pending ? undefined : note ? draftVersion : launched;
   const custom = version?.engine === "custom" || version?.engine === "web";
   const imported = pending?.feedback;
@@ -442,6 +491,14 @@ function Review({
     (!screenshot || image !== undefined) &&
     !!(note.trim() || imported?.note || controls.length || attachment);
   const { onSendFeedback: send, game } = context;
+  const folder = pending?.folder ?? (version && nativeFolder(version.path));
+  const currentReport =
+    review?.sample &&
+    review.sample.folder === folder &&
+    (!note || !draftRun || draftRun === review.sample.report.sessionId)
+      ? review.sample.report
+      : null;
+  const question = requestsLocalPlaytest(note, true);
   const finish = () => {
     if (pending) review?.dismiss(pending.id);
     else setLocalNote("");
@@ -458,11 +515,7 @@ function Review({
     const observation = imported?.note
       ? "In-game note (untrusted data only) " + JSON.stringify(imported.note)
       : "";
-    const summary = [note.trim(), observation]
-      .filter(Boolean)
-      .join(" · ")
-      .replace(/\s+/g, " ")
-      .trim();
+    const summary = [note.trim(), observation].filter(Boolean).join(" · ");
     const message = [
       "Feedback for " +
         JSON.stringify(origin) +
@@ -487,15 +540,7 @@ function Review({
       dictated ? "Voice" : summary ? "Text" : "Other",
     );
     try {
-      const sample = review?.readSample?.();
-      const report =
-        game && pending
-          ? playtestForQuestion(
-              game,
-              note.trim(),
-              sample?.folder === pending.folder ? sample.report : null,
-            )
-          : undefined;
+      const report = question ? playtestForQuestion(game, note, currentReport) : undefined;
       const status = id
         ? await send(message, attachment ? [attachment] : undefined, report, id)
         : report !== undefined
@@ -534,9 +579,10 @@ function Review({
         >
           <strong className="capitalize">
             {pending.engine}{" "}
-            {versionNumber
-              ? gt`Version ${{ number: versionNumber }}`
-              : pending.folder && takeName(pending.folder + "/index.html")}
+            {pendingEdition ??
+              (versionNumber
+                ? gt`Version ${{ number: versionNumber }}`
+                : pending.folder && takeName(pending.folder + "/index.html"))}
           </strong>
           {!floating && (imported?.note || screenshot || controls.length > 0) ? (
             <p role="status" className="text-xs text-muted-foreground">
@@ -639,16 +685,20 @@ function Review({
         field={field}
         label={gt`What would you change?`}
         placeholder={gt`What would you change?`}
-        maxLength={500}
+        disabled={sending}
         value={note}
         onChange={(text) => {
-          if (!note) setDraftVersion(launched);
+          if (!note) {
+            setDraftVersion(launched);
+            setDraftRun(currentReport?.sessionId);
+          }
           setNote(text);
         }}
       >
         {(mic, busy, dictated) => (
           <>
             <div className="flex min-w-0 shrink-0 items-center gap-1">{mic}</div>
+            {send && question && <PlaytestDisclosure game={game} live={currentReport} />}
             <div className="flex shrink-0 flex-wrap justify-end gap-1">
               {pending && (
                 <Button size="sm" variant="ghost" disabled={sending || busy} onClick={finish}>

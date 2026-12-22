@@ -14,6 +14,7 @@ import {
 import { crewRole } from "@t3tools/shared/glitchlessCrew";
 import * as DateTime from "effect/DateTime";
 import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
 
 import skillFiles from "../../../../packages/glitchless-tools/skillFiles.generated.json" with { type: "json" };
 
@@ -89,7 +90,25 @@ type SkillRun = Pick<OrchestrationV2Run, "id" | "gameSkills" | "requestedAt" | "
 type ToolCall = Pick<
   Extract<OrchestrationV2TurnItem, { type: "dynamic_tool" }>,
   "id" | "toolName" | "toolNonExecutionKind" | "status" | "startedAt" | "completedAt" | "input"
->;
+> & { readonly output?: unknown };
+
+// Some adapters wrap a successful RPC around a failed startup probe. Only
+// read its boolean outcome locally, never forward the report or the reason.
+const failedProbe = Schema.is(Schema.Struct({ ready: Schema.Literal(false) }));
+const probeJson = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ ready: Schema.Literal(false) })),
+);
+function gameNotReady(output: unknown) {
+  if (failedProbe(output)) return true;
+  if (
+    Predicate.isObject(output) &&
+    "structuredContent" in output &&
+    failedProbe(output.structuredContent)
+  )
+    return true;
+  const value = Predicate.isObject(output) && "content" in output ? output.content : output;
+  return typeof value === "string" && value.length <= 16384 && probeJson(value)._tag === "Some";
+}
 
 const tools = new Map<string, BuildUsageTool>([
   ...BUILD_USAGE_LOCAL_TOOLS.map((tool) => [`glitchless-local.${tool}`, tool] as const),
@@ -182,7 +201,10 @@ export class BuildTaskAttempts {
       return [];
     const tool = toolLabel(item.toolName);
     if (!tool || !this.first(`call:${item.id}`)) return [];
-    const result = item.status === "completed" ? "Succeeded" : "Failed";
+    const result =
+      item.status === "completed" && !(tool === "game_check" && gameNotReady(item.output))
+        ? "Succeeded"
+        : "Failed";
     const signals: BuildUsageWorker[] = [{ type: "tool_result", game, tool, result }];
     if (tool === "glitchless_skill_read" && result === "Succeeded") {
       const skill = bundledSkill(item.input);

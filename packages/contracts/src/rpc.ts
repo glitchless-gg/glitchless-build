@@ -1,4 +1,4 @@
-import { LocalPlaytestReport } from "./composerContext.ts";
+import { COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS, LocalPlaytestReport } from "./composerContext.ts";
 import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
@@ -2038,12 +2038,12 @@ const WsProjectsSpectatorRpc = Rpc.make(WS_METHODS.projectsSpectator, {
   error: EnvironmentAuthorizationError,
 });
 
-// A native playtest can submit one small draft. It cannot read from Build,
+// A native playtest can submit one bounded draft. It cannot read from Build,
 // name the destination thread, send a turn or set a permanent value.
 const ReviewSessionId = Schema.String.check(Schema.isPattern(/^[a-f0-9-]{36}$/));
 export const PLAYTEST_SCREENSHOT_LIMIT = 200_000;
 export const NativeFeedback = Schema.Struct({
-  note: Schema.String.check(Schema.isMaxLength(500)),
+  note: Schema.String.check(Schema.isMaxLength(COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS)),
   screenshot: Schema.optional(
     Schema.String.check(
       Schema.isMaxLength(PLAYTEST_SCREENSHOT_LIMIT),

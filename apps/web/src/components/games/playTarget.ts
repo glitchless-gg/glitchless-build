@@ -1,8 +1,9 @@
-import type { PlayVersion, ProjectScript } from "@t3tools/contracts";
+import type { OrchestrationV2Subagent, PlayVersion, ProjectScript } from "@t3tools/contracts";
 import type { GameProfile } from "@t3tools/shared/gameSkills";
 import { isLoopbackHost, normalizePreviewUrl } from "@t3tools/shared/preview";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
+import { editionLabel, numberedTake, takeName } from "./storyboard";
 
 export const PlayTarget = Schema.NullOr(
   Schema.Union([
@@ -25,7 +26,7 @@ export function gamePagePath(value: string) {
 }
 
 type ReadyPage = { path: string; name: string; time: number };
-type Assignment = {
+type Assignment = Partial<Pick<OrchestrationV2Subagent, "model" | "executedModel" | "title">> & {
   glitchlessFolder?: string | undefined;
   status: string;
   completedAt?: DateTime.Utc | null | undefined;
@@ -40,14 +41,46 @@ export function playLaunches(
   scripts: readonly ProjectScript[],
   profile: GameProfile,
   starter: boolean,
+  requested?: string,
 ) {
-  const versions = [...pages];
+  const active = (assignment: Assignment) =>
+    ["running", "waiting", "pending"].includes(assignment.status);
+  const ownerOf = (path: string) => {
+    const folder = path.split("/")[0];
+    // Jobs can arrive out of order on reconnect. A previous delivery
+    // cannot make a new writer's checkout safe to open.
+    return (
+      assignments.findLast((item) => item.glitchlessFolder === folder && active(item)) ??
+      assignments.findLast((item) => item.glitchlessFolder === folder)
+    );
+  };
+  const label = <T extends { path: string; name: string }>(item: T) => {
+    const name = editionLabel(item, ownerOf(item.path));
+    return name ? { ...item, name } : item;
+  };
+  const versions = pages.map(label);
+  const mapped = discovered.map((item) => {
+    const route = label(item);
+    // Keep the original SDK version even when the picker shows the model and round.
+    const version = route !== item && numberedTake(item.name);
+    return version ? { ...route, version } : route;
+  });
+  const selected = mapped.find((route) => route.preferred);
+  const desired = selected?.path ?? requested;
+  const owner = desired && ownerOf(desired);
+  const pending =
+    desired &&
+    owner &&
+    active(owner) &&
+    !pages.some((page) => page.path === desired) &&
+    (selected || takeName(desired))
+      ? label({ path: desired, name: selected?.name ?? takeName(desired)! })
+      : undefined;
   const routes: PlayVersion[] = [];
   let preferred: PlayVersion | undefined;
-  for (const route of discovered) {
+  for (const route of mapped) {
     if (route.action && !scripts.some((action) => action.id === route.action)) continue;
-    const folder = route.path.split("/")[0];
-    const owner = folder && assignments.findLast((item) => item.glitchlessFolder === folder);
+    const owner = ownerOf(route.path);
     if (owner && owner.status !== "completed" && !pages.some((page) => page.path === route.path))
       continue;
     if (route.engine === "web" && !route.action) {
@@ -90,7 +123,14 @@ export function playLaunches(
         (versions.length && (profile === "new" || profile === "unknown" || profile === "other")
           ? "web"
           : profile));
-  return { versions, routes, primary, project, engine };
+  // A take without a map still needs the same display name on a saved
+  // playtest or a feedback message. Keep workspace paths out of receipt IDs.
+  const editions = versions.flatMap((version) => {
+    if (mapped.some((item) => item.path === version.path) || !editionLabel(version)) return [];
+    const suffix = /-([a-zA-Z0-9]{6})\/index\.html$/.exec(version.path)?.[1];
+    return suffix ? [{ id: "take-" + suffix, name: version.name, path: version.path }] : [];
+  });
+  return { versions, routes, primary, project, engine, pending, labels: [...mapped, ...editions] };
 }
 
 // Never infer a command from a project script name.

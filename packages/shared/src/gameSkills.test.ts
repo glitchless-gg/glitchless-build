@@ -65,6 +65,12 @@ it("keeps a performing human in a new game alongside the first playable and scen
 it("separates review of the creator’s run from bot work, UI and requests for privacy", () => {
   for (const question of [
     "Look at my last playtest and tell me what went wrong",
+    "Awesome, did you get the data from Glitchless on that run? Just wanted to see to show the chat what Glitchless can do just for debugging purposes, tuning, etc.",
+    "What did Glitchless record when I just played?",
+    'Feedback for "playable-version-3/index.html" · v3 · loaded · Is that made too easy? I’m one-shotting them. Change up the stage too.',
+    "Show me the stats from that run",
+    "Did we get local telemetry for the round I just played?",
+    "Can you pull up the Glitchless data for my last session?",
     "Why did I lose my last run?",
     "Why was my last race lost?",
     "How did we win our previous round?",
@@ -86,9 +92,24 @@ it("separates review of the creator’s run from bot work, UI and requests for p
     expect(requestsLocalPlaytest(question), question).toBe(true);
     expect(suggest(question)).toEqual(["glitchless-playtest"]);
   }
+  expect(requestsLocalPlaytest("Was this too hard?", true)).toBe(true);
+  expect(requestsLocalPlaytest("Was this too hard? Do not use my data.", true)).toBe(false);
+  expect(requestsLocalPlaytest("Was this too hard?")).toBe(false);
   expect(gameGuide("glitchless-playtest").body).toContain("contrast retries");
   for (const text of [
     "Run a new playtest",
+    "Did you get the data from Glitchless on that run? Don't send it.",
+    "Did you get the data from Glitchless on that bot run?",
+    "Did you get any telemetry from that run on CI?",
+    "Show stats from my last run on CI",
+    "Did Glitchless Cloud save stats from my last run?",
+    "Show me the data from the run",
+    "How did my last automated playtest go?",
+    "Did you get the Glitchless data on that run for other players?",
+    "Show me the Glitchless Cloud data from that run",
+    "How do I add telemetry to this run?",
+    "Write a label that says 'Show me stats from that run'",
+    "Why isn't Glitchless installed?",
     "How do I add a playtest button?",
     "Why is the Last playtest button small?",
     "What changed in my last build?",
@@ -1278,6 +1299,9 @@ it("suggests the local human kit for rigged avatars and leaves stills and UI alo
   expect(suggest("Tune ACES for the sky in Three.js")).not.toContain("realistic-humans");
   expect(gameGuide("realistic-humans").body).toContain("--photo");
   expect(suggest("Make an avatar icon from my selfie")).not.toContain("realistic-humans");
+  expect(suggest("Fit my face locally with GNM")).toContain("realistic-humans");
+  expect(suggest("Draw a GNM icon")).not.toContain("realistic-humans");
+  expect(gameGuide("realistic-humans").body).toContain("gnm-status");
   expect(suggest("Draw a hair salon icon")).not.toContain("realistic-humans");
   expect(suggest("Draw a portrait of my avatar")).not.toContain("realistic-humans");
   expect(suggest("Generate a picture of a rigged character")).not.toContain("realistic-humans");

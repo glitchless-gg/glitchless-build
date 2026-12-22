@@ -23,7 +23,7 @@ const entry = {
   instanceId: reviewer,
 };
 
-it("prefers Neon High for coordination and Opus 5.5 for the Historian and uses only advertised workers", () => {
+it("prefers Neon High for coordination and the latest Opus for the Historian and uses only advertised workers", () => {
   const provider = (driver: string, slug: string) => ({
     ...entry,
     instanceId: ProviderInstanceId.make(driver),
@@ -163,6 +163,39 @@ it("prefers Neon High for coordination and Opus 5.5 for the Historian and uses o
     crewForMessage({ ...route, pace: "chill" }, catalog, selection!.instanceId, selection!.model),
   ).toEqual(route);
   expect(route.workers?.map((w) => w.model)).toEqual(["gpt-6.3-astra", "claude-opus-5-5"]);
+  const newClaude = {
+    ...opus,
+    models: [
+      ...opus.models,
+      ...provider("claudeAgent", "claude-opus-5-6").models,
+      ...provider("claudeAgent", "claude-opus-5-10").models,
+      ...provider("claudeAgent", "claude-opus-5-12-preview").models,
+      ...provider("claudeAgent", "claude-opus-5-6-20261201").models,
+      ...provider("claudeAgent", "claude-sonnet-5-6").models,
+      ...provider("claudeAgent", "claude-opus-6-1").models.map((m) => ({ ...m, isCustom: true })),
+    ],
+  };
+  const future = [
+    newClaude,
+    { ...astra, models: [...astra.models, ...provider("codex", "gpt-6.10-astra").models] },
+  ];
+  expect(preferredCoordinator(future)?.model).toBe("claude-opus-5-10");
+  expect(workerOptions(future).map((o) => o.label)).toEqual([
+    "Astra 6.10",
+    "Opus 5.10",
+    "Sonnet 5.6",
+  ]);
+  const launch = crewForMessage(undefined, future, opus.instanceId, "claude-opus-5-6");
+  expect(launch.writer?.model).toBe("claude-opus-5-10");
+  expect(launch.workers?.map((w) => w.model)).toEqual(["gpt-6.10-astra", "claude-sonnet-5-6"]);
+  expect(
+    crewForMessage(
+      { mode: "swarm", workers: [historian] },
+      future,
+      opus.instanceId,
+      "claude-opus-5-6",
+    ).workers,
+  ).toEqual([historian]);
   const grok = provider("cursor", "grok-example");
   const second = { ...grok, instanceId: ProviderInstanceId.make("cursor-studio") };
   const menu = new Map([...catalog, grok, second].map((p) => [p.instanceId, p.models]));
@@ -192,6 +225,38 @@ it("prefers Neon High for coordination and Opus 5.5 for the Historian and uses o
       quick,
     ).map((p) => p.label),
   ).toEqual(["Same name · one", "Same name · two"]);
+  const assignments = {
+    mode: "swarm" as const,
+    workers: [historian],
+    artist: requested,
+    storyWriter: requested,
+    writer: { instanceId: astra.instanceId, model: "gpt-6.3-astra" },
+    reviewer: opus.instanceId,
+    reviewModel: historian,
+  };
+  const assigned = crewForMessage(assignments, expanded, opus.instanceId, historian.model);
+  expect(assigned).toEqual(assignments);
+  expect(crewAtLaunch(assigned, expanded, opus.instanceId)).toEqual(assignments);
+  expect(crewAtLaunch({ ...assigned, writer: requested }, expanded, opus.instanceId)).toBeNull();
+  expect(
+    crewAtLaunch({ ...assigned, reviewer: astra.instanceId }, expanded, opus.instanceId),
+  ).toBeNull();
+  expect(
+    crewAtLaunch(
+      assigned,
+      expanded.filter((p) => p !== second),
+      opus.instanceId,
+    ),
+  ).toBeNull();
+  for (const key of ["artist", "reviewModel", "writer", "storyWriter"] as const) {
+    expect(
+      crewAtLaunch(
+        { ...assigned, [key]: { ...assigned[key], model: "removed" } },
+        expanded,
+        opus.instanceId,
+      ),
+    ).toBeNull();
+  }
   const manual = crewForMessage(
     { mode: "auto", workers: [requested] },
     expanded,

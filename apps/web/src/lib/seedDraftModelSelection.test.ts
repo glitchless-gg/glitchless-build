@@ -10,7 +10,8 @@ import {
 } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
 import { beforeEach, expect, it } from "vite-plus/test";
-import { DraftId, useComposerDraftStore } from "../composerDraftStore";
+import { useCrewOverrides, setCrewOverride } from "../components/games/crewChoice";
+import { composerTargetKey, DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { seedDraftModelSelection, seedNewGameCoordinator } from "./seedDraftModelSelection";
 
 const environmentId = EnvironmentId.make("desktop");
@@ -102,4 +103,19 @@ it("leaves other games and ordinary project moves alone", () => {
   expect(picked()).toEqual(selection("medium"));
   seedDraftModelSelection(draftId, ref);
   expect(picked()?.options?.[0]?.value).not.toBe("high");
+});
+
+it("sets the first draft's lead and one-time worker picks before the launch sends", () => {
+  const key = composerTargetKey(draftId);
+  const crew = { mode: "swarm" as const, workers: [selection("high")] };
+  using _clear = { [Symbol.dispose]: () => setCrewOverride(key, undefined) };
+  seedNewGameCoordinator(
+    ref,
+    { settings, providers: [available] },
+    { lead: selection("xhigh"), crew },
+  );
+  expect(picked()).toEqual(selection("xhigh"));
+  expect(useCrewOverrides.getState().get(key)).toEqual(crew);
+  seedDraftModelSelection(draftId, ref);
+  expect(picked()).toEqual(selection("xhigh"));
 });

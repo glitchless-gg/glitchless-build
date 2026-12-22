@@ -78,6 +78,8 @@ export const humanInput = {
     "portrait",
     "verify-head",
     "check-updates",
+    "gnm-status",
+    "install-gnm",
     "wizard",
   ]),
   source: file
@@ -104,6 +106,12 @@ export const humanInput = {
       "Project-relative voice MP3 or PCM WAV. Build also checks matching recordings and adjacent .tags.json files.",
     ),
   tags: file.optional().describe("Optional project-relative tagged script or alignment JSON."),
+  gnm: z
+    .boolean()
+    .optional()
+    .describe(
+      "Opt in to local GNM refinement with make and photos. Check gnm-status first. Only install-gnm downloads the optional runtime.",
+    ),
   photos: z
     .array(file)
     .min(2)
@@ -262,6 +270,15 @@ export async function humanRequest(game, raw, home, signal) {
     throw Error("Use sword or swordCuts with make.");
   const root = await NodeFSP.realpath(game);
   const keys = Object.keys(args).filter((key) => key !== "action");
+  if (args.action === "gnm-status" || args.action === "install-gnm") {
+    if (keys.length) throw Error("Use " + args.action + " alone, without game inputs.");
+    return invokeKit(folder, [NodePath.join(folder, "bin/glitchless-human"), args.action]);
+  }
+  if (
+    args.gnm !== undefined &&
+    (args.action !== "make" || !args.photos || (args.gnm && args.headScan))
+  )
+    throw Error("Use gnm with make and photos, without headScan.");
   if (args.action === "studio") {
     const { references, brief, autoReview, source, method, input, wizardId } = args;
     if (references || brief || autoReview !== undefined) {
@@ -469,6 +486,7 @@ export async function humanRequest(game, raw, home, signal) {
   for (const photo of args.photos ?? []) {
     argv.push("--photo", await gameFile(root, photo, [".jpg", ".jpeg", ".png"], 32));
   }
+  if (args.gnm) argv.push("--gnm");
   if (args.headScan) argv.push("--head-scan", await gameFile(root, args.headScan, [".json"], 32));
   if (args.shirt) argv.push("--shirt");
   if (args.glasses) argv.push("--glasses", args.glasses);
@@ -591,7 +609,7 @@ async function invokeKit(root, argv) {
   try {
     const { stdout } = await exec(process.execPath, argv, {
       cwd: root,
-      timeout: 900000,
+      timeout: argv[1] === "install-gnm" ? 4200000 : 900000,
       maxBuffer: 4 * 1024 * 1024,
       env: { ...process.env, ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {}) },
     });

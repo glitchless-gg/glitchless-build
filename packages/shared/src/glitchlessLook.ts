@@ -1,10 +1,13 @@
 import { readImageDimensions } from "./imageDimensions.ts";
-export const scenes = ["plain", "stars", "rain", "aurora", "sunset", "cover"] as const;
+export const scenes = ["plain", "stars", "rain", "aurora", "sunset", "cover", "world"] as const;
+export const landscapes = ["forest", "city", "volcano"] as const;
+export type Landscape = (typeof landscapes)[number];
 export type Backdrop = (typeof scenes)[number];
 export type GameTheme = {
   readonly canvas: string;
   readonly accent: string;
   readonly scene: Backdrop;
+  readonly landscape?: Landscape;
   readonly motion: boolean;
 };
 export type PixelCover = { readonly colors: readonly string[]; readonly rows: readonly string[] };
@@ -21,11 +24,23 @@ const color = (value: unknown): value is string =>
 
 export function gameTheme(value: unknown): GameTheme | null {
   if (!record(value) || !color(value.canvas) || !color(value.accent)) return null;
-  if (Object.keys(value).some((key) => !["canvas", "accent", "scene", "motion"].includes(key)))
+  if (
+    Object.keys(value).some(
+      (key) => !["canvas", "accent", "scene", "motion", "landscape"].includes(key),
+    )
+  )
     return null;
   const scene = scenes.find((v) => v === value.scene);
   if (!scene || (value.motion !== undefined && typeof value.motion !== "boolean")) return null;
-  return { canvas: value.canvas, accent: value.accent, scene, motion: value.motion !== false };
+  const landscape = landscapes.find((v) => v === value.landscape);
+  if (value.landscape !== undefined && (!landscape || scene !== "world")) return null;
+  return {
+    canvas: value.canvas,
+    accent: value.accent,
+    scene,
+    motion: value.motion !== false,
+    ...(landscape && { landscape }),
+  };
 }
 
 function pixelCover(value: unknown): PixelCover | null {
@@ -166,7 +181,7 @@ export function gameLookContext(text: string, avoidImages: boolean) {
             : 'For an original square cover use "image" with the relative path of a real result. Prefer a built-in image tool when available. Ask before using credits, uploading files or changing providers. Save one new PNG, JPEG or WebP up to 12 MB and 48 megapixels inside .glitchless-art/ at the workspace root with a unique name of letters, digits or hyphens. No symlinks, overwrites or commits. If unavailable, report that and offer a pixel grid. Never invent a path.'
           : "",
         wantsTheme
-          ? 'For "theme" use an object with "canvas" and "accent" (contrasting #RRGGBB colors), "scene" (stars, rain, aurora, sunset, cover or plain), and "motion" (boolean). Keep messages readable.'
+          ? 'For "theme" use an object with "canvas" and "accent" (contrasting #RRGGBB colors), "scene" (stars, rain, aurora, sunset, cover, world or plain), and "motion" (boolean). For an animated pixel world with live crew use world. Omit "landscape" to follow the game design or set it to forest, city or volcano for a requested setting. Keep messages readable.'
           : "",
       ]
         .filter(Boolean)

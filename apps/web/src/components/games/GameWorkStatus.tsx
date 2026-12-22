@@ -59,6 +59,24 @@ function buildKind(job: Job) {
   return null;
 }
 
+// A retry can start in another turn while the original builders are still
+// working. Keep its delivery in this batch without counting older builds.
+function handoffBatch(jobs: readonly Job[]) {
+  const builders = jobs.filter((job) => buildKind(job));
+  const active = builders.filter((job) => isOrchestrationV2WorkActive(job.status));
+  const runs = new Set(active.flatMap((job) => (job.runId ? [job.runId] : [])));
+  const start = Math.min(
+    ...active.flatMap((job) => (job.startedAt ? [DateTime.toEpochMillis(job.startedAt)] : [])),
+  );
+  const handedOff = builders.filter(
+    (job) =>
+      job.status === "completed" &&
+      ((job.runId && runs.has(job.runId)) ||
+        (job.completedAt && DateTime.toEpochMillis(job.completedAt) >= start)),
+  ).length;
+  return { active, handedOff, total: active.length + handedOff };
+}
+
 // Estimate the first builder handoff only. Asset jobs, failures, waits and
 // parallel siblings from this batch are not past builds.
 export function estimateHandoff(jobs: readonly Job[]) {
@@ -110,19 +128,9 @@ export function GameWorkStatus({
   const gt = useGT();
   const context = use(GameContext);
   const jobs = context?.research ?? [];
-  const builder = jobs.find(
-    (j) => buildKind(j) && (j.status === "running" || j.status === "waiting"),
-  );
+  const { active, total, handedOff } = handoffBatch(jobs);
+  const builder = active[0];
   const blocked = jobs.find((j) => j.status === "waiting");
-  const helpers = builder
-    ? jobs.filter(
-        (j) =>
-          j.runId === builder.runId &&
-          !!buildKind(j) &&
-          (j.status === "completed" || isOrchestrationV2WorkActive(j.status)),
-      )
-    : [];
-  const handedOff = helpers.filter((j) => j.status === "completed").length;
   const eta = builder && !blocked ? estimateHandoff(jobs) : undefined;
   const play = useGamePlay();
   const paused = approval || question || waiting || !!blocked;
@@ -165,7 +173,7 @@ export function GameWorkStatus({
     runId && activity?.runId === runId && activity.status === "running" ? activity : undefined;
   const first = context?.firstBuild;
   const milestones =
-    first && !question && !play?.checked && helpers.length < 2
+    first && !question && !play?.checked && total < 2
       ? [gt`Building`, gt`Snapshot`, gt`Load check`, gt`Playable`]
       : undefined;
   const progress = milestones
@@ -174,15 +182,14 @@ export function GameWorkStatus({
         done: first?.path ? 2 : context?.snapshotPath ? 1 : 0,
         label: gt`First playable`,
       }
-    : helpers.length > 1 && handedOff < helpers.length
-      ? { total: helpers.length, done: handedOff, label: gt`Builder handoffs` }
+    : total > 1 && handedOff < total
+      ? { total, done: handedOff, label: gt`Builder handoffs` }
       : steps.length > 0
         ? { total: steps.length, done, label: gt`Tasks` }
         : undefined;
   const operation = () => {
     if (paused || starting || compacting) return null;
-    if (helpers.length > 1)
-      return gt`${{ count: handedOff }} of ${{ total: helpers.length }} builds delivered`;
+    if (total > 1) return gt`${{ count: handedOff }} of ${{ total }} builds delivered`;
     if ((builder || first) && play?.canSnapshot && !play.checked) return gt`Snapshot available`;
     if (current) return current.text;
     if (builder) return gt`Making a playable version`;

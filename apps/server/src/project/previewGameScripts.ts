@@ -198,9 +198,11 @@ const localPlaySession = String.raw`<script>
         if (counts.size >= 16 && !counts.has(name)) { partial = true; continue; }
         counts.set(name, Math.min((counts.get(name) || 0) + 1, 999999));
       }
-      const version = document.querySelector('meta[name="glitchless-version"]')?.content;
+      // Keep the numeric launch label only. A suffix can contain private game text.
+      const version = document.querySelector('meta[name="glitchless-version"]')?.content
+        ?.trim().match(/^(v\d{1,5}(?:\.\d{1,5}){0,3}|\d{1,5}(?:\.\d{1,5}){1,3})(?:[-+][a-zA-Z0-9.-]{1,64})?$/)?.[1] ?? "";
       parent.postMessage({
-        version: /^v?\d{1,5}(?:\.\d{1,5}){1,3}$/.test(version || "") ? version : "",
+        version,
         type:"glitchless-build:local-session", fps:Math.round(stats.fps), p95:Math.round(stats.p95),
         seconds:Math.ceil(elapsed / 1000), timeline:withStalls(sdk, elapsed), partial,
         errors, events:Array.from(counts, ([name,count]) => ({name,count})),
