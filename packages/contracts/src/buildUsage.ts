@@ -23,6 +23,7 @@ export const BuildUsageTask = Schema.Struct({
   reason: Schema.optionalKey(
     Schema.Literals([
       "Tool unavailable",
+      "Usage limit",
       "Provider timeout",
       "Question hidden",
       "Board update failed",

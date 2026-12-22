@@ -40,7 +40,7 @@ export function SignInGuide({ provider }: { readonly provider: GameProvider }) {
         <p className="break-words font-medium text-foreground">
           <T>Sign-in starts at</T> <bdi>{new URL(details.page).hostname}</bdi>
         </p>
-        {provider.id === "fal" || provider.id === "meshy" ? (
+        {provider.id === "fal" ? (
           <p>
             <T>
               Build uses an app ID hosted at www.glitchless.gg. The provider may still show a review
@@ -52,6 +52,13 @@ export function SignInGuide({ provider }: { readonly provider: GameProvider }) {
             <T>
               Tripo registers Build for this connection. Review access to your 3D assets and
               generation tasks before continuing.
+            </T>
+          </p>
+        ) : provider.id === "meshy" ? (
+          <p>
+            <T>
+              Meshy registers Build for this connection and may show a review warning. Only continue
+              if you started this request and agree to the permissions.
             </T>
           </p>
         ) : provider.id === "uthana" ? (

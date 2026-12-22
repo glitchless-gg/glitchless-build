@@ -22930,6 +22930,7 @@
   "ef241fac1ba9cae7": "Sign-in starts at",
   "254b5b8c204bca41": "Build uses an app ID hosted at www.glitchless.gg. The provider may still show a review warning. Only continue if you started this request and agree to the permissions.",
   "8fe6680d5bc5744d": "Tripo registers Build for this connection. Review access to your 3D assets and generation tasks before continuing.",
+  "e89d15bb806264ef": "Meshy registers Build for this connection and may show a review warning. Only continue if you started this request and agree to the permissions.",
   "6f06ad945fc2ceb8": "Build requests permission to read and change your Uthana characters and motions. Generating motion and auto-rigging can use credits.",
   "600fb1a7719a9813": "Suno can grant access to your library and allow tools to spend credits. Check the requested permissions first.",
   "6d28f1425a60baa0": "Build requests all ElevenLabs tool permissions, including Flows for sound effects and write access to agents, ads and webhooks. Generating media can use credits.",
@@ -24207,6 +24208,7 @@
   "d7fd5405856262ab": "Inbox",
   "74f2a3cac928b01b": "Show all",
   "3159c4f6f80940f4": "Inbox",
+  "e5303c69b96c06dc": "Review changes",
   "73f13b4284abf688": [
     [
       "helpers",
@@ -29270,7 +29272,6 @@
   "0694e0e11af3b700": "Save shortcut",
   "c95792dc16fc672f": "Remove shortcut",
   "23c1cb8450787fa4": "Preparing changes…",
-  "e5303c69b96c06dc": "Review changes",
   "c2ab637b0bf64772": "Connecting to your desktop…",
   "a4cf2f336ddc0675": "Restart Glitchless Build to finish connecting your shortcut.",
   "85474a0da7454f91": "Use your desktop's shortcut settings file. A custom --config or NIRI_CONFIG can change its location.",

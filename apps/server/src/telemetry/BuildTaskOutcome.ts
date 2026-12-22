@@ -7,6 +7,7 @@ import {
   type BuildUsageTask,
   type BuildUsageTool,
   type BuildUsageWorker,
+  type OrchestrationV2ProviderFailure,
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
   type OrchestrationV2TurnItem,
@@ -212,19 +213,26 @@ export class BuildTaskAttempts {
     }
     return signals;
   }
-  note(thread: string, at: number, retried: boolean, code?: string | null) {
+  note(
+    thread: string,
+    at: number,
+    retried: boolean,
+    failure?: Pick<OrchestrationV2ProviderFailure, "class" | "code">,
+  ) {
     if (at < this.since) return;
-    const key = code?.toLowerCase();
+    const key = failure?.code?.toLowerCase();
     const reason =
-      key === "timeout" || key === "etimedout" || key === "provider_timeout"
-        ? "Provider timeout"
-        : key === "tool_unavailable" || key === "tool_not_found"
-          ? "Tool unavailable"
-          : key === "permission_loop"
-            ? "Permission loop"
-            : key === "question_hidden"
-              ? "Question hidden"
-              : undefined;
+      failure?.class === "usage_limit"
+        ? "Usage limit"
+        : key === "timeout" || key === "etimedout" || key === "provider_timeout"
+          ? "Provider timeout"
+          : key === "tool_unavailable" || key === "tool_not_found"
+            ? "Tool unavailable"
+            : key === "permission_loop"
+              ? "Permission loop"
+              : key === "question_hidden"
+                ? "Question hidden"
+                : undefined;
     if (!retried && !reason) return;
     const old = this.retries.get(thread);
     this.retries.delete(thread);

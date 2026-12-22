@@ -22903,6 +22903,7 @@
   "ef241fac1ba9cae7": "Inloggningen börjar på",
   "254b5b8c204bca41": "Build använder ett app-ID på www.glitchless.gg. Leverantören kan fortfarande visa en varning om granskning. Fortsätt bara om du själv påbörjade begäran och godkänner behörigheterna.",
   "8fe6680d5bc5744d": "Tripo registrerar Build för den här anslutningen. Granska åtkomsten till dina 3D-resurser och genereringsjobb innan du fortsätter.",
+  "e89d15bb806264ef": "Meshy registrerar Build för den här anslutningen och kan visa en granskningsvarning. Fortsätt bara om du startade begäran och godkänner behörigheterna.",
   "6f06ad945fc2ceb8": "Build ber om behörighet att läsa och ändra dina figurer och rörelser i Uthana. Att generera rörelser och rigga automatiskt kan kosta krediter.",
   "600fb1a7719a9813": "Suno kan ge åtkomst till biblioteket och låta verktyg förbruka krediter. Kontrollera först vilka behörigheter som begärs.",
   "6d28f1425a60baa0": "Build begär alla behörigheter för ElevenLabs verktyg, inklusive Flows för ljudeffekter och skrivåtkomst till agenter, annonser och webhooks. Det kan gå åt krediter när du skapar media.",
@@ -24180,6 +24181,7 @@
   "d7fd5405856262ab": "Inkorg",
   "74f2a3cac928b01b": "Visa alla",
   "3159c4f6f80940f4": "Inkorg",
+  "e5303c69b96c06dc": "Granska ändringar",
   "73f13b4284abf688": [
     [
       "helpers",
@@ -29216,7 +29218,6 @@
   "0694e0e11af3b700": "Spara kortkommando",
   "c95792dc16fc672f": "Ta bort kortkommando",
   "23c1cb8450787fa4": "Förbereder ändringar…",
-  "e5303c69b96c06dc": "Granska ändringar",
   "c2ab637b0bf64772": "Ansluter till ditt skrivbord…",
   "a4cf2f336ddc0675": "Starta om Glitchless Build för att slutföra anslutningen av ditt kortkommando.",
   "85474a0da7454f91": "Använd skrivbordsmiljöns inställningsfil för kortkommandon. En anpassad --config eller NIRI_CONFIG kan ändra dess plats.",

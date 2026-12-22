@@ -22912,6 +22912,7 @@
   "ef241fac1ba9cae7": "O login começa em",
   "254b5b8c204bca41": "O Build usa um ID de app hospedado em www.glitchless.gg. O provedor ainda pode mostrar um aviso de verificação. Só continue se você iniciou a solicitação e aceita as permissões.",
   "8fe6680d5bc5744d": "O Tripo registra o Build para esta conexão. Revise o acesso aos recursos 3D e às tarefas de geração antes de continuar.",
+  "e89d15bb806264ef": "O Meshy registra o Build para esta conexão e pode mostrar um aviso de análise. Continue somente se você iniciou esta solicitação e concorda com as permissões.",
   "6f06ad945fc2ceb8": "O Build pede permissão para ler e alterar seus personagens e movimentos na Uthana. Gerar movimentos e fazer rigging automático pode consumir créditos.",
   "600fb1a7719a9813": "O Suno pode dar acesso à sua biblioteca e permitir que as ferramentas gastem créditos. Confira primeiro as permissões solicitadas.",
   "6d28f1425a60baa0": "O Build solicita todas as permissões de ferramentas da ElevenLabs, incluindo Flows para efeitos sonoros e acesso de gravação a agentes, anúncios e webhooks. A geração de mídia pode consumir créditos.",
@@ -24188,6 +24189,7 @@
   "d7fd5405856262ab": "Caixa de entrada",
   "74f2a3cac928b01b": "Mostrar tudo",
   "3159c4f6f80940f4": "Caixa de entrada",
+  "e5303c69b96c06dc": "Revisar alterações",
   "73f13b4284abf688": [
     [
       "helpers",
@@ -29225,7 +29227,6 @@
   "0694e0e11af3b700": "Salvar atalho",
   "c95792dc16fc672f": "Remover atalho",
   "23c1cb8450787fa4": "Preparando as alterações…",
-  "e5303c69b96c06dc": "Revisar alterações",
   "c2ab637b0bf64772": "Conectando ao seu desktop…",
   "a4cf2f336ddc0675": "Reinicie o Glitchless Build para concluir a conexão do seu atalho.",
   "85474a0da7454f91": "Use o arquivo de configuração de atalhos do seu desktop. Um --config personalizado ou NIRI_CONFIG pode mudar o local dele.",

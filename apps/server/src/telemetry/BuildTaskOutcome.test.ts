@@ -47,13 +47,15 @@ it("keeps fixed reasons only and never credits an earlier retry to another helpe
   const history = new BuildTaskAttempts(400);
   history.note("a", 410, true);
   history.note("b", 390, true);
-  history.note("c", 490, false, "PRIVATE_user");
-  history.note("d", 530, false, "ETIMEDOUT");
+  history.note("c", 490, false, { class: "unknown", code: "PRIVATE_user" });
+  history.note("d", 530, false, { class: "transport_error", code: "ETIMEDOUT" });
+  history.note("f", 540, false, { class: "usage_limit", code: "PRIVATE_plan" });
   history.note("e", 590, true);
   expect(history.take("a", 500)).toBeUndefined();
   expect(history.take("b", 360)).toBeUndefined();
   expect(history.take("c", 450)).toBeUndefined();
   expect(history.take("d", 510)?.reason).toBe("Provider timeout");
+  expect(history.take("f", 510)?.reason).toBe("Usage limit");
   const job = {
     origin: "app_owned",
     glitchlessRole: "writer",

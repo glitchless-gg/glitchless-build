@@ -138,7 +138,7 @@ const make = Effect.gen(function* () {
               event.threadId,
               DateTime.toEpochMillis(event.occurredAt),
               retry !== undefined,
-              failure.code,
+              failure,
             ),
           ),
         );

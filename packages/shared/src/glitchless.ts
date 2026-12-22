@@ -71,6 +71,8 @@ export const gameOAuth = {
     issuer: "https://api.meshy.ai",
     page: "https://www.meshy.ai/oauth/authorize",
     token: "https://api.meshy.ai/openapi/oauth/token",
+    // Meshy advertises client documents but answers ours with invalid_client.
+    registration: "https://api.meshy.ai/openapi/oauth/register",
   },
   uthana: {
     issuer: "https://uthana.com",

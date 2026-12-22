@@ -251,7 +251,9 @@ export function createGameUsage(
 
   function verifiedGameUsage(game: string, thread: string, revision: Revision) {
     const state = attempts.get(game);
-    if (!state || !enabled() || (state.thread && state.thread !== thread)) return;
+    if (!enabled() || (state?.thread && state.thread !== thread)) return;
+    // After a restart only the desktop still knows about an idea nobody has played.
+    if (!state) return record({ type: "build_verified", game });
     state.thread = thread;
     if (!state.verified) record({ type: "build_verified", game });
     state.verified = revision;

@@ -1,8 +1,11 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Cancellable Node transport with unref timers so reporting cannot delay quitting.
 import * as NodeTimers from "node:timers";
 import * as NodeCrypto from "node:crypto";
-import type { BuildUsageSignal, BuildUsageWorker, GameEngine } from "@t3tools/contracts";
+import { type BuildUsageSignal, type BuildUsageWorker, GameEngine } from "@t3tools/contracts";
 import { isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";
+import { hashTelemetryId } from "@t3tools/shared/telemetryId";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 type Platform = "macOS" | "Windows" | "Linux";
 type Health =
@@ -38,6 +41,24 @@ interface Attempt {
   feedback?: number;
 }
 const hour = 3600 * 1000;
+const day = 24 * hour;
+const steps = ["idea_sent", "build_verified", "play_requested", "first_blocker"];
+const UnplayedIdeas = Schema.fromJsonString(
+  Schema.Array(
+    Schema.Struct({
+      game: Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/)),
+      id: Schema.String.check(
+        Schema.isPattern(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+      ),
+      started: Schema.Finite,
+      at: Schema.Finite,
+      engine: GameEngine,
+      seen: Schema.Array(Schema.String),
+    }),
+  ).check(Schema.isMaxLength(64)),
+);
+const readUnplayed = Schema.decodeUnknownOption(UnplayedIdeas);
+const writeUnplayed = Schema.encodeSync(UnplayedIdeas);
 const versionFormat = /^(?:0|[1-9]\d{0,4})(?:\.(?:0|[1-9]\d{0,4})){2}$/;
 
 export function usageTarget(
@@ -86,12 +107,20 @@ function attempt(now: number): Attempt {
 
 export type UsageTarget = NonNullable<ReturnType<typeof usageTarget>>;
 
-// No disk queue. All joins use the local game key. Serialize only newly constructed
+function unplayed(entry: Attempt, now: number) {
+  return entry.idea && !entry.seen.has("first_play") && now - entry.idea.at < day
+    ? entry.idea
+    : undefined;
+}
+
+// No disk queue. Only an idea nobody has played yet outlives a restart, in a local note.
+// All joins use the local game key. Serialize only newly constructed
 // fields picked from the IPC schema, never an IPC payload or provider event.
 export class BuildUsageReporter {
   private enabled = false;
   private queue: Item[] = [];
   private games = new Map<string, Attempt>();
+  private saved = "";
   private setup: Attempt | undefined;
   private app: Attempt | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -106,15 +135,41 @@ export class BuildUsageReporter {
     target: UsageTarget,
     allowed: () => boolean,
     send = fetch,
-    now = () => performance.now(),
+    // Comparable across restarts, and never runs backwards within one.
+    now = () => performance.timeOrigin + performance.now(),
   ) {
     this.target = target;
     this.allowed = allowed;
     this.send = send;
     this.now = now;
   }
-  enable() {
+  enable(note = "") {
     this.enabled = true;
+    this.saved = note;
+    const now = this.now();
+    for (const { game, id, started, at, engine, seen } of Option.getOrElse(
+      readUnplayed(note),
+      () => [],
+    )) {
+      if (at > now || started > now) continue;
+      const entry: Attempt = { id, started, seen: new Set(seen), idea: { at, engine } };
+      if (unplayed(entry, now)) this.games.set(game, entry);
+    }
+  }
+  // The new note when it differs from the last one, or "" once every idea has been played.
+  unsavedIdeas() {
+    if (!this.enabled) return;
+    const now = this.now();
+    const ideas = [...this.games].flatMap(([game, entry]) => {
+      const idea = unplayed(entry, now);
+      return idea
+        ? [{ game, id: entry.id, started: entry.started, ...idea, seen: [...entry.seen] }]
+        : [];
+    });
+    const note = ideas.length ? writeUnplayed(ideas) : "";
+    if (note === this.saved) return;
+    this.saved = note;
+    return note;
   }
   stop() {
     this.enabled = false;
@@ -125,6 +180,7 @@ export class BuildUsageReporter {
     this.retry = undefined;
     this.queue = [];
     this.games.clear();
+    this.saved = "";
     this.setup = undefined;
     this.app = undefined;
   }
@@ -178,9 +234,21 @@ export class BuildUsageReporter {
       return;
     }
     for (const [game, entry] of this.games) {
-      if (now - entry.started >= hour) this.games.delete(game);
+      if (now - entry.started < hour) continue;
+      const idea = unplayed(entry, now);
+      // An attempt ID never lasts longer than an hour, even while its idea waits for a first play.
+      if (idea)
+        this.games.set(game, {
+          ...attempt(now),
+          idea,
+          seen: new Set(steps.filter((step) => entry.seen.has(step))),
+        });
+      else this.games.delete(game);
     }
-    let session = this.games.get(signal.game);
+    const key = hashTelemetryId(signal.game);
+    let session = this.games.get(key);
+    // The renderer may check a game it holds no attempt for. Only a waiting idea needs that.
+    if (!session && signal.type === "build_verified") return;
     // A feature may have been used before the lead accepted the first idea.
     // Only that acceptance can tie a new game to the setup session.
     if (!session && this.games.size >= 64) return;
@@ -188,9 +256,9 @@ export class BuildUsageReporter {
       session = this.setup;
     }
     session ??= attempt(now);
-    this.games.set(signal.game, session);
-    const add = (name: EventName, attrs: Attributes = {}, key?: string | null) =>
-      this.add(session, name, attrs, key);
+    this.games.set(key, session);
+    const add = (name: EventName, attrs: Attributes = {}, unique?: string | null) =>
+      this.add(session, name, attrs, unique);
     const blocker = (reason: string) => {
       if (session.idea && !session.seen.has("first_play")) add("first_blocker", { reason });
     };
@@ -237,7 +305,7 @@ export class BuildUsageReporter {
         if (session.feedback !== undefined && session.seen.has("change_verified")) {
           add("change_played", { wait_s: wait(session.feedback) });
           // A later playtest is a different attempt. Never link two completed feedback cycles.
-          this.games.delete(signal.game);
+          this.games.delete(key);
         }
         break;
       case "feature_used":

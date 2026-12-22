@@ -22928,6 +22928,7 @@
   "ef241fac1ba9cae7": "Anmeldung beginnt bei",
   "254b5b8c204bca41": "Build verwendet eine App-ID auf www.glitchless.gg. Der Anbieter kann trotzdem auf eine ausstehende Prüfung hinweisen. Fahre nur fort, wenn du die Anfrage gestartet hast und den Berechtigungen zustimmst.",
   "8fe6680d5bc5744d": "Tripo registriert Build für diese Verbindung. Prüfe den Zugriff auf deine 3D-Assets und Generierungsaufträge, bevor du fortfährst.",
+  "e89d15bb806264ef": "Meshy registriert Build für diese Verbindung und kann auf eine ausstehende Prüfung hinweisen. Fahre nur fort, wenn du die Anfrage gestartet hast und den Berechtigungen zustimmst.",
   "6f06ad945fc2ceb8": "Build bittet um Zugriff, um deine Figuren und Bewegungen bei Uthana zu lesen und zu ändern. Bewegungsgenerierung und automatisches Rigging können Credits kosten.",
   "600fb1a7719a9813": "Suno kann Zugriff auf deine Bibliothek geben und Tools erlauben, Guthaben zu verbrauchen. Prüfe zuerst die angeforderten Berechtigungen.",
   "6d28f1425a60baa0": "Build fordert alle ElevenLabs-Toolberechtigungen an, einschließlich Flows für Soundeffekte und Schreibzugriff auf Agenten, Anzeigen und Webhooks. Beim Erstellen von Medien können Credits verbraucht werden.",
@@ -24209,6 +24210,7 @@
   "d7fd5405856262ab": "Posteingang",
   "74f2a3cac928b01b": "Alle anzeigen",
   "3159c4f6f80940f4": "Posteingang",
+  "e5303c69b96c06dc": "Änderungen prüfen",
   "73f13b4284abf688": [
     [
       "helpers",
@@ -29257,7 +29259,6 @@
   "0694e0e11af3b700": "Tastenkürzel speichern",
   "c95792dc16fc672f": "Tastenkürzel entfernen",
   "23c1cb8450787fa4": "Änderungen werden vorbereitet…",
-  "e5303c69b96c06dc": "Änderungen prüfen",
   "c2ab637b0bf64772": "Verbindung mit deinem Desktop…",
   "a4cf2f336ddc0675": "Starte Glitchless Build neu, um die Einrichtung des Tastenkürzels abzuschließen.",
   "85474a0da7454f91": "Verwende die Tastenkürzel-Einstellungsdatei deines Desktops. Ein eigenes --config oder NIRI_CONFIG kann ihren Ort ändern.",

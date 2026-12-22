@@ -11,13 +11,13 @@ const env = {
 const game = "/private/user/NeverSend";
 const decodeSignal = Schema.decodeUnknownSync(BuildUsageSignalSchema);
 const decodeWorker = Schema.decodeUnknownSync(BuildUsageWorker);
-function harness(status = 202) {
+function harness(status = 202, start = 0) {
   const bodies: {
     session_id: string;
     batch_id: string;
     events: { name: string; attrs: Record<string, unknown> }[];
   }[] = [];
-  let time = 0;
+  let time = start;
   let allowed = true;
   const reporter = new BuildUsageReporter(
     usageTarget(host, env)!,
@@ -138,6 +138,53 @@ describe("Build usage", () => {
     expect(bodies[0]?.session_id).not.toBe(bodies[1]?.session_id);
     expect(bodies[1]?.events.map((e) => e.name)).toEqual(["launch_result"]);
     reporter.stop();
+  });
+  it("counts a first play once after restarts, with a new attempt ID after an hour", async () => {
+    const before = harness();
+    before.reporter.enable();
+    before.reporter.record({ type: "idea_sent", game, engine: "web" });
+    await before.reporter.flush();
+    const note = before.reporter.unsavedIdeas()!;
+    expect(note).not.toContain("NeverSend");
+    expect(before.reporter.unsavedIdeas()).toBeUndefined();
+    before.reporter.stop();
+    expect(before.reporter.unsavedIdeas()).toBeUndefined();
+
+    const play = async (start: number, saved: string) => {
+      const { reporter, bodies } = harness(202, start);
+      reporter.enable(saved);
+      reporter.record({ type: "build_verified", game });
+      reporter.record({ type: "play_requested", game });
+      reporter.record({ type: "launch_result", game, result: "Confirmed" });
+      await reporter.flush();
+      const left = reporter.unsavedIdeas();
+      reporter.stop();
+      return { id: bodies[0]?.session_id, events: bodies[0]?.events, left };
+    };
+    const soon = await play(1800000, note);
+    expect(soon.id).toBe(before.bodies[0]?.session_id);
+    expect(soon.events?.find((e) => e.name === "first_play")?.attrs).toEqual({
+      engine: "web",
+      wait_s: 1800,
+      within_10m: "no",
+    });
+    expect(soon.left).toBe("");
+    const later = await play(7200000, note);
+    expect(later.id).not.toBe(soon.id);
+    expect(later.events?.map((e) => e.name)).toEqual([
+      "build_verified",
+      "play_requested",
+      "launch_result",
+      "first_play",
+    ]);
+    for (const [start, saved] of [
+      [86400000, note],
+      [1800000, ""],
+      [1800000, "[{}]"],
+    ] as const) {
+      const none = await play(start, saved);
+      expect(none.events?.map((e) => e.name)).toEqual(["launch_result"]);
+    }
   });
   it("keeps existing F8 attempts separate, rotates IDs and drops queued events on revoke", async () => {
     const { reporter, bodies, advance, block } = harness();

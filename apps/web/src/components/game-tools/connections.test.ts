@@ -217,7 +217,7 @@ describe("Build game tools", () => {
     for (const provider of gameProviders) {
       const expected = gameOAuth[provider.id];
       const dynamic = "registration" in expected;
-      expect(dynamic).toBe(provider.id === "tripo" || provider.id === "uthana");
+      expect(dynamic).toBe(["tripo", "meshy", "uthana"].includes(provider.id));
       const discovery = {
         issuer: new URL(expected.issuer).href,
         authorizationEndpoint: expected.page,

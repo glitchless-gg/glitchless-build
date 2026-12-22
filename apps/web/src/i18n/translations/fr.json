@@ -22773,6 +22773,7 @@
   "ef241fac1ba9cae7": "La connexion commence sur",
   "254b5b8c204bca41": "Build utilise un identifiant d’application hébergé sur www.glitchless.gg. Le fournisseur peut encore signaler que l’application n’a pas été vérifiée. Continuez uniquement si vous avez lancé la demande et acceptez les autorisations.",
   "8fe6680d5bc5744d": "Tripo enregistre Build pour cette connexion. Vérifiez l’accès aux ressources 3D et aux tâches de génération avant de continuer.",
+  "e89d15bb806264ef": "Meshy enregistre Build pour cette connexion et peut afficher un avertissement de vérification. Continuez uniquement si vous avez lancé cette demande et acceptez les autorisations.",
   "6f06ad945fc2ceb8": "Build demande à consulter et à modifier vos personnages et mouvements Uthana. La génération de mouvements et le rigging automatique peuvent consommer des crédits.",
   "600fb1a7719a9813": "Suno peut ouvrir l’accès à votre bibliothèque et autoriser les outils à consommer des crédits. Vérifiez d’abord les droits demandés.",
   "6d28f1425a60baa0": "Build demande toutes les autorisations des outils ElevenLabs, y compris Flows pour les effets sonores et l’accès en écriture aux agents, aux publicités et aux webhooks. La génération de médias peut consommer des crédits.",
@@ -24048,6 +24049,7 @@
   "d7fd5405856262ab": "Boîte de réception",
   "74f2a3cac928b01b": "Tout afficher",
   "3159c4f6f80940f4": "Boîte de réception",
+  "e5303c69b96c06dc": "Vérifier les modifications",
   "73f13b4284abf688": [
     [
       "helpers",
@@ -29069,7 +29071,6 @@
   "0694e0e11af3b700": "Enregistrer le raccourci",
   "c95792dc16fc672f": "Supprimer le raccourci",
   "23c1cb8450787fa4": "Préparation des modifications…",
-  "e5303c69b96c06dc": "Vérifier les modifications",
   "c2ab637b0bf64772": "Connexion à votre bureau…",
   "a4cf2f336ddc0675": "Redémarrez Glitchless Build pour terminer la connexion de votre raccourci.",
   "85474a0da7454f91": "Utilisez le fichier de paramètres des raccourcis de votre bureau. Un --config personnalisé ou NIRI_CONFIG peut changer son emplacement.",

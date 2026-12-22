@@ -28098,6 +28098,7 @@
   "ef241fac1ba9cae7": "Logowanie rozpoczyna się na",
   "254b5b8c204bca41": "Build korzysta z identyfikatora aplikacji w domenie www.glitchless.gg. Dostawca może nadal wyświetlać ostrzeżenie o weryfikacji. Kontynuuj tylko wtedy, gdy żądanie pochodzi od Ciebie i akceptujesz uprawnienia.",
   "8fe6680d5bc5744d": "Tripo rejestruje Build dla tego połączenia. Przed kontynuacją sprawdź dostęp do zasobów 3D i zadań generowania.",
+  "e89d15bb806264ef": "Meshy rejestruje Build na potrzeby tego połączenia i może wyświetlić ostrzeżenie o weryfikacji. Kontynuuj tylko wtedy, gdy żądanie pochodzi od Ciebie i akceptujesz uprawnienia.",
   "6f06ad945fc2ceb8": "Build prosi o zgodę na odczyt i modyfikację postaci i ruchów w Uthana. Generowanie ruchu i automatyczny rigging mogą zużywać kredyty.",
   "600fb1a7719a9813": "Suno może udzielić dostępu do biblioteki i zezwolić narzędziom na wydawanie kredytów. Najpierw sprawdź wymagane uprawnienia.",
   "6d28f1425a60baa0": "Build prosi o wszystkie uprawnienia do narzędzi ElevenLabs, w tym dostęp do Flows do tworzenia efektów dźwiękowych i prawo zapisu zmian w agentach, reklamach i webhookach. Generowanie multimediów może zużywać kredyty.",
@@ -29371,6 +29372,7 @@
   "d7fd5405856262ab": "Skrzynka odbiorcza",
   "74f2a3cac928b01b": "Pokaż wszystkie",
   "3159c4f6f80940f4": "Skrzynka odbiorcza",
+  "e5303c69b96c06dc": "Przejrzyj zmiany",
   "73f13b4284abf688": [
     [
       "helpers",
@@ -35275,7 +35277,6 @@
   "0694e0e11af3b700": "Zapisz skrót",
   "c95792dc16fc672f": "Usuń skrót",
   "23c1cb8450787fa4": "Przygotowywanie zmian…",
-  "e5303c69b96c06dc": "Przejrzyj zmiany",
   "c2ab637b0bf64772": "Łączenie z Twoim pulpitem…",
   "a4cf2f336ddc0675": "Uruchom ponownie Glitchless Build, aby dokończyć podłączanie skrótu.",
   "85474a0da7454f91": "Użyj pliku ustawień skrótów Twojego pulpitu. Niestandardowy parametr --config albo NIRI_CONFIG może zmienić jego położenie.",

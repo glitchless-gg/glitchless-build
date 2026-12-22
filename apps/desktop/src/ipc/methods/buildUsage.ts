@@ -35,9 +35,30 @@ export const installBuildUsage = Effect.fn("desktop.ipc.installBuildUsage")(func
     host.stateDir,
     env.GLITCHLESS_BUILD_USAGE_TEST_URL !== undefined ? "build-usage-test-v1" : "build-usage-v1",
   );
+  // Unplayed ideas only: a hashed game key, a random ID, times and fixed labels.
+  const ideasPath = path + "-ideas";
   const allowed = () => !isDoNotTrackSet(env) && frontend.current() === undefined;
   let reporter: BuildUsageReporter | undefined;
   let current: BuildUsagePreference = "unavailable";
+
+  const replace = Effect.fn("desktop.buildUsage.replace")(function* (file: string, text: string) {
+    yield* fs.makeDirectory(host.stateDir, { recursive: true });
+    const temporary = file + "." + (yield* Random.nextIntBetween(0, 0xffffff));
+    yield* fs.writeFileString(temporary, text, { mode: 0o600, flag: "wx" }).pipe(
+      Effect.andThen(fs.rename(temporary, file)),
+      Effect.onError(() => fs.remove(temporary, { force: true }).pipe(Effect.ignore)),
+    );
+  });
+  const forgetIdeas = fs.remove(ideasPath, { force: true });
+  const saveIdeas = mutex
+    .withPermits(1)(
+      Effect.suspend(() => {
+        const note = reporter?.unsavedIdeas();
+        if (note === undefined) return Effect.void;
+        return note ? replace(ideasPath, note) : forgetIdeas;
+      }),
+    )
+    .pipe(Effect.ignore);
 
   // Versioned, device-local consent, separate from synced client settings.
   const write = Effect.fn("desktop.buildUsage.write")(function* (share: boolean) {
@@ -47,18 +68,9 @@ export const installBuildUsage = Effect.fn("desktop.ipc.installBuildUsage")(func
       yield* SubscriptionRef.set(state.buildUsage.since, null);
       // Revocation also works when there isn't enough space for a new file.
       yield* fs.remove(path, { force: true });
+      yield* forgetIdeas;
     }
-    yield* fs.makeDirectory(host.stateDir, { recursive: true });
-    const temporary = path + "." + (yield* Random.nextIntBetween(0, 0xffffff));
-    yield* fs
-      .writeFileString(temporary, share ? "yes " + host.appVersion : "no", {
-        mode: 0o600,
-        flag: "wx",
-      })
-      .pipe(
-        Effect.andThen(fs.rename(temporary, path)),
-        Effect.onError(() => fs.remove(temporary, { force: true }).pipe(Effect.ignore)),
-      );
+    yield* replace(path, share ? "yes " + host.appVersion : "no");
   });
   const start = yield* Effect.cached(
     Effect.gen(function* () {
@@ -77,7 +89,7 @@ export const installBuildUsage = Effect.fn("desktop.ipc.installBuildUsage")(func
         return;
       }
       current = "enabled";
-      reporter.enable();
+      reporter.enable(yield* fs.readFileString(ideasPath).pipe(Effect.orElseSucceed(() => "")));
       yield* SubscriptionRef.set(state.buildUsage.since, yield* Clock.currentTimeMillis);
       reporter.health("Started");
       if (previous !== host.appVersion) {
@@ -92,6 +104,8 @@ export const installBuildUsage = Effect.fn("desktop.ipc.installBuildUsage")(func
           current = "unavailable";
         }),
       ),
+      // Do Not Track, a managed policy or sharing being off also clears an earlier note.
+      Effect.tap(() => (current === "enabled" ? Effect.void : Effect.ignore(forgetIdeas))),
     ),
   );
   yield* Effect.addFinalizer(() =>
@@ -138,7 +152,7 @@ export const installBuildUsage = Effect.fn("desktop.ipc.installBuildUsage")(func
       handler: (signal) =>
         Effect.sync(() => {
           reporter?.record(signal);
-        }),
+        }).pipe(Effect.andThen(saveIdeas)),
     }),
   );
   // Never delay launching the app or capture a game renderer's failures.

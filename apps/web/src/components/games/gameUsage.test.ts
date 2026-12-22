@@ -136,6 +136,13 @@ it("tracks a lead receipt, a verified runtime and only the revision made for tha
   expect(JSON.stringify(usage.signals)).not.toMatch(/private|playable-version|fixed/);
 });
 
+it("reports the check and the play of a game started before a restart", () => {
+  const flow = setup();
+  flow.verifiedGameUsage(game, thread, first);
+  flow.requestGameUsage(game, thread, first)?.running("copy", "1.0");
+  expect(flow.events()).toEqual(["build_verified", "play_requested", "launch_result"]);
+});
+
 it("accepts the selected alternate only with matching path and fresh revision evidence", () => {
   const flow = setup();
   const other = "playable-version-2-abcdef/index.html";
