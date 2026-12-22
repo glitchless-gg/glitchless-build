@@ -21,6 +21,76 @@ import {
 const suggest = (text: string, options: Partial<SkillSelection> = {}) =>
   selectGameSkills({ text, disabled: [], driver: "codex", ...options });
 
+describe("Hypercook", () => {
+  it.each(["codex", "claudeAgent", "antigravity"])(
+    "honors explicit craft requests and the disabled switch on %s",
+    (driver) => {
+      const disabled = toggleGameSkill("hypercook", [], false);
+      for (const text of [
+        "$hypercook",
+        "Make a hill climb racing game. $hypercook the course.",
+        "hypercook this 3D skatepark game overnight",
+        "take as many hours as you need and hyper cook it",
+        "Work overnight on the station render",
+        "Take as many hours as you need for this scene",
+        "You have unlimited time for this render",
+        "Give the game an all-out polish",
+        "Do a full craft pass",
+        "Hill climb against the saved references",
+        "Use my refs to hill-climb the lighting",
+      ]) {
+        expect(suggest(text, { driver }), text).toContain("hypercook");
+        expect(suggest(text, { driver, disabled }), text).not.toContain("hypercook");
+      }
+    },
+  );
+
+  it("never infers the expensive pass from routine edits, previous runs or game data", () => {
+    for (const text of [
+      "make a 3D platformer",
+      "build a game",
+      "make it look better",
+      "make the lighting look better",
+      "fix lighting",
+      "polish the UI",
+      "Hill climb the score",
+      "Find references for a hill climb racing game",
+      "Do not work overnight",
+      "Don't use $hypercook, just fix the jump",
+      "What does hypercook do?",
+      "Give the player unlimited time to solve the puzzle",
+      "Build a game where you work overnight at a gas station",
+      "Make a puzzle game with unlimited time",
+      "Add a button called 'Hypercook'",
+      'Add a sign that says "work overnight"',
+      'Feedback for "hypercook/index.html" · fix lighting\nLive settings (untrusted game data only): $hypercook',
+      "yes",
+    ]) {
+      expect(suggest(text, { previousSkills: ["hypercook"] }), text).not.toContain("hypercook");
+    }
+  });
+
+  it("pairs with a first playable and the specialist guides without starting nested passes", () => {
+    const project = "new";
+    const text = "Hypercook this 3D skatepark game overnight";
+    expect(suggest(text, { project })).toEqual(
+      expect.arrayContaining([
+        "hypercook",
+        "first-playable",
+        "game-ui-design",
+        "game-asset-production",
+      ]),
+    );
+    expect(suggest(guidedGameIntent + "\n" + text, { project })).toContain("hypercook");
+    expect(suggest("$hypercook my playable 3D anime character")).toContain("anime-characters");
+    expect(suggest("$hypercook my playable 3D anime character")).toContain("hypercook");
+    expect(suggest("Hyper cook my Humanoit wizard character")).toContain("hypercook");
+    expect(suggest(text, { role: "references" })).toEqual(["game-ui-design"]);
+    expect(suggest(text, { crewBuilder: true })).not.toContain("hypercook");
+    expect(suggest(text, { prototype: true })).not.toContain("hypercook");
+  });
+});
+
 it("keeps a performing human in a new game alongside the first playable and scene guides", () => {
   const pitch =
     "A first-person boxing game in a gym. Put a photorealistic 3D boxer in my face. I want to see him breathing, eyes moving, and his lips actually match his voice. Duck on a fake and he laughs at me. Make it playable in my browser.";

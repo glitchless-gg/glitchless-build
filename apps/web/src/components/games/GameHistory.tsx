@@ -68,7 +68,7 @@ export function DesignChat({
   request,
 }: Omit<ReviewProps, "onSave"> & { visible: boolean }) {
   const gt = useGT();
-  const field = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
   // Keep a short conversation only while this board is open. The next edit
@@ -162,7 +162,6 @@ export function DesignChat({
           placeholder={gt`What should change on this board?`}
           value={note}
           offerVoiceSetup
-          maxLength={GAME_DESIGN_NOTE_LIMIT}
           onChange={(text) => setNote(text.slice(0, GAME_DESIGN_NOTE_LIMIT))}
         >
           {(controls, recording) => (

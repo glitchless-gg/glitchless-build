@@ -168,7 +168,7 @@ import type { ProviderInstanceEntry } from "../../providerInstances";
 import type { SessionPhase } from "../../types";
 import type { DraftSessionState } from "../../composerDraftStore";
 import { draftSendGroup } from "../../lib/draftThreadGroup";
-import { crewAtLaunch, setCrewOverride, useCrewOverrides } from "../games/crewChoice";
+import { crewAtLaunch, gameCrewKey, readSavedCrew } from "../games/crewChoice";
 import { historianEnabled } from "../games/storyBrief";
 import { crewForMessage } from "../games/gameCoordinator";
 import { playtestForQuestion } from "../games/playtestContext";
@@ -1029,8 +1029,7 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     const threadIdForSend = activeThread.id;
-    const crewKey = composerTargetKey(composerDraftTarget);
-    const crewOverride = useCrewOverrides.getState().get(crewKey);
+    const crewOverride = readSavedCrew(gameCrewKey(environmentId, activeProject.id));
     const chosenCrew =
       (isLocalDraftThread ||
         (activeThread.glitchlessCrew &&
@@ -1038,16 +1037,18 @@ export function useComposerSend(input: ComposerSendInput) {
           !activeThread.delegatedFrom)) &&
       !activeProjectIsScratch &&
       multipleModelSelections === null
-        ? crewAtLaunch(
-            crewForMessage(
-              crewOverride,
+        ? crewOverride === null
+          ? null
+          : crewAtLaunch(
+              crewForMessage(
+                crewOverride,
+                providerInstanceEntries,
+                ctxSelectedModelSelection.instanceId,
+                ctxSelectedModelSelection.model,
+              ),
               providerInstanceEntries,
               ctxSelectedModelSelection.instanceId,
-              ctxSelectedModelSelection.model,
-            ),
-            providerInstanceEntries,
-            ctxSelectedModelSelection.instanceId,
-          )
+            )
         : undefined;
     const launchCrew =
       chosenCrew && chosenCrew.mode !== "solo"
@@ -1767,8 +1768,6 @@ export function useComposerSend(input: ComposerSendInput) {
         failure = startResult;
       } else {
         turnStartSucceeded = true;
-        if (crewOverride && useCrewOverrides.getState().get(crewKey) === crewOverride)
-          setCrewOverride(crewKey, undefined);
         if (isSkillReloadCommand(trimmed)) {
           void refreshProviders({
             environmentId,

@@ -8,6 +8,10 @@ In Glitchless Build, write “Make the Godot inventory easier to use on my phone
 
 For another host that supports Agent Skills, copy only the folders you want into that host's documented skill directory and review them before enabling. Check for same-name skills first. Built-in project routing, tool connections and chat previews require Build.
 
+## Take a full craft pass
+
+Try “$hypercook this 3D skatepark game. Use the saved references and compare the same jump before and after each change.” Hypercook takes substantial time and tokens. Choose xhigh or max effort where available, or allow an overnight run. A quick playable is the first draft. The lead compares captures, requests a fresh critique and makes a second pass. Ordinary polish requests leave this guide off. Naming the guide does not change effort settings or approve external spending.
+
 ## Turn a clip into a playable action
 
 Try “$video-to-game Rebuild the ice burst from my clip in the arena. Keep the hit at 300 ms. No uploads.” Or ask “Prototype a spell effect with Muse Video on fal. Price one four-second take first.” Check the timing in the muted comparison, then cast it twice from another angle. The game runs the effect locally.
@@ -39,28 +43,29 @@ The lead and builders interpret your request. Artists and playtesters can also g
 
 ## All guides
 
-| Folder                         | When it helps                                                               |
-| ------------------------------ | --------------------------------------------------------------------------- |
-| `first-playable`               | Interview the creator, mock up a flow or build one playable loop.           |
-| `game-historian`               | Recover a game's direction from reviewed chat excerpts and keep it current. |
-| `game-debug`                   | Reproduce a local bug or slowdown before changing code.                     |
-| `game-ui-design`               | Design and test a HUD, menu or other game interface.                        |
-| `crew-theme`                   | Draw a crew mascot and give the bots your own sayings and entrances.        |
-| `godot-mobile-dev`             | Handle Godot 4 touch input, safe areas, suspension and device tests.        |
-| `codex-image-generation`       | Ask Codex for original artwork if the session supplies image generation.    |
-| `antigravity-image-generation` | Use Antigravity's available image capability and verify the result.         |
-| `game-media`                   | Choose a configured creative service, confirm usage and check the asset.    |
-| `game-asset-production`        | Test a silhouette, rebuild moving parts and check materials in the engine.  |
-| `anime-characters`             | Create, edit and verify a rigged Mazat VRM in Anime, Chibi or PS2 style.    |
-| `realistic-humans`             | Use Humanoit to rig original characters without photos or fit a likeness.   |
-| `photoreal-scenes`             | Walk a scene, compare lighting and reproduce flicker along the same route.  |
-| `motion-reference`             | Turn an authorized clip or movement description into animation decisions.   |
-| `video-to-game`                | Rebuild video as playable 2D or 3D movement, attacks and effects.           |
-| `game-art-review`              | Compare takes on a local board and keep the creator's decision.             |
-| `glitchless-setup`             | Connect the right game and verify test data.                                |
-| `glitchless-playtest`          | Test a route, diagnose a spike or verify balance changes.                   |
-| `itch-publish`                 | Ship a release, update the page and verify the link for players.            |
-| `glitchless-triage`            | Check data freshness, separate test sessions and investigate player impact. |
+| Folder                         | When it helps                                                                |
+| ------------------------------ | ---------------------------------------------------------------------------- |
+| `first-playable`               | Interview the creator, mock up a flow or build one playable loop.            |
+| `hypercook`                    | Opt into reference study, repeated play, a fresh critique and a second pass. |
+| `game-historian`               | Recover a game's direction from reviewed chat excerpts and keep it current.  |
+| `game-debug`                   | Reproduce a local bug or slowdown before changing code.                      |
+| `game-ui-design`               | Design and test a HUD, menu or other game interface.                         |
+| `crew-theme`                   | Draw a crew mascot and give the bots your own sayings and entrances.         |
+| `godot-mobile-dev`             | Handle Godot 4 touch input, safe areas, suspension and device tests.         |
+| `codex-image-generation`       | Ask Codex for original artwork if the session supplies image generation.     |
+| `antigravity-image-generation` | Use Antigravity's available image capability and verify the result.          |
+| `game-media`                   | Choose a configured creative service, confirm usage and check the asset.     |
+| `game-asset-production`        | Test a silhouette, rebuild moving parts and check materials in the engine.   |
+| `anime-characters`             | Create, edit and verify a rigged Mazat VRM in Anime, Chibi or PS2 style.     |
+| `realistic-humans`             | Use Humanoit to rig original characters without photos or fit a likeness.    |
+| `photoreal-scenes`             | Walk a scene, compare lighting and reproduce flicker along the same route.   |
+| `motion-reference`             | Turn an authorized clip or movement description into animation decisions.    |
+| `video-to-game`                | Rebuild video as playable 2D or 3D movement, attacks and effects.            |
+| `game-art-review`              | Compare takes on a local board and keep the creator's decision.              |
+| `glitchless-setup`             | Connect the right game and verify test data.                                 |
+| `glitchless-playtest`          | Test a route, diagnose a spike or verify balance changes.                    |
+| `itch-publish`                 | Ship a release, update the page and verify the link for players.             |
+| `glitchless-triage`            | Check data freshness, separate test sessions and investigate player impact.  |
 
 ## How the crew picks a creative model
 

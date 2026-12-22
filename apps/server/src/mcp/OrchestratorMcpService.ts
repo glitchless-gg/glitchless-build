@@ -2,8 +2,8 @@ import {
   canMessageCrewAssignment,
   crewRole,
   crewRoleModel,
+  crewTargets,
   isDirectCrewChild,
-  matchesCrewBuilder,
   roleTitles,
   workerCeiling,
 } from "@t3tools/shared/glitchlessCrew";
@@ -3283,7 +3283,7 @@ const make = Effect.gen(function* () {
           ? yield* crewToolOptions(
               input.requiredTool,
               parent.thread,
-              crew.artist ? [crew.artist] : [...(crew.workers ?? []), parent.thread.modelSelection],
+              crewTargets(crew, parent.thread.modelSelection),
               providers,
             )
           : undefined;
@@ -3463,8 +3463,8 @@ const make = Effect.gen(function* () {
         );
       // The coordinator chooses tasks, the creator chooses which models can
       // see them. Resolve through the regular project and account checks.
-      // Use the creator's exact role choice even if the coordinator guesses a
-      // different target. Reviews stay read-only and never advance rotation.
+      // An explicit target is local to this one job. The default and rotation
+      // stay on the parent. Reviews always remain read-only.
       const role = input.role === "review" ? "review" : implement ? creative : undefined;
       const roleModel = crew && crew.mode !== "solo" ? crewRoleModel(crew, role) : undefined;
       const followLead =
@@ -3511,8 +3511,11 @@ const make = Effect.gen(function* () {
       // Otherwise resolution could pick the lead's account or a provider default.
       const hint = input.target;
       const named =
-        hint && (hint.model || hint.providerInstanceId || hint.driverKind)
-          ? workers?.filter(
+        crew &&
+        crew.mode !== "solo" &&
+        hint &&
+        (hint.model || hint.providerInstanceId || hint.driverKind)
+          ? crewTargets(crew, parent.thread.modelSelection).filter(
               (w) =>
                 (!hint.model || w.model === hint.model) &&
                 (!hint.providerInstanceId || hint.providerInstanceId === w.instanceId) &&
@@ -3522,10 +3525,23 @@ const make = Effect.gen(function* () {
                   )),
             )
           : undefined;
-      const requestedWorker = named?.length === 1 ? named[0] : undefined;
+      const requestedWorker = named?.find((pick) => pick === roleModel) ?? named?.[0];
+      if (
+        named &&
+        (!requestedWorker ||
+          named.some(
+            (m) => m.instanceId !== requestedWorker.instanceId || m.model !== requestedWorker.model,
+          ))
+      )
+        return yield* failure(
+          "capability_denied",
+          named.length
+            ? "More than one crew model matches. Specify the exact model and account from selectedModels. No helper started."
+            : "That model isn’t on the active crew. Choose it in Worker models. No helper started.",
+        );
       const worker =
-        (followLead ? parent.thread.modelSelection : roleModel) ??
         requestedWorker ??
+        (followLead ? parent.thread.modelSelection : roleModel) ??
         (pinned
           ? undefined
           : !tool
@@ -3556,18 +3572,7 @@ const make = Effect.gen(function* () {
         skipAgentModeRefusal: isRetryOfAcceptedDelegation,
       });
       if (tool && (pinned || roleModel)) {
-        // An explicit hint must not bypass the same selection used for discovery.
-        if (
-          role === "artist" &&
-          !roleModel &&
-          ![...(workers ?? []), parent.thread.modelSelection].some((pick) =>
-            matchesCrewBuilder(pick, target.modelSelection),
-          )
-        )
-          return yield* failure(
-            "capability_denied",
-            "Use an eligible Artist from orchestrator_capabilities. No helper started.",
-          );
+        // Check the named model itself. Never redirect a missing tool to a different artist.
         yield* matchCrewTool(tool, parent.thread, [target.modelSelection], toolProviders);
       }
       const ceiling = crew
@@ -3684,6 +3689,7 @@ const make = Effect.gen(function* () {
               ...(crew ? { glitchlessKeepAwake: input.keepAwake ?? false } : {}),
               ...(implement && creative ? { glitchlessRole: creative } : {}),
               ...(crew && input.role === "review" ? { glitchlessReview: true } : {}),
+              ...(requestedWorker ? { glitchlessTargeted: true } : {}),
               ...(creative && implement
                 ? { title: title ?? roleTitles[creative] }
                 : title === undefined

@@ -75,16 +75,18 @@ export function BoxArtEditor({
   game,
   onClose,
   onDraft = onClose,
+  initialPage = "art",
 }: {
   readonly game: SidebarProjectSnapshot;
   readonly onClose: () => void;
   readonly onDraft?: () => void;
+  readonly initialPage?: "art" | "theme";
 }) {
   const gt = useGT();
   const saved = useSavedCover(game);
   const savedTheme = useGameTheme(game);
   const [theme, setTheme] = useState<GameTheme | null | undefined>();
-  const [page, setPage] = useState<"art" | "theme" | "agent">("art");
+  const [page, setPage] = useState<"art" | "theme" | "agent">(initialPage);
   const [brief, setBrief] = useState<DesignBrief>({ focus: "art", format: "image", notes: "" });
   const draft = useNewThreadHandler();
   const tabs = { art: gt`Box art`, theme: gt`Theme`, agent: gt`Ask Glitchy` };
@@ -153,6 +155,8 @@ export function BoxArtEditor({
         <DialogDescription>
           {page === "agent" ? (
             <T>Draft a design request for your game.</T>
+          ) : page === "theme" ? (
+            <T>Choose a backdrop for this game. Try Pixel world to see your crew at work.</T>
           ) : (
             <T>The title changes in Build. Your folder keeps its name.</T>
           )}

@@ -66,6 +66,12 @@ Start with one playable actor. Generate with actions and web enabled. For a ques
 - In Three.js, open play.html#blend with sound muted. Check a running attack, strafe reversal and handoff to manual control. In the target game, bind actual clip names. Fall back to Reach when an interaction expects Pickup and no custom take exists. Test dialogue choices, combat, loot and return with the new actors.
 - In Unreal, use the sample guide for a fresh import. Check the face, eyelid edges, hair, glasses and clothing in a rendered frame. Run paired traces and compare them with unreal/check-blend.mjs. Report which game and renderer you actually tested.
 
+## Without photos
+
+Read [Cast and proportions](cast.md) before writing a recipe. The default body is heavyset, so a recipe with only a height gives a broad, thick-waisted actor and women read as men. Start from a tested body block, pair the look with a skin tone, then set the hair length and coat fit.
+
+A finished command is not a finished character. Capture the front, side, back and face, look at the pictures and rebuild until the age, build and role in the brief are obvious at gameplay distance. State what the kit could not match.
+
 ## From photos to a character
 
 Use standard fitting by default. For requested Google GNM refinement, follow [Local fitting](head-fit.md). Check `gnm-status` first. Only an explicit download request should trigger `install-gnm`. Use `make --gnm` with at least two clear photos. Keep inference local.

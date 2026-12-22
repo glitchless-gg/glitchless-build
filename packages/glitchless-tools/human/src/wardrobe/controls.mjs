@@ -43,7 +43,13 @@ export function fitControls(frame, cut, J, W, view) {
   const root = names.indexOf('root')
   const samples = [[], [], []]
   const pos = v()
+  // Slim builds hang the cuffs closer than any fixed width. Ask which bones the
+  // vertex follows so cuff trim never joins the hem and stretches off the wrist.
+  const limb = names.map((name) => /^[lr]_(?:lowarm|wrist|thumb|index|middle|ring|pinky)/.test(name))
   for (let i = 0; i < regions.length; i++) {
+    let share = 0
+    for (let q = 4 * i; q < 4 * i + 4; q++) if (limb[J[q]]) share += W[q]
+    const onArm = share > 0.5
     pos.fromArray(P, 3 * i)
     const x = pos.x / k,
       y = pos.y / k,
@@ -53,6 +59,7 @@ export function fitControls(frame, cut, J, W, view) {
     if (
       y < 1.23 &&
       y > 0.54 &&
+      !onArm &&
       regions[i] !== 'Sleeves' &&
       Math.abs(x) < 0.27 + 0.07 * sat((1.07 - y) / 0.1)
     ) {
@@ -71,7 +78,7 @@ export function fitControls(frame, cut, J, W, view) {
       t > 0.09 &&
       t < 0.79 &&
       rel.addScaledVector(axis, -t).lengthSq() < (0.107 * k) ** 2 &&
-      Math.abs(x) > 0.247
+      (onArm || Math.abs(x) > 0.247)
     ) {
       if (regions[i] === 'Sleeves')
         samples[1 + side].push({
@@ -79,7 +86,7 @@ export function fitControls(frame, cut, J, W, view) {
           u: ring(Math.atan2(rel.dot(up), rel.dot(across)), 8),
           v: ((t - 0.09) / 0.7) * 4,
         })
-    } else if (y < 1.065 && Math.abs(x) < 0.345 && regions[i] !== 'Sleeves') {
+    } else if (!onArm && y < 1.065 && Math.abs(x) < 0.345 && regions[i] !== 'Sleeves') {
       const a = Math.atan2(x * 0.8, z - 0.006)
       const rear = w.tails ? 0.5 - 0.5 * Math.cos(a) : 0
       const length = { ranger: 0.18, guild: 0.18, civic: 0.132, rain: 0.156 }[w.preset] + rear * 0.235

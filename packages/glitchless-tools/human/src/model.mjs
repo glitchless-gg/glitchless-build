@@ -444,7 +444,7 @@ export function generate(body, spec, refine, identity, custom = new Map(), trave
   const hair =
     pass?.hair ??
     ((spec.cut === 'crop' && spec.look !== 'sport') || ((portrait || fitted) && spec.cut === 'buzz')
-      ? crop(body, outer, portrait || fitted ? style : null)
+      ? crop(body, outer, portrait || fitted ? style : null, spec.hair)
       : null)
   if (hair) {
     const id = material('Groom', hair.texture, pass ? 0.73 : 0.92)

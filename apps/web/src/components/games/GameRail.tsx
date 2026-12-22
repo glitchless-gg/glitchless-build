@@ -55,7 +55,15 @@ import { NativePlaytestPanel } from "./NativePlaytest";
 import { GamePlayButton, useGamePlay } from "./GamePlay";
 import { gameRequests } from "./gameRequests";
 
-function RailEditor({ game, close }: { game: EnvironmentProject; close: () => void }) {
+function RailEditor({
+  game,
+  close,
+  theme,
+}: {
+  theme: boolean;
+  game: EnvironmentProject;
+  close: () => void;
+}) {
   const group = useSidebarProjectGroups().find((entry) =>
     entry.memberProjects.some(
       (item) => item.environmentId === game.environmentId && item.id === game.id,
@@ -68,7 +76,11 @@ function RailEditor({ game, close }: { game: EnvironmentProject; close: () => vo
       </DialogTitle>
     );
   return (
-    <BoxArtEditor game={{ ...group, ...game, displayName: group.displayName }} onClose={close} />
+    <BoxArtEditor
+      initialPage={theme ? "theme" : "art"}
+      game={{ ...group, ...game, displayName: group.displayName }}
+      onClose={close}
+    />
   );
 }
 
@@ -99,7 +111,7 @@ function RailTools({ game, close }: { game: EnvironmentProject; close: () => voi
 export function useGameActions() {
   const context = use(GameContext);
   const gt = useGT();
-  const [modal, setModal] = useState<"edit" | "tools" | null>(null);
+  const [modal, setModal] = useState<"edit" | "tools" | "theme" | null>(null);
   const game = context?.game;
   const references = useGameLibrary(game?.environmentId);
   const assets = useAssetBoard();
@@ -115,9 +127,10 @@ export function useGameActions() {
   ];
   const tools = { ...links.tools, run: () => setModal("tools") };
   const direct = game
-    ? context?.onStoryboard
-      ? [{ ...links.design, run: context.onStoryboard }]
-      : []
+    ? [
+        ...(context?.onStoryboard ? [{ ...links.design, run: context.onStoryboard }] : []),
+        { label: gt`Theme`, icon: PaletteIcon, run: () => setModal("theme") },
+      ]
     : [
         {
           label: gt`Add a game`,
@@ -132,9 +145,9 @@ export function useGameActions() {
         if (!open) setModal(null);
       }}
     >
-      <DialogPopup className={modal === "edit" ? "max-w-md" : "max-w-2xl"}>
-        {modal === "edit" ? (
-          <RailEditor game={game} close={() => setModal(null)} />
+      <DialogPopup className={modal !== "tools" ? "max-w-md" : "max-w-2xl"}>
+        {modal !== "tools" ? (
+          <RailEditor game={game} theme={modal === "theme"} close={() => setModal(null)} />
         ) : (
           <RailTools game={game} close={() => setModal(null)} />
         )}
@@ -264,7 +277,7 @@ export function GameRailMenu({
       {game && (
         <MenuItem onClick={edit}>
           <PaletteIcon />
-          <T>Box art and theme</T>
+          <T>Box art</T>
         </MenuItem>
       )}
       {quest && (

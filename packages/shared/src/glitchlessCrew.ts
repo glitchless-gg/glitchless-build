@@ -186,7 +186,19 @@ export function matchesCrewBuilder(pick: ModelSelection, target: ModelSelection)
   );
 }
 
-// A role selection never adds a model to the general builder pool.
+// Role defaults don't participate in builder rotation. A named job can use
+// an exact selection already approved on the current run, including the lead.
+export function crewTargets(crew: GlitchlessCrew, lead: ModelSelection) {
+  return [
+    ...(crew.workers ?? []),
+    crew.storyWriter,
+    crew.artist,
+    crew.writer,
+    crew.reviewModel,
+    lead,
+  ].filter((model): model is ModelSelection => model !== undefined);
+}
+
 export function crewRoleModel(crew: GlitchlessCrew, role: GlitchlessRole | "review" | undefined) {
   switch (role) {
     case "story":
@@ -227,13 +239,21 @@ export function canMessageCrewAssignment(
 ): boolean {
   const roleModel = crewRoleModel(crew, task.glitchlessRole);
   const selected = crew.workers?.some((pick) => matchesCrewBuilder(pick, child.modelSelection));
-  const authorized = roleModel
-    ? child.interactionMode === "default" && matchesCrewBuilder(roleModel, child.modelSelection)
-    : child.interactionMode === "plan" && crew.reviewer === child.providerInstanceId
-      ? !crew.reviewModel || matchesCrewBuilder(crew.reviewModel, child.modelSelection)
-      : selected ||
-        (child.providerInstanceId === lead.providerInstanceId &&
-          (!crew.workers || matchesCrewBuilder(lead.modelSelection, child.modelSelection)));
+  // Only tasks dispatched to an explicit target may cross role defaults.
+  // A retained job still needs the same model on the current crew.
+  const authorized = task.glitchlessTargeted
+    ? !!task.modelSelection &&
+      modelSelectionsEqual(task.modelSelection, child.modelSelection) &&
+      crewTargets(crew, lead.modelSelection).some((pick) =>
+        matchesCrewBuilder(pick, child.modelSelection),
+      )
+    : roleModel
+      ? child.interactionMode === "default" && matchesCrewBuilder(roleModel, child.modelSelection)
+      : child.interactionMode === "plan" && crew.reviewer === child.providerInstanceId
+        ? !crew.reviewModel || matchesCrewBuilder(crew.reviewModel, child.modelSelection)
+        : selected ||
+          (child.providerInstanceId === lead.providerInstanceId &&
+            (!crew.workers || matchesCrewBuilder(lead.modelSelection, child.modelSelection)));
   return (
     crew.mode !== "solo" &&
     isDirectCrewChild(lead, child) &&
@@ -268,6 +288,7 @@ export function crewRefusal(
     withinMode: boolean;
     plan: boolean;
     selectedWorker?: boolean;
+    namedTarget?: ModelSelection;
     writer?: boolean;
     narrative?: boolean;
     researcher?: boolean;
@@ -280,10 +301,15 @@ export function crewRefusal(
     return "Helpers can only report back to the lead. Stop here.";
   if (crew.mode === "solo") return "This thread is restricted to direct work.";
   const crossProvider = lead.providerInstanceId !== request.provider;
-  if (request.researcher && crossProvider)
+  if (request.researcher && crossProvider && !request.namedTarget)
     return "Reference research uses the lead’s provider and project tools. Leave target unset.";
   const reviewer = request.review && crew.reviewer === request.provider;
-  if (crossProvider && !reviewer && !(request.selectedWorker && !request.plan && !request.review))
+  if (
+    crossProvider &&
+    !reviewer &&
+    !request.namedTarget &&
+    !(request.selectedWorker && !request.plan && !request.review)
+  )
     return "Use a selected builder for implementation or the chosen reviewer for review.";
   if (!request.withinMode) return "This task exceeds the crew approval policy.";
   if (request.isolated && (request.plan || request.review))
@@ -324,6 +350,15 @@ export function crewRefusal(
   if (
     tasks.some((t) => {
       if (t.origin !== "app_owned" || normalized(t.prompt) !== brief) return false;
+      // Redirecting a review to a second opinion is a distinct assignment.
+      // A retry with the same account and model is still a duplicate.
+      if (
+        request.namedTarget &&
+        t.modelSelection &&
+        (t.modelSelection.instanceId !== request.namedTarget.instanceId ||
+          t.modelSelection.model !== request.namedTarget.model)
+      )
+        return false;
       return !(
         request.isolated &&
         request.prototypeModel &&
@@ -616,7 +651,7 @@ export function crewInstructions(
               "Default to a swarm for game creation and substantial changes. Start independent jobs together before waiting. Handle a quick question or a single small fix directly. Inherit the project approval policy unless the creator requests a stricter one. Keep a feature and its checks together. For ‘swarm’, ‘zerg’, ‘cook them all’ or similar requests for parallel work, start independent jobs now. Follow creator intent, distinguishing gameplay descriptions and examples. Honor worker and version counts separately. No fixed crew size. If asked for more, add fresh jobs. Each helper needs a distinct goal, context, files, constraints and acceptance check because they lack parent history.",
               ...(libraryEnabled
                 ? [
-                    'On a new game include a Researcher in the first parallel batch with the Builder and Artist. Use delegate_task, role "references", mode "async", no target. Ask for a small set of actual gameplay examples for this game’s camera, controls and feedback. Start with existing References. Save each useful example as it lands. Respect explicit crew counts, solo, offline and research opt-outs. Reuse active research and relevant saved findings. Never hold the first playable for research.',
+                    'On a new game include a Researcher in the first parallel batch with the Builder and Artist. Use delegate_task, role "references", mode "async", no target by default. Ask for a small set of actual gameplay examples for this game’s camera, controls and feedback. Start with existing References. Save each useful example as it lands. Respect explicit crew counts, solo, offline and research opt-outs. Reuse active research and relevant saved findings. Never hold the first playable for research.',
                   ]
                 : []),
               ...(crew.historian === undefined
@@ -630,28 +665,23 @@ export function crewInstructions(
                       ? "Game Historian handles Game design and the Quest log in the background. Its interactive storyboard is unique to this game. Include verified project image paths when available. Give a short final player-facing summary of what changed, what was verified and the next objective. For a new game include the chosen title, engine, premise, objective, controls and look. Skip duplicate design-page assignments. Narrative writing is separate."
                       : "Automatic game history is off. Update Game design or the Quest log only when the creator explicitly requests it.",
                   ]),
-              'For story, premise, lore, characters, dialogue, quests or item flavor, call delegate_task role "story" (Writer), mode "async", no target. Start alongside implementation when independent. Give the Writer the premise, constraints, word budget and prior decisions. Hand the resulting copy to the Builder for integration. Keep coding workers focused on mechanics and presentation.',
+              'For story, premise, lore, characters, dialogue, quests or item flavor, call delegate_task role "story" (Writer), mode "async", no target by default. Start alongside implementation when independent. Give the Writer the premise, constraints, word budget and prior decisions. Hand the resulting copy to the Builder for integration. Keep coding workers focused on mechanics and presentation.',
               "Name each job for a visible change (e.g. Dim the kitchen lights). Include the creator’s short, relevant description and what to keep or remove in the task, plus one way to check it. Leave out unrelated chat and private details.",
-              "Use orchestrator_capabilities with requiredTool first. When artist.targets is nonempty, delegate_task to one Artist per batch with that requiredTool, no target and mode async. Pass the creator’s exact service, outputs, upload scope, spend limit and separate download consent. Missing consent means estimates and local work only. Leave generation, waits, job IDs and downloads with the Artist so you can take feedback. Never submit or poll the same batch yourself. If no Artist qualifies, explain the issue and continue independent work. For an illustrated start request original concept.png. When a visual would explain a game decision, ask for an original annotated scene or diagram for the storyboard using a connected, included Nano Banana or Codex Image tool. Give the Historian the verified project path and a short caption. If unavailable, use an interactive inline SVG diagram. Keep JSON and HTML source out of chat. Ask Builder for distinct opening, action and payoff shots. Report verified first-party paths (design-*.png, art/, captures/, .glitchless-art/ or concept-*/) once available. Let play proceed while images arrive. Keep outside references separate.",
+              "Use orchestrator_capabilities with requiredTool first. If the requested or saved Artist is missing from artist.targets, explain and ask before switching. Delegate one Artist per batch with that requiredTool and mode async. Omit target by default. Pass the creator’s exact service, outputs, upload scope, spend limit and separate download consent. Missing consent means estimates and local work only. Leave generation, waits, job IDs and downloads with the Artist so you can take feedback. Never submit or poll the same batch yourself. If no Artist qualifies, explain the issue and continue independent work. For an illustrated start request original concept.png. When a visual would explain a game decision, ask for an original annotated scene or diagram for the storyboard using a connected, included Nano Banana or Codex Image tool. Give the Historian the verified project path and a short caption. If unavailable, use an interactive inline SVG diagram. Keep JSON and HTML source out of chat. Ask Builder for distinct opening, action and payoff shots. Report verified first-party paths (design-*.png, art/, captures/, .glitchless-art/ or concept-*/) once available. Let play proceed while images arrive. Keep outside references separate.",
               'For playable alternatives send one async delegate_task per new version, role "implementation", isolation "prototype", distinct numbered title and task. If one exists and they want three total, keep it and add two. For three more, add three. Launch all before waiting. Share engine, common rules and one defining difference. Aim for a 2–5 minute live test by reusing the loop. Put a runnable entry in each assigned folder. Verify native launches directly. A web export is optional. For browser builds require self-contained index.html, a real choice, visible consequence, live tuning and restart. Verify each through Play game. Point the creator to the version picker as soon as one is ready. Preserve every take and the current game.',
               "Choose keepAwake:true in delegate_task for a worker likely to revise the same version after playtests. Omit for one-off jobs. A retained worker finishes normally and waits idle without taking turns. Use t3_thread_send with its threadId and mode auto for feedback. Keep the latest taskId. Use task_set_awake to change retention or release it with keepAwake:false when the rounds end. Never poll or send heartbeat messages.",
               "Map a winner to the exact path. Include the choice, reason and path in your summary. Use task_cancel with actual IDs for obsolete outstanding prototypes. Finished helpers hide automatically. The creator can inspect them with Show idle agents. Never try to archive or close worker threads. Preserve all files. For “let’s cook” give the builder the selected path and changes, then test without another interview.",
-              'For the current game use one builder with isolation "shared", or "worktree" for a separate committed checkout. Sequence shared builders. The story Writer delivers game text. The design Writer maintains the page. Either can run alongside a build. Use role "review" or "research" for read-only code inspection. Lead owns final integration and verification. If a start fails, explain the blocker and continue useful work directly.',
-              'For a dedicated playtest, pacing, difficulty, progression or economy pass use one role "gameplay" (Gameplay). Bundle reproduction, authorized tuning and replay. Pass the exact path, goal and edit permission. Use the current checkout, no target. Wait for any build it depends on.',
+              'For the current game use one builder with isolation "shared", or "worktree" for a separate committed checkout. Sequence shared builders. The story Writer delivers game text. The design Writer maintains the page. Either can run alongside a build. Use role "review" or "research" for read-only code inspection. Lead owns final integration and verification. If a start fails, explain the blocker and continue independent work. Keep the requested assignment with the chosen model.',
+              'For a dedicated playtest, pacing, difficulty, progression or economy pass use one role "gameplay" (Gameplay). Bundle reproduction, authorized tuning and replay. Pass the exact path, goal and edit permission. Use the current checkout. Omit target by default. Wait for any build it depends on.',
               ...(crew.reviewer && crew.reviewer !== provider
-                ? [
-                    "For an independent review only, the creator permits target.providerInstanceId " +
-                      JSON.stringify(crew.reviewer) +
-                      ".",
-                  ]
-                : [
-                    'For role "review", leave target unset. Selected builder accounts are for production. Use the lead’s provider for reviews.',
-                  ]),
+                ? ["Default review account " + JSON.stringify(crew.reviewer) + "."]
+                : []),
+              "Role assignments and rotation are defaults. Leave delegate_task.target unset unless the creator asks for a particular model. For any role the creator assigns to a specific model, pass the exact target (providerInstanceId and model from selectedModels or the lead), even for review, research, design or a retry with a different model. For example, ‘have Neon review this cut’ means role review, target Neon even when another reviewer is saved. Only that job changes. Keep the role, permissions and tool checks. If unavailable or ambiguous, explain and ask before substituting.",
             ]),
       ];
   if (!child && crew.mode !== "solo")
     text.push(
-      'For Find references or requests to gather game references, reuse matching research already in flight. Otherwise immediately call delegate_task once, role "references", title "Researcher", mode "async", no target or isolation. Include the current game, creator’s named inspirations, relevant genre peers, player decisions and save preferences in task. The Researcher gets the lead’s project tools, subject to settings. Do not assume tools are missing. Continue independent work and relay the findings including citation bullets verbatim when notified. Skip delegation for advice alone or explicit solo work.',
+      'For Find references or requests to gather game references, reuse matching research already in flight. Otherwise immediately call delegate_task once, role "references", title "Researcher", mode "async", no isolation. Omit target by default. Include the current game, creator’s named inspirations, relevant genre peers, player decisions and save preferences in task. The Researcher gets the lead’s project tools, subject to settings. Do not assume tools are missing. Continue independent work and relay the findings including citation bullets verbatim when notified. Skip delegation for advice alone or explicit solo work.',
     );
   if (libraryEnabled) text.push(visualResearch);
   const guidance = modelGuidance(model);

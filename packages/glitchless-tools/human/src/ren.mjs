@@ -122,6 +122,29 @@ export function identityMaps(folder) {
   }
 }
 
+// Move a portrait to another complexion. The portrait's own tone maps exactly to
+// the target. Only brightness is remapped, along the target hue. Scaling each
+// channel on its own clipped red first and turned light faces green or grey.
+// The leftover colour keeps lips and freckles. Brows and lashes stay dark.
+export function skinTint(source, target) {
+  const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+  const lit = luma(source),
+    goal = luma(target)
+  const lighter = goal > lit
+  const neutral = Math.min(1.15, goal / lit)
+  return (c) => {
+    const l = luma(c),
+      shade = l / lit
+    const level =
+      lighter && l > lit ? (255 - ((255 - l) * (255 - goal)) / (255 - lit)) / goal : lighter ? shade ** 0.85 : shade
+    const detail = ramp(0.16, 0.58, shade)
+    return c.map((v, i) => {
+      const skin = target[i] * level + (v - source[i] * shade) * 0.8
+      return Math.max(0, Math.min(255, v * neutral * (1 - detail) + skin * detail))
+    })
+  }
+}
+
 export function racingSurface(base, spec, identity) {
   const { face, profile } =
     spec.look === 'ren'
@@ -130,8 +153,8 @@ export function racingSurface(base, spec, identity) {
   // Scale only the projected colour. The procedural scalp, neck and arms
   // are already painted in the target tone and must not be tinted twice.
   const source = { ren: [188,131,94], imani: [153,83,51], mack: [136,81,55] }[spec.look]
-  const gains = source && spec.skin.slice(1).match(/../g).map((v,i)=>parseInt(v,16)/source[i])
-  const project = sample => !gains ? sample : (u,v)=>sample(u,v).map((c,i)=>c*gains[i])
+  const recolor = source && skinTint(source, spec.skin.slice(1).match(/../g).map((v) => parseInt(v, 16)))
+  const project = sample => !recolor ? sample : (u,v)=>recolor(sample(u,v))
   const front = project(face), sideMap = project(profile)
   const leather = sampler('jacket.png')
   const accent = spec.accent

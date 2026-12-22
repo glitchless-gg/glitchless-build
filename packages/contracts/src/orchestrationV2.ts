@@ -598,13 +598,13 @@ export const GlitchlessCrew = Schema.Struct({
   helpers: Schema.optional(Schema.Int.check(Schema.isGreaterThan(0))),
   /** The creator's provider preferences. A provider can run multiple tasks. */
   workers: Schema.optional(Schema.Array(ModelSelection)),
-  /** Only a Writer assignment can use this default. Never part of builder rotation. */
+  /** Default for the Writer. Never part of automatic builder rotation. */
   writer: Schema.optional(ModelSelection),
   /** Narrative writing is separate from the design-page and coding models. */
   storyWriter: Schema.optional(ModelSelection),
   /** Optional art assignment, separate from the playable builders. */
   artist: Schema.optional(ModelSelection),
-  /** Only for a read-only review. Preserve the exact account and model. */
+  /** Default for a read-only review. Preserve the exact account and model. */
   reviewModel: Schema.optional(ModelSelection),
   /** This game assignment authorizes a tool-free summary on the chosen Writer account. */
   historian: Schema.optional(Schema.Boolean),
@@ -1192,6 +1192,7 @@ export const OrchestrationV2Subagent = Schema.Struct({
   glitchlessRole: Schema.optional(GlitchlessRole),
   /** Keep this worker available between turns. Completion and delivery still settle normally. */
   glitchlessKeepAwake: Schema.optional(Schema.Boolean),
+  glitchlessTargeted: Schema.optional(Schema.Boolean),
   glitchlessSharedWriter: Schema.optional(Schema.Boolean),
   glitchlessWriterBase: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   glitchlessResearcher: Schema.optional(Schema.Boolean),
@@ -4278,6 +4279,8 @@ export const OrchestrationV2Command = Schema.Union([
     runtimeMode: RuntimeMode,
     interactionMode: ProviderInteractionMode,
     glitchlessReview: Schema.optional(Schema.Boolean),
+    /** An explicit local target for this job. Dispatch rechecks it against the active crew. */
+    glitchlessTargeted: Schema.optional(Schema.Boolean),
     glitchlessPrototype: Schema.optional(Schema.Boolean),
     glitchlessKeepAwake: Schema.optional(Schema.Boolean),
     glitchlessRole: Schema.optional(GlitchlessRole),

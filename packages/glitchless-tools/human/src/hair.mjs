@@ -3,7 +3,7 @@ import { hairline, png } from './surface.mjs'
 
 // Short tapered locks follow the skull. Sample by surface area so UV seams
 // and the finer triangles near the forehead don't change the strand density.
-export function crop(body, shell, portrait) {
+export function crop(body, shell, portrait, color = portrait?.hair) {
   const position = [],
     normal = [],
     uv = [],
@@ -83,8 +83,8 @@ export function crop(body, shell, portrait) {
       indices.push(start + 4, start + 5, start + 6)
     }
   }
-  const pigment = portrait
-    ? portrait.hair
+  const pigment = color
+    ? color
         .slice(1)
         .match(/../g)
         .map((x) => parseInt(x, 16))

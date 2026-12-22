@@ -1,10 +1,10 @@
 // Pure transformations shared by command-line revisions and the live editor.
 const editable = new Set(
-  "name build style locks wear hair tone iris eyeColor brow browColor lip values tints shading sculpt ears earColors facePaint facialHair earrings toenails".split(
+  "name build style locks wear hat hatColors hair tone iris eyeColor brow browColor lip values tints shading sculpt ears earColors facePaint facialHair earrings toenails".split(
     " ",
   ),
 );
-const maps = new Set(["values", "tints", "earColors", "shading", "sculpt"]);
+const maps = new Set(["values", "tints", "earColors", "hatColors", "shading", "sculpt"]);
 export function validateRecord(value, depth = 0) {
   if (depth > 8 || !value || typeof value !== "object" || Array.isArray(value))
     throw Error("Expected a character settings object.");
@@ -56,6 +56,9 @@ export function revise(original, patch) {
     next.textures = {};
   }
   if (patch.style && !patch.locks) next.locks = {};
+  // Each hat has its own palette. Empty it here, since the live editor merges fields.
+  if (patch.hat !== undefined && patch.hat !== original.hat && original.hatColors)
+    next.hatColors = {};
   for (const [key, value] of Object.entries(patch)) {
     if (!editable.has(key)) throw Error("Unknown or protected character setting: " + key);
     if (maps.has(key)) {

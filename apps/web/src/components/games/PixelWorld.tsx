@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { GameDesign } from "@t3tools/contracts";
 import type { GameTheme, Landscape } from "@t3tools/shared/glitchlessLook";
 import { type CSSProperties, use, useEffect, useRef } from "react";
 import { observeResize } from "~/lib/observeResize";
@@ -12,11 +13,13 @@ import { landscapeSeed, paintLandscape, worldSetting } from "./pixelLandscape";
 export type WorldGame = Pick<Project, "environmentId" | "id" | "title">;
 
 function Scenery({
+  design,
   landscape,
   seed,
   light,
   lit,
 }: {
+  design: GameDesign | undefined;
   landscape: Landscape;
   seed: number;
   light: string;
@@ -37,9 +40,10 @@ function Scenery({
         seed,
         light,
         lit,
+        design,
       );
     });
-  }, [landscape, seed, light, lit]);
+  }, [landscape, seed, light, lit, design]);
   return <canvas ref={ref} className="absolute inset-0 h-full w-full" />;
 }
 
@@ -87,9 +91,11 @@ function World({
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(game.environmentId));
   const direction = settings?.projectSettingsOverrides[game.id]?.gameDirection;
   const design = direction?.design;
+  const custom = theme.landscape ? undefined : design;
   const seed = landscapeSeed(game.id);
   const landscape =
     theme.landscape ??
+    custom?.backdrop?.landscape ??
     worldSetting(direction?.storyboard?.title ?? game.title, design) ??
     (["forest", "city", "volcano"] as const)[seed % 3] ??
     "forest";
@@ -107,12 +113,13 @@ function World({
   return (
     <div
       data-pixel-world={landscape}
+      data-sky={custom?.backdrop?.sky}
       data-lead={busy ? "working" : "idle"}
       data-preview={preview}
       data-motion={motion}
       style={{ "--signal": light } as CSSProperties}
     >
-      <Scenery landscape={landscape} seed={seed} light={light} lit={busy} />
+      <Scenery design={custom} landscape={landscape} seed={seed} light={light} lit={busy} />
       <div data-world-motes="" />
       {busy && landscape === "city" && <div data-world-train="" />}
       {crew.map((member, index) => (

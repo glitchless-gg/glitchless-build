@@ -1,7 +1,7 @@
 import type { GameDesign } from "@t3tools/contracts";
 import type { Landscape } from "@t3tools/shared/glitchlessLook";
 
-// The Historian already records these fields. No extra turn or generated artwork.
+// Designs without a composed backdrop still get a setting immediately.
 export function worldSetting(title: string, design?: GameDesign) {
   const setting = [design?.art, design?.genre, design?.pitch, design?.title ?? title].join(" ");
   if (
@@ -64,6 +64,23 @@ const colors = {
   ],
 } as const;
 
+// Blend swatches into the scene instead of substituting them directly.
+// Even a very bright game palette needs a dark silhouette behind chat.
+function mixColor(base: string, swatch: string | undefined, portion: number) {
+  if (!swatch || !/^#[0-9a-f]{6}$/i.test(swatch)) return base;
+  const channel = (color: string, i: number) => Number.parseInt(color.slice(i, i + 2), 16);
+  return (
+    "#" +
+    [1, 3, 5]
+      .map((i) =>
+        Math.round(channel(base, i) * (1 - portion) + channel(swatch, i) * portion)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")
+  );
+}
+
 export function landscapeSeed(id: string) {
   let n = 42;
   for (const letter of id) n = (Math.imul(n, 31) + letter.charCodeAt(0)) >>> 0;
@@ -80,6 +97,7 @@ export function paintLandscape(
   seed: number,
   light: string,
   lit: boolean,
+  design?: Pick<GameDesign, "palette" | "backdrop">,
 ) {
   if (width < 2 || height < 2) return;
   const ctx = canvas.getContext("2d");
@@ -89,7 +107,13 @@ export function paintLandscape(
   const h = (canvas.height = Math.round(height / unit));
   const horizon = Math.floor(h * 0.57);
   const pier = Math.round(h * 0.82);
-  const [night, sky, dawn, sun, far, mid, dark, stone, edge, glow] = colors[landscape];
+  const [night, baseSky, baseDawn, sun, far, baseMid, dark, stone, baseEdge, glow] =
+    colors[landscape];
+  const palette = design?.palette;
+  const sky = mixColor(baseSky, palette?.[0], 0.32);
+  const dawn = mixColor(baseDawn, palette?.[1] ?? palette?.[0], 0.55);
+  const mid = mixColor(baseMid, palette?.[2], 0.18);
+  const edge = mixColor(baseEdge, palette?.[3] ?? palette?.[0], 0.55);
   const city = landscape === "city",
     fire = landscape === "volcano";
   let n = seed;
@@ -143,7 +167,24 @@ export function paintLandscape(
   halo(moonX, moonY, radius * 3, sun);
   oval(moonX, moonY, radius, radius, fire ? "#ff9b70" : "#ffe0ad");
   oval(moonX, moonY - 2, radius - 2, radius - 2, fire ? "#ffcc7d" : "#fff1c9");
-  for (let i = 2; i < radius; i += 3) rect(moonX - radius, moonY + i, radius * 2, 1, sky + "68");
+  const skyArt = design?.backdrop?.sky;
+  if (skyArt === "crescent") {
+    oval(moonX + Math.floor(radius * 0.43), moonY - 3, radius - 1, radius - 1, sky);
+  } else if (skyArt === "eclipse") {
+    oval(moonX, moonY, radius - 2, radius - 2, night);
+    rect(moonX - radius + 1, moonY, 3, 1, "#fff9eb");
+    halo(moonX - radius, moonY, 7, sun);
+  } else if (skyArt === "rings") {
+    for (let dx = -radius * 2; dx <= radius * 2; dx++) {
+      const dy = Math.round(radius * 0.34 * Math.sqrt(1 - (dx / (radius * 2)) ** 2));
+      const y = moonY - Math.round(dx * 0.26);
+      if (Math.abs(dx) > radius) rect(moonX + dx, y - dy, 1, 2, edge);
+      rect(moonX + dx, y + dy, 1, 3, edge);
+      rect(moonX + dx, y + dy, 1, 1, sun);
+    }
+  } else {
+    for (let i = 2; i < radius; i += 3) rect(moonX - radius, moonY + i, radius * 2, 1, sky + "68");
+  }
   for (let i = 0; i < w / 11; i++) {
     const x = random(w),
       y = Math.floor(horizon * 0.35) + random(Math.floor(horizon * 0.52));
@@ -202,6 +243,25 @@ export function paintLandscape(
       for (let i = 0; i < 34; i++)
         rect(cone + random(24) - 12, summit - random(23), 1, 1, random(2) ? glow : edge);
     }
+  }
+  // Hang the game's insignia over the water so it reflects with the skyline.
+  const emblem = design?.backdrop?.emblem;
+  if (emblem && w > 70 && h > 80) {
+    const size = h >= 180 ? 2 : 1;
+    const x = Math.min(33, Math.floor(w * 0.12));
+    const y = horizon - size * 23;
+    rect(x - 3, y - 4, 2, horizon - y + 4, night);
+    rect(x - 5, y - 3, 8 * size + 10, 2, night);
+    rect(x, y, 8 * size + 2, 8 * size + 3, edge);
+    rect(x + 1, y + 1, 8 * size, 8 * size + 1, mid);
+    for (const [row, line] of emblem.split("/").entries()) {
+      for (const [col, dot] of Array.from(line).entries()) {
+        if (dot === ".") continue;
+        const paint = dot === "1" ? night : dot === "2" ? light : "#fff5cd";
+        rect(x + 1 + col * size, y + 1 + row * size, size, size, paint);
+      }
+    }
+    if (lit) halo(x + 4 * size, y + 4 * size, 9 * size, light);
   }
   // Broken silhouettes in the water, with a line of reflected moonlight.
   ctx.imageSmoothingEnabled = false;

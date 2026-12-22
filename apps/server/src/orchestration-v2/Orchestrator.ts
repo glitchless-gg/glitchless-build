@@ -14,6 +14,7 @@ import {
   crewRefusal,
   crewRole,
   crewRoleModel,
+  crewTargets,
   matchesCrewBuilder,
   workerCeiling,
 } from "@t3tools/shared/glitchlessCrew";
@@ -7533,33 +7534,36 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         providerThreadId: providerThread.id,
         providerInstanceId: targetRun.providerInstanceId,
       });
-      // Active steering bypasses ProviderTurnStartService. Route a new media
-      // job once, keep its guide out of chat, and remember it for follow-ups.
+      // Active steering bypasses ProviderTurnStartService. Add these workflows
+      // once per run, only for a direct user request on the lead.
       const { thread } = input.projection;
       const active = targetRun.gameSkills ?? [];
       const added: string[] = [];
-      if (
+      const requested =
         steerCarriesSelection &&
         input.createdBy === "user" &&
         !input.scheduledTaskId &&
         !input.context?.guest &&
         !isDelegatedAppThread(thread) &&
         !crewRole(thread) &&
-        active.length < GAME_SKILLS_PER_RUN &&
-        !active.includes("game-media") &&
-        selectGameSkills({
-          text: input.text,
-          driver: providerThread.driver,
-          disabled: [],
-        }).includes("game-media")
-      ) {
+        active.length < GAME_SKILLS_PER_RUN
+          ? selectGameSkills({
+              text: input.text,
+              driver: providerThread.driver,
+              disabled: [],
+            }).filter((id) => (id === "hypercook" || id === "game-media") && !active.includes(id))
+          : [];
+      if (requested.length) {
         const config = yield* serverSettings.getSettings.pipe(
           Effect.orElseSucceed(() => undefined),
         );
         if (config) {
           const { settings } = resolveProjectSettings(config, thread.projectId);
           const { disabledSkills } = applyThreadToolOverrides(settings, thread.toolOverrides);
-          if (enabledGameSkill("game-media", disabledSkills)) added.push("game-media");
+          for (const id of requested) {
+            if (active.length + added.length >= GAME_SKILLS_PER_RUN) break;
+            if (enabledGameSkill(id, disabledSkills)) added.push(id);
+          }
         }
       }
       if (added.length) {
@@ -11208,7 +11212,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           activeCrew,
           command.glitchlessReview ? "review" : command.glitchlessRole,
         );
-        if (assignedModel && !matchesCrewBuilder(assignedModel, command.modelSelection)) {
+        const namedTarget =
+          command.glitchlessTargeted && command.creationSource === "mcp"
+            ? crewTargets(activeCrew, parentProjection.thread.modelSelection).find((pick) =>
+                matchesCrewBuilder(pick, command.modelSelection),
+              )
+            : undefined;
+        if (command.glitchlessTargeted && !namedTarget) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: "Choose a model on the active crew. No helper started.",
+          });
+        }
+        if (
+          !namedTarget &&
+          assignedModel &&
+          !matchesCrewBuilder(assignedModel, command.modelSelection)
+        ) {
           return yield* new OrchestratorDispatchError({
             commandId: command.commandId,
             commandType: command.type,
@@ -11242,6 +11263,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           scopedTasks,
           {
             selectedWorker,
+            ...(namedTarget ? { namedTarget } : {}),
             writer,
             narrative,
             researcher,
@@ -11396,6 +11418,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(writerBase !== undefined ? { glitchlessWriterBase: writerBase } : {}),
         ...(command.glitchlessRole ? { glitchlessRole: command.glitchlessRole } : {}),
         ...(activeCrew ? { glitchlessKeepAwake: command.glitchlessKeepAwake ?? false } : {}),
+        ...(activeCrew && command.glitchlessTargeted ? { glitchlessTargeted: true } : {}),
         ...(prototypeFolder ? { glitchlessFolder: prototypeFolder } : {}),
         ...(activeCrew &&
         !prototypeFolder &&
@@ -11736,6 +11759,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const task: OrchestrationV2Subagent = {
       ...original,
       glitchlessKeepAwake: latest?.glitchlessKeepAwake,
+      glitchlessTargeted: latest?.glitchlessTargeted,
       ...(original.glitchlessWriterBase !== undefined
         ? {
             glitchlessWriterBase:

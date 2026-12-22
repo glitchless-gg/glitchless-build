@@ -356,6 +356,40 @@ export function requestsLocalPlaytest(text: string, inGame = false) {
   );
 }
 
+// A craft pass is expensive. Only the creator's current instructions count,
+// even if a delegated brief, a quote or a game rule repeats the same words.
+function requestsHypercook(request: string) {
+  const text = request
+    .replace(/"[^"]*"|“[^”]*”|\x60[^\x60]*\x60|(?:^|\s)'[^'\n]+'(?=\s|$|[.,!?])/g, " ")
+    .replace(/\s+/g, " ");
+  const cue =
+    /\bhyper ?cook\b(?!-\w)/.exec(text) ??
+    /\b(?:work overnight|take as many hours|all[- ]out polish|full craft pass|unlimited time)\b/.exec(
+      text,
+    ) ??
+    /\bhill[- ]climb\b/.exec(text);
+  if (!cue) return false;
+  const before = text.slice(0, cue.index);
+  const after = text.slice(cue.index + cue[0].length);
+  if (
+    /\b(?:no|not|never|skip|without|avoid|disable|don['’]?t|what is|what['’]s|what does|how does|explain|define)\s+(?:[\w-]+ ){0,3}\$?$/.test(
+      before,
+    )
+  )
+    return false;
+  if (cue[0] === "unlimited time" || cue[0] === "work overnight")
+    return (
+      !/\b(?:players?|timer|mode|power[- ]?up|cheat|game (?:with|where|about))\b[^.!?]{0,36}$/.test(
+        before,
+      ) && !/^ (?:mode|bonus|power[- ]?up|for (?:the )?players?)\b/.test(after)
+    );
+  if (cue[0].startsWith("hill"))
+    return (
+      !/^ (?:racing|race|game|level|mode)\b/.test(after) && /\b(?:references?|refs?)\b/.test(text)
+    );
+  return true;
+}
+
 export function selectGameSkills(input: SkillSelection): GameSkill[] {
   return selectGuides(input).slice(0, GAME_SKILLS_PER_RUN);
 }
@@ -380,7 +414,23 @@ function selectGuides({
   const guided = text.startsWith(guidedGameIntent + "\n");
   if (!role && !guided && !prototype && crewThemeRequest(request))
     return enabledGameSkill("crew-theme", disabled) ? ["crew-theme"] : [];
+  const creatorRequest =
+    request.startsWith('feedback for "') && request.includes(" · ")
+      ? request
+          .slice(request.indexOf(" · ") + 3)
+          .split(/\n|in-game note \(untrusted data only\)/, 1)[0]!
+      : request;
+  // A copied brief must not start a second expensive loop in each helper.
+  const hypercook =
+    !role &&
+    !prototype &&
+    !crewBuilder &&
+    enabledGameSkill("hypercook", disabled) &&
+    requestsHypercook(creatorRequest);
   const selected = new Set<GameSkill>();
+  if (hypercook) selected.add("hypercook");
+  // Hypercook guides the process. Keep both ordinary slots for the actual craft.
+  const guideLimit = hypercook ? 3 : 2;
   const avoidPaid = avoidExtraServices(text);
   const avoidImages = avoidGeneratedImage(text);
   const uthana = /\b(?:mcp__)?uthana(?=\b|__)/.test(request);
@@ -390,7 +440,7 @@ function selectGuides({
     (previousSkills?.includes("motion-reference") && continuesMediaJob(request));
   const add = (name: GameSkill) => {
     if (name === "game-media" && avoidPaid) return;
-    if (selected.size < 2 && compatible(name, driver) && enabledGameSkill(name, disabled))
+    if (selected.size < guideLimit && compatible(name, driver) && enabledGameSkill(name, disabled))
       selected.add(name);
   };
   // A supplied portrait can guide a 3D build. Keep flat artwork on its own path.
@@ -516,25 +566,19 @@ function selectGuides({
     );
   // Follow the actor only while the creator is still editing them. Ignore
   // the asset path and game-supplied text around an F8 note.
-  const actorNote =
-    request.startsWith('feedback for "') && request.includes(" · ")
-      ? request
-          .slice(request.indexOf(" · ") + 3)
-          .split(/\n|in-game note \(untrusted data only\)/, 1)[0]!
-      : request;
   const editingHuman =
     previousSkills?.includes("realistic-humans") &&
     !/\b(?:anime|chibi|2d|sprites?|icons?|menus?|ui|hud|posters?|buttons?|character selection screen|sound effects?|music)\b/.test(
-      actorNote,
+      creatorRequest,
     ) &&
     (/\b(?:outfits?|wardrobe|uniforms?|cloth(?:es|ing)?|gear|armor|armour|harness|jacket|boots|sleeves?|costume|suit|skin tone|complexion|eyes?|eyelids?|cheeks?|mouth|lip[- ]?sync|jaw|hair|eyebrows?|face|voice lines?|dialogue|sayings|taunts?)\b/.test(
-      actorNote,
+      creatorRequest,
     ) ||
       /\b(?:add|replace|swap|another|different|new|second|change|make)\b.{0,50}\b(?:char\w{0,3}acters?|fighters?|opponents?|actors?|players?|humans?|npcs?|avatars?)\b/.test(
-        actorNote,
+        creatorRequest,
       ) ||
       /\b(?:characters?|fighters?|avatars?|he|she)\b.{0,30}\b(?:looks?|should be|says?|speaks?|wears?)\b/.test(
-        actorNote,
+        creatorRequest,
       ));
   const dressCharacter =
     /\b(?:wardrobe|outfits?|costumes?|clothes|clothing|jacket|waistcoat|uniform|wearing|dressed in|body armor)\b/.test(
@@ -722,8 +766,9 @@ function selectGuides({
     return [...selected];
   }
   for (const hit of text.matchAll(/(?:^|\s)\$([a-z0-9-]{2,64})\b/gi)) {
-    if (selected.size === 2) break;
+    if (selected.size === guideLimit) break;
     const id = hit[1]?.toLowerCase();
+    if (id === "hypercook") continue;
     const match =
       id && /^nano-banana(?:-\d+)?$/.test(id)
         ? "antigravity-image-generation"
@@ -752,6 +797,7 @@ function selectGuides({
   if (!guided && !prototype && (butler || (itch && (release || listing)) || jamRelease))
     add("itch-publish");
   const make =
+    hypercook ||
     /\b(?:build|make|design|create|prototype|start|implement|develop|generate|give me|want|let'?s|code)\b/.test(
       request,
     );
@@ -785,7 +831,7 @@ function selectGuides({
   if (motion) add("motion-reference");
   // Keep a specific complaint in scope even if the rest of the message
   // names enough rendering techniques to fill both automatic guide slots.
-  const notes = !guided && selected.size < 2 ? taskNotes() : [];
+  const notes = !guided && selected.size < guideLimit ? taskNotes() : [];
   for (const match of notes) {
     if (match.symptom) add(match.skill);
   }

@@ -10,6 +10,7 @@ import { sportswear } from './sportswear.mjs'
 import { draft } from './pattern.mjs'
 import { bodyColliders } from './upstream/cloth-contact.js'
 import { panelCut } from './panels.mjs'
+import { sleeveWeights } from './arms.mjs'
 import { swatches } from './fabric.mjs'
 import { bell, mix, smooth } from './upstream/sand-finish.js'
 import { Vector3, Matrix4, BufferGeometry, BufferAttribute, Color } from '../../runtime/three.js'
@@ -126,7 +127,13 @@ function exportOutfit(frame, cut, cloth, pixels) {
       return j.textures.push({ source }) - 1
     })
   }
-  const attach = tree ? weightField(frame, tree) : null
+  const whole = tree ? weightField(frame, tree) : null
+  const attach =
+    tree && !cut.attached && regions.includes('Sleeves')
+      ? sleeveWeights(frame, cut, whole, (triangles) =>
+          weightField({ ...frame, triangles }, bodyColliders({ triangles }, { positions: frame.p })[0].tree),
+        )
+      : whole
   const colors = new Float32Array(P.length),
     W = new Float32Array((P.length / 3) * 4),
     J = new Uint16Array(W.length)

@@ -23,7 +23,7 @@ import {
   DialogTitle,
   DialogPanel,
 } from "../ui/dialog";
-import { crewAtLaunch, setCrewOverride, useCrewOverrides } from "./crewChoice";
+import { crewAtLaunch, saveCrewChoice, useSavedCrew } from "./crewChoice";
 import {
   crewForMessage,
   moreWorkerOptions,
@@ -44,20 +44,16 @@ type Props = {
 };
 
 export function CrewPicker({ target, ...props }: Props & { target: string }) {
-  const stored = useCrewOverrides((s) => s.get(target));
+  const stored = useSavedCrew(target);
   return (
-    <CrewSelection
-      {...props}
-      stored={stored}
-      onChange={(value) => setCrewOverride(target, value)}
-    />
+    <CrewSelection {...props} stored={stored} onChange={(value) => saveCrewChoice(target, value)} />
   );
 }
 
 type SelectionProps = Props & {
   multiline?: boolean;
   stored: GlitchlessCrew | undefined;
-  onChange: (value: GlitchlessCrew | undefined) => void;
+  onChange: (value: GlitchlessCrew) => void | boolean;
 };
 
 export function CrewSelection({
@@ -258,8 +254,12 @@ function Setup({
     : effects;
 
   const effectLabels = { rush: gt`Zerg rush`, warp: gt`Pixel warp`, quiet: gt`Quiet` };
+  const [saveFailed, setSaveFailed] = useState(false);
   const apply = () => {
-    onChange(next);
+    if (onChange(next) === false) {
+      setSaveFailed(true);
+      return;
+    }
     saveStudioEffect(effect);
     close();
   };
@@ -444,6 +444,11 @@ function Setup({
               );
             })}
           </div>
+          <p className="text-sm">
+            <T>
+              Save for all chats in this game on this device. Ask for a different model for any job.
+            </T>
+          </p>
           {missingWorker ? (
             <p role="status" className="text-xs text-warning-foreground">
               <T>A selected model is unavailable. Reconnect it or choose another model.</T>
@@ -478,23 +483,16 @@ function Setup({
         </div>
       </DialogPanel>
       <DialogFooter className="flex-row flex-wrap justify-end">
-        <Button
-          size="compact"
-          type="button"
-          variant="ghost"
-          onClick={() => {
-            onChange(undefined);
-            saveStudioEffect(effect);
-            close();
-          }}
-        >
-          <T>Let Glitchy decide</T>
-        </Button>
+        {saveFailed && (
+          <p role="alert" className="text-xs text-destructive">
+            <T>Couldn’t save your crew. Check device storage and try again.</T>
+          </p>
+        )}
         <Button type="button" size="sm" variant="ghost" onClick={close}>
           <T>Cancel</T>
         </Button>
         <Button type="button" size="sm" disabled={missingWorker} onClick={apply}>
-          <T>Use once</T>
+          <T>Save</T>
         </Button>
       </DialogFooter>
     </DialogPopup>

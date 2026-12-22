@@ -1,6 +1,7 @@
 import { GameToolsPrompt } from "../game-tools/GameToolsPrompt";
 import { GameContext } from "../games/gameContext";
 import { recordBuildUsage } from "../../buildUsage";
+import { gameCrewKey } from "../games/crewChoice";
 import { CrewPicker } from "../games/CrewPicker";
 import { copySnapshot } from "./copySnapshot";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -5191,9 +5192,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               ? draftId
               : activeThread?.glitchlessCrew &&
                 activeThread.lineage.relationshipToParent !== "subagent" &&
-                !activeThread.delegatedFrom) && multipleModelSelections === null ? (
+                !activeThread.delegatedFrom) &&
+            activeProjectId &&
+            multipleModelSelections === null ? (
               <CrewPicker
-                target={composerDraftTargetKey}
+                key={gameCrewKey(environmentId, activeProjectId)}
+                target={gameCrewKey(environmentId, activeProjectId)}
                 providers={providerInstanceEntries}
                 modelOptionsByInstance={modelOptionsByInstance}
                 lead={selectedInstanceId}

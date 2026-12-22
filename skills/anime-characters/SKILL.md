@@ -5,13 +5,13 @@ description: Create and edit Mazat anime, chibi and PS2 avatars headlessly or wi
 
 # Anime characters
 
-Use Mazat with a brief, compatible VRM or editable project. A stock character needs no account, photo or image generation.
+Use Mazat with a brief, compatible VRM or editable project.
 
 ## First playable
 
 In Build call glitchless_anime with action status. If missing, explain the one-time library download of about 1.5 GiB plus dependencies. With approval use setup and confirmDownload true. Keep one installation outside the game. Use check-updates for upstream requests. It never upgrades the pin.
 
-1. Check options and pieces by body and slot. Map wear by slot or give an array of garment IDs. Hair uses locks. Copy exact dye keys into tints. For many dotted keys save a JSON recipe and pass its game-relative path as source.
+1. Read [Casting](cast.md) first. Check options and pieces by body and slot. Map wear by slot or give an array of garment IDs. Hair uses locks. Copy exact dye keys into tints. For many dotted keys save a JSON recipe and pass its game-relative path as source.
 2. Use make with recipe or source (JSON or VRM), optional patch and a fresh out folder. Keep the export and notices together. Inspect the VRM, Hero/index.html portrait and Hero/play.html offline controls.
 3. Read [Motion, Unreal and live delivery](handoff.md) before integration. In Three.js import loadCharacter, keyboard and THREE from ./Hero/preview.mjs in the game's index.html or a local module. Keep character.vrm beside it. Play excludes raw JSON and BIN. Keep assets local.
 4. Keep both local SDK scripts. Call game_check with path index.html and testMovement true on the playable entry. Require ready and movement passed. Inspect asset.path, status and hint on failure. Check localPlaytest when enabled. Verify the actual keys and visuals.

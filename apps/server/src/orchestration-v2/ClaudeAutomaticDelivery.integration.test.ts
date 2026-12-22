@@ -125,7 +125,7 @@ const deliveries = [
   "user steering",
   "media steer",
 ] as const;
-const audioRequest = "Add music via Suno and jump SFX with 11labs.";
+const audioRequest = "Hypercook the game. Add music via Suno and jump SFX with 11labs.";
 
 it.effect.each(deliveries)(
   "delivers %s without Claude cancelling the pending tool calls in its batch",
@@ -371,12 +371,15 @@ it.effect.each(deliveries)(
         if (delivery === "media steer") {
           const during = yield* orchestrator.getThreadProjection(threadId);
           assert.deepEqual(parent.gameSkills, ["glitchless-playtest"]);
-          assert.deepEqual(during.runs[0]?.gameSkills, ["glitchless-playtest", "game-media"]);
+          assert.deepEqual(during.runs[0]?.gameSkills, [
+            "glitchless-playtest",
+            "hypercook",
+            "game-media",
+          ]);
           assert.equal(during.messages.find((item) => item.id === messageId)?.text, audioRequest);
-          assert.include(
-            JSON.stringify(offers[1]?.message.content),
-            "<external_build_guide_game_media>",
-          );
+          const sent = JSON.stringify(offers[1]?.message.content);
+          assert.include(sent, "<external_build_guide_game_media>");
+          assert.include(sent, "<external_build_guide_hypercook>");
         }
         const finished = yield* watch(
           (event) =>
@@ -442,7 +445,11 @@ it.effect.each(deliveries)(
         yield* worker.drain();
         assert.equal(offers.length, 2);
         if (delivery === "media steer") {
-          assert.deepEqual(after.runs[0]?.gameSkills, ["glitchless-playtest", "game-media"]);
+          assert.deepEqual(after.runs[0]?.gameSkills, [
+            "glitchless-playtest",
+            "hypercook",
+            "game-media",
+          ]);
           const started = yield* watch(
             (event) => event.type === "provider-turn.updated" && event.payload.status === "running",
           );

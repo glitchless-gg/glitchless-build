@@ -1340,7 +1340,16 @@ export const GAME_IDEA_HISTORY_LIMIT = 24;
 export const GameIdeaHistory = Schema.Array(
   Schema.Struct({ ...IdeaRecord.fields, status: Schema.Literals(["done", "archived"]) }),
 ).check(Schema.isMaxLength(GAME_IDEA_HISTORY_LIMIT));
+// The conversation paints only local pixels. Never load storyboard markup.
+export const GameBackdrop = Schema.Struct({
+  landscape: Schema.Literals(["forest", "city", "volcano"]),
+  sky: Schema.Literals(["sun", "rings", "eclipse", "crescent"]),
+  emblem: Schema.optionalKey(
+    Schema.String.check(Schema.isPattern(/^[.123]{8}(?:\/[.123]{8}){7}$/)),
+  ),
+});
 export const GameDesign = Schema.Struct({
+  backdrop: Schema.optionalKey(GameBackdrop),
   cover: Schema.optionalKey(GameDesignImage),
   title: designText(80),
   genre: designText(80),

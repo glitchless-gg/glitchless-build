@@ -369,7 +369,21 @@ it("keeps the drawn loop after the hero and concept art and reads a five-color p
     <section data-sequence>${["Pull", "Release", "Chain", "Second roll"].map((verb) => `<figure><h3>${verb}</h3><svg viewBox="0 0 160 90"><path d="M5 33L35 30"/></svg><figcaption>Watch the pins.</figcaption></figure>`).join("")}</section>
     <p id="palette">#0D1430 #1D2B5C #F4EFD2 #FFD36B #FF8A3D</p>`,
   );
-  const doc = decodeDesign(readWriterPage(page));
+  const emblem = "......../..2222../.233332./.223322./..1221../...11.../...11.../........";
+  const custom = page.replace(
+    'id="art"',
+    'id="art" data-world="city" data-sky="rings" data-emblem="' + emblem + '"',
+  );
+  const doc = decodeDesign(readWriterPage(custom));
+  expect(doc.backdrop).toEqual({ landscape: "city", sky: "rings", emblem });
+  expect(decodeDesign(readWriterPage(custom.replace(emblem, "bad"))).backdrop).toEqual({
+    landscape: "city",
+    sky: "rings",
+  });
+  expect(
+    decodeDesign(readWriterPage(custom.replace('data-world="city"', 'data-world="invalid"')))
+      .backdrop,
+  ).toBeUndefined();
   expect(doc.beats?.map((beat) => beat.label)).toEqual(["Pull", "Release", "Chain", "Second roll"]);
   expect(doc.palette).toEqual(["#0D1430", "#1D2B5C", "#F4EFD2", "#FFD36B", "#FF8A3D"]);
 });

@@ -4,6 +4,7 @@ import * as NodeFS from "node:fs";
 // No lookup under HOME, provider configuration or game workspaces.
 const names = [
   "first-playable",
+  "hypercook",
   "game-historian",
   "game-debug",
   "game-ui-design",
@@ -27,8 +28,9 @@ const names = [
 const root = new URL("../skills/", import.meta.url);
 // A link alone must never opt a new file into the distribution.
 const support = {
-  "anime-characters": ["handoff.md"],
+  "anime-characters": ["cast.md", "handoff.md"],
   "realistic-humans": [
+    "cast.md",
     "strand-hair.md",
     "skin-eyes.md",
     "sword.md",

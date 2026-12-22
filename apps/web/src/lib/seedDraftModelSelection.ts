@@ -2,8 +2,8 @@ import type { ScopedProjectRef, ServerConfig } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 
-import { composerTargetKey, type DraftId, useComposerDraftStore } from "../composerDraftStore";
-import { setCrewOverride } from "../components/games/crewChoice";
+import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
+import { gameCrewKey, saveCrewChoice } from "../components/games/crewChoice";
 import type { GameLineup } from "../components/games/newGameStart";
 import { preferredCoordinator } from "../components/games/gameCoordinator";
 import {
@@ -25,7 +25,11 @@ export function seedNewGameCoordinator(
 ): boolean {
   const draft = useComposerDraftStore.getState().getDraftSessionByProjectRef(projectRef);
   if (!draft) return false;
-  if (lineup?.crew) setCrewOverride(composerTargetKey(draft.draftId), lineup.crew);
+  if (
+    lineup?.crew &&
+    !saveCrewChoice(gameCrewKey(projectRef.environmentId, projectRef.projectId), lineup.crew)
+  )
+    return false;
   if (lineup?.lead) {
     useComposerDraftStore.getState().setModelSelection(draft.draftId, lineup.lead, {
       explicit: true,

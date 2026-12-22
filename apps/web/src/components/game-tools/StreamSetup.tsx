@@ -110,31 +110,29 @@ export function StreamSetupPanel({
       if (!reply) {
         setResult(null);
         setFeedback(gt`Couldn’t check this thread. Please retry.`);
-        return;
-      }
-      if (reply.action === "check") {
+      } else if (reply.action === "check") {
         setResult({ snapshot: reply, browser });
-        return;
+      } else {
+        if (reply.applied) setResult(null);
+        setFeedback(
+          reply.applied
+            ? gt`Your next message uses the new tools. Your chat stays here.`
+            : gt`The agent is busy. Try again when its work finishes.`,
+        );
       }
-      if (reply.applied) setResult(null);
-      setFeedback(
-        reply.applied
-          ? gt`Your next message uses the new tools. Your chat stays here.`
-          : gt`The agent is busy. Try again when its work finishes.`,
-      );
-    } finally {
-      setBusy(null);
+    } catch {
+      setResult(null);
+      setFeedback(gt`Couldn’t check this thread. Please retry.`);
     }
+    setBusy(null);
   };
 
   const login = async () => {
     if (readBroadcastMode() || !openBrowser) return;
     setBusy("login");
-    try {
-      if (!(await openBrowser())) setFeedback(gt`Couldn’t open the game browser.`);
-    } finally {
-      setBusy(null);
-    }
+    const opened = await openBrowser().catch(() => false);
+    if (!opened) setFeedback(gt`Couldn’t open the game browser.`);
+    setBusy(null);
   };
 
   const labels = {

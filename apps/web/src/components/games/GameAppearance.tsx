@@ -126,8 +126,8 @@ export function GameAppearance({
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
             <T>
-              Follow Historian uses your saved game design. Lights come on when Glitchy works and
-              bots join as helpers start.
+              Follow Historian lets your game’s design set the landscape, sky, colors and pixel
+              emblem. Pick a scene to keep it fixed.
             </T>
           </p>
         </div>

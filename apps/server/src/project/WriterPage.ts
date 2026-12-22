@@ -3,6 +3,7 @@ import {
   GAME_IDEA_LIMIT,
   GAME_STORYBOARD_IMAGES,
   GAME_STORYBOARD_LIMIT,
+  GameBackdrop,
   GameDesignImage,
   GameDesignVersion,
   GameQuest,
@@ -29,6 +30,8 @@ import { parse, type DefaultTreeAdapterTypes } from "parse5";
 type Element = DefaultTreeAdapterTypes.Element;
 type Node = DefaultTreeAdapterTypes.Node;
 const isImage = Schema.is(GameDesignImage);
+const isEmblem = Schema.is(GameBackdrop.fields.emblem);
+const isBackdrop = Schema.is(GameBackdrop);
 const isQuest = Schema.is(GameQuest);
 const isAction = Schema.is(GameQuestAction);
 const isSketch = Schema.is(GameRoundSketch);
@@ -316,6 +319,13 @@ export function readWriterPage(
     decision: text(field("decision"), 240),
     progress: text(field("progress"), 160),
   };
+  const art = field("art");
+  const emblem = attr(art, "data-emblem");
+  const backdrop = {
+    landscape: attr(art, "data-world"),
+    sky: attr(art, "data-sky"),
+    ...(emblem && isEmblem(emblem) ? { emblem } : {}),
+  };
   const unclear = field("clarify");
   const clarification = text(unclear, 180);
   const openQuestion = /[?？]/u.test(clarification);
@@ -427,6 +437,7 @@ export function readWriterPage(
     !rejectedCompletion &&
     !tools.length &&
     !palette?.length &&
+    !isBackdrop(backdrop) &&
     !isVersion(version)
   )
     return null;
@@ -442,6 +453,7 @@ export function readWriterPage(
     done: same && attr(quest, "data-done") === "true" && confirmed,
   };
   const summary = {
+    ...(isBackdrop(backdrop) ? { backdrop } : {}),
     ...(isImage(cover) ? { cover } : {}),
     ...(title ? { title } : {}),
     ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v)),

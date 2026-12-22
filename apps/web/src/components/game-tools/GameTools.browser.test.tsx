@@ -278,12 +278,18 @@ it.each([1320, 375])(
   },
 );
 
-it.each([1280, 375])("lets creators inspect the itch.io guide at %i px", async (width) => {
+it.each([1280, 375])("lets creators inspect bundled guides at %i px", async (width) => {
   await using _viewport = await viewport(width);
   using host = tools();
   await using screen = await render(
     host.panel(<GameTools environmentId={environmentId} showSkills />),
   );
+  const craft = screen.getByText("Hypercook", { exact: true });
+  await craft.click();
+  await expect.element(screen.getByText("$hypercook", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText(/high time and token use/)).toBeVisible();
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+  await craft.click();
   const people = screen.getByText("Realistic humans", { exact: true });
   await people.click();
   await expect.element(screen.getByText("$realistic-humans", { exact: true })).toBeVisible();
@@ -360,7 +366,10 @@ it.each([1280, 375])(
       );
     await using screen = await render(prompt("Make a kart", "Three.js"));
     expect(screen.container.textContent).not.toContain(" MCP");
+    await screen.rerender(prompt("$hypercook this scene", "Three.js"));
+    await expect.element(screen.getByText("Hypercook", { exact: true })).toBeVisible();
     await screen.rerender(prompt("Make a 3D platformer", "Three.js"));
+    expect(screen.container.textContent).not.toContain("Hypercook");
     await expect.element(button("Try Tripo")).toBeVisible();
     expect(screen.container.textContent).not.toContain("Try Meshy");
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
@@ -585,7 +594,7 @@ it.each([1320, 375])(
     await page.getByRole("option", { name: /Sonnet 5.6/ }).click();
     await page.getByRole("combobox", { name: "Game Historian" }).click();
     await page.getByRole("option", { name: /Astra 6.3/ }).click();
-    await button("Use once").click();
+    await button("Save").click();
     await expect.element(button(/Worker models.*Astra 6.3.*Sonnet 5.6/)).toBeVisible();
     await expect.element(button("Browser")).toHaveAttribute("aria-pressed", "true");
     await expect

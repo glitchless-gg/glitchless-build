@@ -20,6 +20,7 @@ export function useSkillLabels() {
   const gt = useGT();
   return {
     "first-playable": gt`First playable`,
+    hypercook: gt`Hypercook`,
     "game-historian": gt`Game Historian`,
     "game-debug": gt`Local debugging`,
     "game-ui-design": gt`Game UI`,

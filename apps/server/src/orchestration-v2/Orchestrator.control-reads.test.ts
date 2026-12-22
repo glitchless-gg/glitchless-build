@@ -2088,7 +2088,37 @@ it.effect(
         yield* providerMessageContext(store, { ...question, createdBy: "agent" }, run),
         question.text,
       );
-      // A Writer selection authorizes only the chosen role, model and effort.
+      // A named model can redo the same brief after the initial reviewer.
+      const redirect = {
+        ...request,
+        glitchlessTargeted: true,
+        modelSelection: writer,
+        commandId: CommandId.make("named-neon"),
+      };
+      yield* orchestrator.dispatch(redirect);
+      const redirected = (yield* store.getThreadRecords(parentThreadId, [
+        "subagents",
+      ])).subagents.find((t) => t.modelSelection?.instanceId === writer.instanceId);
+      assert.equal(redirected?.modelSelection?.model, writer.model);
+      assert.isTrue(redirected?.glitchlessTargeted);
+      assert.equal((yield* store.getThread(redirected!.childThreadId!)).interactionMode, "plan");
+      assert.include(
+        (yield* crewMessageRoutes(store, question, run))!.text,
+        redirected!.childThreadId!,
+      );
+      const repeated = yield* orchestrator
+        .dispatch({ ...redirect, commandId: CommandId.make("named-neon-dupe") })
+        .pipe(Effect.flip);
+      assert.include(String(repeated.cause), "already attempted");
+      const spoof = yield* orchestrator
+        .dispatch({
+          ...redirect,
+          modelSelection: { ...writer, model: "unselected" },
+          commandId: CommandId.make("spoof"),
+        })
+        .pipe(Effect.flip);
+      assert.equal(spoof._tag, "OrchestratorDispatchError");
+      // Without an explicit assignment the chosen role, model and effort stand.
       const writing = {
         ...request,
         task: "Record the latest design decision.",

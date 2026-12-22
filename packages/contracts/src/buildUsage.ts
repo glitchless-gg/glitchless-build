@@ -52,6 +52,7 @@ export const BUILD_USAGE_SKILLS = [
   "glitchless-setup",
   "glitchless-triage",
   "godot-mobile-dev",
+  "hypercook",
   "itch-publish",
   "motion-reference",
   "photoreal-scenes",

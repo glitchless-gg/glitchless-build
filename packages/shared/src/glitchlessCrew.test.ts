@@ -522,10 +522,9 @@ it("starts research with game production, respecting solo, opt-outs and scope", 
     tools,
   ).text;
   expect(lead).toContain("Researcher in the first parallel batch");
-  expect(lead).toContain('For role "review", leave target unset');
-  expect(crewInstructions({ mode: "auto", reviewer }, false, provider).text).not.toContain(
-    'For role "review", leave target unset',
-  );
+  expect(lead).toContain("Role assignments and rotation are defaults");
+  expect(lead).toContain("target Neon even when another reviewer is saved");
+  expect(lead).not.toContain("Selected builder accounts are for production");
   expect(lead).toContain("Suno, Tripo, Uthana");
   expect(lead).toContain("Confirm uploads and charges first");
   expect(lead).not.toContain("myTripo");

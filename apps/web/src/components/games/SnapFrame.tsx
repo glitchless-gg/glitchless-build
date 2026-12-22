@@ -109,22 +109,22 @@ export function SnapFrame({ frame }: { frame: RefObject<HTMLIFrameElement | null
     pending.current = capture;
     setBusy(true);
     const desktop = window.desktopBridge;
+    let ok = false;
     try {
-      const ok = desktop
-        ? await desktop.copyGameFrame?.()
+      ok = desktop
+        ? !!(await desktop.copyGameFrame?.())
         : await downloadFrame(current, capture.signal);
-      if (ok) {
-        toastManager.add({
-          type: "success",
-          title: desktop ? gt`Frame copied as PNG` : gt`Frame downloaded as PNG`,
-        });
-        return;
-      }
     } catch {
       // A cancelled capture leaves the game exactly as it was.
-    } finally {
-      pending.current = null;
-      setBusy(false);
+    }
+    pending.current = null;
+    setBusy(false);
+    if (ok) {
+      toastManager.add({
+        type: "success",
+        title: desktop ? gt`Frame copied as PNG` : gt`Frame downloaded as PNG`,
+      });
+      return;
     }
     if (current.isConnected)
       toastManager.add({

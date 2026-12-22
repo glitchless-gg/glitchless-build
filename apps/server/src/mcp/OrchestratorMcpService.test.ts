@@ -2433,6 +2433,10 @@ describe("OrchestratorMcpService provider resolution", () => {
         }
         let crewMode: "auto" | "swarm" | undefined;
         const writer = { instanceId: antigravityInstanceId, model: "gemini-4-neon-high" };
+        const opus = {
+          instanceId: ProviderInstanceId.make("claudeAgent"),
+          model: "claude-opus-5-6",
+        };
         let workers: readonly (typeof writer)[] | undefined;
         let roles: {
           artist?: typeof writer;
@@ -2495,6 +2499,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           }),
           ServerSettings.layerTest({
             providerInstances: {
+              [opus.instanceId]: { driver: ProviderDriverKind.make("claudeAgent"), enabled: true },
               [antigravityInstanceId]: {
                 driver: ProviderDriverKind.make("antigravity"),
                 enabled: true,
@@ -2508,8 +2513,9 @@ describe("OrchestratorMcpService provider resolution", () => {
               model: "gpt-5.4",
             }),
             providerSnapshot({ ...writer, driver: ProviderDriverKind.make("antigravity") }),
+            providerSnapshot({ ...opus, driver: ProviderDriverKind.make("claudeAgent") }),
           ]),
-          adapterRegistryLayer([codexInstanceId, antigravityInstanceId]),
+          adapterRegistryLayer([codexInstanceId, antigravityInstanceId, opus.instanceId]),
           Layer.mock(ProjectService.ProjectService)({
             workspaceScanDirectory: (cwd) => Effect.succeed(cwd),
             getById: () =>
@@ -2573,8 +2579,8 @@ describe("OrchestratorMcpService provider resolution", () => {
           commands.length = 0;
           crewMode = "auto";
           const codex = { instanceId: codexInstanceId, model: "gpt-5.4" };
-          // Each role binds its own exact account. A guessed target from the
-          // coordinator cannot redirect a selected job or grant it more access.
+          // A named crew member can take any job. The next job without a
+          // target still uses the saved role. Neither grants extra tools.
           roles = { artist: writer, reviewModel: writer, reviewer: writer.instanceId };
           workers = [codex];
           const inspect = (requiredTool: "nano-banana" | "codex-image" | "tripo") =>
@@ -2583,8 +2589,8 @@ describe("OrchestratorMcpService provider resolution", () => {
               .pipe(Effect.map((response) => response.artist));
           assert.deepEqual(yield* inspect("codex-image"), {
             requiredTool: "codex-image",
-            state: "no_match",
-            targets: [],
+            state: "available",
+            targets: [{ providerInstanceId: codex.instanceId, model: codex.model }],
           });
           assert.deepEqual(yield* inspect("nano-banana"), {
             requiredTool: "nano-banana",
@@ -2593,17 +2599,66 @@ describe("OrchestratorMcpService provider resolution", () => {
           });
           assert.isEmpty(commands);
           for (const role of ["story", "writer", "design", "artist", "review"] as const) {
+            for (const explicit of [true, false]) {
+              yield* service.delegateTask(scope, {
+                task: "Route the chosen " + role,
+                role,
+                clientRequestId: "picked-" + role + explicit,
+                ...(explicit
+                  ? { target: { providerInstanceId: codexInstanceId, model: codex.model } }
+                  : {}),
+              });
+              assert.deepInclude(commands.at(-1), {
+                modelSelection: { ...(explicit ? codex : writer), options: [] },
+                interactionMode: role === "review" ? "plan" : "default",
+              });
+            }
+          }
+          roles = { reviewModel: opus, reviewer: opus.instanceId, artist: codex };
+          workers = [writer, codex];
+          for (const role of [
+            "review",
+            "references",
+            "gameplay",
+            "artist",
+            "implementation",
+            "research",
+            "general",
+            "test",
+          ] as const) {
             yield* service.delegateTask(scope, {
-              task: "Route the chosen " + role,
+              task: "Have Neon check our trailer",
+              target: { model: writer.model },
               role,
-              clientRequestId: "picked-" + role,
-              target: { providerInstanceId: codexInstanceId, model: codex.model },
+              clientRequestId: "named-neon-" + role,
             });
+            const readOnly = ["review", "research", "test", "general"].includes(role);
             assert.deepInclude(commands.at(-1), {
               modelSelection: { ...writer, options: [] },
-              interactionMode: role === "review" ? "plan" : "default",
+              glitchlessTargeted: true,
+              interactionMode: readOnly ? "plan" : "default",
+              runtimeMode: readOnly ? "approval-required" : "auto",
             });
           }
+          yield* service.delegateTask(scope, {
+            task: "Review the next cut",
+            role: "review",
+            clientRequestId: "normal-review",
+          });
+          assert.deepInclude(commands.at(-1), {
+            modelSelection: { ...opus, options: [] },
+            interactionMode: "plan",
+          });
+          const rejected = yield* service
+            .delegateTask(scope, {
+              role: "story",
+              task: "New lines",
+              target: { model: "unavailable" },
+            })
+            .pipe(Effect.flip);
+          assert.include(rejected.message, "No helper started");
+          roles = { artist: writer, reviewModel: writer, reviewer: writer.instanceId };
+          workers = [codex];
           const wrongTool = yield* Effect.flip(
             service.delegateTask(scope, {
               role: "artist",
@@ -2678,7 +2733,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             service.delegateTask(scope, {
               ...draw,
               requiredTool: "nano-banana",
-              target: { providerInstanceId: writer.instanceId, model: writer.model },
+              target: { providerInstanceId: writer.instanceId, model: "another-account-model" },
             }),
           );
           assert.equal(outside.code, "capability_denied");

@@ -68,16 +68,15 @@ export function useSetupArt(input: Inputs) {
       if (result.type !== "ready") {
         if (result.type === "busy") setAttempts((n) => n - 1);
         setFailure(result.type);
-        return;
+      } else {
+        const tiles = await readCardSheet(result.mime, result.image);
+        if (!tiles) setFailure("unavailable");
+        else setSheets((old) => new Map(old).set(key, tiles));
       }
-      const tiles = await readCardSheet(result.mime, result.image);
-      if (!tiles) setFailure("unavailable");
-      else setSheets((old) => new Map(old).set(key, tiles));
     } catch {
       setFailure("unavailable");
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Own one debounce timer for the visible step. Cancel it when the dialog closes, the provider changes or the user moves on.
   useEffect(() => {

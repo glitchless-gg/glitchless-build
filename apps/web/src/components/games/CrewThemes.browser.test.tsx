@@ -319,7 +319,12 @@ it.each([1440, 375])(
               objective: "Cross the water",
               mechanics: "Jump",
               decision: "Dusk",
-              palette: ["#f3b577"],
+              palette: ["#f3b577", "#32985c"],
+              backdrop: {
+                landscape: "city",
+                sky: "rings",
+                emblem: "...11.../..1221../.123321./..1221../...11.../...11.../...11.../........",
+              } as const,
             },
           },
         },
@@ -375,7 +380,8 @@ it.each([1440, 375])(
     await using screen = await render(view(true));
     const world = () => screen.container.querySelector<HTMLElement>("[data-pixel-world]");
     const canvas = () => world()?.querySelector("canvas");
-    expect(world()?.dataset.pixelWorld).toBe("forest");
+    expect(world()?.dataset.pixelWorld).toBe("city");
+    expect(world()?.dataset.sky).toBe("rings");
     expect(world()?.style.getPropertyValue("--signal")).toBe("#f3b577");
     expect(world()?.querySelectorAll('[data-world-bot="running"]')).toHaveLength(4);
     expect(world()?.textContent).not.toContain(helper.title);
@@ -383,8 +389,9 @@ it.each([1440, 375])(
     await vi.waitFor(() => expect(canvas()?.height).toBeGreaterThan(150));
     expect(canvas()?.getContext("2d")?.getImageData(10, 10, 1, 1).data[3]).toBe(255);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-    await screen.rerender(view(true, { ...theme, landscape: "city", motion: false }));
-    expect(world()?.dataset.pixelWorld).toBe("city");
+    await screen.rerender(view(true, { ...theme, landscape: "forest", motion: false }));
+    expect(world()?.dataset.pixelWorld).toBe("forest");
+    expect(world()?.dataset.sky).toBeUndefined();
     expect(world()?.getAnimations({ subtree: true })).toHaveLength(0);
     await vi.waitFor(() => expect(canvas()?.height).toBeGreaterThan(150));
     await screen.rerender(view(false, { ...theme, landscape: "volcano" }));
@@ -404,11 +411,13 @@ it.each([1440, 375])(
     expect(world()).toBeNull();
     const button = (name: string) => screen.getByRole("button", { name, exact: true });
     await button("Pixel world").click();
-    expect(world()?.dataset.pixelWorld).toBe("forest");
+    expect(world()?.dataset.pixelWorld).toBe("city");
+    expect(world()?.dataset.sky).toBe("rings");
     await button("Volcano").click();
     expect(world()?.dataset.pixelWorld).toBe("volcano");
     await button("Follow Historian").click();
-    expect(world()?.dataset.pixelWorld).toBe("forest");
+    expect(world()?.dataset.pixelWorld).toBe("city");
+    expect(world()?.dataset.sky).toBe("rings");
     await button("Stars").click();
     expect(world()).toBeNull();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);

@@ -1,15 +1,38 @@
-import type { GlitchlessCrew, ProviderInstanceId } from "@t3tools/contracts";
-import { create } from "zustand";
+import {
+  type EnvironmentId,
+  GlitchlessCrew,
+  type ProjectId,
+  type ProviderInstanceId,
+} from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import * as Equal from "effect/Equal";
+import {
+  getLocalStorageItem,
+  useLocalStorage,
+  writeLocalStorageValue,
+} from "../../hooks/useLocalStorage";
 import { availableWorkerModels, canWriteGamePage, type WorkerCatalog } from "./gameCoordinator";
 
-// An override is scoped to one composer's next send. A prior run's crew is
-// display state, never permission to delegate the next request.
-export const useCrewOverrides = create<ReadonlyMap<string, GlitchlessCrew>>(() => new Map());
-export function setCrewOverride(key: string, crew: GlitchlessCrew | undefined) {
-  const next = new Map(useCrewOverrides.getState());
-  if (crew) next.set(key, crew);
-  else next.delete(key);
-  useCrewOverrides.setState(next, true);
+// Only a creator's saved picks persist. Run snapshots and suggested rosters are
+// never used to grant the next turn access to a provider.
+const savedCrew = Schema.NullOr(GlitchlessCrew);
+export function gameCrewKey(environmentId: EnvironmentId, projectId: ProjectId) {
+  return "glitchless-build:crew:" + JSON.stringify([environmentId, projectId]);
+}
+export function useSavedCrew(key: string) {
+  return useLocalStorage(key, null, savedCrew)[0] ?? undefined;
+}
+export function readSavedCrew(key: string) {
+  try {
+    return getLocalStorageItem(key, GlitchlessCrew) ?? undefined;
+  } catch {
+    // Don't reroute work to the suggested accounts if the roster is unreadable.
+    return null;
+  }
+}
+export function saveCrewChoice(key: string, crew: GlitchlessCrew | undefined) {
+  writeLocalStorageValue(key, crew ?? null, null, savedCrew);
+  return Equal.equals(readSavedCrew(key), crew);
 }
 
 export function availableReviewer(entry: WorkerCatalog, lead: ProviderInstanceId | undefined) {

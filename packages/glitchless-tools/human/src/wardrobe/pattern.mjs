@@ -19,6 +19,64 @@ const profile = (a, y) => {
     next = a[i + 1]
   return row.slice(1).map((p, k) => mix(p, next[k + 1], sat((y - row[0]) / (next[0] - row[0]))))
 }
+// Half width, front and back of the stock torso the sample coat was drafted on,
+// in sample mm. Same rows as the fit table below, measured by girth().
+export const stock = [
+  [880, 207, 137, -127],
+  [956, 211, 171, -162],
+  [1035, 202, 190, -149],
+  [1090, 191, 193, -128],
+  [1150, 183, 188, -107],
+  [1210, 176, 177, -119],
+  [1240, 180, 167, -125],
+  [1290, 190, 170, -135],
+  [1320, 196, 167, -138],
+  [1360, 190, 147, -140],
+]
+const ARM = /^[lr]_(?:uparm|lowarm|wrist|thumb|index|middle|ring|pinky)/
+
+// Measure the torso at each row. Skip arms and hands, which hang beside the hips.
+export function girth({ p, joint, weight, names }, k) {
+  const arm = names.map((name) => ARM.test(name))
+  const rows = stock.map(([y]) => [y, 0, -Infinity, Infinity])
+  for (let i = 0; i < p.length / 3; i++) {
+    const y = p[3 * i + 1] / k
+    if (y < 868 || y > 1372) continue
+    let share = 0
+    for (let h = 0; h < 4; h++) if (arm[joint[4 * i + h]]) share += weight[4 * i + h]
+    if (share > 0.35) continue
+    for (const row of rows) {
+      if (abs(row[0] - y) > 12) continue
+      row[1] = max(row[1], abs(p[3 * i]) / k)
+      row[2] = max(row[2], p[3 * i + 2] / k)
+      row[3] = min(row[3], p[3 * i + 2] / k)
+    }
+  }
+  return rows
+}
+
+// Take the coat in where this body is slimmer than the stock torso. Larger bodies
+// keep the sample size, and settle() pushes the cloth off the skin. Without this
+// every slim or athletic build wore a boxy coat with a belly.
+export function takeIn(fit, body, ease) {
+  const follow = ease === 'relaxed' ? 0.5 : ease === 'close' ? 0.88 : 0.75
+  const slack = body.map((row, i) =>
+    [1, 2, 3].map((c) => {
+      const d = (stock[i][c] - row[c]) * (c === 3 ? -1 : 1)
+      return Number.isFinite(d) ? max(0, d - 4) * follow : 0
+    }),
+  )
+  for (const row of fit) {
+    const i = stock.findIndex(([y]) => y === row[0])
+    // Above the armhole, hold the last chest measurement and fade it out.
+    const [w, f, b] = i < 0 ? slack.at(-1).map((d) => d * sat((1460 - row[0]) / 100)) : slack[i]
+    row[1] -= w
+    row[2] -= f
+    row[3] += b
+  }
+  return fit
+}
+
 export function draft(frame, groom) {
   const { p, triangles, bone, spec } = frame,
     settings = spec.wardrobe
@@ -49,6 +107,7 @@ export function draft(frame, groom) {
     [1460, 203, 104, -130],
     [1490, 199, 89, -103],
   ]
+  takeIn(fit, girth(frame, k), settings.fit)
   const n = 46,
     neck = 20,
     m = 64,

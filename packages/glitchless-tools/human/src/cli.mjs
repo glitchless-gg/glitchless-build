@@ -254,6 +254,7 @@ export async function run(args) {
       updates: 'check-updates compares the kit with Humanoit on GitHub. Add --offline for local pins only.',
       defaults,
       cuts,
+      layeredHair: 'With cut layers set drop 0.4–1.75 for length (0.5 jaw, 1.7 collar), sweep -1 or 1 for the part side and tips #RRGGBB for lighter ends.',
       portrait: {
         source: 'Optional Humanoit look or project JSON. Only nine numeric skin and eye controls are copied.',
         command: 'portrait --source look.json --out Finish',

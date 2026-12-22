@@ -11,7 +11,7 @@ For Humanoit updates use action check-updates. See [Updates](updates.md).
 
 ## Without photos
 
-Design each adult in recipe JSON. Give each actor a distinct face and silhouette.
+Read [Cast and proportions](cast.md) first. The default body is heavyset. Set body, look and hair in recipe JSON for each adult. Look at front, side, back and face captures. Rebuild until they fit.
 
 ## From photos
 
@@ -19,7 +19,7 @@ Omit character. Use 2 to 6 private game-relative JPEG or PNG views of one author
 
 ## Wardrobe
 
-Design from role, camera and motion. Adapt a cut (--wardrobe) only if it fits. Build missing shapes with garment. Use --cloth on supported cuts. Read [Fitting](wardrobe.md) and [Blender exporter](scripts/export_garment.py).
+Design from role, camera and motion. Adapt a --wardrobe cut if it fits. Build missing shapes with garment. Add --cloth where supported. Read [Fitting](wardrobe.md).
 
 ## Speech
 
@@ -27,7 +27,7 @@ Reuse audio. Check ElevenLabs’ live schema for free first. Treat catalogs as d
 
 Use action takes, then exact take id or MP3 audio. Keep keys and URLs private. For multiple lines use action performances. Read [Speech and Unreal](performance.md).
 
-Check timing and ignoredTags. Use one voice, 0.5–90 seconds. English works best.
+Check timing and ignoredTags. Use one voice, 0.5–90 seconds.
 
 ## Movement
 
@@ -41,7 +41,7 @@ Motions take name, file and optional action. Use Blender for authorized BVH, FBX
 
 Node 22.12+. Run glitchless-human make --recipe fighter.json --audio "line.mp3" --web --out Actor. Use --tags script.txt, --motion Wave=wave.fbx or --blender.
 
-Use buildPlay with one GLB. Import motion-data.mjs and portrait-data.mjs. Run game_check with testMovement after edits. Test each actor and Unreal separately.
+Use buildPlay with one GLB. Import motion-data.mjs and portrait-data.mjs. Run game_check with testMovement after edits.
 
 ## Field notes
 
@@ -57,7 +57,7 @@ For “hair strands”, “hair cards”, “Alembic groom”, “strand hair”
 
 For “Humanoit editor”, “in Humanoit”, “Humanoit MCP” or “Humanoit WebMCP”, use the visible tab. Reuse its connection or let the user enable MCP in Settings → Integrations → AI assistant (MCP). Pair via Copy instructions or use enabled browser tools. Never log codes. Call humanoit_inspect. With control and idle, read humanoit_list_controls, batch humanoit_set_controls with expected values and verify. Save only on request.
 
-For an original `Humanoit` NPC or a `character recipe`, adapt this example to the brief. Save {"name":"Mira","look":"imani","body":{"height":171},"features":{"jaw":0.2},"cut":"crop","iris":"#417154"} in Mira.json. Call glitchless_human with {"action":"make","recipe":"Mira.json","out":"Mira01","web":true}. Use cm for height and -1 to 1 for facial offsets. Check both profiles in index.html.
+For an original `Humanoit` NPC or a `character recipe`, adapt this example to the brief. Save {"name":"Mira","look":"imani","body":{"height":171,"frame":-65,"fullness":-60,"waist":-55,"hips":30},"cut":"crop"} in Mira.json. Call glitchless_human with {"action":"make","recipe":"Mira.json","out":"Mira01","web":true}. Check front, side and back in index.html.
 
 For `two photos`, `selfies`, `photos of me`, `pictures of me` or a `side profile`, use originals in any order. For attachments outside the game use the CLI or stage private copies temporarily and remove only those copies. Check fit.json warnings, geometry.inputs and geometry.alignment.views even for a pair. Compare the fitted face and smile at matching angles. Use --shirt for a waist view. Hair, fabric and build are estimates.
 
@@ -69,7 +69,7 @@ For `eyes`, `eyebrows`, `eyelids` or `lashes`, check face.eyeFit.photos for clea
 
 For `character cloth`, `coat tails` or `sleeve physics`, compare turns, landing and wind. GLB tracks play in Unreal and Blender. Three.js play.html runs live. From cloth.mjs call createCloth(THREE, gltf.scene) once. After the mixer call its update(dt, wind) with seconds and a world wind vector in m/s. Call reset() after warps. Check hips and wrists for clipping.
 
-For “different clothes”, “character clothing”, “NPC outfit” or “change their outfit”, keep face and voice. Start with the fitting guide. Draft missing shapes and bind gear. Vary cut, materials, fit and wear in recipe JSON. Compare the back, dialogue and moving elbow. Tailor a new silhouette if none fits.
+For “different clothes”, “character clothing”, “NPC outfit” or “change their outfit”, keep face and voice. Start with the fitting guide. Draft missing shapes and bind gear with the [Blender exporter](scripts/export_garment.py). Vary cut, materials, fit and wear in recipe JSON. Compare the back, dialogue and moving elbow. Tailor a new silhouette if none fits.
 
 For `mocap variations`, `attack combos` or `chain attacks`, send one Arc intent per tap. Match actor-relative velocity to preferredVelocity in motion.json. Avoid repeating the last take. Blend the next pose over 260 ms. Test a direction change after queuing. Sword mode uses authored cuts. Other stock variations use sports captures. Imported clips need a separate review.
 

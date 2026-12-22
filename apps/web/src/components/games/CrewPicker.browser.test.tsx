@@ -5,7 +5,7 @@ import "~/index.css";
 import { render } from "../../../test/render";
 import { deriveProviderInstanceEntries } from "../../providerInstances";
 import { CrewPicker } from "./CrewPicker";
-import { setCrewOverride, useCrewOverrides } from "./crewChoice";
+import { readSavedCrew, saveCrewChoice } from "./crewChoice";
 import { selectCrewTheme, themeKey } from "./crewThemes";
 
 const button = (name: string | RegExp) => page.getByRole("button", { name });
@@ -92,34 +92,43 @@ it.each([1280, 375])(
       await page.getByRole("checkbox", { name: /Grok One.*Work/ }).click();
       await page.getByRole("checkbox", { name: /Grok Two.*Work/ }).click();
       await page.getByRole("checkbox", { name: /Grok Two.*Work/ }).click();
-      expect(useCrewOverrides.getState().has(target)).toBe(false);
+      expect(readSavedCrew(target)).toBeUndefined();
       const popup = page.getByRole("dialog").element();
       expect(popup.scrollWidth).toBeLessThanOrEqual(popup.clientWidth);
       expect(popup.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-      await button("Use once").click();
+      await button("Save").click();
       expect(localStorage.getItem(fxKey)).toBe("warp");
-      expect(useCrewOverrides.getState().get(target)?.workers).toEqual([
+      expect(readSavedCrew(target)?.workers).toEqual([
         { instanceId: work.instanceId, model: "Grok One" },
       ]);
-      expect(useCrewOverrides.getState().get(target)).toMatchObject({
+      expect(readSavedCrew(target)).toMatchObject({
         writer: { instanceId: lead.instanceId, model: "gpt-6.3-astra" },
         storyWriter: { instanceId: claude.instanceId, model: "claude-sonnet-5-6" },
         artist: { instanceId: neon.instanceId, model: "gemini-4-neon-high" },
         reviewModel: { instanceId: claude.instanceId, model: "claude-opus-5-6" },
         reviewer: claude.instanceId,
       });
+      const savedCrew = readSavedCrew(target);
+      expect(JSON.parse(localStorage.getItem(target)!)).toEqual(savedCrew);
+      await screen.rerender(<div />);
+      await screen.rerender(picker([lead, personal, work, neon, claude]));
+      await button(/Worker models/).click();
+      await expect.element(role("Review")).toHaveTextContent("Opus 5.6");
+      await choose("Review", /Neon High/);
+      await button("Cancel").click();
+      expect(readSavedCrew(target)).toEqual(savedCrew);
       await screen.rerender(picker([lead, personal, neon]));
       await button(/Crew unavailable/).click();
-      await expect.element(button("Use once")).toBeDisabled();
+      await expect.element(button("Save")).toBeDisabled();
       await button("Same as lead").click();
-      await expect.element(button("Use once")).toBeDisabled();
+      await expect.element(button("Save")).toBeDisabled();
       await expect.element(role("Story and dialogue")).toHaveAttribute("aria-invalid", "true");
       await choose("Story and dialogue", /Same as lead/);
       await choose("Review", /Same as lead/);
-      await button("Use once").click();
-      expect(useCrewOverrides.getState().get(target)?.workers).toEqual([]);
+      await button("Save").click();
+      expect(readSavedCrew(target)?.workers).toEqual([]);
     } finally {
-      setCrewOverride(target, undefined);
+      saveCrewChoice(target, undefined);
       for (const [key, value] of saved) {
         if (value === null) localStorage.removeItem(key);
         else localStorage.setItem(key, value);
