@@ -54,9 +54,15 @@ export function playLaunches(
       assignments.findLast((item) => item.glitchlessFolder === folder)
     );
   };
+  const editions = new Map<string, Set<string>>();
+  for (const item of [...discovered, ...pages]) {
+    const name = editionLabel(item, ownerOf(item.path));
+    if (name) editions.set(name, (editions.get(name) ?? new Set()).add(item.path));
+  }
   const label = <T extends { path: string; name: string }>(item: T) => {
     const name = editionLabel(item, ownerOf(item.path));
-    return name ? { ...item, name } : item;
+    // Two builds from one round keep the names that tell them apart.
+    return name && !((editions.get(name)?.size ?? 0) > 1 && item.name) ? { ...item, name } : item;
   };
   const versions = pages.map(label);
   const mapped = discovered.map((item) => {
@@ -125,12 +131,12 @@ export function playLaunches(
           : profile));
   // A take without a map still needs the same display name on a saved
   // playtest or a feedback message. Keep workspace paths out of receipt IDs.
-  const editions = versions.flatMap((version) => {
+  const takes = versions.flatMap((version) => {
     if (mapped.some((item) => item.path === version.path) || !editionLabel(version)) return [];
     const suffix = /-([a-zA-Z0-9]{6})\/index\.html$/.exec(version.path)?.[1];
     return suffix ? [{ id: "take-" + suffix, name: version.name, path: version.path }] : [];
   });
-  return { versions, routes, primary, project, engine, pending, labels: [...mapped, ...editions] };
+  return { versions, routes, primary, project, engine, pending, labels: [...mapped, ...takes] };
 }
 
 // Never infer a command from a project script name.

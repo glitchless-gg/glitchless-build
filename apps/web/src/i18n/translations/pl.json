@@ -16354,6 +16354,7 @@
   "6e63446be265174c": "Otwórz zgłoszenia",
   "6960765617ec5e06": "Użyj Glitchless Build w innej aplikacji (MCP)",
   "c4a57796810f295b": "Otwórz przepływy pracy",
+  "07c0228ccabbb5af": "Otwórz studio",
   "cb786d50180baabf": "Otwórz użycie",
   "43bf8f748f083289": "Przejdź do następnego obszaru workspace",
   "b67bb846c01caafa": "Przejdź do poprzedniego obszaru workspace",
@@ -21646,6 +21647,8 @@
   "6ed1f6ebea9e3f63": "Wyślij wiadomość",
   "ec537f9a128255ed": "Migawka nie jest już dostępna.",
   "ea6854b703167275": "Migawka nie jest gotowa do skopiowania.",
+  "dda50387fe076103": "Wybierz projekt powyżej, aby rozpocząć wątek",
+  "8c0b1d41a7ce30df": "Włącz dostawcę w Ustawieniach",
   "27462e1470f4846e": "Przygotowywanie wprowadzania głosowego",
   "3711f35d0ee40449": "Nadal trwa dołączanie załączonego kontekstu do tej wiadomości.",
   "1d6c2422201ab3f4": "Wyślij ponownie, gdy jego kafelek będzie gotowy.",
@@ -21712,7 +21715,6 @@
   "880f88aeff828c3d": "Nie udało się dodać wątku",
   "e2255e49d1938b75": "Ten serwer nie obsługuje załączników plików.",
   "986d460ef539bde2": "Rozwiń kompozytor",
-  "8c0b1d41a7ce30df": "Włącz dostawcę w Ustawieniach",
   "d3a471aee58cdeca": "Zapytaj Glitchy…",
   "5f51a8d065816bd0": "Znajdowanie pull requesta...",
   "c1f54d3646d691c0": "Przeszukiwanie umiejętności obszaru roboczego...",
@@ -21731,7 +21733,6 @@
   "a3bbbf319e38df99": "Wybierz opcję powyżej",
   "f0974c4ebb196184": "Wpisz swoją odpowiedź",
   "5ab6871c01dee1db": "Wpisz własną odpowiedź albo zostaw puste, aby użyć wybranej opcji",
-  "dda50387fe076103": "Wybierz projekt powyżej, aby rozpocząć wątek",
   "94722bcbd8fb621e": "Włącz dostawcę w Ustawieniach, aby wysłać wiadomość",
   "a79d788dec40a398": "Poproś Glitchy o tworzenie, testowanie lub poprawki. Stuknij mikrofon, aby mówić…",
   "aa043d5d3cbc027c": "Użyj sugerowanego promptu",
@@ -29362,6 +29363,143 @@
   "4a8f9bf41889bd1f": "Nie udało się przechwycić klatki. Użyj skrótu do zrzutów ekranu.",
   "23b27b1d1b04ae11": "Skopiuj klatkę gry jako PNG",
   "88603fb95daa8e70": "Wybierz tę kartę, aby zapisać PNG",
+  "ef5edd2b47698b04": "Czeka na Twoją odpowiedź",
+  "0c74d1bfbb308dbd": "Odpowiedz",
+  "7b0aa21dde485b57": "Otwórz",
+  "72dba8a6224b38cf": "Uruchomienie nie powiodło się",
+  "966fff37eeb7a833": "Praca zakończona",
+  "d7fd5405856262ab": "Skrzynka odbiorcza",
+  "74f2a3cac928b01b": "Pokaż wszystkie",
+  "3159c4f6f80940f4": "Skrzynka odbiorcza",
+  "73f13b4284abf688": [
+    [
+      "helpers",
+      "plural",
+      {
+        "few": [
+          [
+            "helpers"
+          ],
+          " pomocników"
+        ],
+        "many": [
+          [
+            "helpers"
+          ],
+          " pomocników"
+        ],
+        "one": [
+          [
+            "helpers"
+          ],
+          " pomocnik"
+        ],
+        "other": [
+          [
+            "helpers"
+          ],
+          " pomocników"
+        ]
+      }
+    ]
+  ],
+  "fb7e6c7efc1ba3ed": [
+    "Przenieś ",
+    [
+      "name"
+    ],
+    " na początek"
+  ],
+  "77ed3a8ee4c895f3": [
+    "Przenieś ",
+    [
+      "name"
+    ],
+    " wyżej"
+  ],
+  "efea9381e4240de0": [
+    "Przenieś ",
+    [
+      "name"
+    ],
+    " niżej"
+  ],
+  "3c504377ec2b6aff": [
+    "Ukryj ",
+    [
+      "name"
+    ],
+    " w studiu"
+  ],
+  "d95c0ec500affcbd": "Ukryj",
+  "70adbcda44286953": [
+    "Potrzebuje Ciebie · ",
+    [
+      "count"
+    ]
+  ],
+  "d8ca360cfa5e87ad": "Studio",
+  "3ff64bbec87ebbb9": "Szybkie zużycie",
+  "0e996c055df4097b": [
+    [
+      "cooking"
+    ],
+    " w trakcie tworzenia"
+  ],
+  "4fcccc31a98f5da6": [
+    [
+      "needs",
+      "plural",
+      {
+        "few": [
+          [
+            "needs"
+          ],
+          " wymagają uwagi"
+        ],
+        "many": [
+          [
+            "needs"
+          ],
+          " wymaga uwagi"
+        ],
+        "one": [
+          [
+            "needs"
+          ],
+          " wymaga uwagi"
+        ],
+        "other": [
+          [
+            "needs"
+          ],
+          " wymaga uwagi"
+        ]
+      }
+    ]
+  ],
+  "4994cc51076b77d5": [
+    "Gra ",
+    [
+      "number"
+    ]
+  ],
+  "4e9bab9b9dc77ccc": "Pokaż nazwy",
+  "0868bd61ddfa5bd5": "Ukryj nazwy",
+  "b4b2f0fd2004635f": "Ukryj listę",
+  "40e69858ff047e8d": "Pokaż ukryte",
+  "5e8486b4fd70d886": "Uporządkuj",
+  "21755637f0b1d637": "Ukryte gry",
+  "167197d11f76c4f1": [
+    "Pokaż ",
+    [
+      "name"
+    ],
+    " w studiu"
+  ],
+  "2d67f0e7a50db4be": "Gry",
+  "85dce58cc95211df": "Pokaż",
+  "fcd7a5170273e3ce": "Przeciągaj gry lub użyj strzałek. Ukrycie gry dotyczy tylko widoku studia.",
   "3e6983bd9d4c40b9": [
     "Serwer gry · ",
     [
@@ -29378,8 +29516,8 @@
   "efa14162f61e7ea4": "Zadanie w Node.js",
   "95e674ed30879e02": "Minutnik",
   "d0297d1a8f83205b": "Polecenie w tle",
-  "f1f8e928709b0c73": "Gra zmieniła się podczas kopiowania. Ponownie wybierz „Kopia”.",
   "8eef9f65f2ace85c": "Nie udało się otworzyć zapisanej kopii. Gra pozostała bez zmian.",
+  "f1f8e928709b0c73": "Gra zmieniła się podczas kopiowania. Ponownie wybierz „Kopia”.",
   "6db199e975897754": "Nie ma jeszcze kopii. Spróbuj ponownie, gdy pliki gry będą gotowe.",
   "4a77a94e0a9e6cb5": "Kopia · bez testów",
   "48769e681d79aff7": [
@@ -29576,7 +29714,6 @@
     ]
   ],
   "c6cd4fa0f73cfbee": "Każdy",
-  "74f2a3cac928b01b": "Pokaż wszystkie",
   "012b7628608bc604": "Brak pasujących projektów.",
   "af7eb4f9c7f0f575": "Filtry",
   "08247dd39b0c85ff": "Przypisany",
@@ -38011,20 +38148,6 @@
   "00d8e3b4b0df9b81": "Wpisz wartość lub ją usuń.",
   "5528dc2da8d80128": "Sekret",
   "cf6dd5eb5d624b4b": "Mikrofony, preferowane najpierw",
-  "77ed3a8ee4c895f3": [
-    "Przenieś ",
-    [
-      "name"
-    ],
-    " wyżej"
-  ],
-  "efea9381e4240de0": [
-    "Przenieś ",
-    [
-      "name"
-    ],
-    " niżej"
-  ],
   "83cae9e2273bb008": [
     "Zapomnij ",
     [
@@ -43627,7 +43750,6 @@
   "0d056a98f0a43182": "Klucz scalania musi zawierać prawidłowy placeholder żądania.",
   "29b296900c01419b": "Nieprawidłowe ustawienia webhooka",
   "8e946af2ec660847": "Okno scalania musi być pełnymi sekundami od 10 do 3600.",
-  "72dba8a6224b38cf": "Uruchomienie nie powiodło się",
   "a24cfa941c8517d5": "Duplikat",
   "e41c3578557b5093": "Scalona",
   "f8eddc4f38cb578f": "Odfiltrowane",

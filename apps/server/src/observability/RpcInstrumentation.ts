@@ -217,6 +217,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.projectsAssetBoard]: "workspace",
   [WS_METHODS.projectsAssetReview]: "workspace",
   [WS_METHODS.projectsPlayable]: "workspace",
+  [WS_METHODS.projectsPlayableHeads]: "workspace",
   [WS_METHODS.projectsSpectator]: "preview",
   [WS_METHODS.projectsPlaytest]: "preview",
   [WS_METHODS.projectsLaunchGame]: "preview",

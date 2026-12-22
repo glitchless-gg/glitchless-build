@@ -40,6 +40,7 @@ import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
 import { ServerConfig } from "../config.ts";
@@ -510,41 +511,82 @@ export function reviewedDuringUpdate(
     return { reviewedRevision: next.revision };
 }
 
-// Replace an unsent update when several helpers land together. Never cancel
-// a paid generation just to start another one. Read fresh evidence once the
-// current turn has finished and keep at most one pending turn per game thread.
+// Replace an unsent update when several helpers land together, but never cancel
+// a paid generation. Keep at most one pending turn per game thread. A finished
+// quest stays owed when a newer milestone replaces it or its page is discarded,
+// then goes first with the next one. It never starts a generation by itself.
 export const historianQueue = Effect.fn("GameHistorian.queue")(function* (
   update: (
     thread: ThreadId,
     run: RunId,
     trigger: Trigger,
     reviewedRevision?: number,
-  ) => Effect.Effect<void | { reviewedRevision: number }>,
+  ) => Effect.Effect<void | HistorianFollowUp>,
 ) {
   const timers = yield* FiberMap.make<ThreadId>();
   const writing = yield* FiberMap.make<ThreadId>();
+  const questOwed = new Set<ThreadId>();
   return (thread: ThreadId, run: RunId, trigger: Trigger = "turn") =>
-    FiberMap.run(
-      timers,
-      thread,
-      Effect.gen(function* () {
-        if (trigger !== "quest") yield* Effect.sleep("4 seconds");
-        const previous = yield* FiberMap.get(writing, thread);
-        if (Option.isSome(previous)) yield* Fiber.await(previous.value);
-        yield* FiberMap.run(
-          writing,
-          thread,
-          Effect.gen(function* () {
-            const review = yield* update(thread, run, trigger);
-            // A newer queued milestone already covers this change.
-            if (review && !(yield* FiberMap.has(timers, thread))) {
-              yield* update(thread, run, trigger, review.reviewedRevision);
-            }
-          }),
-        );
-      }),
-    );
+    Effect.suspend(() => {
+      if (trigger === "quest") questOwed.add(thread);
+      const write = Effect.fnUntraced(function* (kind: Trigger) {
+        const next = yield* update(thread, run, kind);
+        if (!next) return;
+        if ("questOwed" in next) questOwed.add(thread);
+        // A newer queued milestone already covers this change.
+        else if (!(yield* FiberMap.has(timers, thread)))
+          yield* update(thread, run, kind, next.reviewedRevision);
+      });
+      return FiberMap.run(
+        timers,
+        thread,
+        Effect.gen(function* () {
+          if (trigger !== "quest") yield* Effect.sleep("4 seconds");
+          const previous = yield* FiberMap.get(writing, thread);
+          if (Option.isSome(previous)) yield* Fiber.await(previous.value);
+          yield* FiberMap.run(
+            writing,
+            thread,
+            Effect.gen(function* () {
+              if (questOwed.delete(thread)) yield* write("quest");
+              if (trigger !== "quest") yield* write(trigger);
+            }),
+          );
+        }),
+      );
+    });
 });
+
+type HistorianFollowUp = { reviewedRevision: number } | { questOwed: true };
+
+type PendingTurn = {
+  threadId: ThreadId;
+  projectId: ProjectId;
+  saved: GameDirection | undefined;
+};
+
+// "I finished the quest" belongs to the goal the creator was looking at. The
+// Historian's own notes on that same goal must not make it stale, but a creator
+// edit, Undo or a new quest always does.
+export function carryPendingTurns(
+  turns: Iterable<PendingTurn>,
+  projectId: ProjectId,
+  saved: GameDirection | undefined,
+  next: GameDirection,
+) {
+  const goal = (direction: GameDirection | undefined) =>
+    direction?.quest && !direction.quest.done ? ideaKey(direction.quest.objective) : undefined;
+  if (goal(saved) !== goal(next)) return;
+  for (const turn of turns)
+    if (turn.projectId === projectId && sameWrittenRecord(turn.saved, saved)) turn.saved = next;
+}
+
+// Asking for a failed page again changes only the Historian's own status.
+function sameBesidesStatus(old: GameDirection | undefined, next: GameDirection | undefined) {
+  const strip = (direction: GameDirection | undefined) =>
+    JSON.stringify({ ...direction, revision: 0, historian: undefined });
+  return strip(old) === strip(next);
+}
 
 // The Historian has no chat thread, workspace, tools or completion wake. It
 // can only update the existing settings record against its original revision.
@@ -583,20 +625,20 @@ export const make = Effect.gen(function* () {
   >();
   // Only turns still waiting for their first update can lend an engine choice
   // to a later turn. A creator edit or a different project invalidates the batch.
-  const pendingTurns = new Map<
-    RunId,
-    { threadId: ThreadId; projectId: ProjectId; revision: number }
-  >();
-  const update = Effect.fn("GameHistorian.update")(function* (
+  const pendingTurns = new Map<RunId, PendingTurn>();
+  const writeUpdate = Effect.fn("GameHistorian.update")(function* (
     threadId: ThreadId,
     id: RunId,
     trigger: Trigger,
     scope: Scope.Scope,
     reviewedRevision?: number,
   ) {
+    const superseded = trigger === "quest" ? ({ questOwed: true } as const) : undefined;
     const { thread, run, runs } = yield* latest(threadId);
-    if (!run || run.id !== id)
-      return yield* Effect.annotateCurrentSpan("historian.skipped", run ? "superseded" : "no-crew");
+    if (!run || run.id !== id) {
+      yield* Effect.annotateCurrentSpan("historian.skipped", run ? "superseded" : "no-crew");
+      return run ? superseded : undefined;
+    }
     const selection = historianAssignment(thread, run);
     if (
       !selection ||
@@ -628,20 +670,25 @@ export const make = Effect.gen(function* () {
       )
       .slice(-3)
       .map((prior) => prior.id);
-    const coalescedRunIds = priorIds.filter((prior) => {
-      const pending = pendingTurns.get(prior);
+    // A later helper, artwork change or follow-up may reuse this run's text.
+    // "I finished the quest" applies once, to the goal current on this turn. New
+    // art can replace a waiting turn, so it counts until a page has used it.
+    const isPending = (recent: RunId) => {
+      const pending = pendingTurns.get(recent);
       return (
-        trigger === "turn" &&
+        trigger !== "quest" &&
         pending?.projectId === projectId &&
         pending.threadId === threadId &&
-        pending.revision === (saved?.revision ?? 0)
+        (sameWrittenRecord(pending.saved, saved) ||
+          (trigger === "retry" && sameBesidesStatus(pending.saved, saved)))
       );
-    });
-    // A later helper, artwork change or follow-up may reuse this run's text.
-    // "I finished the quest" applies once, to the goal current on this turn.
-    const freshTurn =
-      trigger === "turn" && pendingTurns.get(id)?.revision === (saved?.revision ?? 0);
-    for (const recent of [id, ...priorIds]) pendingTurns.delete(recent);
+    };
+    const coalescedRunIds = priorIds.filter(isPending);
+    const freshTurn = isPending(id);
+    const settleTurns = () => {
+      if (trigger === "quest") return;
+      for (const recent of [id, ...priorIds]) pendingTurns.delete(recent);
+    };
     const priorMessages = priorIds.length
       ? (yield* projections.getThreadRecords(threadId, ["messages"], {
           messageRunIds: priorIds,
@@ -699,7 +746,10 @@ export const make = Effect.gen(function* () {
       useGuide,
       yield* playableChecks.latest(thread),
     );
-    if (!prompt) return yield* failedRetry;
+    if (!prompt) {
+      settleTurns();
+      return yield* failedRetry;
+    }
     const markUnavailable = saved?.historian?.failed
       ? Effect.void
       : settings.updateGameDesign(projectId, saved?.revision ?? 0, "failed").pipe(Effect.asVoid);
@@ -727,6 +777,7 @@ export const make = Effect.gen(function* () {
       yield* markUnavailable;
       return yield* recordOutcome("Blocked");
     }
+    let discarded = false;
     const stillCurrent = Effect.gen(function* () {
       const check = yield* latest(threadId);
       const currentSettings = yield* settings.getSettings;
@@ -761,7 +812,10 @@ export const make = Effect.gen(function* () {
             (job.status === "completed" &&
               !subagents.some((old) => old.id === job.id && old.status === "completed"))),
       );
-    }).pipe(Effect.orElseSucceed(() => false));
+    }).pipe(
+      Effect.orElseSucceed(() => false),
+      Effect.tap((current) => Effect.sync(() => void (discarded = !current))),
+    );
     if (trigger === "retry" && !(yield* stillCurrent)) return;
     const temp = yield* fs.makeTempDirectoryScoped({ prefix: "glitchless-historian-" });
     const report = yield* composeHistorianUpdate({
@@ -783,6 +837,10 @@ export const make = Effect.gen(function* () {
         );
       },
     });
+    if (!report && discarded) {
+      yield* Effect.annotateCurrentSpan("historian.outcome", "superseded");
+      return superseded;
+    }
     const verified =
       !report || report === "failed"
         ? report
@@ -794,8 +852,10 @@ export const make = Effect.gen(function* () {
     if (!sameWrittenRecord(saved, latestRecord)) {
       const review = reviewedDuringUpdate(saved, latestRecord);
       yield* Effect.annotateCurrentSpan("historian.outcome", review ? "reviewed" : "superseded");
-      return review;
+      return review ?? superseded;
     }
+    // A failed page used nothing, so Retry still has the creator's report.
+    if (verified !== "failed") settleTurns();
     if (!verified) return yield* Effect.annotateCurrentSpan("historian.outcome", "skipped");
     const base = latestRecord?.revision ?? 0;
     const next = (yield* settings.updateGameDesign(projectId, base, verified))
@@ -804,6 +864,7 @@ export const make = Effect.gen(function* () {
       "historian.outcome",
       verified === "failed" ? "failed" : next && next.revision !== base ? "saved" : "unchanged",
     );
+    if (next) carryPendingTurns(pendingTurns.values(), projectId, latestRecord, next);
     if (verified === "failed") yield* recordOutcome("Blocked");
     else if (next && next.revision !== base)
       yield* recordOutcome(attempts > 1 || trigger === "retry" ? "Recovered" : "Finished");
@@ -849,6 +910,18 @@ export const make = Effect.gen(function* () {
     }
   });
 
+  // Two crews can work on one game. Writing its page in turn lets the second
+  // build on the first instead of both discarding a finished generation.
+  const writers = new Map<ProjectId, Semaphore.Semaphore>();
+  const update = Effect.fn("GameHistorian.updateInTurn")(function* (
+    ...input: Parameters<typeof writeUpdate>
+  ) {
+    const { projectId } = (yield* latest(input[0])).thread;
+    let writer = writers.get(projectId);
+    if (!writer) writers.set(projectId, (writer = Semaphore.makeUnsafe(1)));
+    return yield* writer.withPermits(1)(writeUpdate(...input));
+  });
+
   const start = Effect.fn("GameHistorian.start")(function* () {
     const scope = yield* Effect.scope;
     const enqueue = yield* historianQueue((thread, run, trigger, reviewedRevision) =>
@@ -884,9 +957,10 @@ export const make = Effect.gen(function* () {
               const stale = after.projectSettingsOverrides[projectId]?.gameDirection;
               const retrying = stale && retries.includes(projectId);
               if (retrying) {
-                // At most one running update ahead of this one. Allow both
-                // attempts of each (165 s per page) plus setup and checks.
-                yield* Effect.sleep("12 minutes").pipe(
+                // Up to three updates can be ahead of this one, as crews on one
+                // game take turns. Allow both attempts of each (165 s per page)
+                // plus setup and checks.
+                yield* Effect.sleep("24 minutes").pipe(
                   Effect.andThen(recoverHistorianRetry(settings, projectId, stale.revision)),
                   Effect.forkIn(scope),
                 );
@@ -958,11 +1032,11 @@ export const make = Effect.gen(function* () {
               .findThread(event.threadId)
               .pipe(Effect.orElseSucceed(() => null));
             if (thread) {
+              const now = yield* settings.getSettings.pipe(Effect.orElseSucceed(() => before));
               pendingTurns.set(event.payload.id, {
                 threadId: event.threadId,
                 projectId: thread.projectId,
-                revision:
-                  before.projectSettingsOverrides[thread.projectId]?.gameDirection?.revision ?? 0,
+                saved: now.projectSettingsOverrides[thread.projectId]?.gameDirection,
               });
               if (pendingTurns.size > 32) pendingTurns.delete(pendingTurns.keys().next().value!);
             }

@@ -12364,6 +12364,7 @@
   "6e63446be265174c": "Abrir issues",
   "6960765617ec5e06": "Usar Glitchless Build en otra app (MCP)",
   "c4a57796810f295b": "Abrir flujos de trabajo",
+  "07c0228ccabbb5af": "Abrir el estudio",
   "cb786d50180baabf": "Abrir uso",
   "43bf8f748f083289": "Enfocar la siguiente área de trabajo",
   "b67bb846c01caafa": "Enfocar el área de trabajo anterior",
@@ -17075,6 +17076,8 @@
   "6ed1f6ebea9e3f63": "Enviar mensaje",
   "ec537f9a128255ed": "La instantánea ya no está disponible.",
   "ea6854b703167275": "La instantánea no está lista para copiarla.",
+  "dda50387fe076103": "Elige un proyecto arriba para iniciar un hilo",
+  "8c0b1d41a7ce30df": "Activa un proveedor en Ajustes",
   "27462e1470f4846e": "Preparando la entrada de voz",
   "3711f35d0ee40449": "Aún se está incorporando el contexto adjunto a este mensaje.",
   "1d6c2422201ab3f4": "Vuelve a enviar cuando se resuelva su chip.",
@@ -17127,7 +17130,6 @@
   "880f88aeff828c3d": "No se puede añadir el hilo",
   "e2255e49d1938b75": "Este servidor no admite archivos adjuntos.",
   "986d460ef539bde2": "Expandir el cuadro de mensaje",
-  "8c0b1d41a7ce30df": "Activa un proveedor en Ajustes",
   "d3a471aee58cdeca": "Pregunta a Glitchy…",
   "5f51a8d065816bd0": "Buscando la pull request...",
   "c1f54d3646d691c0": "Buscando skills del espacio de trabajo...",
@@ -17146,7 +17148,6 @@
   "a3bbbf319e38df99": "Elige una opción de arriba",
   "f0974c4ebb196184": "Escribe tu respuesta",
   "5ab6871c01dee1db": "Escribe tu propia respuesta o déjalo en blanco para usar la opción seleccionada",
-  "dda50387fe076103": "Elige un proyecto arriba para iniciar un hilo",
   "94722bcbd8fb621e": "Activa un proveedor en Ajustes para enviar un mensaje",
   "a79d788dec40a398": "Pídele a Glitchy que cree, pruebe o arregle algo. Toca el micrófono para hablar…",
   "aa043d5d3cbc027c": "Usar el prompt sugerido",
@@ -24212,6 +24213,117 @@
   "4a8f9bf41889bd1f": "No se pudo capturar la imagen. Usa el atajo de captura de pantalla de tu dispositivo.",
   "23b27b1d1b04ae11": "Copiar imagen del juego como PNG",
   "88603fb95daa8e70": "Elige esta pestaña para guardar un PNG",
+  "ef5edd2b47698b04": "Esperando tu respuesta",
+  "0c74d1bfbb308dbd": "Responder",
+  "7b0aa21dde485b57": "Abrir",
+  "72dba8a6224b38cf": "Ejecución fallida",
+  "966fff37eeb7a833": "Trabajo terminado",
+  "d7fd5405856262ab": "Bandeja de entrada",
+  "74f2a3cac928b01b": "Mostrar todo",
+  "3159c4f6f80940f4": "Bandeja de entrada",
+  "73f13b4284abf688": [
+    [
+      "helpers",
+      "plural",
+      {
+        "one": [
+          [
+            "helpers"
+          ],
+          " ayudante"
+        ],
+        "other": [
+          [
+            "helpers"
+          ],
+          " ayudantes"
+        ]
+      }
+    ]
+  ],
+  "fb7e6c7efc1ba3ed": [
+    "Mover ",
+    [
+      "name"
+    ],
+    " al inicio"
+  ],
+  "77ed3a8ee4c895f3": [
+    "Subir ",
+    [
+      "name"
+    ]
+  ],
+  "efea9381e4240de0": [
+    "Bajar ",
+    [
+      "name"
+    ]
+  ],
+  "3c504377ec2b6aff": [
+    "Ocultar ",
+    [
+      "name"
+    ],
+    " en Studio"
+  ],
+  "d95c0ec500affcbd": "Ocultar",
+  "70adbcda44286953": [
+    "Te necesitan · ",
+    [
+      "count"
+    ]
+  ],
+  "d8ca360cfa5e87ad": "Estudio",
+  "3ff64bbec87ebbb9": "Consumo rápido",
+  "0e996c055df4097b": [
+    [
+      "cooking"
+    ],
+    " en preparación"
+  ],
+  "4fcccc31a98f5da6": [
+    [
+      "needs",
+      "plural",
+      {
+        "one": [
+          [
+            "needs"
+          ],
+          " te necesita"
+        ],
+        "other": [
+          [
+            "needs"
+          ],
+          " te necesitan"
+        ]
+      }
+    ]
+  ],
+  "4994cc51076b77d5": [
+    "Juego ",
+    [
+      "number"
+    ]
+  ],
+  "4e9bab9b9dc77ccc": "Mostrar nombres",
+  "0868bd61ddfa5bd5": "Ocultar nombres",
+  "b4b2f0fd2004635f": "Ocultar lista",
+  "40e69858ff047e8d": "Mostrar ocultos",
+  "5e8486b4fd70d886": "Organizar",
+  "21755637f0b1d637": "Juegos ocultos",
+  "167197d11f76c4f1": [
+    "Mostrar ",
+    [
+      "name"
+    ],
+    " en Studio"
+  ],
+  "2d67f0e7a50db4be": "Juegos",
+  "85dce58cc95211df": "Mostrar",
+  "fcd7a5170273e3ce": "Arrastra los juegos o usa las flechas. Si ocultas un juego, solo dejará de aparecer en Studio.",
   "3e6983bd9d4c40b9": [
     "Servidor del juego · ",
     [
@@ -24228,8 +24340,8 @@
   "efa14162f61e7ea4": "Tarea de Node.js",
   "95e674ed30879e02": "Temporizador",
   "d0297d1a8f83205b": "Comando en segundo plano",
-  "f1f8e928709b0c73": "El juego cambió durante la copia. Vuelve a pulsar Copia.",
   "8eef9f65f2ace85c": "No se pudo abrir la copia guardada. Tu juego sigue intacto.",
+  "f1f8e928709b0c73": "El juego cambió durante la copia. Vuelve a pulsar Copia.",
   "6db199e975897754": "Aún no hay una copia. Inténtalo cuando estén listos los archivos del juego.",
   "4a77a94e0a9e6cb5": "Copia · sin probar",
   "48769e681d79aff7": [
@@ -24414,7 +24526,6 @@
     ]
   ],
   "c6cd4fa0f73cfbee": "Cualquiera",
-  "74f2a3cac928b01b": "Mostrar todo",
   "012b7628608bc604": "No hay proyectos que coincidan.",
   "af7eb4f9c7f0f575": "Filtros",
   "08247dd39b0c85ff": "Asignado",
@@ -31798,18 +31909,6 @@
   "00d8e3b4b0df9b81": "Escribe un valor o quítalo.",
   "5528dc2da8d80128": "Secreto",
   "cf6dd5eb5d624b4b": "Micrófonos, el preferido primero",
-  "77ed3a8ee4c895f3": [
-    "Subir ",
-    [
-      "name"
-    ]
-  ],
-  "efea9381e4240de0": [
-    "Bajar ",
-    [
-      "name"
-    ]
-  ],
   "83cae9e2273bb008": [
     "Olvidar ",
     [
@@ -37050,7 +37149,6 @@
   "0d056a98f0a43182": "La clave de agrupación debe contener un marcador de solicitud válido.",
   "29b296900c01419b": "Ajustes de webhook no válidos",
   "8e946af2ec660847": "La ventana de agrupación debe ser de segundos enteros entre 10 y 3600.",
-  "72dba8a6224b38cf": "Ejecución fallida",
   "a24cfa941c8517d5": "Duplicada",
   "e41c3578557b5093": "Agrupada",
   "f8eddc4f38cb578f": "Filtrada",

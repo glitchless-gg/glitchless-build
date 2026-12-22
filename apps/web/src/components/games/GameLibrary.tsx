@@ -1,13 +1,5 @@
-import {
-  scopedProjectKey,
-  scopedThreadKey,
-  scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
+import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import {
-  hasUnseenCompletion,
-  resolveThreadListStatus,
-} from "@t3tools/client-runtime/state/thread-status";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import {
@@ -25,8 +17,6 @@ import { useBroadcastMode } from "~/broadcast/broadcastMode";
 import { cn } from "../../lib/utils";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useUiStateStore } from "../../uiStateStore";
-import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
-import { resolveBackgroundThreadRunStatus } from "../backgroundThreadAnnouncement";
 import { UserExclamationIcon } from "../UserExclamationIcon";
 import { Button } from "../ui/button";
 import {
@@ -40,6 +30,7 @@ import {
 import { Input } from "../ui/input";
 import { BoxArtEditor } from "./BoxArtEditor";
 import { GameCover } from "./GameCover";
+import { gameActivityStatus } from "./gameActivity";
 
 type Game = SidebarProjectSnapshot;
 type Current = { readonly projectId: ProjectId; readonly environmentId: EnvironmentId };
@@ -64,21 +55,6 @@ type GameActivity = {
   readonly thread: EnvironmentThreadShell;
   readonly status: keyof typeof priority;
 };
-
-function gameActivityStatus(
-  thread: EnvironmentThreadShell,
-  localVisits: Record<string, string>,
-): GameActivity["status"] | null {
-  const status = resolveThreadListStatus(thread);
-  if (status === "input" || status === "approval" || status === "request") return "attention";
-  if (status === "working" || status === "preparing" || status === "waiting") return "working";
-  if (status !== "ready" || resolveBackgroundThreadRunStatus(thread) !== "completed") return null;
-  const lastVisitedAt = resolveThreadLastVisitedAt(
-    thread.lastVisitedAt,
-    localVisits[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))],
-  );
-  return hasUnseenCompletion({ latestRun: thread.latestRun, lastVisitedAt }) ? "ready" : null;
-}
 
 function compareActivity(left: GameActivity, right: GameActivity) {
   return (
@@ -106,7 +82,7 @@ function gameActivity(
     if (!game) continue;
     const status = gameActivityStatus(thread, localVisits);
     if (!status) continue;
-    const entry = { game, thread, status };
+    const entry: GameActivity = { game, thread, status };
     const previous = byGame.get(game);
     if (previous && compareActivity(entry, previous) >= 0) continue;
     byGame.set(game, entry);

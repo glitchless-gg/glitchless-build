@@ -25,6 +25,25 @@ it("keeps public build details and hides private links, account details, host ad
   );
 });
 
+it("hides links that grant access through their path and keeps public pages readable", () => {
+  const hidden = [
+    "https://discord.com/api/webhooks/123456789012345678/Fake-token_1",
+    "https://hooks.slack.com/services/T000/B000/fake",
+    "https://example.test/share/abc123",
+    "https://join.example.test/t/team/shared_invite/zt-fake",
+    "https://example.test/d/1aB2cD3eF4gH5iJ6kL7mN8oP9q",
+    "https://example.test/f/0123456789abcdef0123456789abcdef",
+  ];
+  expect(redactBroadcastText(hidden.join("\n"))).toBe(hidden.map(() => "••••").join("\n"));
+  const shown = [
+    "https://store.steampowered.com/app/440/Team_Fortress_2/",
+    "https://studio.itch.io/hellbowl",
+    "https://example.test/blog/2026-12-22-how-we-built-the-new-boss-fight",
+    "https://example.test/webhooks",
+  ].join("\n");
+  expect(redactBroadcastText(shown)).toBe(shown);
+});
+
 it("merges overlapping credential matches and masks secrets without assuming a specific provider", () => {
   const pemLabel = "PRIVATE KEY";
   const text = [

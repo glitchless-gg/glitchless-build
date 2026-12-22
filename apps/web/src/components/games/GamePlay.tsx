@@ -61,6 +61,7 @@ import {
   type GameLaunch,
 } from "./gameUsage";
 import { gamePagePath, PlayTarget, resolvePlayTarget } from "./playTarget";
+import { useStudioPlayback } from "./studioPlay";
 
 const noHost = Atom.make(false);
 
@@ -322,12 +323,14 @@ export function GamePlayProvider({
   isServerThread,
   previewTabId,
   versions = [],
+  versionLookup = "ready",
   routes = [],
   primary,
   onLaunchChanged,
   ...actions
 }: PlayProps & {
   versions?: ReturnType<typeof playableVersions>;
+  versionLookup?: "ready" | "pending" | "failed";
   routes?: readonly PlayVersion[];
   primary?: PlayVersion | undefined;
   onLaunchChanged?: () => void;
@@ -596,6 +599,44 @@ export function GamePlayProvider({
   // A checkpoint may belong to an older take. Only label the revision Play
   // will actually open. A manual path or script bypasses the checked page.
   const primaryChecked = !native && !target && !primaryLast ? checked : undefined;
+  const studioStamp = version && pageRevision(version);
+  useStudioPlayback(
+    ref,
+    main &&
+      versionLookup === "ready" &&
+      isServerThread &&
+      !native &&
+      !target &&
+      copies.available &&
+      version &&
+      selected?.kind === "page" &&
+      selected.path === version &&
+      studioStamp
+      ? { projectId: main.id, workspaceRoot: main.workspaceRoot, path: version, stamp: studioStamp }
+      : undefined,
+    versionLookup === "pending",
+    primaryChecked?.saved
+      ? {
+          saved: primaryChecked.saved,
+          label: checkedLabel ?? gt`Build ${{ number: primaryChecked.saved.number }}`,
+        }
+      : undefined,
+    busy || view ? undefined : copies.launch,
+    main &&
+      versionLookup === "ready" &&
+      isServerThread &&
+      web &&
+      context?.starter &&
+      !target &&
+      copies.available
+      ? {
+          projectId: main.id,
+          workspaceRoot: main.workspaceRoot,
+          pending: copies.historyPending,
+          latest: last,
+        }
+      : undefined,
+  );
   const versionLabel = (value: string) => gt`Play ${{ version: versionName(value) }}`;
   const lastVersion = playVersion(context?.playVersions, last?.sourcePath, last?.version);
   const lastEdition = playEdition(context?.playVersions, last?.sourcePath);

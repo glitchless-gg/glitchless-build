@@ -374,6 +374,25 @@ describe("Build crew", () => {
         "teammate reports a blocker",
       );
     }
+    // Both Writers return only page markup or game copy, so they get no pacing.
+    for (const brief of [
+      opus56,
+      lead56,
+      productionBrief("artist", "concept-cave", undefined, "claude-opus-5-6"),
+      productionBrief("gameplay", undefined, undefined, "claude-opus-5-6"),
+      referenceBrief(true, undefined, "claude-opus-5-6"),
+    ]) {
+      expect(brief).toContain("what you plan to do");
+      expect(brief).toContain("Repeat a passing check only if something it covers has changed");
+      expect(brief).toContain("intermittent bug");
+      expect(brief).toContain("approvals and spending limits");
+    }
+    for (const model of [undefined, "claude-opus-5-5", "gpt-6.3-astra"]) {
+      expect(productionBrief("artist", "concept-cave", undefined, model)).toBe(
+        productionBrief("artist", "concept-cave"),
+      );
+      expect(referenceBrief(true, undefined, model)).toBe(referenceBrief(true));
+    }
     for (const prompt of [astra, opus, opus56, custom]) {
       expect(prompt).toContain("Do not start agents");
       expect(prompt).toContain("review tasks must leave the game unchanged");

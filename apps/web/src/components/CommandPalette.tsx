@@ -67,6 +67,7 @@ import {
   FileSearchIcon,
   FolderGit2Icon,
   Gamepad2Icon,
+  LayoutGridIcon,
   FolderIcon,
   FolderPlusIcon,
   MessageSquareDashedIcon,
@@ -302,6 +303,7 @@ import { readPullRequestListPreferences } from "~/components/pullRequest/pullReq
 import { readIssueListPreferences } from "~/components/issue/issueListPreferences";
 import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
+import { forgetUnsent, readUnsent, UNSTARTED_IDEA } from "../unsentDraft";
 import { threadRecentUse } from "@t3tools/shared/paletteSearch";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
@@ -2050,6 +2052,17 @@ function OpenCommandPaletteDialog(props: {
 
   actionItems.push({
     kind: "action",
+    value: "action:studio",
+    searchTerms: ["studio", "games", "crew", "overview"],
+    title: gt`Open Studio`,
+    icon: <LayoutGridIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/studio" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
     value: "action:usage",
     searchTerms: ["usage", "use", "tokens", "cost", "spend", "limits", "stats", "analytics"],
     title: gt`Open usage`,
@@ -2571,6 +2584,8 @@ function OpenCommandPaletteDialog(props: {
     newProjectSubmittingRef.current = false;
     setIsCreatingNewProject(false);
     if (created._tag === "Failure") throw squashAtomCommandFailure(created);
+    const kept = readUnsent(UNSTARTED_IDEA);
+    if (typeof kept === "string" && kept.trim() === start.idea) forgetUnsent(UNSTARTED_IDEA);
     if (created.value) closeProjectView();
   }
 
@@ -3436,7 +3451,6 @@ function OpenCommandPaletteDialog(props: {
     return (
       <NewProjectSummary
         environmentId={environmentId}
-        initialIdea={initialIdea}
         providers={providersByEnvironment.get(environmentId) ?? []}
         attachingDraft={addProjectDraftId !== null}
         projectsRoot={newProjectsRoot}

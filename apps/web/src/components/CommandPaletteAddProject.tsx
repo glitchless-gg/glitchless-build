@@ -46,6 +46,7 @@ import {
   type NewGameStart,
 } from "./games/newGameStart";
 import { sourceControlIcon } from "~/sourceControlPresentation";
+import { UNSTARTED_IDEA, useUnsent } from "~/unsentDraft";
 import { ITEM_ICON_CLASS } from "./CommandPalette.logic";
 import { Button } from "./ui/button";
 import { Kbd, KbdGroup } from "./ui/kbd";
@@ -272,7 +273,6 @@ function GameModels({ options }: { options: ReturnType<typeof useGameLineup> }) 
 export function NewProjectSummary(props: {
   readonly providers?: readonly ServerProvider[];
   readonly environmentId: EnvironmentId;
-  readonly initialIdea?: string | undefined;
   readonly environments: readonly { environmentId: EnvironmentId; label: string }[];
   readonly onEnvironmentChange: (environmentId: EnvironmentId) => void;
   readonly projectsRoot: string | null;
@@ -287,7 +287,8 @@ export function NewProjectSummary(props: {
   readonly close: () => void;
 }) {
   const gt = useGT();
-  const [idea, setIdea] = useState(props.initialIdea ?? "");
+  // Closing the form keeps the idea until it becomes a game.
+  const [idea, setIdea] = useUnsent(props.attachingDraft ? null : UNSTARTED_IDEA, "");
   const models = useGameLineup(props.environmentId, props.providers ?? []);
   const broadcast = useBroadcastMode();
   const [nameOverride, setName] = useState<string>();

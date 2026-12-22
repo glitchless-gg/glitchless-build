@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useLocation, useMatches, useRouter, type AnyRouter } from "@tanstack/react-router";
+import { useBroadcastMode } from "../broadcast/broadcastMode";
 
 import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
@@ -437,6 +438,8 @@ export function AppSidebarLayout({
   // The rendered route, not the location: a navigation moves the location one commit before
   // its route renders, and suppressing from there rendered the outgoing thread once more.
   const renderedPathname = useMatches({ select: (matches) => matches.at(-1)?.pathname ?? "" });
+  const broadcast = useBroadcastMode();
+  const showThreads = showSidebar && !(broadcast && /^\/studio\/?$/.test(renderedPathname));
   const panelAnimationsSuppressed = usePanelNavigationSuppression(
     renderedPathname,
     panelAnimationsActive,
@@ -481,7 +484,7 @@ export function AppSidebarLayout({
         storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}
       >
-        {showSidebar ? (
+        {showThreads ? (
           <>
             <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
             <Sidebar
@@ -510,7 +513,7 @@ export function AppSidebarLayout({
         ) : null}
         {children}
         <BackgroundThreadAnnouncer />
-        <SidebarControl showSidebar={showSidebar} />
+        <SidebarControl showSidebar={showThreads} />
         {isElectron ? <HistorySwipeNavigation /> : null}
       </SidebarProvider>
     </PanelAnimationSuppressionProvider>

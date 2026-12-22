@@ -25,6 +25,7 @@ import { ComposerBanner } from "../chat/ComposerBanner";
 import { Button } from "../ui/button";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
 import { toastManager } from "../ui/toast";
+import { useMounted, useUnsent } from "~/unsentDraft";
 import { PortalContainerContext } from "../ui/portal-container";
 import { GameContext } from "./gameContext";
 import { beginFeedbackUsage, feedbackDispatched, nativeGameSample } from "./gameUsage";
@@ -229,8 +230,8 @@ export function useNativePlaytest(
           received = reply.pending;
           pendingRun = undefined;
         }
-        if (received && received.folder === latest.current?.folder)
-          pendingRun ??= latest.current.run.sessionId;
+        if (pendingRun === undefined && received && received.folder === latest.current?.folder)
+          pendingRun = latest.current.run.sessionId;
         const current = {
           owner,
           pendingRun,
@@ -438,6 +439,9 @@ export function NativePlaytestPanel() {
   );
 }
 
+type LocalNote = { text: string; version?: PlayVersion | undefined; run?: string | undefined };
+const emptyNote: LocalNote = { text: "" };
+
 function Review({
   review,
   launched,
@@ -449,14 +453,23 @@ function Review({
 }) {
   const context = use(GameContext)!;
   const gt = useGT();
-  const [localNote, setLocalNote] = useState("");
-  const note = review?.draft?.text ?? localNote;
-  const setNote = review?.draft?.change ?? setLocalNote;
+  // Keep an unsent note when the panel closes or play moves on.
+  const [local, setLocal] = useUnsent(
+    JSON.stringify([
+      "playtest",
+      context.game.environmentId,
+      context.game.id,
+      context.threadRef?.threadId,
+      review?.pending?.id ?? "local",
+    ]),
+    emptyNote,
+  );
+  const mounted = useMounted();
+  const note = review?.draft?.text ?? local.text;
   const floating = !!review?.panel;
   // Hold a typed or dictated note against its take even if another version
   // launches before Send. An in-game report always supplies its own origin.
-  const [draftVersion, setDraftVersion] = useState<PlayVersion>();
-  const [draftRun, setDraftRun] = useState<string>();
+  const { version: draftVersion, run: draftRun } = local;
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<"busy" | "send">();
   const [lock, setLock] = useState(false);
@@ -501,7 +514,7 @@ function Review({
   const question = requestsLocalPlaytest(note, true);
   const finish = () => {
     if (pending) review?.dismiss(pending.id);
-    else setLocalNote("");
+    setLocal(emptyNote);
     close?.();
   };
   const submit = async (dictated: boolean) => {
@@ -556,7 +569,12 @@ function Review({
       finish();
     } catch {
       feedbackDispatched(game.id, id, "Delivery failed");
-      setProblem("send");
+      if (mounted.current) setProblem("send");
+      else
+        toastManager.add({
+          type: "error",
+          title: <T>Couldn’t send. Your note is still here.</T>,
+        });
     }
     setSending(false);
   };
@@ -688,11 +706,9 @@ function Review({
         disabled={sending}
         value={note}
         onChange={(text) => {
-          if (!note) {
-            setDraftVersion(launched);
-            setDraftRun(currentReport?.sessionId);
-          }
-          setNote(text);
+          review?.draft?.change(text);
+          const origin = note ? local : { version: launched, run: currentReport?.sessionId };
+          setLocal(text ? { ...origin, text: review?.draft ? "" : text } : emptyNote);
         }}
       >
         {(mic, busy, dictated) => (

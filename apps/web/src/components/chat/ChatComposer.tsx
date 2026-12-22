@@ -6,6 +6,7 @@ import { CrewPicker } from "../games/CrewPicker";
 import { copySnapshot } from "./copySnapshot";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { recordingFile } from "../files/voiceWaveform";
+import { composerMissing } from "./composerMissing";
 import { VoiceInputSetup } from "./VoiceInputSetup";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
 import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
@@ -2477,12 +2478,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     [...composerImages, ...composerFiles].map((attachment) => attachment.id),
   );
   // The pending Submit button follows the answer's own blockers, matching submitComposer.
+  const missing = composerMissing({
+    answering: !!activePendingProgress,
+    projectSelectionRequired,
+    noProviderAvailable,
+    providerCatalogPending,
+  });
   const primaryActionSendDisabledReason =
     (activePendingProgress ? attachmentBlockReason : sendDisabledReason) ??
-    (speechInput.preparing ? gt`Preparing voice input` : null);
+    (missing === "project"
+      ? gt`Choose a project above to start a thread`
+      : missing === "provider"
+        ? gt`Enable a provider in Settings`
+        : speechInput.preparing
+          ? gt`Preparing voice input`
+          : null);
   const primaryActionEnvironmentUnavailable =
-    environmentUnavailable !== null ||
-    (!activePendingProgress && (noProviderAvailable || projectSelectionRequired));
+    environmentUnavailable !== null || missing === "connection";
   const dictationShortcutLabel = useDictationShortcut({
     keybindings,
     speech: speechInput,

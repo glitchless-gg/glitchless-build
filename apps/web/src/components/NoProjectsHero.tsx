@@ -1,17 +1,10 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { T, useGT } from "gt-react";
 import { Link } from "@tanstack/react-router";
-import {
-  ArrowUpRightIcon,
-  BotIcon,
-  Gamepad2Icon,
-  MessageSquareDashedIcon,
-  PlusIcon,
-} from "lucide-react";
+import { ArrowUpRightIcon, BotIcon, Gamepad2Icon, PencilLineIcon, PlusIcon } from "lucide-react";
 
-import { openCommandPalette } from "../commandPaletteBus";
+import { openCommandPalette, openNewGame } from "../commandPaletteBus";
 import { isElectron } from "../env";
-import { useScratchProject } from "../hooks/useScratchProject";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { Button } from "./ui/button";
 
@@ -23,8 +16,6 @@ export function NoProjectsHero() {
   const gt = useGT();
   const contentArea = workspaceAreaProps("home", 1, gt`Home`);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const { scratchEnvironmentId, startScratchThread } = useScratchProject();
-  const scratchTargetEnvironmentId = scratchEnvironmentId(primaryEnvironmentId);
 
   return (
     <SidebarInset
@@ -64,13 +55,16 @@ export function NoProjectsHero() {
                     <PlusIcon aria-hidden />
                     <T>Add a game</T>
                   </Button>
-                  {scratchTargetEnvironmentId === null ? null : (
+                  {primaryEnvironmentId === null ? null : (
                     <button
                       type="button"
                       className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/25 bg-build-night/75 px-3 py-2 text-sm font-medium hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-build-mint"
-                      onClick={() => void startScratchThread(scratchTargetEnvironmentId)}
+                      onClick={() => {
+                        if (!openNewGame(primaryEnvironmentId))
+                          openCommandPalette({ open: "add-project" });
+                      }}
                     >
-                      <MessageSquareDashedIcon aria-hidden className="size-4" />
+                      <PencilLineIcon aria-hidden className="size-4" />
                       <T>Start with an idea</T>
                     </button>
                   )}

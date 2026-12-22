@@ -55,7 +55,12 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import { OtlpTracer, OtlpSerialization } from "effect/observability";
 
 import * as ServerConfig from "./config.ts";
-import { ASSET_ROUTE_PREFIX, readMcpAppHtml, resolveAsset } from "./assets/AssetAccess.ts";
+import {
+  ASSET_ROUTE_PREFIX,
+  GAME_CHECK_MAX_HTML_BYTES,
+  readMcpAppHtml,
+  resolveAsset,
+} from "./assets/AssetAccess.ts";
 import { sourceControlMediaResponse } from "./assets/sourceControlMediaResponse.ts";
 import { statMediaFile, streamMediaFile, type OpenMediaFile } from "./assets/MediaFile.ts";
 import {
@@ -350,7 +355,11 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
   const isFilePreviewHtml =
     isFilePreview && !asset.download && headers["Content-Type"] === "text/html; charset=utf-8";
   if (isFilePreviewHtml) {
-    const content = yield* readMcpAppHtml(asset.path);
+    // Play serves a larger game as is. Its load check has to read the whole page.
+    const content = yield* readMcpAppHtml(
+      asset.path,
+      asset.gameCheck ? GAME_CHECK_MAX_HTML_BYTES : undefined,
+    );
     const bytes =
       content && (asset.gamePlay || asset.gameCheck) && isFrameNavigation
         ? yield* previewGameScripts(

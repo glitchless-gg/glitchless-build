@@ -2,6 +2,7 @@ import { canCreateProjectInEnvironment } from "@t3tools/client-runtime/operation
 import { createContext, useEffect } from "react";
 import { openWelcomeGame, type WelcomeGameDraft } from "../../commandPaletteBus";
 import { usePrimaryEnvironment } from "../../state/environments";
+import { keepUnsent, readUnsent, UNSTARTED_IDEA } from "../../unsentDraft";
 
 // The shell remounts its palette when leaving setup. Keep the idea only in this
 // window's root until the home palette accepts it, never in the URL or settings.
@@ -29,7 +30,9 @@ export function WelcomeGameHandoff({
     queueMicrotask(() => {
       if (cancelled) return;
       // A different destination or a form the creator has already opened takes priority.
-      if (onHome && !wrongComputer) openWelcomeGame(draft);
+      const opened = onHome && !wrongComputer && openWelcomeGame(draft);
+      // Otherwise the next New game form still starts with this idea.
+      if (!opened && !readUnsent(UNSTARTED_IDEA)) keepUnsent(UNSTARTED_IDEA, draft.idea);
       clear(null);
     });
     return () => {

@@ -244,6 +244,11 @@ export function createProjectEnvironmentAtoms<R, E>(
       scheduler: projectScheduler,
       concurrency: { mode: "serial", key: ({ environmentId }) => "spectator:" + environmentId },
     }),
+    playableHeads: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:playable-heads",
+      tag: WS_METHODS.projectsPlayableHeads,
+      scheduler: projectScheduler,
+    }),
     playable: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:playable",
       tag: WS_METHODS.projectsPlayable,

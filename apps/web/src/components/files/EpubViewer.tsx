@@ -105,7 +105,11 @@ function ReadingFrame(props: {
         </div>
       ) : null}
       {openMedia ? <EpubMediaDialog media={openMedia} onClose={() => setOpenMedia(null)} /> : null}
-      <div ref={container} className="min-h-0 flex-1 overflow-auto scrollbar-gutter-both">
+      <div
+        ref={container}
+        className="relative min-h-0 flex-1 overflow-auto scrollbar-gutter-both"
+        data-broadcast-private={gt`Hidden in broadcast mode`}
+      >
         <div
           className={fixed ? "mx-auto" : "size-full"}
           style={

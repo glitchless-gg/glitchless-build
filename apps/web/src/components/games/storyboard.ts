@@ -50,7 +50,13 @@ export function playEdition(
   path: string | undefined,
 ) {
   if (!path) return;
-  return editionLabel(versions?.find((item) => item.path === path) ?? { path, name: "" });
+  const version = versions?.find((item) => item.path === path);
+  if (!version) return editionLabel({ path, name: "" });
+  const label = editionLabel(version);
+  // Two builds from one round keep the names that tell them apart.
+  const shared =
+    label && versions?.some((item) => item.path !== path && editionLabel(item) === label);
+  return shared && version.name ? version.name : label;
 }
 
 // A route can be renamed or delivered out of order. Only use metadata for
@@ -140,21 +146,18 @@ export function comparisonTakes(
       current.filter((v) => roster.has(v.path)),
       current.filter((v) => web.has(v.path)),
     ].find((list) => list.length >= 2 && list[0] === current[0]) ?? current;
-  const families = new Map<string, { index: number; round: number }>();
-  const finalists: StoryTake[] = [];
+  const newest = new Map<string, number>();
   for (const version of shortlist) {
     const label = edition(version);
-    const prior = label && families.get(label.family);
-    if (!prior) {
-      if (label)
-        families.set(label.family, { index: finalists.length, round: Number(label.round) });
-      finalists.push(version);
-    } else if (prior.index > 0 && Number(label.round) > prior.round) {
-      // Preserve the selected take even when its rival is listed oldest first.
-      finalists[prior.index] = version;
-      prior.round = Number(label.round);
-    }
+    if (label)
+      newest.set(label.family, Math.max(newest.get(label.family) ?? 0, Number(label.round)));
   }
+  // Only a later round retires a build. The selected take always stays, and so
+  // does every build from the same round.
+  const finalists = shortlist.filter((version, index) => {
+    const label = edition(version);
+    return index === 0 || !label || Number(label.round) === newest.get(label.family);
+  });
   const extra = pages.filter(
     ({ path }) =>
       (!path.startsWith("playable-") ||

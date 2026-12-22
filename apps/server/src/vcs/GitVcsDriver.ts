@@ -1271,8 +1271,10 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     );
 
   // Nested checkouts have their own checkpoints; unexcluded, the outer one records them as gitlinks.
-  const excludedPathspecs = (excludePaths: ReadonlyArray<string> | undefined) =>
-    (excludePaths ?? []).map((relativePath) => `:(exclude,literal)${relativePath}`);
+  const excludedPathspecs = (excludePaths: ReadonlyArray<string> | undefined) => [
+    `:(exclude,glob)${CheckpointCaptureIndex.CREW_SCRATCH_GLOB}**`,
+    ...(excludePaths ?? []).map((relativePath) => `:(exclude,literal)${relativePath}`),
+  ];
 
   const checkpointIdentity: NodeJS.ProcessEnv = {
     GIT_AUTHOR_NAME: "T3 Code",
@@ -1787,6 +1789,10 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
               // safecrlf=true refuses LF files under CRLF conversion; capture them as Git's default does.
               "-c",
               "core.safecrlf=false",
+              // Game art, audio and video barely compress. Trying to can outlast the capture's
+              // timeout, which discards the saved index and makes the next capture start over.
+              "-c",
+              "core.looseCompression=0",
               "add",
               // Unreadable files keep their indexed version and unreadable new files are left out.
               ...(ignoreErrors ? ["--ignore-errors"] : []),
@@ -2584,10 +2590,12 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         }
       }
       yield* recreateWorkspace;
+      // A pathspec alone lets clean remove the untracked folder that holds the scratch files.
+      const keepScratch = ["-e", CheckpointCaptureIndex.CREW_SCRATCH_GLOB];
       const clean = execute({
         operation,
         cwd: input.cwd,
-        args: [...longPaths, "clean", "-fd", "--", ...scope],
+        args: [...longPaths, "clean", "-fd", ...keepScratch, "--", ...scope],
         env: { LC_ALL: "C" },
         allowNonZeroExit: true,
         onSpawn,
@@ -2607,7 +2615,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         const remaining = yield* execute({
           operation,
           cwd: input.cwd,
-          args: [...longPaths, "clean", "-dn", "--", ...scope],
+          args: [...longPaths, "clean", "-dn", ...keepScratch, "--", ...scope],
           env: { LC_ALL: "C" },
         });
         if (/^Would remove /m.test(remaining.stdout)) {

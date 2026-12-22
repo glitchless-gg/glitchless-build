@@ -19,6 +19,12 @@ const DIRECTORY = "t3-checkpoint-indexes";
 const IDLE_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_INDEXES = 32;
 const LIST_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
+/**
+ * Crews keep playtest recordings and other scratch here, in the game and in each build's copy.
+ * It can reach gigabytes, so checkpoints neither save it nor touch it when restoring.
+ */
+export const CREW_SCRATCH_GLOB = "**/.glitchless/runs/";
+const CREW_SCRATCH_PATH = /(?:^|\/)\.glitchless\/runs\//;
 
 const operation = VcsProcess.CHECKPOINT_CAPTURE_OPERATION;
 
@@ -187,6 +193,7 @@ export const make = (
     }
     return (entryPath: string) =>
       entryPath.startsWith(input.prefix) &&
+      !CREW_SCRATCH_PATH.test(entryPath.slice(input.prefix.length)) &&
       !excluded.some((entry) => entryPath === entry || entryPath.startsWith(`${entry}/`));
   };
 

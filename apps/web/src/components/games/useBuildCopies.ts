@@ -85,10 +85,10 @@ export function useBuildCopies(
     if (!canReadHistory) return;
     let active = true;
     void load()
+      .catch(() => undefined)
       .then((saved) => {
-        if (active && saved) loaded(scope, saved);
-      })
-      .catch(() => {});
+        if (active) loaded(scope, saved ?? []);
+      });
     return () => {
       active = false;
     };
@@ -205,6 +205,7 @@ export function useBuildCopies(
   };
   return {
     available: !!checkpoint,
+    historyPending: canReadHistory && history?.scope !== scope,
     latest,
     history: items,
     remember,

@@ -140,7 +140,7 @@ function LoadFailure({
     const timer = window.setTimeout(() => again(), 900);
     return () => window.clearTimeout(timer);
   }, [automatic]);
-  if (automatic || hidden) return null;
+  if (automatic) return null;
   const label = {
     asset: gt`A game file failed to load`,
     blocked: gt`Preview blocked a resource`,
@@ -151,6 +151,28 @@ function LoadFailure({
     unknown: gt`Load check failed`,
     stale: gt`Build changed`,
   }[reason];
+  // Play stays off until a check passes, so keep the reason and Retry within reach.
+  if (hidden)
+    return (
+      <ComposerBanner.Root detached variant="warning" className="mx-1 mb-1">
+        <ComposerBanner.Row>
+          <ComposerBanner.Icon>
+            <TriangleAlertIcon />
+          </ComposerBanner.Icon>
+          <ComposerBanner.Content role="status">
+            <span className="min-w-0 truncate">
+              {reason === "stale" ? label : gt`Load check failed`}
+            </span>
+          </ComposerBanner.Content>
+          <ComposerBanner.Actions>
+            <Button type="button" size="compact" variant="ghost" onClick={retry}>
+              <RefreshCwIcon aria-hidden />
+              <T>Retry</T>
+            </Button>
+          </ComposerBanner.Actions>
+        </ComposerBanner.Row>
+      </ComposerBanner.Root>
+    );
   const version = playVersion(context?.playVersions, recovery?.path)?.replace(/^v/, "");
   const repair = async () => {
     if (!send || sending) return;

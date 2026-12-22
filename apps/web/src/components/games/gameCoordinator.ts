@@ -89,7 +89,7 @@ function opusWriter(entries: readonly Catalog[]) {
   return latest(entries, "Opus", true)?.model ?? null;
 }
 
-export function preferredWriter(entries: readonly Catalog[]): ModelSelection | null {
+function preferredWriter(entries: readonly Catalog[]): ModelSelection | null {
   const supported = entries.filter(supportsGamePage);
   return opusWriter(supported) ?? neonWriter(supported);
 }

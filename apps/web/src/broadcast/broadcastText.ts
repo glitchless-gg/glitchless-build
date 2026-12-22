@@ -1,7 +1,10 @@
 const links =
   /\b(?:https?|wss?|ftp|postgres(?:ql)?|mongodb(?:\+srv)?|redis|mysql):\/\/[^\s<>"']+/gi;
 const privateLink =
-  /[@?#]|:\/\/(?:localhost\b|(?:\d{1,3}\.){3}\d{1,3}\b|\[|[\w.-]+\.(?:ts\.net|local|localhost|lan|internal|home\.arpa)(?=[:/]|$))/i;
+  /[@?#]|:\/\/(?:localhost\b|(?:\d{1,3}\.){3}\d{1,3}\b|\[|[\w.-]+\.(?:ts\.net|local|localhost|lan|internal|home\.arpa)(?=[:/]|$))|:\/\/hooks\.|\/(?:webhooks?|share|shared_invite|invites?|join)\/[^/]/i;
+// Links that grant access by themselves often carry the key as a long random path segment.
+const keyInPath =
+  /\/(?:(?=[\w~-]*\d)(?=[\w~-]*[a-z])(?=[\w~-]*[A-Z])[\w~-]{24,}|[\da-f]{32,}(?![\w-]))/;
 
 // Prices are part of a game. Only mask amounts tied to someone's usage or finances.
 const billingLabel =
@@ -56,7 +59,7 @@ export function privateSpans(text: string, labels: readonly string[] = []): Span
   }
   for (const pattern of patterns) {
     for (const hit of text.matchAll(pattern)) {
-      if (pattern === links && !privateLink.test(hit[0])) continue;
+      if (pattern === links && !privateLink.test(hit[0]) && !keyInPath.test(hit[0])) continue;
       spans.push({ start: hit.index + (hit[1]?.length ?? 0), end: hit.index + hit[0].length });
     }
   }

@@ -143,32 +143,37 @@ export default function DocumentPages(props: {
           </FileSurfaceAction>
         </div>
       ) : null}
-      <iframe
-        title={props.name}
-        srcDoc={srcDoc}
-        // Same-origin access lets the parent measure saved output; scripts remain blocked.
-        sandbox={props.output ? "allow-same-origin" : ""}
-        onLoad={(event) => {
-          if (!props.output) return;
-          stopObserving.current?.();
-          const doc = event.currentTarget.contentDocument;
-          const view = doc?.defaultView;
-          if (!doc?.body || !view) return;
-          const { body, documentElement: root } = doc;
-          const measure = () => {
-            // A classic horizontal scrollbar belongs to the frame's viewport, outside the body.
-            const scrollbar = Math.max(0, view.innerHeight - root.clientHeight);
-            const height = Math.ceil(body.getBoundingClientRect().height) + scrollbar;
-            if (height > 0) setOutputHeight(height);
-          };
-          stopObserving.current = observeResize([body, root], measure);
-          measure();
-        }}
-        style={
-          props.output ? { height: outputHeight ?? props.estimatedOutputHeight ?? 0 } : undefined
-        }
-        className={props.output ? "block w-full border-0" : "min-h-0 flex-1 border-0"}
-      />
+      <div
+        className={props.output ? "relative" : "relative flex min-h-0 flex-1 flex-col"}
+        data-broadcast-private={gt`Hidden in broadcast mode`}
+      >
+        <iframe
+          title={props.name}
+          srcDoc={srcDoc}
+          // Same-origin access lets the parent measure saved output; scripts remain blocked.
+          sandbox={props.output ? "allow-same-origin" : ""}
+          onLoad={(event) => {
+            if (!props.output) return;
+            stopObserving.current?.();
+            const doc = event.currentTarget.contentDocument;
+            const view = doc?.defaultView;
+            if (!doc?.body || !view) return;
+            const { body, documentElement: root } = doc;
+            const measure = () => {
+              // A classic horizontal scrollbar belongs to the frame's viewport, outside the body.
+              const scrollbar = Math.max(0, view.innerHeight - root.clientHeight);
+              const height = Math.ceil(body.getBoundingClientRect().height) + scrollbar;
+              if (height > 0) setOutputHeight(height);
+            };
+            stopObserving.current = observeResize([body, root], measure);
+            measure();
+          }}
+          style={
+            props.output ? { height: outputHeight ?? props.estimatedOutputHeight ?? 0 } : undefined
+          }
+          className={props.output ? "block w-full border-0" : "min-h-0 flex-1 border-0"}
+        />
+      </div>
     </>
   );
 }

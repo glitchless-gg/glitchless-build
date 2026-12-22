@@ -12,10 +12,12 @@ import { HistoryIcon, LoaderCircleIcon, SendIcon, XIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { useBroadcastMode } from "~/broadcast/broadcastMode";
 import { useManagedPolicy } from "~/state/managedPolicy";
+import { useMounted, useUnsent } from "~/unsentDraft";
 import { gameHistory } from "../../state/agentSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
+import { toastManager } from "../ui/toast";
 import {
   Dialog,
   DialogFooter,
@@ -69,7 +71,9 @@ export function DesignChat({
 }: Omit<ReviewProps, "onSave"> & { visible: boolean }) {
   const gt = useGT();
   const field = useRef<HTMLTextAreaElement>(null);
-  const [note, setNote] = useState("");
+  // Closing the board keeps an unsent note.
+  const [note, setNote] = useUnsent(JSON.stringify(["design", game.environmentId, game.id]), "");
+  const mounted = useMounted();
   const [pending, setPending] = useState(false);
   // Keep a short conversation only while this board is open. The next edit
   // uses the saved page, never an imported transcript or another thread.
@@ -79,6 +83,10 @@ export function DesignChat({
   const label = gt`Update design`;
   const message = note.trim();
   const retry = gt`Couldn’t update the design. Your note is here to try again.`;
+  const fail = (title: string) => {
+    if (mounted.current) setError(title);
+    else toastManager.add({ type: "error", title });
+  };
   const submit = async () => {
     if (!message || pending || !writer) return;
     setPending(true);
@@ -97,12 +105,12 @@ export function DesignChat({
         );
         setNote("");
       } else if (result.type === "changed") {
-        setError(gt`The board changed. Review the latest update and try again.`);
+        fail(gt`The board changed. Review the latest update and try again.`);
       } else if (result.type === "unavailable") {
-        setError(gt`Check your Writer connection and Game Historian skill.`);
-      } else setError(retry);
+        fail(gt`Check your Writer connection and Game Historian skill.`);
+      } else fail(retry);
     } catch {
-      setError(retry);
+      fail(retry);
     }
     setPending(false);
   };

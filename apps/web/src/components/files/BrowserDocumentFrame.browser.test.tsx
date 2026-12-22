@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import "~/broadcast/broadcastMode.css";
 import { render } from "../../../test/render";
 
 import { HtmlRenderDialog } from "../chat/HtmlRenderDialog";
@@ -39,6 +40,51 @@ const sizeChanged = (height: number) => ({
   jsonrpc: "2.0",
   method: "ui/notifications/size-changed",
   params: { height },
+});
+
+describe("broadcast mode", () => {
+  it.each(["file", "rendered", "dialog"])("covers a %s page it cannot scan", async (kind) => {
+    const src = URL.createObjectURL(new Blob(["demo@example.test"], { type: "text/html" }));
+    const root = document.documentElement;
+    using _cleanup = {
+      [Symbol.dispose]: () => {
+        root.removeAttribute("data-broadcast-mode");
+        URL.revokeObjectURL(src);
+      },
+    };
+    await using _screen = await render(
+      kind === "dialog" ? (
+        <HtmlRenderDialog
+          src={src}
+          htmlRender={{ attachmentId: "report", title: "Report", height: 300 }}
+          onClose={() => {}}
+        />
+      ) : (
+        <div className="flex h-80 flex-col">
+          <BrowserDocumentFrame
+            src={src}
+            title="Report"
+            pdf={false}
+            htmlRender={kind === "rendered"}
+          />
+        </div>
+      ),
+    );
+    const frame = page.getByTitle("Report");
+    await expect.element(frame).toBeVisible();
+    const element = frame.element();
+    const { height } = element.getBoundingClientRect();
+    expect(height).toBeGreaterThan(200);
+    root.setAttribute("data-broadcast-mode", "");
+    const cover = element.closest("[data-broadcast-private]")!;
+    expect(getComputedStyle(element).visibility).toBe("hidden");
+    expect(getComputedStyle(cover, "::after").content).toContain("Hidden in broadcast mode");
+    expect(cover.getBoundingClientRect().height).toBeGreaterThanOrEqual(height);
+    // The page stays mounted and sized, so leaving broadcast mode does not reload it.
+    expect(element.getBoundingClientRect().height).toBe(height);
+    root.removeAttribute("data-broadcast-mode");
+    await expect.element(frame).toBeVisible();
+  });
 });
 
 describe("HtmlRenderDocument", () => {

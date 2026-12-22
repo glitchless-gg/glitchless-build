@@ -2,6 +2,7 @@ import { beforeEach } from "vite-plus/test";
 import { commands } from "vite-plus/test/browser";
 
 import { initializeI18n } from "../src/i18n/initializeI18n";
+import { resetUnsentForTests } from "../src/unsentDraft";
 
 declare module "vite-plus/test/browser" {
   interface BrowserCommands {
@@ -36,6 +37,8 @@ await Promise.all(
 // that mount without it are covered too. Before each test, not after: a timed-out test keeps
 // running and can move the mouse after its own afterEach.
 beforeEach(async () => {
+  // One test's unsent writing must not greet the next one.
+  resetUnsentForTests();
   await commands.resetPointer();
 });
 

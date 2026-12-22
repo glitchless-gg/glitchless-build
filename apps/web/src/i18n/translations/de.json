@@ -12257,6 +12257,7 @@
   "6e63446be265174c": "Issues öffnen",
   "6960765617ec5e06": "Glitchless Build in einer anderen App verwenden (MCP)",
   "c4a57796810f295b": "Workflows öffnen",
+  "07c0228ccabbb5af": "Studio öffnen",
   "cb786d50180baabf": "Nutzung öffnen",
   "43bf8f748f083289": "Nächsten Arbeitsbereich fokussieren",
   "b67bb846c01caafa": "Vorherigen Arbeitsbereich fokussieren",
@@ -17015,6 +17016,8 @@
   "6ed1f6ebea9e3f63": "Nachricht senden",
   "ec537f9a128255ed": "Der Snapshot ist nicht mehr verfügbar.",
   "ea6854b703167275": "Der Snapshot ist noch nicht bereit zum Kopieren.",
+  "dda50387fe076103": "Wähle oben ein Projekt, um einen Thread zu starten",
+  "8c0b1d41a7ce30df": "Aktiviere einen Anbieter in den Einstellungen",
   "27462e1470f4846e": "Spracheingabe wird vorbereitet",
   "3711f35d0ee40449": "Angehängter Kontext wird noch in diese Nachricht übernommen.",
   "1d6c2422201ab3f4": "Sende erneut, sobald der Chip aufgelöst ist.",
@@ -17067,7 +17070,6 @@
   "880f88aeff828c3d": "Thread kann nicht hinzugefügt werden",
   "e2255e49d1938b75": "Dieser Server unterstützt keine Dateianhänge.",
   "986d460ef539bde2": "Eingabefeld vergrößern",
-  "8c0b1d41a7ce30df": "Aktiviere einen Anbieter in den Einstellungen",
   "d3a471aee58cdeca": "Frag Glitchy…",
   "5f51a8d065816bd0": "Pull Request wird gesucht...",
   "c1f54d3646d691c0": "Skills im Arbeitsbereich werden durchsucht...",
@@ -17086,7 +17088,6 @@
   "a3bbbf319e38df99": "Wähle oben eine Option",
   "f0974c4ebb196184": "Gib deine Antwort ein",
   "5ab6871c01dee1db": "Gib deine eigene Antwort ein oder lass das Feld leer, um die ausgewählte Option zu verwenden",
-  "dda50387fe076103": "Wähle oben ein Projekt, um einen Thread zu starten",
   "94722bcbd8fb621e": "Aktiviere einen Anbieter in den Einstellungen, um eine Nachricht zu senden",
   "a79d788dec40a398": "Lass Glitchy etwas bauen, testen oder reparieren. Tippe zum Sprechen auf das Mikrofon…",
   "aa043d5d3cbc027c": "Vorgeschlagenen Prompt verwenden",
@@ -24200,6 +24201,114 @@
   "4a8f9bf41889bd1f": "Aufnahme fehlgeschlagen. Nutze die Bildschirmfoto-Funktion deines Geräts.",
   "23b27b1d1b04ae11": "Spielbild als PNG kopieren",
   "88603fb95daa8e70": "Wähle diesen Tab, um ein PNG zu speichern",
+  "ef5edd2b47698b04": "Wartet auf deine Antwort",
+  "0c74d1bfbb308dbd": "Antworten",
+  "7b0aa21dde485b57": "Öffnen",
+  "72dba8a6224b38cf": "Ausführung fehlgeschlagen",
+  "966fff37eeb7a833": "Arbeit abgeschlossen",
+  "d7fd5405856262ab": "Posteingang",
+  "74f2a3cac928b01b": "Alle anzeigen",
+  "3159c4f6f80940f4": "Posteingang",
+  "73f13b4284abf688": [
+    [
+      "helpers",
+      "plural",
+      {
+        "one": [
+          [
+            "helpers"
+          ],
+          " Helfer"
+        ],
+        "other": [
+          [
+            "helpers"
+          ],
+          " Helfer"
+        ]
+      }
+    ]
+  ],
+  "fb7e6c7efc1ba3ed": [
+    [
+      "name"
+    ],
+    " nach ganz oben verschieben"
+  ],
+  "77ed3a8ee4c895f3": [
+    [
+      "name"
+    ],
+    " nach oben verschieben"
+  ],
+  "efea9381e4240de0": [
+    [
+      "name"
+    ],
+    " nach unten verschieben"
+  ],
+  "3c504377ec2b6aff": [
+    [
+      "name"
+    ],
+    " im Studio ausblenden"
+  ],
+  "d95c0ec500affcbd": "Ausblenden",
+  "70adbcda44286953": [
+    "Braucht dich · ",
+    [
+      "count"
+    ]
+  ],
+  "d8ca360cfa5e87ad": "Studio",
+  "3ff64bbec87ebbb9": "Hoher Verbrauch",
+  "0e996c055df4097b": [
+    [
+      "cooking"
+    ],
+    " in Arbeit"
+  ],
+  "4fcccc31a98f5da6": [
+    [
+      "needs",
+      "plural",
+      {
+        "one": [
+          [
+            "needs"
+          ],
+          " braucht dich"
+        ],
+        "other": [
+          [
+            "needs"
+          ],
+          " brauchen dich"
+        ]
+      }
+    ]
+  ],
+  "4994cc51076b77d5": [
+    "Spiel ",
+    [
+      "number"
+    ]
+  ],
+  "4e9bab9b9dc77ccc": "Namen anzeigen",
+  "0868bd61ddfa5bd5": "Namen ausblenden",
+  "b4b2f0fd2004635f": "Liste ausblenden",
+  "40e69858ff047e8d": "Ausgeblendete anzeigen",
+  "5e8486b4fd70d886": "Anordnen",
+  "21755637f0b1d637": "Ausgeblendete Spiele",
+  "167197d11f76c4f1": [
+    [
+      "name"
+    ],
+    " im Studio anzeigen"
+  ],
+  "2d67f0e7a50db4be": "Spiele",
+  "85dce58cc95211df": "Anzeigen",
+  "fcd7a5170273e3ce": "Ziehe Spiele an die gewünschte Stelle oder nutze die Pfeile. Ausgeblendete Spiele verschwinden nur aus dem Studio.",
   "3e6983bd9d4c40b9": [
     "Spielserver · ",
     [
@@ -24216,8 +24325,8 @@
   "efa14162f61e7ea4": "Node.js-Aufgabe",
   "95e674ed30879e02": "Timer",
   "d0297d1a8f83205b": "Hintergrundbefehl",
-  "f1f8e928709b0c73": "Das Spiel hat sich beim Kopieren geändert. Versuche es erneut mit Snapshot.",
   "8eef9f65f2ace85c": "Die gespeicherte Kopie ließ sich nicht öffnen. Dein Spiel ist unverändert.",
+  "f1f8e928709b0c73": "Das Spiel hat sich beim Kopieren geändert. Versuche es erneut mit Snapshot.",
   "6db199e975897754": "Noch kein Snapshot. Versuche es erneut, wenn die Spieldateien bereit sind.",
   "4a77a94e0a9e6cb5": "Snapshot · ungetestet",
   "48769e681d79aff7": [
@@ -24403,7 +24512,6 @@
     ]
   ],
   "c6cd4fa0f73cfbee": "Beliebig",
-  "74f2a3cac928b01b": "Alle anzeigen",
   "012b7628608bc604": "Keine passenden Projekte.",
   "af7eb4f9c7f0f575": "Filter",
   "08247dd39b0c85ff": "Zugewiesene Person",
@@ -31778,18 +31886,6 @@
   "00d8e3b4b0df9b81": "Gib einen Wert ein oder entferne ihn.",
   "5528dc2da8d80128": "Geheim",
   "cf6dd5eb5d624b4b": "Mikrofone, bevorzugte zuerst",
-  "77ed3a8ee4c895f3": [
-    [
-      "name"
-    ],
-    " nach oben verschieben"
-  ],
-  "efea9381e4240de0": [
-    [
-      "name"
-    ],
-    " nach unten verschieben"
-  ],
   "83cae9e2273bb008": [
     [
       "name"
@@ -37022,7 +37118,6 @@
   "0d056a98f0a43182": "Der Zusammenfassungsschlüssel muss einen gültigen Anfrage-Platzhalter enthalten.",
   "29b296900c01419b": "Ungültige Webhook-Einstellungen",
   "8e946af2ec660847": "Das Zusammenfassungsfenster muss in ganzen Sekunden von 10 bis 3600 angegeben werden.",
-  "72dba8a6224b38cf": "Ausführung fehlgeschlagen",
   "a24cfa941c8517d5": "Duplikat",
   "e41c3578557b5093": "Zusammengefasst",
   "f8eddc4f38cb578f": "Gefiltert",

@@ -551,6 +551,7 @@ export const WS_METHODS = {
   projectsAssetBoard: "projects.assetBoard",
   projectsAssetReview: "projects.assetReview",
   projectsPlayable: "projects.playable",
+  projectsPlayableHeads: "projects.playableHeads",
   projectsSpectator: "projects.spectator",
   projectsPlaytest: "projects.playtest",
   projectsLaunchGame: "projects.launchGame",
@@ -1905,6 +1906,12 @@ export const PlayableCheckpoint = Schema.Struct({
   sourcePath: Schema.optionalKey(PlayableSourcePath),
 });
 export type PlayableCheckpoint = typeof PlayableCheckpoint.Type;
+// Studio gets only the last saved ref. Play revalidates its history before opening a copy.
+const WsProjectsPlayableHeadsRpc = Rpc.make(WS_METHODS.projectsPlayableHeads, {
+  payload: Schema.Struct({ projectIds: Schema.Array(ProjectId).check(Schema.isMaxLength(128)) }),
+  success: Schema.Array(Schema.Struct({ projectId: ProjectId, commit: PlayableCommit })),
+  error: EnvironmentAuthorizationError,
+});
 const WsProjectsPlayableRpc = Rpc.make(WS_METHODS.projectsPlayable, {
   payload: Schema.Struct({ projectId: ProjectId, request: PlayableRequest }),
   success: Schema.NullOr(
@@ -3238,6 +3245,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsAssetBoardRpc,
   WsProjectsAssetReviewRpc,
   WsProjectsPlayableRpc,
+  WsProjectsPlayableHeadsRpc,
   WsProjectsSpectatorRpc,
   WsProjectsPlaytestRpc,
   WsProjectsLaunchGameRpc,

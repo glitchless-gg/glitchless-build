@@ -15,7 +15,7 @@ import {
   PlayIcon,
   ScrollTextIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useBuildUsage } from "../../buildUsage";
 import { BuildUsageDetails } from "../BuildUsageDetails";
 import { BuildWordmark } from "../game-tools/BuildBrand";
@@ -60,7 +60,17 @@ export function BuildWelcome({
   const [busy, setBusy] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const usage = useBuildUsage();
-  const askSharing = isPrimary && usage.state === "undecided";
+  // Hold the button until we know whether to ask, so it never starts sharing
+  // under someone's click. A slow answer skips the question for this visit.
+  const [skipSharing, setSkipSharing] = useState(false);
+  const checking = isPrimary && usage.state === "loading" && !skipSharing;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- One bounded wait for the desktop's saved preference.
+  useEffect(() => {
+    if (!checking) return;
+    const timer = window.setTimeout(() => setSkipSharing(true), 3000);
+    return () => window.clearTimeout(timer);
+  }, [checking]);
+  const askSharing = isPrimary && usage.state === "undecided" && !skipSharing;
   const [share, setShare] = useState(true);
   const [saving, setSaving] = useState(false);
   const gt = useGT();
@@ -119,7 +129,7 @@ export function BuildWelcome({
               ) : null}
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3 [--primary:var(--color-build-mint)] [--primary-foreground:var(--color-build-night)] [--contrast-foreground:var(--color-build-ice)] [--contrast-muted-foreground:var(--color-build-ice)] [--contrast-input:var(--color-slate-500)] [--popover:var(--color-build-sky)] [--contrast-accent:var(--color-build-sky)] @3xl:justify-start">
-              <Button size="xl" disabled={busy || saving} onClick={start}>
+              <Button size="xl" disabled={busy || saving || checking} onClick={start}>
                 {askSharing && share ? gt`Start and share` : gt`Get started`}
                 <ArrowRightIcon aria-hidden />
               </Button>

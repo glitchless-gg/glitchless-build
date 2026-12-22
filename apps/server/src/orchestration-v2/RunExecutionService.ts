@@ -2359,7 +2359,11 @@ export const layer: Layer.Layer<
           role === "references"
             ? {
                 key: "glitchless_researcher",
-                text: referenceBrief(preparation.libraryEnabled, preparation.gameDirection),
+                text: referenceBrief(
+                  preparation.libraryEnabled,
+                  preparation.gameDirection,
+                  input.modelSelection.model,
+                ),
               }
             : role === "writer"
               ? {
@@ -2376,6 +2380,7 @@ export const layer: Layer.Layer<
                       role,
                       input.appThread.glitchlessArt,
                       preparation.gameDirection,
+                      input.modelSelection.model,
                     ),
                   }
                 : input.appThread.glitchlessCrew

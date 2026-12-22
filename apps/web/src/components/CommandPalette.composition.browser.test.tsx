@@ -1,4 +1,5 @@
 import "~/index.css";
+import * as Cause from "effect/Cause";
 import { StrictMode } from "react";
 import { WelcomeGameHandoff } from "./onboarding/WelcomeGameHandoff";
 import { expect, it, vi } from "vite-plus/test";
@@ -10,7 +11,9 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { act, render } from "../../test/render";
 import { CommandPalette } from "./CommandPalette";
-import { openCommandPalette, openWelcomeGame } from "../commandPaletteBus";
+import { NoProjectsHero } from "./NoProjectsHero";
+import { SidebarProvider } from "./ui/sidebar";
+import { openCommandPalette, openNewGame, openWelcomeGame } from "../commandPaletteBus";
 import { DraftId } from "../composerDraftStore";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { filesystemEnvironment } from "../state/filesystem";
@@ -253,9 +256,71 @@ it("opens the welcome idea once on its own computer and waits for the creator", 
   await expect.element(page.getByRole("button", { name: /Just prompt/ })).toBeEnabled();
   await page.getByRole("button", { name: "Back" }).click();
   await page.getByRole("button", { name: /New game/ }).click();
-  await expect.element(field).toHaveValue("");
+  await expect.element(field).toHaveValue("Make a comet derby");
   expect(scopes.createNewProject).not.toHaveBeenCalled();
   expect(scopes.openDraft).not.toHaveBeenCalled();
+});
+
+it("keeps a welcome idea whose form could not open for the next New game", async () => {
+  setup();
+  const draft = { environmentId, idea: "Fly a paper plane" };
+  await using _screen = await render(
+    <>
+      <CommandPalette>{null}</CommandPalette>
+      <WelcomeGameHandoff draft={draft} onHome={false} clear={vi.fn()} />
+    </>,
+  );
+  await act(() => expect(openNewGame(environmentId)).toBe(true));
+  await expect
+    .element(page.getByRole("textbox", { name: "What do you want to make?" }))
+    .toHaveValue(draft.idea);
+});
+
+it("goes from Start with an idea straight to the New game form", async () => {
+  setup();
+  await using _screen = await render(
+    <SidebarProvider>
+      <CommandPalette>
+        <NoProjectsHero />
+      </CommandPalette>
+    </SidebarProvider>,
+  );
+  await page.getByRole("button", { name: "Start with an idea" }).click();
+  await expect
+    .element(page.getByRole("textbox", { name: "What do you want to make?" }))
+    .toHaveValue("");
+  expect(scopes.openDraft).not.toHaveBeenCalled();
+});
+
+it("keeps an unstarted idea when the New game form closes, until it becomes a game", async () => {
+  setup();
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  const field = page.getByRole("textbox", { name: "What do you want to make?" });
+  const close = async () => {
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await expect.element(field).not.toBeInTheDocument();
+  };
+  const reopen = () => vi.waitFor(() => act(() => expect(openNewGame(environmentId)).toBe(true)));
+  await reopen();
+  await expect.element(field).toHaveValue("");
+  await field.fill("A lighthouse that fights storms");
+  await close();
+  await reopen();
+  await expect.element(field).toHaveValue("A lighthouse that fights storms");
+
+  scopes.createNewProject.mockResolvedValueOnce({
+    _tag: "Failure",
+    cause: Cause.fail(new Error("disk full")),
+  } as never);
+  const start = page.getByRole("button", { name: /Just prompt/ });
+  await start.click();
+  await vi.waitFor(() => expect(scopes.createNewProject).toHaveBeenCalledOnce());
+  await expect.element(field).toHaveValue("A lighthouse that fights storms");
+  await start.click();
+  await vi.waitFor(() => expect(scopes.createNewProject).toHaveBeenCalledTimes(2));
+  await expect.element(field).not.toBeInTheDocument();
+  await reopen();
+  await expect.element(field).toHaveValue("");
 });
 
 it.each([

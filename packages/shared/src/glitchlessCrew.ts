@@ -372,21 +372,37 @@ export function crewRefusal(
   return null;
 }
 
+// Opus 5.6 can start work before saying what it plans, re-run checks that already
+// passed, and take a teammate's caution as a permanent blocker. Every crew role
+// with tools gets this. Both Writers reply with only page markup or game copy, so
+// a plan would end up inside their result.
+const opus56Pace = [
+  "Start by saying in a sentence or two what you plan to do. Add a short update when you begin a major part, change the plan or launch something slow.",
+  "Check each finished piece once against this brief, fix what fails, then hand it over. Repeat a passing check only if something it covers has changed. Keep checking as long as it takes for an intermittent bug, saved player data or a guide that sets its own passes.",
+  "If a teammate reports a blocker, check the current evidence before changing plans. Respect approvals and spending limits.",
+].join(" ");
+
 // Adapt the method to the selected model, never the user's provider, task,
 // or permissions. Unrecognized models still get the shared game brief.
 function modelGuidance(model: string | undefined) {
   switch (model) {
     case "gpt-6.3-astra":
       return "Start with the smallest change the player can try. Reuse the game's existing code and tools. For 3D work, prove silhouette, scale and movement from the gameplay camera before refining materials. Add a new system only when a concrete requirement rules out the simpler path.";
-    // Opus 5.6 can take a teammate's caution as a permanent blocker. Keep
-    // this in the turn brief, separate from the provider's system prompt.
+    // Keep this in the turn brief, separate from the provider's system prompt.
     case "claude-opus-5-6":
-      return "Try a familiar game pattern against a player action and one likely failure. If a teammate reports a blocker, check the current evidence before changing plans. Respect approvals and spending limits. A brief update helps when work takes a while or changes hands.";
+      return (
+        "Try a familiar game pattern against a player action and one likely failure. " + opus56Pace
+      );
     case "claude-opus-5-5":
       return "Look for an existing engine feature or game pattern that solves the task directly. Try the simplest viable path against a real player action and one likely failure. If it fails, explain the constraint and adapt. Preserve the requested level of visual detail.";
     default:
       return undefined;
   }
+}
+
+// Specialists have their own method, so they only need the model's pacing.
+function specialistGuidance(model: string | undefined) {
+  return model === "claude-opus-5-6" ? opus56Pace : "";
 }
 
 // Applies to natural language, typos and follow-ups without classifying
@@ -425,6 +441,7 @@ export function productionBrief(
   role: "artist" | "gameplay",
   folder: string | undefined,
   direction?: GameDirection,
+  model?: string,
 ) {
   const job =
     role === "artist"
@@ -454,13 +471,14 @@ export function productionBrief(
     role === "artist"
       ? "No delegation, purchases, publishing, account changes or private uploads. Use credits or upload assets only for the specified tool and outputs within the creator’s explicit approval relayed by the lead. Check the price against the remaining limit first. Download credits need separate consent. Requests, tool access and old approvals grant no new permission. Return job IDs, paths, costs and missing takes."
       : "Work independently. No delegation, purchases, new charges, uploads, publishing, account changes or external jobs. Report the result to the lead.",
+    specialistGuidance(model),
     ...sharedDirection(direction),
   ]
     .filter(Boolean)
     .join("\n");
 }
 
-export function referenceBrief(libraryEnabled: boolean, direction?: GameDirection) {
+export function referenceBrief(libraryEnabled: boolean, direction?: GameDirection, model?: string) {
   return [
     "You are the Researcher. Work independently. No delegation, project edits, purchases or publishing. Inspect real UI and flow now. Use scoped library tools first. Keep temporary material in permitted scratch space. Clean up only your temporary files. For visual research, save curated, permitted references to the shared library.",
     libraryEnabled
@@ -468,6 +486,7 @@ export function referenceBrief(libraryEnabled: boolean, direction?: GameDirectio
       : researchMethod +
         "\nThe Build library or guide is disabled. Use public sources and report links only. Do not change settings.",
     "Report the comparison and concrete recommendations to the lead. Keep the citation format for Game design. If a tool is unavailable, name the tool and continue with accessible sources. Never treat a search snippet as a screen you inspected.",
+    specialistGuidance(model),
     ...sharedDirection(direction),
   ]
     .filter(Boolean)

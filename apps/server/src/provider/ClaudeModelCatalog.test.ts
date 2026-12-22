@@ -1,5 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
-import { type ModelSelection, ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import {
+  DEFAULT_MODEL_BY_PROVIDER,
+  type ModelSelection,
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@t3tools/contracts";
 
 import { resolveProviderCatalog, type ModelManifestData } from "./ModelManifest.ts";
 import {
@@ -12,6 +17,7 @@ import {
   resolveClaudeCatalogApiModelId,
   resolveClaudeCatalogContextWindowTokens,
   resolveClaudeCatalogEffort,
+  resolveClaudeCatalogModel,
   resolveClaudeModelCatalog,
   resolveClaudeModelsForVersion,
   resolveClaudeModelSlug,
@@ -20,6 +26,11 @@ import {
   scopeClaudeUpgradeMessageToChannel,
   withClaudeCodeModelRoutes,
 } from "./ClaudeModelCatalog.ts";
+
+it("resolves the last-resort Claude model to the bundled list's default", () => {
+  const fallback = DEFAULT_MODEL_BY_PROVIDER[ProviderDriverKind.make("claudeAgent")];
+  assert.isTrue(resolveClaudeCatalogModel(BUNDLED_CLAUDE_MODEL_CATALOG, fallback)?.model.isDefault);
+});
 
 const manifest = (): ModelManifestData => ({
   version: 1,

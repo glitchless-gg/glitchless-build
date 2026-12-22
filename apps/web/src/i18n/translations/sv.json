@@ -12343,6 +12343,7 @@
   "6e63446be265174c": "Öppna ärenden",
   "6960765617ec5e06": "Använd Glitchless Build i en annan app (MCP)",
   "c4a57796810f295b": "Öppna arbetsflöden",
+  "07c0228ccabbb5af": "Öppna studion",
   "cb786d50180baabf": "Öppna användning",
   "43bf8f748f083289": "Fokusera nästa område i arbetsytan",
   "b67bb846c01caafa": "Fokusera föregående område i arbetsytan",
@@ -17038,6 +17039,8 @@
   "6ed1f6ebea9e3f63": "Skicka meddelande",
   "ec537f9a128255ed": "Ögonblicksbilden är inte längre tillgänglig.",
   "ea6854b703167275": "Ögonblicksbilden är inte redo att kopieras.",
+  "dda50387fe076103": "Välj ett projekt ovan för att starta en tråd",
+  "8c0b1d41a7ce30df": "Aktivera en leverantör i Inställningar",
   "27462e1470f4846e": "Förbereder röstinmatning",
   "3711f35d0ee40449": "Hämtar fortfarande bifogad kontext till det här meddelandet.",
   "1d6c2422201ab3f4": "Skicka igen när dess etikett har lästs in.",
@@ -17090,7 +17093,6 @@
   "880f88aeff828c3d": "Det gick inte att lägga till tråden",
   "e2255e49d1938b75": "Den här servern stöder inte filbilagor.",
   "986d460ef539bde2": "Expandera inmatningsfältet",
-  "8c0b1d41a7ce30df": "Aktivera en leverantör i Inställningar",
   "d3a471aee58cdeca": "Fråga Glitchy…",
   "5f51a8d065816bd0": "Hittar pull request...",
   "c1f54d3646d691c0": "Söker färdigheter i arbetsytan...",
@@ -17109,7 +17111,6 @@
   "a3bbbf319e38df99": "Välj ett alternativ ovan",
   "f0974c4ebb196184": "Skriv ditt svar",
   "5ab6871c01dee1db": "Skriv ditt eget svar eller lämna tomt för att använda det valda alternativet",
-  "dda50387fe076103": "Välj ett projekt ovan för att starta en tråd",
   "94722bcbd8fb621e": "Aktivera en leverantör i Inställningar för att skicka ett meddelande",
   "a79d788dec40a398": "Be Glitchy bygga, speltesta eller fixa något. Tryck på mikrofonen för att prata…",
   "aa043d5d3cbc027c": "Använd föreslagen prompt",
@@ -24171,6 +24172,117 @@
   "4a8f9bf41889bd1f": "Kunde inte ta en bild. Använd enhetens kortkommando för skärmbilder.",
   "23b27b1d1b04ae11": "Kopiera spelbilden som PNG",
   "88603fb95daa8e70": "Välj den här fliken för att spara en PNG",
+  "ef5edd2b47698b04": "Väntar på ditt svar",
+  "0c74d1bfbb308dbd": "Svara",
+  "7b0aa21dde485b57": "Öppna",
+  "72dba8a6224b38cf": "Körningen misslyckades",
+  "966fff37eeb7a833": "Arbetet är klart",
+  "d7fd5405856262ab": "Inkorg",
+  "74f2a3cac928b01b": "Visa alla",
+  "3159c4f6f80940f4": "Inkorg",
+  "73f13b4284abf688": [
+    [
+      "helpers",
+      "plural",
+      {
+        "one": [
+          [
+            "helpers"
+          ],
+          " hjälpare"
+        ],
+        "other": [
+          [
+            "helpers"
+          ],
+          " hjälpare"
+        ]
+      }
+    ]
+  ],
+  "fb7e6c7efc1ba3ed": [
+    "Flytta ",
+    [
+      "name"
+    ],
+    " överst"
+  ],
+  "77ed3a8ee4c895f3": [
+    "Flytta upp ",
+    [
+      "name"
+    ]
+  ],
+  "efea9381e4240de0": [
+    "Flytta ned ",
+    [
+      "name"
+    ]
+  ],
+  "3c504377ec2b6aff": [
+    "Dölj ",
+    [
+      "name"
+    ],
+    " i studion"
+  ],
+  "d95c0ec500affcbd": "Dölj",
+  "70adbcda44286953": [
+    "Behöver dig · ",
+    [
+      "count"
+    ]
+  ],
+  "d8ca360cfa5e87ad": "Studio",
+  "3ff64bbec87ebbb9": "Hög förbrukning",
+  "0e996c055df4097b": [
+    [
+      "cooking"
+    ],
+    " på gång"
+  ],
+  "4fcccc31a98f5da6": [
+    [
+      "needs",
+      "plural",
+      {
+        "one": [
+          [
+            "needs"
+          ],
+          " behöver dig"
+        ],
+        "other": [
+          [
+            "needs"
+          ],
+          " behöver dig"
+        ]
+      }
+    ]
+  ],
+  "4994cc51076b77d5": [
+    "Spel ",
+    [
+      "number"
+    ]
+  ],
+  "4e9bab9b9dc77ccc": "Visa namn",
+  "0868bd61ddfa5bd5": "Dölj namn",
+  "b4b2f0fd2004635f": "Dölj lista",
+  "40e69858ff047e8d": "Visa dolda",
+  "5e8486b4fd70d886": "Ordna",
+  "21755637f0b1d637": "Dolda spel",
+  "167197d11f76c4f1": [
+    "Visa ",
+    [
+      "name"
+    ],
+    " i studion"
+  ],
+  "2d67f0e7a50db4be": "Spel",
+  "85dce58cc95211df": "Visa",
+  "fcd7a5170273e3ce": "Dra spelen eller använd pilarna. När du döljer ett spel försvinner det bara från studion.",
   "3e6983bd9d4c40b9": [
     "Spelserver · ",
     [
@@ -24187,8 +24299,8 @@
   "efa14162f61e7ea4": "Node.js-uppgift",
   "95e674ed30879e02": "Timer",
   "d0297d1a8f83205b": "Bakgrundskommando",
-  "f1f8e928709b0c73": "Spelet ändrades under kopieringen. Välj Kopia igen.",
   "8eef9f65f2ace85c": "Det gick inte att öppna den sparade kopian. Spelet är oförändrat.",
+  "f1f8e928709b0c73": "Spelet ändrades under kopieringen. Välj Kopia igen.",
   "6db199e975897754": "Det finns ingen kopia än. Försök igen när spelfilerna är klara.",
   "4a77a94e0a9e6cb5": "Kopia · otestad",
   "48769e681d79aff7": [
@@ -24371,7 +24483,6 @@
     ]
   ],
   "c6cd4fa0f73cfbee": "Vem som helst",
-  "74f2a3cac928b01b": "Visa alla",
   "012b7628608bc604": "Inga matchande projekt.",
   "af7eb4f9c7f0f575": "Filter",
   "08247dd39b0c85ff": "Tilldelad",
@@ -31742,18 +31853,6 @@
   "00d8e3b4b0df9b81": "Ange ett värde eller ta bort det.",
   "5528dc2da8d80128": "Hemlig",
   "cf6dd5eb5d624b4b": "Mikrofoner, föredragen först",
-  "77ed3a8ee4c895f3": [
-    "Flytta upp ",
-    [
-      "name"
-    ]
-  ],
-  "efea9381e4240de0": [
-    "Flytta ned ",
-    [
-      "name"
-    ]
-  ],
   "83cae9e2273bb008": [
     "Glöm ",
     [
@@ -36994,7 +37093,6 @@
   "0d056a98f0a43182": "Sammanslagningsnyckeln måste innehålla en giltig platshållare för begäran.",
   "29b296900c01419b": "Ogiltiga webhook-inställningar",
   "8e946af2ec660847": "Sammanslagningsfönstret måste vara hela sekunder från 10 till 3600.",
-  "72dba8a6224b38cf": "Körningen misslyckades",
   "a24cfa941c8517d5": "Dubblett",
   "e41c3578557b5093": "Sammanslagen",
   "f8eddc4f38cb578f": "Filtrerad",

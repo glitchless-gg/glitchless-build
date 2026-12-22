@@ -24,7 +24,7 @@ import { ChildProcessSpawner } from "effect/process";
 import { FetchHttpClient } from "effect/http";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import { launchGame } from "./project/GameLaunch.ts";
-import { playableCheckpoint } from "./project/PlayableCheckpoint.ts";
+import { playableCheckpoint, playableHead } from "./project/PlayableCheckpoint.ts";
 import { PlayableChecks } from "./project/PlayableChecks.ts";
 import { makeGameLibrary, makeAssetBoards, type AssetBoards } from "./gameLibrary.ts";
 import { makeNativePlaytest, type PlaytestControl } from "./nativePlaytest.ts";
@@ -4035,6 +4035,22 @@ export const layerWsRpc = (
         [WS_METHODS.projectsGameHistory]: gameHistory,
         [WS_METHODS.projectsGameChoices]: generateGameChoices,
         [WS_METHODS.projectsGameLibrary]: () => gameLibrary,
+        [WS_METHODS.projectsPlayableHeads]: ({ projectIds }) =>
+          Effect.forEach(
+            new Set(projectIds),
+            (projectId) =>
+              Effect.gen(function* () {
+                const project = yield* projectService.getById(projectId);
+                if (Option.isNone(project) || project.value.archivedAt || project.value.deletedAt)
+                  return [];
+                const commit = yield* playableHead(
+                  managedFolders.namedProjectsRoot,
+                  project.value.workspaceRoot,
+                );
+                return commit ? [{ projectId, commit }] : [];
+              }).pipe(Effect.orElseSucceed(() => [])),
+            { concurrency: 4 },
+          ).pipe(Effect.map((rows) => rows.flat())),
         [WS_METHODS.projectsPlayable]: Effect.fn("projects.playable")(
           function* ({ projectId, request }) {
             const project = yield* projectService.getById(projectId);

@@ -8,6 +8,7 @@ import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Context from "effect/Context";
+import { GAME_CHECK_MAX_HTML_BYTES } from "./assets/AssetAccess.ts";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Digest from "effect/crypto/Digest";
@@ -172,6 +173,16 @@ describe("workspace page preview responses", () => {
         expect((yield* probe(directory, false)).status).toBe(422);
         expect((yield* probe("https://example.com/")).status).toBe(422);
         expect((yield* probe(directory + "; media-src *")).status).toBe(422);
+        // A game can carry its art in the page. Only one past the check's own limit is refused.
+        for (const [size, status] of [
+          [MCP_APP_MAX_HTML_BYTES * 2, 200],
+          [GAME_CHECK_MAX_HTML_BYTES, 422],
+        ] as const) {
+          yield* fs.writeFileString(file, original + "<!--" + "x".repeat(size) + "-->");
+          expect((yield* probe(directory)).status).toBe(status);
+          expect((yield* read(true)).status).toBe(200);
+        }
+        yield* fs.writeFileString(file, original);
         const main = yield* read(false);
         expect(yield* Effect.promise(() => main.text())).toBe(
           original + FILE_PREVIEW_SCROLL_SCRIPT,

@@ -18,7 +18,7 @@ For tower defense try wave_started, tower_placed, breach_before_first_tower, wav
 Each version needs its own kit in its playable root. Use up to 16 fixed snake_case names of 40 characters max. No attributes, identifiers, secrets or free text.
 
 - Web loads ./assets/glitchless.js then ./glitchless.build.js before game code. No ../ paths. Initialize once, intake null. Call window.glitchless?.track("tower_placed") at successful placement. Keep SDK level calls.
-- Native builds need the local timeline hook even with the release SDK present. Follow GLITCHLESS-PLAYTEST.md. Keep Godot override.cfg and use GlitchlessPlaytest.track. Unity uses GlitchlessPlaytest.Track. Unreal enables both plugins and calls Track on the playtest subsystem. Map Roblox server and client scripts and use playtest.track on the server. For an absent kit use glitchless_playtest_kit. Preserve edits and check older kits for these hooks. Keep remote reporting off.
+- Native builds need the local timeline hook even with the release SDK present. Follow GLITCHLESS-PLAYTEST.md. Keep Godot override.cfg, register the same autoload in project.godot because exports ignore the override, and use GlitchlessPlaytest.track. Unity uses GlitchlessPlaytest.Track. Unreal enables both plugins and calls Track on the playtest subsystem. Map Roblox server and client scripts and use playtest.track on the server. For an absent kit use glitchless_playtest_kit. Preserve edits and check older kits for these hooks. Keep remote reporting off.
 
 ## Verify locally
 

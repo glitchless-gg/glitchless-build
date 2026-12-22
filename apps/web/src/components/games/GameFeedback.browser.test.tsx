@@ -2150,6 +2150,46 @@ it.each([1320, 375])(
   },
 );
 
+it("keeps an unsent playtest note when its panel closes", async () => {
+  const send = vi.fn(async (_text: string) => {});
+  const game = {
+    id: ProjectId.make("note-fixture"),
+    environmentId: EnvironmentId.make("note-test"),
+    workspaceRoot: "/work/note",
+    title: "Lantern Run",
+    defaultModelSelection: null,
+    scripts: [],
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  };
+  const open = () =>
+    render(
+      <GameContext value={{ game, threadRef: null, project: "godot", onSendFeedback: send }}>
+        <NativePlaytestPanel />
+      </GameContext>,
+    );
+  const toggle = page.getByRole("button", { name: "Playtest feedback" });
+  const field = page.getByRole("textbox", { name: "What would you change?" });
+  {
+    await using _screen = await open();
+    await toggle.click();
+    await field.fill("Brighter lanterns");
+    await toggle.click();
+    await expect.element(field).not.toBeInTheDocument();
+    await toggle.click();
+    await expect.element(field).toHaveValue("Brighter lanterns");
+  }
+  await using _screen = await open();
+  await toggle.click();
+  await expect.element(field).toHaveValue("Brighter lanterns");
+  await button("Send to Glitchy").click();
+  await vi.waitFor(() =>
+    expect(send).toHaveBeenCalledWith(expect.stringContaining("Brighter lanterns")),
+  );
+  await toggle.click();
+  await expect.element(field).toHaveValue("");
+});
+
 it("refuses a trial when the same page advertises new control bounds", async () => {
   const source = {
     environmentId: EnvironmentId.make("trial-mismatch"),

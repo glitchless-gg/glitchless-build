@@ -560,6 +560,11 @@ it.effect("starts a named project as a committed repository, and suffixes a take
               'GlitchlessPlaytest="*res://addons/glitchless_playtest/playtest.gd"',
             );
             assert.isFalse(yield* fileSystem.exists(path.join(version, "project.godot")));
+            // Exports ignore override.cfg, so the guide has the crew register the autoload too.
+            assert.include(
+              guide,
+              '[autoload]\nGlitchlessPlaytest="*res://addons/glitchless_playtest/playtest.gd"',
+            );
           }
           assert.equal(
             yield* fileSystem.readFileString(path.join(version, entry)),
@@ -669,7 +674,12 @@ it.effect("makes a first local save without a Git account, preferences or global
           yield* fs.readFileString((yield* Path.Path).join(root, ".git/config")),
           "glitchless.invalid",
         );
-        for (const f of [".godot/imported/a.ctex", "node_modules/cache/index.js"]) {
+        for (const f of [
+          ".godot/imported/a.ctex",
+          "node_modules/cache/index.js",
+          ".glitchless/runs/film.mp4",
+          "playable-one/.glitchless/runs/film.mp4",
+        ]) {
           assert.equal(yield* gitOutput(root, ["check-ignore", f]), f);
         }
         yield* fs.writeFileString(

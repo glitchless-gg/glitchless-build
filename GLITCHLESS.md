@@ -151,7 +151,7 @@ The lead gets this text by default. Check the sharing box to send it to Build he
 
 New games include a short, editable `AGENTS.md` in the game folder. Use it for shared tips that stay useful across rounds, such as how to reach a tricky level. Keep private notes out of this file. Build sends each teammate their current assignment separately. Existing projects keep their own files.
 
-Glitchy starts with a small playable change. On the selected Astra 6.3 model, Build asks for a gameplay-camera check before detailed 3D work. On Opus 5.5, Build asks for an existing engine solution and a check for a likely failure. Opus 5.6 gets a reminder to check reported blockers and give brief progress updates during handoffs. All models keep the same goal and limits. Choosing an approach never changes the selected provider or launches another worker.
+Glitchy starts with a small playable change. On the selected Astra 6.3 model, Build asks for a gameplay-camera check before detailed 3D work. On Opus 5.5, Build asks for an existing engine solution and a check for a likely failure. Opus 5.6 says its plan first, checks each finished piece once instead of repeating checks that passed, and looks into reported blockers. That applies to the lead, builders, Artist, Gameplay and Researcher. All models keep the same goal and limits. Choosing an approach never changes the selected provider or launches another worker.
 
 ### Talk to Glitchy
 

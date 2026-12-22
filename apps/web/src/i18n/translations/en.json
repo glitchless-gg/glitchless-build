@@ -12358,6 +12358,7 @@
   "6e63446be265174c": "Open issues",
   "6960765617ec5e06": "Use Glitchless Build in another app (MCP)",
   "c4a57796810f295b": "Open workflows",
+  "07c0228ccabbb5af": "Open Studio",
   "cb786d50180baabf": "Open usage",
   "43bf8f748f083289": "Focus Next Workspace Area",
   "b67bb846c01caafa": "Focus Previous Workspace Area",
@@ -17053,6 +17054,8 @@
   "6ed1f6ebea9e3f63": "Send message",
   "ec537f9a128255ed": "Snapshot is no longer available.",
   "ea6854b703167275": "The snapshot is not ready to copy.",
+  "dda50387fe076103": "Choose a project above to start a thread",
+  "8c0b1d41a7ce30df": "Enable a provider in Settings",
   "27462e1470f4846e": "Preparing voice input",
   "3711f35d0ee40449": "Still bringing attached context into this message.",
   "1d6c2422201ab3f4": "Send again once its chip resolves.",
@@ -17105,7 +17108,6 @@
   "880f88aeff828c3d": "Unable to add thread",
   "e2255e49d1938b75": "This server does not support file attachments.",
   "986d460ef539bde2": "Expand composer",
-  "8c0b1d41a7ce30df": "Enable a provider in Settings",
   "d3a471aee58cdeca": "Ask Glitchy…",
   "5f51a8d065816bd0": "Finding pull request...",
   "c1f54d3646d691c0": "Searching workspace skills...",
@@ -17124,7 +17126,6 @@
   "a3bbbf319e38df99": "Choose an option above",
   "f0974c4ebb196184": "Type your answer",
   "5ab6871c01dee1db": "Type your own answer, or leave this blank to use the selected option",
-  "dda50387fe076103": "Choose a project above to start a thread",
   "94722bcbd8fb621e": "Enable a provider in Settings to send a message",
   "a79d788dec40a398": "Ask Glitchy to build, playtest or fix something. Tap the mic to talk…",
   "aa043d5d3cbc027c": "Use suggested prompt",
@@ -24198,6 +24199,119 @@
   "4a8f9bf41889bd1f": "Couldn’t snap this frame. Use your device’s screenshot shortcut.",
   "23b27b1d1b04ae11": "Copy game frame as PNG",
   "88603fb95daa8e70": "Choose this tab to save a PNG",
+  "ef5edd2b47698b04": "Waiting for your answer",
+  "0c74d1bfbb308dbd": "Answer",
+  "7b0aa21dde485b57": "Open",
+  "72dba8a6224b38cf": "Run failed",
+  "966fff37eeb7a833": "Finished work",
+  "d7fd5405856262ab": "Inbox",
+  "74f2a3cac928b01b": "Show all",
+  "3159c4f6f80940f4": "Inbox",
+  "73f13b4284abf688": [
+    [
+      "helpers",
+      "plural",
+      {
+        "one": [
+          [
+            "helpers"
+          ],
+          " helper"
+        ],
+        "other": [
+          [
+            "helpers"
+          ],
+          " helpers"
+        ]
+      }
+    ]
+  ],
+  "fb7e6c7efc1ba3ed": [
+    "Move ",
+    [
+      "name"
+    ],
+    " to top"
+  ],
+  "77ed3a8ee4c895f3": [
+    "Move ",
+    [
+      "name"
+    ],
+    " up"
+  ],
+  "efea9381e4240de0": [
+    "Move ",
+    [
+      "name"
+    ],
+    " down"
+  ],
+  "3c504377ec2b6aff": [
+    "Hide ",
+    [
+      "name"
+    ],
+    " from Studio"
+  ],
+  "d95c0ec500affcbd": "Hide",
+  "70adbcda44286953": [
+    "Needs you · ",
+    [
+      "count"
+    ]
+  ],
+  "d8ca360cfa5e87ad": "Studio",
+  "3ff64bbec87ebbb9": "Running hot",
+  "0e996c055df4097b": [
+    [
+      "cooking"
+    ],
+    " cooking"
+  ],
+  "4fcccc31a98f5da6": [
+    [
+      "needs",
+      "plural",
+      {
+        "one": [
+          [
+            "needs"
+          ],
+          " needs you"
+        ],
+        "other": [
+          [
+            "needs"
+          ],
+          " need you"
+        ]
+      }
+    ]
+  ],
+  "4994cc51076b77d5": [
+    "Game ",
+    [
+      "number"
+    ]
+  ],
+  "4e9bab9b9dc77ccc": "Show names",
+  "0868bd61ddfa5bd5": "Hide names",
+  "b4b2f0fd2004635f": "Hide list",
+  "40e69858ff047e8d": "Show hidden",
+  "5e8486b4fd70d886": "Organize",
+  "21755637f0b1d637": "Hidden games",
+  "167197d11f76c4f1": [
+    "Show ",
+    [
+      "name"
+    ],
+    " in Studio"
+  ],
+  "2d67f0e7a50db4be": "Games",
+  "85dce58cc95211df": "Show",
+  "fcd7a5170273e3ce": "Drag games or use the arrows. Hiding a game only removes it from Studio.",
   "3e6983bd9d4c40b9": [
     "Game server · ",
     [
@@ -24214,8 +24328,8 @@
   "efa14162f61e7ea4": "Node.js task",
   "95e674ed30879e02": "Timer",
   "d0297d1a8f83205b": "Background command",
-  "f1f8e928709b0c73": "The game changed during the copy. Try Snapshot again.",
   "8eef9f65f2ace85c": "Couldn’t open the saved copy. Your game is unchanged.",
+  "f1f8e928709b0c73": "The game changed during the copy. Try Snapshot again.",
   "6db199e975897754": "No snapshot yet. Try again when the game files are ready.",
   "4a77a94e0a9e6cb5": "Snapshot · untested",
   "48769e681d79aff7": [
@@ -24398,7 +24512,6 @@
     ]
   ],
   "c6cd4fa0f73cfbee": "Anyone",
-  "74f2a3cac928b01b": "Show all",
   "012b7628608bc604": "No matching projects.",
   "af7eb4f9c7f0f575": "Filters",
   "08247dd39b0c85ff": "Assignee",
@@ -31781,20 +31894,6 @@
   "00d8e3b4b0df9b81": "Enter a value, or remove it.",
   "5528dc2da8d80128": "Secret",
   "cf6dd5eb5d624b4b": "Microphones, preferred first",
-  "77ed3a8ee4c895f3": [
-    "Move ",
-    [
-      "name"
-    ],
-    " up"
-  ],
-  "efea9381e4240de0": [
-    "Move ",
-    [
-      "name"
-    ],
-    " down"
-  ],
   "83cae9e2273bb008": [
     "Forget ",
     [
@@ -37055,7 +37154,6 @@
   "0d056a98f0a43182": "Coalesce key must contain a valid request placeholder.",
   "29b296900c01419b": "Invalid webhook settings",
   "8e946af2ec660847": "Coalesce window must be whole seconds from 10 to 3600.",
-  "72dba8a6224b38cf": "Run failed",
   "a24cfa941c8517d5": "Duplicate",
   "e41c3578557b5093": "Coalesced",
   "f8eddc4f38cb578f": "Filtered",

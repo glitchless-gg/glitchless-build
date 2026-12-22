@@ -1986,6 +1986,76 @@ it.effect("copies a checkpoint under another name without making a commit", () =
   }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
 );
 
+it.effect("leaves crew scratch folders out of checkpoints and untouched by a restore", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const driver = yield* GitVcsDriver.makeVcsDriverShape();
+    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-checkpoint-scratch-" });
+    const { git, checkpointRef } = yield* makeCheckpointFixture(driver, cwd);
+    const write = Effect.fnUntraced(function* (name: string, content: string) {
+      yield* fileSystem.makeDirectory(path.dirname(path.join(cwd, name)), { recursive: true });
+      yield* fileSystem.writeFileString(path.join(cwd, name), content);
+    });
+    const read = (name: string) => fileSystem.readFileString(path.join(cwd, name));
+    const ref = (ordinal: number) => CheckpointRef.make(`${checkpointRef}/${ordinal}`);
+    const filesOf = (ordinal: number) =>
+      git(["ls-tree", "-r", "--name-only", ref(ordinal)]).pipe(
+        Effect.map((result) => result.stdout.trim().split("\n")),
+      );
+    const scratch = [".glitchless/runs/a/film.txt", "playable-one/.glitchless/runs/film.txt"];
+
+    yield* write("playable-one/index.html", "first\n");
+    for (const name of scratch) yield* write(name, "old\n");
+    yield* driver.checkpoints.captureCheckpoint({ cwd, checkpointRef: ref(1) });
+    assert.deepEqual(yield* filesOf(1), ["file.txt", "playable-one/index.html"]);
+    // Checkpoints from before this rule hold the scratch files.
+    yield* git(["add", "-A"]);
+    const tree = (yield* git(["write-tree"])).stdout.trim();
+    yield* git(["reset", "--quiet"]);
+    const older = (yield* git(["commit-tree", tree, "-p", "HEAD", "-m", "older"])).stdout.trim();
+    yield* git(["update-ref", ref(2), older]);
+    assert.include(yield* filesOf(2), scratch[1]);
+
+    // New scratch alone is not a change.
+    for (const name of scratch) yield* write(name, "new\n");
+    assert.isTrue(
+      yield* driver.checkpoints.copyCheckpointRefIfUnchanged({
+        cwd,
+        fromCheckpointRef: ref(1),
+        toCheckpointRef: ref(3),
+      }),
+    );
+    yield* write(".glitchless/play.json", "{}\n");
+    yield* write("playable-one/index.html", "second\n");
+    yield* driver.checkpoints.captureCheckpoint({ cwd, checkpointRef: ref(4) });
+    assert.deepEqual(yield* filesOf(4), [
+      ".glitchless/play.json",
+      "file.txt",
+      "playable-one/index.html",
+    ]);
+    const patch = yield* driver.checkpoints.diffCheckpoints({
+      cwd,
+      fromCheckpointRef: ref(2),
+      toCheckpointRef: ref(4),
+      ignoreWhitespace: false,
+    });
+    assert.include(patch, "+second");
+    assert.notInclude(patch, "runs/");
+
+    // The folders are untracked, so an unprotected clean would delete them.
+    for (const ordinal of [1, 2]) {
+      yield* write("later.txt", "later\n");
+      assert.isTrue(
+        yield* driver.checkpoints.restoreCheckpoint({ cwd, checkpointRef: ref(ordinal) }),
+      );
+      assert.strictEqual(yield* read("playable-one/index.html"), "first\n");
+      assert.isFalse(yield* fileSystem.exists(path.join(cwd, "later.txt")));
+      for (const name of scratch) assert.strictEqual(yield* read(name), "new\n");
+    }
+  }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
+);
+
 // A turn leaves most of a project's repositories alone, uncommitted work included.
 it.effect("copies a checkpoint only while a capture would record the same files", () =>
   Effect.gen(function* () {

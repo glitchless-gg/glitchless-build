@@ -12235,6 +12235,7 @@
   "6e63446be265174c": "Ouvrir les tickets",
   "6960765617ec5e06": "Utiliser Glitchless Build dans une autre app (MCP)",
   "c4a57796810f295b": "Ouvrir les workflows",
+  "07c0228ccabbb5af": "Ouvrir le studio",
   "cb786d50180baabf": "Ouvrir l’utilisation",
   "43bf8f748f083289": "Activer la zone de travail suivante",
   "b67bb846c01caafa": "Activer la zone de travail précédente",
@@ -16916,6 +16917,8 @@
   "6ed1f6ebea9e3f63": "Envoyer le message",
   "ec537f9a128255ed": "L’instantané n’est plus disponible.",
   "ea6854b703167275": "L’instantané n’est pas prêt à être copié.",
+  "dda50387fe076103": "Choisissez un projet ci-dessus pour démarrer un fil",
+  "8c0b1d41a7ce30df": "Activez un fournisseur dans les Paramètres",
   "27462e1470f4846e": "Préparation de la saisie vocale",
   "3711f35d0ee40449": "Ajout du contexte joint à ce message en cours.",
   "1d6c2422201ab3f4": "Renvoyez quand sa puce est résolue.",
@@ -16968,7 +16971,6 @@
   "880f88aeff828c3d": "Impossible d’ajouter le fil",
   "e2255e49d1938b75": "Ce serveur ne prend pas en charge les pièces jointes.",
   "986d460ef539bde2": "Agrandir la zone de saisie",
-  "8c0b1d41a7ce30df": "Activez un fournisseur dans les Paramètres",
   "d3a471aee58cdeca": "Demander à Glitchy…",
   "5f51a8d065816bd0": "Recherche de la pull request...",
   "c1f54d3646d691c0": "Recherche des skills de l’espace de travail...",
@@ -16987,7 +16989,6 @@
   "a3bbbf319e38df99": "Choisissez une option ci-dessus",
   "f0974c4ebb196184": "Saisissez votre réponse",
   "5ab6871c01dee1db": "Saisissez votre propre réponse, ou laissez vide pour utiliser l’option sélectionnée",
-  "dda50387fe076103": "Choisissez un projet ci-dessus pour démarrer un fil",
   "94722bcbd8fb621e": "Activez un fournisseur dans les Paramètres pour envoyer un message",
   "a79d788dec40a398": "Demandez à Glitchy de créer, tester ou corriger quelque chose. Touchez le micro pour parler…",
   "aa043d5d3cbc027c": "Utiliser le prompt suggéré",
@@ -24039,6 +24040,117 @@
   "4a8f9bf41889bd1f": "Capture impossible. Utilise le raccourci de capture d’écran de ton appareil.",
   "23b27b1d1b04ae11": "Copier l’image du jeu au format PNG",
   "88603fb95daa8e70": "Choisis cet onglet pour enregistrer un PNG",
+  "ef5edd2b47698b04": "En attente de votre réponse",
+  "0c74d1bfbb308dbd": "Répondre",
+  "7b0aa21dde485b57": "Ouvrir",
+  "72dba8a6224b38cf": "Exécution échouée",
+  "966fff37eeb7a833": "Travail terminé",
+  "d7fd5405856262ab": "Boîte de réception",
+  "74f2a3cac928b01b": "Tout afficher",
+  "3159c4f6f80940f4": "Boîte de réception",
+  "73f13b4284abf688": [
+    [
+      "helpers",
+      "plural",
+      {
+        "one": [
+          [
+            "helpers"
+          ],
+          " assistant"
+        ],
+        "other": [
+          [
+            "helpers"
+          ],
+          " assistants"
+        ]
+      }
+    ]
+  ],
+  "fb7e6c7efc1ba3ed": [
+    "Placer ",
+    [
+      "name"
+    ],
+    " en tête"
+  ],
+  "77ed3a8ee4c895f3": [
+    "Monter ",
+    [
+      "name"
+    ]
+  ],
+  "efea9381e4240de0": [
+    "Descendre ",
+    [
+      "name"
+    ]
+  ],
+  "3c504377ec2b6aff": [
+    "Masquer ",
+    [
+      "name"
+    ],
+    " dans Studio"
+  ],
+  "d95c0ec500affcbd": "Masquer",
+  "70adbcda44286953": [
+    "Vous attendent · ",
+    [
+      "count"
+    ]
+  ],
+  "d8ca360cfa5e87ad": "Studio",
+  "3ff64bbec87ebbb9": "Rythme trop élevé",
+  "0e996c055df4097b": [
+    [
+      "cooking"
+    ],
+    " en préparation"
+  ],
+  "4fcccc31a98f5da6": [
+    [
+      "needs",
+      "plural",
+      {
+        "one": [
+          [
+            "needs"
+          ],
+          " vous attend"
+        ],
+        "other": [
+          [
+            "needs"
+          ],
+          " vous attendent"
+        ]
+      }
+    ]
+  ],
+  "4994cc51076b77d5": [
+    "Jeu ",
+    [
+      "number"
+    ]
+  ],
+  "4e9bab9b9dc77ccc": "Afficher les noms",
+  "0868bd61ddfa5bd5": "Masquer les noms",
+  "b4b2f0fd2004635f": "Masquer la liste",
+  "40e69858ff047e8d": "Voir les jeux masqués",
+  "5e8486b4fd70d886": "Organiser",
+  "21755637f0b1d637": "Jeux masqués",
+  "167197d11f76c4f1": [
+    "Afficher ",
+    [
+      "name"
+    ],
+    " dans Studio"
+  ],
+  "2d67f0e7a50db4be": "Jeux",
+  "85dce58cc95211df": "Afficher",
+  "fcd7a5170273e3ce": "Faites glisser les jeux ou utilisez les flèches. Les jeux masqués disparaissent uniquement de Studio.",
   "3e6983bd9d4c40b9": [
     "Serveur du jeu · ",
     [
@@ -24055,8 +24167,8 @@
   "efa14162f61e7ea4": "Tâche Node.js",
   "95e674ed30879e02": "Minuteur",
   "d0297d1a8f83205b": "Commande en arrière-plan",
-  "f1f8e928709b0c73": "Le jeu a changé pendant la copie. Sélectionnez à nouveau Copie.",
   "8eef9f65f2ace85c": "Impossible d’ouvrir la copie enregistrée. Votre jeu reste intact.",
+  "f1f8e928709b0c73": "Le jeu a changé pendant la copie. Sélectionnez à nouveau Copie.",
   "6db199e975897754": "Aucune copie pour le moment. Réessayez quand les fichiers du jeu seront prêts.",
   "4a77a94e0a9e6cb5": "Copie · non testée",
   "48769e681d79aff7": [
@@ -24241,7 +24353,6 @@
     ]
   ],
   "c6cd4fa0f73cfbee": "N’importe qui",
-  "74f2a3cac928b01b": "Tout afficher",
   "012b7628608bc604": "Aucun projet correspondant.",
   "af7eb4f9c7f0f575": "Filtres",
   "08247dd39b0c85ff": "Assigné",
@@ -31589,18 +31700,6 @@
   "00d8e3b4b0df9b81": "Saisissez une valeur ou retirez-la.",
   "5528dc2da8d80128": "Secret",
   "cf6dd5eb5d624b4b": "Microphones, par ordre de préférence",
-  "77ed3a8ee4c895f3": [
-    "Monter ",
-    [
-      "name"
-    ]
-  ],
-  "efea9381e4240de0": [
-    "Descendre ",
-    [
-      "name"
-    ]
-  ],
   "83cae9e2273bb008": [
     "Oublier ",
     [
@@ -36845,7 +36944,6 @@
   "0d056a98f0a43182": "La clé de regroupement doit contenir un espace réservé de requête valide.",
   "29b296900c01419b": "Paramètres du webhook non valides",
   "8e946af2ec660847": "La fenêtre de regroupement doit être un nombre entier de secondes entre 10 et 3600.",
-  "72dba8a6224b38cf": "Exécution échouée",
   "a24cfa941c8517d5": "Doublon",
   "e41c3578557b5093": "Regroupée",
   "f8eddc4f38cb578f": "Filtrée",

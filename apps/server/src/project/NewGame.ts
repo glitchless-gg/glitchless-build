@@ -35,7 +35,7 @@ export function gameCacheIgnores(engine: GameEngine) {
     unreal: ["/Intermediate/", "/DerivedDataCache/", "/Saved/Logs/"],
     roblox: ["*.rbxl.lock", "*.rbxlx.lock"],
   };
-  return ["node_modules/", ".DS_Store", ...generated[engine]];
+  return ["node_modules/", ".DS_Store", "**/.glitchless/runs/", ...generated[engine]];
 }
 const browserReadme = [
   "",

@@ -38,6 +38,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.projectsAssetBoard]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsAssetReview]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsPlayable]: AuthSourceControlWriteScope,
+  [WS_METHODS.projectsPlayableHeads]: AuthSourceControlWriteScope,
   // Stopping a server signals its processes, as closing a terminal does.
   [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
   [WS_METHODS.serverRunStorageCleanup]: AuthSettingsWriteScope,
@@ -141,7 +142,7 @@ export function clientRpcRequiredScopes(
     return [AuthProvidersManageScope, AuthSettingsWriteScope, AuthOrchestrationOperateScope];
   if (method === WS_METHODS.toolsEditorConnection)
     return [AuthProvidersManageScope, AuthSettingsWriteScope];
-  if (method === WS_METHODS.projectsPlayable)
+  if (method === WS_METHODS.projectsPlayable || method === WS_METHODS.projectsPlayableHeads)
     return [AuthSourceControlWriteScope, AuthFilesystemReadScope, AuthFilesystemWriteScope];
   if (method === WS_METHODS.projectsLaunchGame)
     return [AuthTerminalOperateScope, AuthFilesystemReadScope, AuthOrchestrationReadScope];

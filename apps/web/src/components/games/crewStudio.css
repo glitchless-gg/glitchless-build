@@ -1,3 +1,9 @@
+[data-crew="helper"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  background: url("/glitchless/crew.png") 0 57% / 1000% 840% no-repeat;
+  image-rendering: pixelated;
+}
 [data-crew="room"] {
   position: relative;
   overflow: hidden;

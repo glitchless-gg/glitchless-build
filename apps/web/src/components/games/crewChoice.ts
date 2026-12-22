@@ -35,7 +35,7 @@ export function saveCrewChoice(key: string, crew: GlitchlessCrew | undefined) {
   return Equal.equals(readSavedCrew(key), crew);
 }
 
-export function availableReviewer(entry: WorkerCatalog, lead: ProviderInstanceId | undefined) {
+function availableReviewer(entry: WorkerCatalog, lead: ProviderInstanceId | undefined) {
   return (
     lead !== undefined &&
     entry.instanceId !== lead &&

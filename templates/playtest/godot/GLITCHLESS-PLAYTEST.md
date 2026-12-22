@@ -1,6 +1,13 @@
 # Live tuning for Godot 4
 
-Build starts the local kit automatically through the GlitchlessPlaytest autoload in override.cfg. Keep that file in this version. For a standalone kit without the override, register the same script as a project autoload once. Never add a second copy.
+Build starts the local kit automatically through the GlitchlessPlaytest autoload in override.cfg. Keep that file in this version. The Godot editor and exported games ignore it, so also register the same autoload in project.godot when you create that file:
+
+```ini
+[autoload]
+GlitchlessPlaytest="*res://addons/glitchless_playtest/playtest.gd"
+```
+
+Check for that line before every export. Without it, any script that names GlitchlessPlaytest fails to load in the exported game. The kit stays off in release builds. Never add a second copy of the script.
 
 Bind actual game values. This example assumes an existing speed field.
 

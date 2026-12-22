@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useGT } from "gt-react";
 import {
   type KeybindingCommand,
   type KeybindingShortcut,
@@ -116,6 +117,7 @@ function PdfDocumentRevision(props: {
   threadRef: ScopedThreadRef | undefined;
   actions?: ReactNode;
 }) {
+  const gt = useGT();
   const [src] = useState(props.src);
   const openLink = useOpenLink(props.threadRef);
   // The Electron shell does not enable PDF plugins. WebKit embeds on iOS
@@ -127,12 +129,17 @@ function PdfDocumentRevision(props: {
     !/iPad|iPhone|iPod/.test(navigator.userAgent) &&
     !(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   return native ? (
-    // oxlint-disable-next-line react/iframe-missing-sandbox -- Chromium's PDF plugin requires an unsandboxed frame; src is an exact-file asset grant.
-    <iframe
-      src={`${src.split("#", 1)[0]}#navpanes=0&view=FitH`}
-      title={props.title}
-      className="block h-full min-h-0 w-full flex-1 border-0 bg-white"
-    />
+    <div
+      className="relative flex h-full min-h-0 w-full flex-1 flex-col"
+      data-broadcast-private={gt`Hidden in broadcast mode`}
+    >
+      {/* oxlint-disable-next-line react/iframe-missing-sandbox -- Chromium's PDF plugin requires an unsandboxed frame; src is an exact-file asset grant. */}
+      <iframe
+        src={`${src.split("#", 1)[0]}#navpanes=0&view=FitH`}
+        title={props.title}
+        className="block min-h-0 w-full flex-1 border-0 bg-white"
+      />
+    </div>
   ) : (
     <Suspense fallback={<FileSurfaceLoading />}>
       <PdfViewer
@@ -169,6 +176,7 @@ export function BrowserDocumentFrame(props: {
   /** Toolbar actions for the in-app PDF viewer; Chromium's own viewer brings its own. */
   readonly pdfActions?: ReactNode;
 }) {
+  const gt = useGT();
   const key = props.documentKey ?? props.src;
   return props.pdf ? (
     <PdfDocument
@@ -181,13 +189,18 @@ export function BrowserDocumentFrame(props: {
       actions={props.pdfActions}
     />
   ) : props.htmlRender ? (
-    <HtmlRenderDocument
-      key={key}
-      src={props.src}
-      title={props.title}
-      threadRef={props.threadRef}
-      className="min-h-0 flex-1"
-    />
+    <div
+      className="relative flex min-h-0 flex-1 flex-col"
+      data-broadcast-private={gt`Hidden in broadcast mode`}
+    >
+      <HtmlRenderDocument
+        key={key}
+        src={props.src}
+        title={props.title}
+        threadRef={props.threadRef}
+        className="min-h-0 flex-1"
+      />
+    </div>
   ) : (
     <FileDocument
       key={props.documentId ?? key}
@@ -225,6 +238,7 @@ function FileDocument(props: {
   readonly src: string;
   readonly title: string;
 }) {
+  const gt = useGT();
   const [frames, setFrames] = useState<FileDocumentFrames>(() => ({
     shown: { key: props.documentKey, src: props.src },
     next: null,
@@ -271,7 +285,7 @@ function FileDocument(props: {
   }, [next]);
   // The shown frame stays last so it paints on top and is never moved, which would reload it.
   return (
-    <div className="relative min-h-0 flex-1">
+    <div className="relative min-h-0 flex-1" data-broadcast-private={gt`Hidden in broadcast mode`}>
       {[next, frames.shown].map((revision) =>
         revision === null ? null : (
           <iframe

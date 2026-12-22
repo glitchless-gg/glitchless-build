@@ -9,6 +9,7 @@ import {
   useCommandPaletteStore,
 } from "./commandPaletteStore";
 import { readEnvironment } from "./state/environments";
+import { keepUnsent, UNSTARTED_IDEA } from "./unsentDraft";
 
 export const GAME_IDEA_MAX_LENGTH = 4000;
 
@@ -17,14 +18,13 @@ export interface WelcomeGameDraft {
   readonly idea: string;
 }
 
-/** A delayed handoff must not replace a form the creator already opened. */
-export function openWelcomeGame({ environmentId, idea }: WelcomeGameDraft): boolean {
+/** Opens the New game form on this computer, with any idea that was never started. */
+export function openNewGame(environmentId: EnvironmentId, idea = ""): boolean {
+  // A delayed handoff must not replace a form the creator already opened.
   if (
     !isCommandPaletteMounted() ||
     useCommandPaletteStore.getState().open ||
-    isCommandPalettePopupMounted() ||
-    !idea.trim() ||
-    idea.length > GAME_IDEA_MAX_LENGTH
+    isCommandPalettePopupMounted()
   ) {
     return false;
   }
@@ -36,8 +36,13 @@ export function openWelcomeGame({ environmentId, idea }: WelcomeGameDraft): bool
   ) {
     return false;
   }
+  if (idea) keepUnsent(UNSTARTED_IDEA, idea);
   dispatchCommandPalette({ _tag: "OpenWelcomeGame", draft: { environmentId, idea } });
   return true;
+}
+
+export function openWelcomeGame({ environmentId, idea }: WelcomeGameDraft): boolean {
+  return !!idea.trim() && idea.length <= GAME_IDEA_MAX_LENGTH && openNewGame(environmentId, idea);
 }
 
 export interface CommandPaletteLinkedThreads {

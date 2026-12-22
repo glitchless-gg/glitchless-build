@@ -27,6 +27,8 @@ import { LivePlaytestDisclosure, type PlaytestSession } from "./LocalPlaytest";
 import { playtestForQuestion } from "./playtestContext";
 import { matchFeedback, photoAttachment, useMatchShot, type MatchProps } from "./MatchShot";
 import { useStudyControls } from "./useStudyControls";
+import { toastManager } from "../ui/toast";
+import { forgetUnsent, useMounted, useUnsent } from "~/unsentDraft";
 
 type Pin = { x: number; y: number };
 export const screenshotNote = "Gameplay screenshot for context. Wait for my follow-up.";
@@ -177,6 +179,7 @@ export function FeedbackForm({
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<"sent" | "queued" | "failed">();
   const [more, setMore] = useState(false);
+  const mounted = useMounted();
   const { shot, screenshot } = match;
   const image = screenshot ?? shot;
   const disabled =
@@ -251,7 +254,12 @@ export function FeedbackForm({
           id,
           image && !prepared ? "Attachment failed" : "Delivery failed",
         );
-      if (current() === snapshot && currentImage() === image) setResult("failed");
+      if (!mounted.current)
+        toastManager.add({
+          type: "error",
+          title: input === "Other" ? gt`Not sent` : <T>Couldn’t send. Your note is still here.</T>,
+        });
+      else if (current() === snapshot && currentImage() === image) setResult("failed");
     }
     setSending(false);
   };
@@ -409,11 +417,21 @@ export function useGameReview(
   const field = useRef<HTMLTextAreaElement>(null);
   const [preference, prefer] = useState<boolean>();
   const [placing, place] = useState(false);
-  const [pin, setPin] = useState<Pin>();
-  const [note, setNote] = useState("");
+  const game = use(GameContext);
+  // Leaving play or opening a new build keeps an unsent note with the build it describes.
+  const noteKey = JSON.stringify([
+    "review",
+    environmentId,
+    game?.game.id,
+    game?.threadRef?.threadId,
+    path,
+    options.snapshotLabel,
+  ]);
+  const pinKey = "pin " + noteKey;
+  const [pin, setPin] = useUnsent<Pin | undefined>(pinKey, undefined);
+  const [note, setNote] = useUnsent(noteKey, "");
   const [busy, setBusy] = useState(false);
   const match = useMatchShot(frame, path, revision, options, () => prefer(true));
-  const game = use(GameContext);
   const canReview = !!(game?.onSendFeedback || onDraft);
   const runId = game?.gameRun?.id;
   const [reaction, reactTo] = useState<{ build: string; value: "Fun" | "Not yet" }>();
@@ -428,8 +446,12 @@ export function useGameReview(
   const feedback = annotated ? feedbackText(path, pin, annotated) : "";
   const draft = (message: string) => {
     if (!onDraft || !message) return;
-    if (match.screenshot ? onDraft(message, [match.screenshot.file]) : onDraft(message)) close();
-    else setBusy(true);
+    if (match.screenshot ? onDraft(message, [match.screenshot.file]) : onDraft(message)) {
+      // The message box has the note now.
+      forgetUnsent(noteKey);
+      forgetUnsent(pinKey);
+      close();
+    } else setBusy(true);
   };
   const tuning = useStudyControls(
     path,

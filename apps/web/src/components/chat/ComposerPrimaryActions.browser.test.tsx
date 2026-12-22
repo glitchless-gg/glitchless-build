@@ -35,6 +35,19 @@ function setup() {
   } satisfies ComponentProps<typeof ComposerPrimaryActions>;
 }
 
+it("says what is missing instead of claiming the computer is disconnected", async () => {
+  const props = {
+    ...setup(),
+    isRunning: false,
+    hasSendableContent: true,
+    sendDisabledReason: "Enable a provider in Settings",
+  };
+  await using screen = await render(<ComposerPrimaryActions {...props} />);
+  await expect
+    .element(screen.getByRole("button", { name: "Enable a provider in Settings" }))
+    .toBeDisabled();
+});
+
 it.each(["resume", "draft", "question"] as const)(
   "keeps repeat Stop clicks from reaching the action that replaces it (%s)",
   async (mode) => {

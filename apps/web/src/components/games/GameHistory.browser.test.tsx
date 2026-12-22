@@ -13,6 +13,7 @@ import "~/index.css";
 import { render, stubGlobal } from "../../../test/render";
 import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSettings";
 import { chooseAudioDestination } from "~/speech/voiceConsent";
+import { ToastProvider } from "../ui/toast";
 import { DesignChat, HistoryDialog } from "./GameHistory";
 
 const game = {
@@ -221,6 +222,44 @@ it.each([1320, 375])(
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
   },
 );
+
+it("keeps unsent design feedback when the board closes, even if its update then fails", async () => {
+  const reply = Promise.withResolvers<GameHistoryResponse>();
+  const late = Promise.withResolvers<GameHistoryResponse>();
+  const request = vi.fn(() => reply.promise);
+  await using _toasts = await render(<ToastProvider>{null}</ToastProvider>);
+  const open = () =>
+    render(<DesignChat game={game} writer={writer} revision={3} visible request={request} />);
+  const field = page.getByRole("textbox", { name: "Design feedback" });
+  {
+    await using _screen = await open();
+    await field.fill("Show the finish line");
+  }
+  {
+    await using _screen = await open();
+    await expect.element(field).toHaveValue("Show the finish line");
+    await button("Update design").click();
+    await expect.element(page.getByText("Updating design…")).toBeVisible();
+  }
+  reply.resolve({ type: "failed" });
+  await expect.element(page.getByText(/Your note is here to try again/)).toBeVisible();
+  {
+    await using _screen = await open();
+    await expect.element(field).toHaveValue("Show the finish line");
+    request.mockReturnValueOnce(late.promise);
+    await button("Update design").click();
+    await expect.element(page.getByText("Updating design…")).toBeVisible();
+  }
+  {
+    // Landing after the board reopened must not leave the note to send twice.
+    await using _screen = await open();
+    await expect.element(field).toHaveValue("Show the finish line");
+    late.resolve({ type: "updated", summary: "Added it." });
+    await expect.element(field).toHaveValue("");
+  }
+  await using _screen = await open();
+  await expect.element(field).toHaveValue("");
+});
 
 it("blocks a late save and leaves the original design untouched", async () => {
   const save = vi.fn(async () => true);

@@ -17,7 +17,7 @@ import * as Revisions from "../assets/WorkspacePreviewRevisions.ts";
 import * as ServerConfig from "../config.ts";
 import * as Processes from "../vcs/VcsProcess.ts";
 import { retireArtistFolder, starterPage } from "./NewGame.ts";
-import { playableCheckpoint } from "./PlayableCheckpoint.ts";
+import { playableCheckpoint, playableHead } from "./PlayableCheckpoint.ts";
 
 const layer = Layer.mergeAll(
   Processes.layer,
@@ -33,6 +33,9 @@ it.effect(
         AuthFilesystemReadScope,
         AuthFilesystemWriteScope,
       ]);
+      expect(clientRpcRequiredScopes(WS_METHODS.projectsPlayableHeads, undefined)).toEqual(
+        clientRpcRequiredScopes(WS_METHODS.projectsPlayable, undefined),
+      );
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
@@ -86,8 +89,16 @@ it.effect(
       yield* preview.observe(document, "art/tree.glb");
       const save = (revision: string, version: string) =>
         playableCheckpoint(root, cwd, { action: "save", revision, version, path: "index.html" });
+      expect(yield* playableHead(root, cwd)).toBeUndefined();
       const first = yield* save(revision, "0.3.1");
       expect(first?.history[0]).toMatchObject({ number: 1, version: "v0.3.1" });
+      expect(yield* playableHead(root, cwd)).toBe(first?.history[0]?.commit);
+      expect(yield* playableHead(path.dirname(root), cwd)).toBeUndefined();
+      yield* git("pack-refs", "--all");
+      expect(yield* playableHead(root, cwd)).toBe(first?.history[0]?.commit);
+      yield* write("glitchless.build.json", '{"engine":"godot","includeGlitchless":false}');
+      expect(yield* playableHead(root, cwd)).toBeUndefined();
+      yield* write("glitchless.build.json", '{"engine":"web","includeGlitchless":false}');
       expect((yield* save(revision, "0.3.1"))?.history).toEqual(first?.history);
       yield* write("index.html", "play two");
       expect(yield* save(revision, "0.3.1")).toMatchObject({ stale: true });

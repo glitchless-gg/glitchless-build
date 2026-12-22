@@ -280,6 +280,7 @@ import {
 } from "./sidebar/SidebarThreadGroup";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { GameLibrary } from "./games/GameLibrary";
+import { StudioLink } from "./games/StudioLink";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
@@ -3563,6 +3564,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         className="min-h-full"
         fixedHeader={
           <SidebarGroup className="z-[1]">
+            <StudioLink groups={scopeGroups} />
             <GameLibrary
               games={scopeGroups}
               current={newThreadContext.activeThread ?? newThreadContext.activeDraftThread}

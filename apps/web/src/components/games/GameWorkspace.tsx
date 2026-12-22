@@ -96,7 +96,7 @@ function GameBindings({
   const handoffs = jobs.filter((t) => t.status === "completed").map((t) => t.id);
   const mapWrite =
     value.leadBusy && value.activity ? latestPlayMapWrite(value.activity) : undefined;
-  const { data, refresh, isPending } = useProjectEntriesQuery(
+  const { data, refresh, isPending, error } = useProjectEntriesQuery(
     environmentId,
     cwd,
     "",
@@ -426,6 +426,7 @@ function GameBindings({
       <GamePlayProvider
         {...play}
         versions={versions}
+        versionLookup={isPending ? "pending" : error || !data ? "failed" : "ready"}
         routes={routes}
         primary={primary}
         onLaunchChanged={refresh}

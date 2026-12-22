@@ -1,5 +1,8 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { PrimaryConnectionTarget } from "@t3tools/client-runtime/connection";
 import {
+  type AuthSessionState,
+  AuthStandardClientScopes,
   EnvironmentId,
   MessageId,
   ProjectId,
@@ -17,16 +20,22 @@ import {
   resumeWithMasking,
   setBroadcastMode,
 } from "../../broadcast/broadcastMode";
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
 import { RegistryContext } from "@effect/atom-react";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
 import { DeveloperTools } from "./GameRail";
-import { projectEnvironment } from "~/state/projects";
+import { assetEnvironment } from "~/state/assets";
+import { environmentProjects, projectEnvironment } from "~/state/projects";
+import { environmentSession } from "~/state/session";
+import { liveShellEnvironmentIdsAtom } from "~/state/shell";
 import type { PlayVersion } from "@t3tools/contracts";
+import { ToastProvider } from "../ui/toast";
 import { GameContext } from "./gameContext";
-import { GamePlayButton, GamePlayProvider } from "./GamePlay";
+import { GamePlayButton, GamePlayProvider, useGamePlay } from "./GamePlay";
+import { studioPlayState, useStudioPlay, type StudioPlayTarget } from "./studioPlay";
 import { HistorianBanner } from "./GameHistorian";
 import { FirstBuildCheck, FirstBuildGuide, PlayableHistoryList } from "./FirstBuild";
 import { playtestKey, playtestForQuestion, sharePlaytestKey } from "./playtestContext";
@@ -129,6 +138,233 @@ function setup() {
       ),
   };
 }
+
+it("replays an exact Studio checkpoint once, rejecting expired, revoked and stale launches", async () => {
+  const { environmentId, id: projectId } = game;
+  const ref = scopeThreadRef(environmentId, ThreadId.make("studio"));
+  const thread = {
+    environmentId,
+    projectId,
+    id: ref.threadId,
+    worktreePath: null,
+    archivedAt: null,
+    deletedAt: null,
+  };
+  const path = "playable-version-4-a12345/index.html";
+  const saved = { commit: "a".repeat(40), number: 2, sourcePath: path };
+  const snapshot = {
+    kind: "tested",
+    id: "73b804c6-3b12-4a54-8e12-244c1a0c9ae0",
+    cwd: "/fixture/verified",
+    path: "index.html",
+    sourcePath: path,
+  } as const;
+  const target = new PrimaryConnectionTarget({
+    environmentId,
+    label: "Preview",
+    httpBaseUrl: location.origin,
+    wsBaseUrl: "ws://localhost",
+  });
+  const scene = "data:text/html,<canvas>Verified fourth version</canvas>";
+  const fixed = { skipInitialRun: true };
+  const registry = AtomRegistry.make({
+    defaultIdleTTL: 60_000,
+    initialValues: [
+      Atom.initialValue(liveShellEnvironmentIdsAtom, new Set([environmentId]), fixed),
+      Atom.initialValue(
+        environmentSession.preparedConnectionValueAtom(environmentId),
+        Option.some({
+          target,
+          environmentId,
+          label: target.label,
+          httpBaseUrl: target.httpBaseUrl,
+          socketUrl: target.wsBaseUrl,
+          httpAuthorization: null,
+        }),
+        fixed,
+      ),
+      Atom.initialValue(
+        assetEnvironment.createUrl({
+          environmentId,
+          input: {
+            resource: { _tag: "draft-workspace-file", cwd: snapshot.cwd, path: snapshot.path },
+          },
+        }),
+        AsyncResult.success({ relativeUrl: scene, expiresAt: Number.MAX_SAFE_INTEGER }),
+        fixed,
+      ),
+      Atom.initialValue(
+        environmentProjects.projectAtom(scopeProjectRef(environmentId, projectId)),
+        game,
+        fixed,
+      ),
+      Atom.initialValue(
+        environmentSession.sessionStateAtom(environmentId),
+        AsyncResult.success<AuthSessionState>({
+          authenticated: true,
+          scopes: AuthStandardClientScopes,
+          auth: {
+            policy: "remote-reachable",
+            bootstrapMethods: ["one-time-token"],
+            sessionMethods: ["bearer-access-token"],
+            sessionCookieName: "t3_session",
+          },
+        }),
+        fixed,
+      ),
+    ],
+  });
+  using _registry = { [Symbol.dispose]: () => registry.dispose() };
+  let persisted: (typeof saved)[] = [];
+  using heads = vi
+    .spyOn(projectEnvironment.playableHeads, "run")
+    .mockImplementation(() => Effect.succeed([{ projectId, commit: saved.commit }]));
+  using calls = vi
+    .spyOn(projectEnvironment.playable, "run")
+    .mockImplementation((_, { input }) =>
+      Effect.succeed(
+        input.request.action === "play" ? { history: [saved], snapshot } : { history: persisted },
+      ),
+    );
+  const launches = () =>
+    calls.mock.calls
+      .map(([, command]) => command.input.request)
+      .filter((request) => request.action === "play");
+  const selected = vi.fn<(target: StudioPlayTarget) => void>();
+  function Studio({ cold = false }: { cold?: boolean }) {
+    const playFor = useStudioPlay(cold ? [thread] : []);
+    const target = playFor(thread);
+    return (
+      target && (
+        <button onClick={() => selected(target)}>
+          {"label" in target ? target.label : "Play saved"}
+        </button>
+      )
+    );
+  }
+  function Probe() {
+    const play = useGamePlay();
+    return <button onClick={() => play?.verified(path, "done", saved, undefined)}>Verified</button>;
+  }
+  const studio = (
+    <RegistryContext.Provider value={registry}>
+      <Studio />
+    </RegistryContext.Provider>
+  );
+  const gameView = (stamp = "a", pending = false) => (
+    <RegistryContext.Provider value={registry}>
+      <GameContext
+        value={{
+          game,
+          threadRef: ref,
+          project: "web",
+          starter: { engine: "web", status: "linked" },
+          verifyBuild: { path, revision: "done" },
+          playVersions: [{ id: "four", path, name: "Version 4", stamp: stamp.repeat(16) }],
+        }}
+      >
+        <GamePlayProvider
+          enabled
+          isServerThread
+          cwd={game.workspaceRoot}
+          versionLookup={pending ? "pending" : "ready"}
+          scripts={[]}
+          canOperateTerminal={false}
+          canOperateThread
+          previewTabId={null}
+          onRun={vi.fn()}
+          saveProjectScript={vi.fn()}
+          updateProjectScript={vi.fn()}
+          deleteProjectScript={vi.fn()}
+        >
+          <Probe />
+        </GamePlayProvider>
+      </GameContext>
+    </RegistryContext.Provider>
+  );
+  await using screen = await render(gameView());
+  await screen.getByRole("button", { name: "Verified" }).click();
+  const activate = async () => {
+    await screen.rerender(studio);
+    await screen.getByRole("button", { name: "v4" }).click();
+    const state = studioPlayState(selected.mock.calls.at(-1)![0]);
+    expect(JSON.stringify(state)).not.toContain(saved.commit);
+    await act(() => screen.router!.navigate({ to: "/", state }));
+  };
+  await activate();
+  await screen.rerender(gameView("a", true));
+  expect(launches()).toEqual([]);
+  await screen.rerender(gameView());
+  await expect.element(page.getByTitle(game.title)).toHaveAttribute("src", scene);
+  expect(launches()).toEqual([{ action: "play", commit: saved.commit }]);
+  await page.getByRole("button", { name: "Back to chat" }).click();
+  await screen.rerender(studio);
+  await screen.rerender(gameView());
+  expect(launches()).toHaveLength(1);
+  await activate();
+  await screen.rerender(gameView("a", true));
+  await screen.rerender(studio);
+  await screen.rerender(gameView());
+  expect(launches()).toHaveLength(1);
+  await activate();
+  {
+    using _later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
+    await screen.rerender(gameView());
+    expect(launches()).toHaveLength(1);
+  }
+  await activate();
+  {
+    using _revoke = vi
+      .spyOn(projectEnvironment.playable, "permissionAtom")
+      .mockReturnValue(Atom.make(false));
+    await screen.rerender(gameView());
+    expect(launches()).toHaveLength(1);
+  }
+  await screen.rerender(studio);
+  await expect.element(screen.getByRole("button", { name: "v4" })).not.toBeInTheDocument();
+  await screen.rerender(gameView());
+  await screen.getByRole("button", { name: "Verified" }).click();
+  await activate();
+  await screen.rerender(gameView("b"));
+  await screen.rerender(studio);
+  await expect.element(screen.getByRole("button", { name: "v4" })).not.toBeInTheDocument();
+  expect(launches()).toHaveLength(1);
+
+  // Reopen with no remembered check. Only the explicit click may read history or launch.
+  async function coldPlay() {
+    const before = calls.mock.calls.length;
+    await screen.rerender(
+      <RegistryContext.Provider value={registry}>
+        <Studio cold />
+      </RegistryContext.Provider>,
+    );
+    await screen.getByRole("button", { name: "Play saved" }).click();
+    expect(heads).toHaveBeenCalledWith(registry, {
+      environmentId,
+      input: { projectIds: [projectId] },
+    });
+    expect(calls.mock.calls).toHaveLength(before);
+    const state = studioPlayState(selected.mock.calls.at(-1)![0]);
+    expect(JSON.stringify(state)).not.toContain(saved.commit);
+    await act(() => screen.router!.navigate({ to: "/", state }));
+  }
+  await coldPlay();
+  persisted = [{ ...saved, commit: "b".repeat(40) }];
+  await screen.rerender(gameView("b"));
+  await vi.waitFor(() => expect(calls.mock.calls.at(-1)?.[1].input.request.action).toBe("history"));
+  expect(launches()).toHaveLength(1);
+  await coldPlay();
+  persisted = [saved];
+  await screen.rerender(gameView("b", true));
+  expect(launches()).toHaveLength(1);
+  await screen.rerender(gameView("b"));
+  await expect.element(page.getByTitle(game.title)).toHaveAttribute("src", scene);
+  expect(launches()).toHaveLength(2);
+  await page.getByRole("button", { name: "Back to chat" }).click();
+  await screen.rerender(studio);
+  await screen.rerender(gameView("b"));
+  expect(launches()).toHaveLength(2);
+});
 
 it.each([1320, 375])(
   "keeps Historian decisions out of play and restores the pending question at %i px",
@@ -482,6 +718,55 @@ it("keeps the review through F8 and sends a pin once on Enter without closing pl
   expect(onDraft).not.toHaveBeenCalled();
   expect(close).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(frame);
+});
+
+it("keeps an unsent review and its pin with the build after play closes", async () => {
+  const send = vi.fn(async (_text: string) => {});
+  const reply = Promise.withResolvers<void>();
+  await using _toasts = await render(<ToastProvider>{null}</ToastProvider>);
+  const open = () =>
+    render(
+      <GameContext value={{ game, threadRef: null, onSendFeedback: send }}>
+        {reviewView(
+          vi.fn(() => true),
+          vi.fn(),
+        )}
+      </GameContext>,
+    );
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const field = page.getByRole("textbox", { name: "What would you change?" });
+  {
+    await using _screen = await open();
+    await click("Review game");
+    await click("More");
+    await click("Pin on canvas");
+    await click("Place feedback pin");
+    await field.fill("Widen this bridge");
+  }
+  {
+    await using _screen = await open();
+    await click("Review game");
+    await expect.element(field).toHaveValue("Widen this bridge");
+    send.mockReturnValueOnce(reply.promise);
+    await click("Send to Glitchy");
+    expect(send).toHaveBeenCalledWith(expect.stringMatching(/x 50%, y 50%.*Widen this bridge/));
+  }
+  reply.reject(new Error("offline"));
+  await expect.element(page.getByText("Couldn’t send. Your note is still here.")).toBeVisible();
+  const late = Promise.withResolvers<void>();
+  {
+    await using _screen = await open();
+    await click("Review game");
+    await expect.element(field).toHaveValue("Widen this bridge");
+    send.mockReturnValueOnce(late.promise);
+    await click("Send to Glitchy");
+  }
+  // A delivery that lands after play closed still clears the note.
+  late.resolve();
+  await late.promise;
+  await using _screen = await open();
+  await click("Review game");
+  await expect.element(field).toHaveValue("");
 });
 
 it("stops unsuitable capture streams and cancels an in-flight crop on restart", async () => {
@@ -1183,11 +1468,20 @@ it.each([1320, 375])("only a checked first build can enter Play at %i px", async
   await dismiss.click();
   await expect.element(warning).not.toBeInTheDocument();
   expect(test.send).not.toHaveBeenCalled();
+  // Play is still off, so a dismissed failure keeps a short reason and Retry.
+  const collapsed = screen.getByText("Load check failed");
+  const again = page.getByRole("button", { name: "Retry" });
+  await expect.element(collapsed).toBeVisible();
+  await expect.element(fix).not.toBeInTheDocument();
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
   await screen.rerender(<div />);
   await screen.rerender(followUp("broken-later-build"));
   probe(false, "0.3.3", "asset");
   await vi.waitFor(() => expect(report).toHaveBeenCalledTimes(2));
   await expect.element(warning).not.toBeInTheDocument();
+  const retries = retry.mock.calls.length;
+  await again.click();
+  expect(retry).toHaveBeenCalledTimes(retries + 1);
   await screen.rerender(followUp("different-build"));
   probe(false, "0.3.4", "asset");
   await expect.element(warning).toBeVisible();
@@ -1196,6 +1490,8 @@ it.each([1320, 375])("only a checked first build can enter Play at %i px", async
   await expect.element(fix).toBeEnabled();
   await fix.click();
   await expect.element(fix).not.toBeInTheDocument();
+  await expect.element(collapsed).toBeVisible();
+  await expect.element(again).toBeEnabled();
   expect(test.send).toHaveBeenCalledTimes(2);
   const sent = test.send.mock.calls[1]![0];
   expect(sent).toContain("browser version 3 (asset)");

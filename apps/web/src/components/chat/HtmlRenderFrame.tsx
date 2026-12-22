@@ -85,7 +85,12 @@ export function HtmlRenderFrame(props: {
   }, [expanded, onFullscreenChange]);
 
   return (
-    <div ref={observeBox} className="group/html-render relative" style={{ height }}>
+    <div
+      ref={observeBox}
+      className="group/html-render relative"
+      data-broadcast-private={gt`Hidden in broadcast mode`}
+      style={{ height }}
+    >
       {src !== null ? (
         <>
           <HtmlRenderDocument

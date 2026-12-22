@@ -260,10 +260,15 @@ function decodeRelativePath(value: string): string | null {
   }
 }
 
-export const readMcpAppHtml = Effect.fn("AssetAccess.readMcpAppHtml")(function* (filePath: string) {
-  const fileSystem = yield* FileSystem.FileSystem;
+// A game built into one page carries its art and sound, so it can be far larger than an app.
+export const GAME_CHECK_MAX_HTML_BYTES = 32 * 1024 * 1024;
+
+export const readMcpAppHtml = Effect.fn("AssetAccess.readMcpAppHtml")(function* (
+  filePath: string,
   // Allow space for stored CSP tags, but bound reads if the attachment grows after minting.
-  const limit = MCP_APP_MAX_HTML_BYTES + 128 * 1024;
+  limit: number = MCP_APP_MAX_HTML_BYTES + 128 * 1024,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
   const chunks = yield* Stream.runCollect(fileSystem.stream(filePath, { bytesToRead: limit + 1 }));
   const size = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
   if (size > limit) return null;

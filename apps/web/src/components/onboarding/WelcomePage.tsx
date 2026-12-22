@@ -197,6 +197,7 @@ export function WelcomePage({
   };
   const [isImporting, setIsImporting] = useState(false);
   const [started, setStarted] = useState(false);
+  const [editingIdea, setEditingIdea] = useState(false);
   const waitingForAgent = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- report the first asynchronously confirmed agent to the desktop only for this opted-in setup
   useEffect(() => {
@@ -325,7 +326,11 @@ export function WelcomePage({
   };
 
   // Setup links and interrupted imports should go straight to their task.
-  if (firstRun && !started && !setupInstanceId && !reviewProjects && storedSelection === null) {
+  // Choosing projects first must not keep the idea screen from reopening.
+  if (
+    editingIdea ||
+    (firstRun && !started && !setupInstanceId && !reviewProjects && storedSelection === null)
+  ) {
     return (
       <SidebarInset
         {...workspaceAreaProps("home", 1, gt`Welcome`)}
@@ -344,6 +349,7 @@ export function WelcomePage({
               recordBuildUsage({ type: "setup_started" });
             }
             setStarted(true);
+            setEditingIdea(false);
           }}
         />
       </SidebarInset>
@@ -367,7 +373,7 @@ export function WelcomePage({
                   variant="ghost"
                   size="sm"
                   disabled={isImporting}
-                  onClick={() => setStarted(false)}
+                  onClick={() => setEditingIdea(true)}
                 >
                   <ArrowLeftIcon aria-hidden />
                   <T>Edit idea</T>

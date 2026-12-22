@@ -2,11 +2,13 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
   CodexSettings,
+  type GameDirection,
   PlayableRequest,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   RunId,
+  type ServerSettings as Settings,
   ThreadId,
 } from "@t3tools/contracts";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
@@ -16,9 +18,13 @@ import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+import * as PubSub from "effect/PubSub";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as ServerSettings from "../serverSettings.ts";
 import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
@@ -27,6 +33,10 @@ import { makePendingCodexProvider } from "../provider/CodexProvider.ts";
 import { makeHistorianArt } from "./HistorianArt.ts";
 import * as PlayableChecks from "../project/PlayableChecks.ts";
 import { readWriterPage, writerPageError } from "../project/WriterPage.ts";
+import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import * as Orchestrator from "./Orchestrator.ts";
+import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ProjectStore from "./ProjectStore.ts";
 import {
   completedQuests,
   composeHistorianUpdate,
@@ -34,6 +44,8 @@ import {
   historianPrompt,
   historianQueue,
   historianSource,
+  carryPendingTurns,
+  make,
   recoverHistorianRetry,
   requestedRetries,
   reviewedDuringUpdate,
@@ -806,4 +818,299 @@ it.effect(
       const restored = yield* settings.updateSettings({ projectSettingsOverrides: { [id]: undo } });
       expect(completedQuests(next, restored)).toEqual([]);
     }).pipe(Effect.provide(ServerSettings.layerTest())),
+);
+
+it.effect("owes a finished quest its follow-up when a newer milestone replaces it", () =>
+  Effect.gen(function* () {
+    const entered = yield* Deferred.make<void>();
+    const release = yield* Deferred.make<void>();
+    const done = yield* Deferred.make<void>();
+    const calls: string[] = [];
+    let discard = true;
+    const enqueue = yield* historianQueue((_, id, trigger) =>
+      Effect.gen(function* () {
+        calls.push(id + " " + trigger);
+        if (id === "first") {
+          yield* Deferred.succeed(entered, undefined);
+          yield* Deferred.await(release);
+        }
+        if (id === "fourth" && trigger === "turn") yield* Deferred.succeed(done, undefined);
+        if (trigger !== "quest" || !discard) return;
+        discard = false;
+        return { questOwed: true } as const;
+      }),
+    );
+    yield* enqueue(thread, RunId.make("first"));
+    yield* TestClock.adjust("4 seconds");
+    yield* Deferred.await(entered);
+    yield* enqueue(thread, RunId.make("second"), "quest");
+    yield* enqueue(thread, RunId.make("third"));
+    yield* TestClock.adjust("4 seconds");
+    yield* Deferred.succeed(release, undefined);
+    yield* TestClock.adjust("1 minute");
+    // A discarded page waits for the next milestone. It never retries alone.
+    expect(calls).toEqual(["first turn", "third quest", "third turn"]);
+    yield* enqueue(thread, RunId.make("fourth"));
+    yield* TestClock.adjust("4 seconds");
+    yield* Deferred.await(done);
+    expect(calls.slice(3)).toEqual(["fourth quest", "fourth turn"]);
+  }),
+);
+
+it("carries a creator's report across the Historian's own notes but not an edit or Undo", () => {
+  const projectId = ProjectId.make("game");
+  const quest = { phase: "Prototype", objective: "Cross the bridge", done: false };
+  const saved = { revision: 4, current: "Bridge", quest };
+  const noted = { ...saved, revision: 5, current: "Bridge at night" };
+  const report = () => ({ threadId: thread, projectId, saved: saved as GameDirection });
+  const mine = report();
+  const elsewhere = { ...report(), projectId: ProjectId.make("other") };
+  carryPendingTurns([mine, elsewhere], projectId, saved, noted);
+  expect(mine.saved).toBe(noted);
+  expect(elsewhere.saved).toBe(saved);
+  // An edit or Undo landed first, so this report was about an older record.
+  const late = report();
+  carryPendingTurns([late], projectId, noted, { ...noted, revision: 6 });
+  expect(late.saved).toBe(saved);
+  for (const next of [
+    { ...quest, done: true },
+    { ...quest, objective: "Light the tower" },
+  ]) {
+    const turn = report();
+    carryPendingTurns([turn], projectId, saved, { ...saved, revision: 5, quest: next });
+    expect(turn.saved).toBe(saved);
+  }
+});
+
+const firstRecord = {
+  ...readWriterPage(original)!,
+  title: "Citadel",
+  genre: "Defense",
+  objective: "Survive.",
+  mechanics: "Build walls.",
+  art: "Ink.",
+  decision: "One bridge.",
+  quest: { phase: "Prototype", objective: "Cross the bridge", done: false },
+};
+
+// Run the real service over an in-memory chat and a scripted writer.
+const studio = Effect.fnUntraced(function* (
+  threads: readonly ThreadId[],
+  write: (prompt: string) => Effect.Effect<string>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const root = yield* fs.makeTempDirectoryScoped();
+  const projectId = ProjectId.make("game");
+  const stored = yield* ServerSettings.ServerSettingsService;
+  const changed = yield* PubSub.unbounded<Settings>();
+  const settings: typeof stored = {
+    ...stored,
+    updateGameDesign: (...input) =>
+      stored.updateGameDesign(...input).pipe(Effect.tap((next) => PubSub.publish(changed, next))),
+    subscribeChanges: Effect.map(PubSub.subscribe(changed), Stream.fromSubscription),
+  };
+  const events = yield* Queue.unbounded<unknown>();
+  const runs = new Map<ThreadId, object[]>(threads.map((id) => [id, []]));
+  const messages: { runId: RunId }[] = [];
+  const instance = {
+    enabled: true,
+    driverKind: "codex",
+    snapshot: {
+      getSnapshot: Effect.succeed({
+        status: "ready",
+        auth: { status: "authenticated" },
+        models: [{ slug: "writer" }],
+      }),
+    },
+    textGeneration: { writeGamePage: ({ prompt }: { prompt: string }) => write(prompt) },
+  };
+  const record = (id: ThreadId) => ({
+    ...lead,
+    id,
+    projectId,
+    worktreePath: null,
+    updatedAt: DateTime.makeUnsafe(1000),
+  });
+  const service = yield* make.pipe(
+    Effect.provideService(ServerSettings.ServerSettingsService, settings),
+    Effect.provideService(Orchestrator.OrchestratorV2, {
+      streamDomainEvents: Stream.fromQueue(events),
+    } as never),
+    Effect.provideService(ProjectionStore.ProjectionStoreV2, {
+      findThread: (id: ThreadId) => Effect.succeed(record(id)),
+      listActiveThreads: () => Effect.succeed(threads.map(record)),
+      getThreadRecords: (id: ThreadId, _: unknown, query: { messageRunIds?: RunId[] }) =>
+        Effect.succeed({
+          thread: record(id),
+          runs: runs.get(id),
+          messages: messages.filter((m) => query.messageRunIds?.includes(m.runId)),
+          subagents: [],
+          turnItems: [],
+        }),
+    } as never),
+    Effect.provideService(ProviderInstanceRegistry.ProviderInstanceRegistry, {
+      getInstance: () => Effect.succeed(instance),
+      listInstances: Effect.succeed([]),
+    } as never),
+    Effect.provideService(ProjectStore.ProjectStoreV2, {
+      get: () => Effect.succeedSome({ workspaceRoot: root, archivedAt: null, deletedAt: null }),
+    } as never),
+  );
+  yield* settings.updateGameDesign(projectId, 0, firstRecord);
+  const saves = Stream.map(
+    yield* settings.subscribeChanges,
+    (s) => s.projectSettingsOverrides[projectId]?.gameDirection,
+  );
+  yield* service.start();
+  // The service mixes timers with real file reads, so let time pass throughout.
+  yield* Effect.forkScoped(Effect.forever(TestClock.adjust("1 second")));
+  return {
+    root,
+    /** Waits for the saved page to reach a state. */
+    until: (reached: (saved: GameDirection) => boolean) =>
+      saves.pipe(
+        Stream.filter((saved): saved is GameDirection => !!saved && reached(saved)),
+        Stream.runHead,
+        Effect.map(Option.getOrThrow),
+      ),
+    /** The creator presses something on the board. */
+    edit: Effect.fnUntraced(function* (
+      change: (
+        entry: Settings["projectSettingsOverrides"][ProjectId],
+        revision: number,
+      ) => object | null,
+    ) {
+      const entry = (yield* stored.getSettings).projectSettingsOverrides[projectId]!;
+      const next = change(entry, entry.gameDirection!.revision)!;
+      yield* PubSub.publish(
+        changed,
+        yield* stored.updateSettings({ projectSettingsOverrides: { [projectId]: next } }),
+      );
+    }),
+    /** The creator says something and that turn finishes. */
+    turn: (threadId: ThreadId, name: string, text: string) => {
+      const at = DateTime.makeUnsafe(1000);
+      const id = RunId.make(name);
+      const payload = {
+        ...run,
+        id,
+        startedAt: at,
+        completedAt: at,
+        glitchlessCrew: {
+          ...crew,
+          writer: { instanceId: ProviderInstanceId.make("codex"), model: "writer" },
+        },
+      };
+      runs.get(threadId)!.push(payload);
+      const line = { runId: id, streaming: false, inputIntent: "turn_start" };
+      messages.push(
+        { ...line, id: name + "-u", role: "user", createdBy: "user", text } as never,
+        { ...line, id: name + "-a", role: "assistant", createdBy: "agent", text: "OK." } as never,
+      );
+      return Queue.offer(events, { type: "run.updated", threadId, occurredAt: at, payload });
+    },
+  };
+});
+
+const page = (objective: string, pitch: string) =>
+  `<article><p id="pitch">${pitch}</p><section id="quest" data-action="play"><h2>Playtest</h2><p>${objective}</p></section></article>`;
+
+it.effect("finishes a quest after new art discards the page that was about to", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const prompts = yield* Queue.unbounded<string>();
+    const release = yield* Deferred.make<void>();
+    let first = true;
+    const game = yield* studio([thread], (prompt) =>
+      Effect.gen(function* () {
+        yield* Queue.offer(prompts, prompt);
+        if (first) {
+          first = false;
+          yield* Deferred.await(release);
+        }
+        return prompt.includes("The current quest is complete")
+          ? page("Light the tower", "Defend the crossing")
+          : "<article></article>";
+      }),
+    );
+    yield* game.turn(thread, "r1", "I finished the quest.");
+    yield* Queue.take(prompts);
+    // The creator keeps some art while the page is being written.
+    yield* fs.makeDirectory(path.join(game.root, "art"));
+    yield* fs.makeDirectory(path.join(game.root, ".glitchless", "board"), { recursive: true });
+    yield* fs.writeFileString(path.join(game.root, "art", "hero.png"), "png");
+    yield* fs.writeFileString(
+      path.join(game.root, ".glitchless", "board", "events.jsonl"),
+      '{"type":"verdict","item":"Art/hero.png","verdict":"pick","by":"owner","door":"page"}\n',
+    );
+    yield* Deferred.succeed(release, undefined);
+    const current = yield* game.until((d) => d.quest?.objective === "Light the tower");
+    expect(current.quest?.done).toBe(false);
+    expect(current.history?.[0]?.quest).toMatchObject({
+      objective: "Cross the bridge",
+      done: true,
+    });
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(Layer.merge(ServerSettings.layerTest(), NodeServices.layer)),
+  ),
+);
+
+it.effect("still finishes the quest when the creator retries a page that failed", () =>
+  Effect.gen(function* () {
+    let calls = 0;
+    const game = yield* studio([thread], (prompt) =>
+      Effect.sync(() =>
+        prompt.includes("The current quest is complete")
+          ? page("Light the tower", "Defend the crossing")
+          : ++calls <= 2
+            ? "not a page"
+            : page("Cross the bridge", "Defend the crossing"),
+      ),
+    );
+    yield* game.turn(thread, "r1", "I finished the quest.");
+    const failed = yield* game.until((d) => !!d.historian?.failed);
+    expect(failed.quest?.done).toBe(false);
+    yield* game.edit((entry, revision) => historianEdit(entry, revision, { type: "retry" }));
+    const current = yield* game.until((d) => d.quest?.objective === "Light the tower");
+    expect(current.history?.[0]?.quest).toMatchObject({
+      objective: "Cross the bridge",
+      done: true,
+    });
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(Layer.merge(ServerSettings.layerTest(), NodeServices.layer)),
+  ),
+);
+
+it.effect("lets two crews on one game write in turn without discarding a page", () =>
+  Effect.gen(function* () {
+    const other = ThreadId.make("second-crew");
+    const release = yield* Deferred.make<void>();
+    const entered = yield* Queue.unbounded<number>();
+    let calls = 0;
+    const game = yield* studio([thread, other], () =>
+      Effect.gen(function* () {
+        const call = ++calls;
+        yield* Queue.offer(entered, call);
+        if (call === 1) yield* Deferred.await(release);
+        return page("Cross the bridge", "Pitch " + call);
+      }),
+    );
+    yield* game.turn(thread, "r1", "We chose the stone bridge.");
+    yield* game.turn(other, "r2", "We chose the red banner.");
+    expect(yield* Queue.take(entered)).toBe(1);
+    yield* TestClock.adjust("1 minute");
+    expect(calls).toBe(1);
+    yield* Deferred.succeed(release, undefined);
+    expect(yield* Queue.take(entered)).toBe(2);
+    const current = yield* game.until((d) => d.design?.pitch === "Pitch 2");
+    expect(calls).toBe(2);
+    expect(current.revision).toBe(3);
+    expect(current.history?.map((entry) => entry.design?.pitch)).toContain("Pitch 1");
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(Layer.merge(ServerSettings.layerTest(), NodeServices.layer)),
+  ),
 );

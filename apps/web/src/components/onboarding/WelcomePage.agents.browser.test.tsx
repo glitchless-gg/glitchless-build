@@ -424,6 +424,34 @@ it.each([1320, 375])(
   },
 );
 
+it.each(["undecided", "loading"] as const)(
+  "never turns Get started into sharing under a click when the preference is slow (%s)",
+  async (answer) => {
+    setup([agent("codex", "Codex")]);
+    state.usage = "loading";
+    await using screen = await mountWelcome(true);
+    const share = screen.getByRole("checkbox", { name: "Share usage data with Glitchless" });
+    await expect.element(screen.getByRole("button", { name: "Get started" })).toBeDisabled();
+    if (answer === "undecided") {
+      state.usage = answer;
+      // Typing re-renders the page with the answer.
+      await screen.getByRole("textbox").fill("A");
+      await expect.element(share).toBeChecked();
+      await expect.element(screen.getByRole("button", { name: "Start and share" })).toBeEnabled();
+      return;
+    }
+    const next = screen.getByRole("button", { name: "Get started" });
+    await expect.element(next, { timeout: 5000 }).toBeEnabled();
+    // An answer after the wait cannot change what the button does.
+    state.usage = "undecided";
+    await screen.getByRole("textbox").fill("A");
+    await expect.element(share).not.toBeInTheDocument();
+    await next.click();
+    expect(state.setSharing).not.toHaveBeenCalled();
+    expect(state.recordUsage).not.toHaveBeenCalled();
+  },
+);
+
 it.each(["declined", "failed"] as const)(
   "keeps setup usable without sharing when saving is %s",
   async (choice) => {

@@ -197,7 +197,11 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
 
 import { welcomeImportSelectionKey } from "../../onboarding/welcomeState";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { initializeBuildUsage } from "../../buildUsage";
 import { WelcomePage } from "./WelcomePage";
+
+// The app settles this at startup.
+initializeBuildUsage();
 
 const primaryId = EnvironmentId.make("primary");
 const readyClaude: ServerProvider = {
@@ -541,6 +545,29 @@ it("prioritizes a chosen import over a welcome idea even if its project is slow"
   await vi.waitFor(() => expect(state.onDone).toHaveBeenCalledExactlyOnceWith(undefined));
   expect(state.waitForProject).toHaveBeenCalledOnce();
   expect(state.createProject).toHaveBeenCalledOnce();
+});
+
+it("can still edit the idea after choosing projects", async () => {
+  using _now = setup();
+  await using screen = await mountWelcome({ firstRun: true, findProjects: false });
+  const field = screen.getByRole("textbox", { name: "What game do you want to make?" });
+  await field.fill("A kite war");
+  await click("Get started");
+  await click("Find my projects");
+  await vi.waitFor(() => button("Import 2 projects and start"));
+  // The folder's own checkbox clears both projects.
+  await screen.getByRole("checkbox").first().click();
+  await vi.waitFor(() => button("Start"));
+  await click("Edit idea");
+  await expect.element(field).toHaveValue("A kite war");
+  await field.fill("A kite war over the sea");
+  await click("Get started");
+  await expect.element(screen.getByText("A kite war over the sea")).toBeVisible();
+  // The project choice survives the detour.
+  await click("Start");
+  await vi.waitFor(() =>
+    expect(state.onDone).toHaveBeenCalledExactlyOnceWith(undefined, "A kite war over the sea"),
+  );
 });
 
 it("finds projects without consenting to agent usage access", async () => {

@@ -18,6 +18,39 @@ const maxFile = 64 * 1024 * 1024;
 const maxTotal = 512 * 1024 * 1024;
 const limit = 512;
 
+// Studio can list a whole library without spawning Git, opening previews or walking game trees.
+// This is a hint only. The play action must still validate the commit and its files.
+export const playableHead = Effect.fn("PlayableCheckpoint.head")(
+  function* (projectsRoot: string, project: string) {
+    const path = yield* Path.Path;
+    const fs = yield* FileSystem.FileSystem;
+    if (path.dirname(path.resolve(project)) !== path.resolve(projectsRoot)) return;
+    const cwd = path.join(yield* fs.realPath(projectsRoot), path.basename(project));
+    if ((yield* fs.realPath(project)) !== cwd) return;
+    const read = (name: string, limit: number) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const file = path.join(cwd, ".git", name);
+          if ((yield* fs.realPath(file)) !== file) return;
+          const opened = yield* openMediaFile(file);
+          if (!opened || opened.info.nlink !== 1n || opened.info.size > BigInt(limit)) return;
+          const bytes = yield* readMediaFileHeader(file, opened, Number(opened.info.size));
+          return new TextDecoder().decode(bytes);
+        }),
+      );
+    const loose = yield* fs.exists(path.join(cwd, ".git", ref));
+    const commit = loose
+      ? /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.exec((yield* read(ref, 66))?.trim() ?? "")?.[0]
+      : /^([a-f0-9]{40}|[a-f0-9]{64}) refs\/glitchless\/playables$/m.exec(
+          (yield* read("packed-refs", 1024 * 1024)) ?? "",
+        )?.[1];
+    if (!commit) return;
+    const starter = yield* inspectStarter(path, projectsRoot, project, ["glitchless.build.json"]);
+    if (starter?.engine === "web" || starter?.engine === "undecided") return commit;
+  },
+  Effect.orElseSucceed(() => undefined),
+);
+
 function safePart(part: string) {
   return (
     /^[\p{L}\p{N}_-][\p{L}\p{N}_. -]*$/u.test(part) &&
