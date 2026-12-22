@@ -44,6 +44,7 @@ function feedbackText(path: string, pin: Pin | undefined, note: string) {
 /** Each visible review owns a short-lived voice draft, separate from the chat behind it. */
 export function GameFeedbackField({
   environmentId,
+  destination = "review",
   field,
   label,
   placeholder,
@@ -54,6 +55,7 @@ export function GameFeedbackField({
   children,
 }: {
   environmentId: EnvironmentId;
+  destination?: "review" | "design";
   field: RefObject<HTMLTextAreaElement | null>;
   label: string;
   placeholder: string;
@@ -66,7 +68,9 @@ export function GameFeedbackField({
   const id = useId();
   const gt = useGT();
   const game = use(GameContext)?.game;
-  const tooLong = value.length > COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS;
+  // Direct design edits go to the Historian without creating a composer review record.
+  const review = destination === "review";
+  const tooLong = review && value.length > COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS;
   const [dictated, setDictated] = useState(false);
   if (!value && dictated) setDictated(false);
   const pressedHere = useRef(new Set<string>());
@@ -81,7 +85,7 @@ export function GameFeedbackField({
       setDictated(true);
       onChange(text);
     },
-    appendOnly: true,
+    appendOnly: review ? "single-line" : "multiline",
     offerSetup: offerVoiceSetup ?? false,
     disabled: disabled || tooLong,
   });
@@ -111,7 +115,10 @@ export function GameFeedbackField({
               if (!e.repeat) e.currentTarget.form.requestSubmit();
             }
           }}
-          onChange={(e) => onChange(e.currentTarget.value.replace(/[\r\n]+/g, " "))}
+          onChange={(e) => {
+            const text = e.currentTarget.value;
+            onChange(review ? text.replace(/[\r\n]+/g, " ") : text);
+          }}
         />
         <TextFieldSpeechMeter speech={speech} overlay />
         {tooLong && (

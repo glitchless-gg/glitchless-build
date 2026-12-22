@@ -33,6 +33,7 @@ const response = `<main><h1>Orchard</h1><p id="genre">Racing</p><p id="pitch">Fl
 <section id="quest" data-done="true"><h2>Complete</h2><p>Ship the game</p></section></main>`;
 const validResponse = Schema.is(GameHistoryResponse);
 const validRequest = Schema.is(GameHistoryRequest);
+const decodeRequest = Schema.decodeUnknownEffect(GameHistoryRequest);
 
 it.effect(
   "revises only the visible board, protects other decisions and keeps edits reversible",
@@ -46,11 +47,11 @@ it.effect(
       const settings = yield* ServerSettingsService;
       const saved = (yield* settings.getSettings).projectSettingsOverrides[projectId]!
         .gameDirection!;
-      const message = "Put the concept above the rivals";
+      const message =
+        "Keep the finish line visible.\n".repeat(550) + "Put the concept above the rivals";
       const input = { action: "revise", projectId, base: 3, writer, message };
-      expect(validRequest(input)).toBe(true);
+      expect(yield* decodeRequest(input)).toEqual(input);
       expect(validRequest({ ...input, message: " " })).toBe(false);
-      expect(validRequest({ ...input, message: "x".repeat(1001) })).toBe(false);
       const prompts: string[] = [];
       const page = response.replace(
         "<main>",
@@ -79,7 +80,7 @@ it.effect(
       expect(
         (yield* settings.getSettings).projectSettingsOverrides[projectId]?.gameDirection,
       ).toEqual(saved);
-      expect(prompts[0]).toContain(message);
+      expect(prompts[0]).toContain(JSON.stringify(message));
       expect(prompts[0]).toContain("art/concept.png");
       expect(prompts[0]).not.toContain("private.png");
       expect(prompts[0]).not.toContain(root);

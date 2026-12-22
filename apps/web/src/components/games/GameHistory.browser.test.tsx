@@ -58,7 +58,7 @@ const direction: GameDirection = {
 const button = (name: string) => page.getByRole("button", { name, exact: true });
 
 it.each([1320, 375])(
-  "dictates and sends only on request, keeping the note after a stale edit at %i px",
+  "keeps long pasted and dictated design feedback intact through a stale edit at %i px",
   async (width) => {
     const { innerWidth, innerHeight } = window;
     const previous = getClientSettings();
@@ -103,14 +103,17 @@ it.each([1320, 375])(
     const field = page.getByRole("textbox", { name: "Design feedback" });
     const send = button("Update design");
     await expect.element(send).toBeDisabled();
-    await field.fill("Show");
+    const pasted = "Keep the finish line visible.\n".repeat(550) + "Show";
+    const message = pasted + " the rivals";
+    await field.fill(pasted);
+    await expect.element(field).toHaveValue(pasted);
     expect(_mic).not.toHaveBeenCalled();
     await button("Start voice input").click();
     await expect.element(page.getByText("Recording", { exact: true })).toBeVisible();
     await expect.element(send).toBeDisabled();
     expect(document.querySelector('form [role="status"] canvas')?.clientWidth).toBeGreaterThan(40);
     await button("Stop voice input").click();
-    await expect.element(field).toHaveValue("Show the rivals");
+    await expect.element(field).toHaveValue(message);
     expect(request).not.toHaveBeenCalled();
     await send.click();
     await expect.element(page.getByText("Updating design…")).toBeVisible();
@@ -119,19 +122,17 @@ it.each([1320, 375])(
       projectId: game.id,
       base: 3,
       writer,
-      message: "Show the rivals",
+      message,
     });
     first.resolve({ type: "changed" });
     await expect.element(page.getByText(/The board changed/)).toBeVisible();
     await screen.rerender(view(4));
-    await expect.element(field).toHaveValue("Show the rivals");
+    await expect.element(field).toHaveValue(message);
     await field.click();
     await userEvent.keyboard("{Enter}");
     await expect.element(page.getByText(/Rivals moved/)).toBeVisible();
     expect(request).toHaveBeenCalledTimes(2);
-    expect(request).toHaveBeenLastCalledWith(
-      expect.objectContaining({ base: 4, message: "Show the rivals" }),
-    );
+    expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ base: 4, message }));
     await expect.element(field).toHaveValue("");
     await screen.rerender(view(5));
     request.mockResolvedValueOnce({ type: "updated", summary: "Added a diagram." });

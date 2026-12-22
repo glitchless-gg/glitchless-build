@@ -2129,14 +2129,13 @@ export const GameHistoryNote = Schema.Struct({
   text: Schema.String.check(Schema.isMaxLength(300)),
 });
 export type GameHistoryNote = typeof GameHistoryNote.Type;
-export const GAME_DESIGN_NOTE_LIMIT = 1000;
 export const GameHistoryRequest = Schema.Union([
   Schema.Struct({
     action: Schema.Literal("revise"),
     projectId: ProjectId,
     base: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
     writer: ModelSelection,
-    message: TrimmedNonEmptyString.check(Schema.isMaxLength(GAME_DESIGN_NOTE_LIMIT)),
+    message: TrimmedNonEmptyString,
   }),
   Schema.Struct({
     action: Schema.Literal("scan"),

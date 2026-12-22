@@ -28,8 +28,8 @@ export function useTextFieldSpeech(input: {
   readonly persistentDraft?: VoiceInputPersistentDraft | undefined;
   readonly text: string;
   readonly textareaRef: RefObject<HTMLTextAreaElement | HTMLInputElement | null>;
-  /** Short reactions append without replacing a selection or reclaiming focus from a game. */
-  readonly appendOnly?: boolean;
+  /** Append without replacing a selection or reclaiming focus from a game. */
+  readonly appendOnly?: "single-line" | "multiline";
   readonly offerSetup?: boolean;
   readonly onTextChange: (text: string) => void;
   readonly disabled?: boolean | undefined;
@@ -73,7 +73,8 @@ export function useTextFieldSpeech(input: {
         const field = latest.current.textareaRef.current;
         if (!field?.isConnected) return;
         // Validate the whole draft at submission. A spoken ending can't be recovered after clipping.
-        appended.current = text.replace(/[\r\n]+/g, " ");
+        appended.current =
+          latest.current.appendOnly === "single-line" ? text.replace(/[\r\n]+/g, " ") : text;
         latest.current.onTextChange(appended.current);
         return;
       }

@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { GAME_DESIGN_NOTE_LIMIT, isManagedSettingPath } from "@t3tools/contracts";
+import { isManagedSettingPath } from "@t3tools/contracts";
 import type {
   GameDirection,
   GameHistoryRequest,
@@ -157,12 +157,13 @@ export function DesignChat({
       ) : (
         <GameFeedbackField
           environmentId={game.environmentId}
+          destination="design"
           field={field}
           label={gt`Design feedback`}
           placeholder={gt`What should change on this board?`}
           value={note}
           offerVoiceSetup
-          onChange={(text) => setNote(text.slice(0, GAME_DESIGN_NOTE_LIMIT))}
+          onChange={setNote}
         >
           {(controls, recording) => (
             <form
