@@ -166,6 +166,15 @@ NodeTest.test(
       NodeFS.writeFileSync(NodePath.join(take, shadow), "workspace content");
       for (const key of [
         shadow,
+        "character-motion/integration.md",
+        "character-motion/scripts/CharacterMotion.h",
+        "character-motion/scripts/CharacterTake.h",
+        "character-motion/terrain.md",
+        "character-motion/scripts/TerrainMotion.h",
+        "character-motion/three-terrain.md",
+        "character-motion/scripts/terrain-three.mjs",
+        "character-motion/scripts/check-terrain.mjs",
+        "character-motion/scripts/character-motion.mjs",
         "game-ui-design/references/screens.md",
         "game-ui-design/references/checks.md",
         "codex-image-generation/scripts/sheet_frames.py",

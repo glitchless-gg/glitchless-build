@@ -33,6 +33,7 @@ import { environmentSession } from "~/state/session";
 import { liveShellEnvironmentIdsAtom } from "~/state/shell";
 import type { PlayVersion } from "@t3tools/contracts";
 import { ToastProvider } from "../ui/toast";
+import { seedComputers } from "./computersFixture";
 import { GameContext } from "./gameContext";
 import { GamePlayButton, GamePlayProvider, useGamePlay } from "./GamePlay";
 import { studioPlayState, useStudioPlay, type StudioPlayTarget } from "./studioPlay";
@@ -976,6 +977,57 @@ it.each([1320, 375])(
     await expect.element(play).toBeDisabled();
   },
 );
+
+it.each([1320, 375])("says which computer a game opens on at %i px", async (width) => {
+  const { innerWidth, innerHeight } = window;
+  await using _size = { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
+  await page.viewport(width, 800);
+  using test = setup();
+  const here = { id: EnvironmentId.make("stream-pc"), name: "Stream PC" };
+  const holder = { id: game.environmentId, name: "SWARM-1" };
+  const route: PlayVersion = {
+    id: "main",
+    name: "Main game",
+    engine: "unreal",
+    path: "Orchard.uproject",
+    stamp: "a".repeat(32),
+  };
+  const permission = projectEnvironment.launchGame.permissionAtom(game.environmentId);
+  using stack = new DisposableStack();
+  const registries = [[here, holder], [holder]].map((computers) =>
+    AtomRegistry.make({
+      initialValues: [
+        ...seedComputers(computers),
+        Atom.initialValue(permission, true, { skipInitialRun: true }),
+      ],
+    }),
+  );
+  for (const registry of registries) stack.defer(() => registry.dispose());
+  using _launch = vi
+    .spyOn(projectEnvironment.launchGame, "run")
+    .mockImplementation(() => Effect.succeed("opened" as const));
+  const view = (computers: 0 | 1, profile: "web" | "other", routes: PlayVersion[]) => (
+    <RegistryContext value={registries[computers]!} key={computers}>
+      {test.view([], profile, "fixture", undefined, false, routes)}
+    </RegistryContext>
+  );
+  await using screen = await render(view(0, "other", [route]));
+  await expect.element(screen.getByText("Opens on SWARM-1")).toBeVisible();
+  await screen.getByRole("button", { name: "Play game", exact: true }).click();
+  await expect.element(screen.getByText("Opened on SWARM-1")).toBeVisible();
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+  // A new build has not been opened anywhere yet.
+  await screen.rerender(view(0, "other", [{ ...route, stamp: "b".repeat(32) }]));
+  await expect.element(screen.getByText("Opens on SWARM-1")).toBeVisible();
+  // A browser game plays right here, and so does a native game on this computer.
+  await screen.rerender(view(0, "web", []));
+  await expect.element(screen.getByText(/Open(s|ed) on/)).not.toBeInTheDocument();
+  await screen.rerender(view(1, "other", [route]));
+  await expect
+    .element(screen.getByRole("button", { name: "Play game", exact: true }))
+    .toBeVisible();
+  await expect.element(screen.getByText(/Open(s|ed) on/)).not.toBeInTheDocument();
+});
 
 it("reviews the exact command for each custom version without overwriting the default", async () => {
   using test = setup();

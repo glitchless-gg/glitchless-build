@@ -1,6 +1,10 @@
+import { ConnectionBlockedError } from "@t3tools/client-runtime/connection";
+import { createAdvertisedEndpoint } from "@t3tools/shared/advertisedEndpoint";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  addComputerFailureMessage,
   isServerNetworkAccessible,
+  pairingAddressChoices,
   resolveCurrentOriginPairingUrl,
   selectQrEndpointOption,
   togglePairingScopeSelection,
@@ -72,6 +76,46 @@ describe("selectQrEndpointOption", () => {
     expect(selectQrEndpointOption(options, "tailscale-ip:gone", "nope")?.id).toBe(
       "tailscale-ip:http://100.84.12.7:4780",
     );
+  });
+});
+
+describe("pairingAddressChoices", () => {
+  const endpoint = (
+    id: string,
+    reachability: "loopback" | "lan" | "private-network",
+    status: "available" | "unavailable" = "available",
+  ) =>
+    createAdvertisedEndpoint({
+      id,
+      label: id,
+      provider: { id: "test", label: "Test", kind: "core", isAddon: false },
+      source: "desktop-core",
+      httpBaseUrl: id.slice(id.indexOf(":") + 1),
+      reachability,
+      status,
+    });
+  const loopback = endpoint("desktop-loopback:http://127.0.0.1:3773", "loopback");
+  const lan = endpoint("desktop-lan:http://192.168.1.20:3773", "lan");
+  const tailscaleIp = endpoint("tailscale-ip:http://100.84.1.2:3773", "private-network");
+
+  it("never offers an address other devices cannot open", () => {
+    const off = endpoint("tailscale-magicdns:https://pc.ts.net", "private-network", "unavailable");
+    expect(pairingAddressChoices([loopback, off])).toEqual({ tailscale: null, network: null });
+    expect(pairingAddressChoices([loopback, lan, off, tailscaleIp])).toEqual({
+      tailscale: tailscaleIp,
+      network: lan,
+    });
+  });
+});
+
+describe("addComputerFailureMessage", () => {
+  it.each([
+    ["authentication", /Make a new link/],
+    ["unsupported", /Update both/],
+    ["configuration", /Copy the whole link/],
+  ] as const)("says what to do next after %s", (reason, next) => {
+    const error = new ConnectionBlockedError({ reason, detail: "The environment said no." });
+    expect(addComputerFailureMessage(error)).toMatch(next);
   });
 });
 

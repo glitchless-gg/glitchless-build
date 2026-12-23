@@ -17,6 +17,14 @@ const billedAmount = new RegExp(
   "gi",
 );
 
+// Folder names can hold spaces. Read on past one only while the same path visibly continues, so the
+// words after a finished path stay readable. The bound keeps the scan linear on long lines.
+const spacedPath = (start: string, slash: string) =>
+  new RegExp(
+    String.raw`${start}(?:[^\s"'\x60<>\])},]|(?<![,;!?]) (?! )[^\r\n"'\x60<>|:*?,;\\/]{1,64}${slash})+`,
+    "gi",
+  );
+
 /** The optional capture keeps an assignment's label readable. Match offsets are DOM UTF-16 offsets. */
 const patterns = [
   // Private links (including the local OBS source), credentials in URLs and signed queries.
@@ -27,6 +35,12 @@ const patterns = [
   /(?<=["'\x60])(?:\/(?!\/)|~[/\\]|[a-z]:[/\\]|\\\\)[^"'\x60\r\n]+/gi,
   /(?:\/Users|\/home|\b[a-z]:\\Users)[/\\][^/\\\r\n"'\x60]{1,128}[/\\][^\s"'\x60<>\])},]+/gi,
   /(?:\bfile:\/\/|~[/\\]|\b[a-z]:[/\\]|\\\\[\w.-]+\\|(?<![\w/:])\/(?=[^/\s]+\/))(?:\\ |[^\s"'\x60<>\])},])+/gi,
+  spacedPath(String.raw`(?:\b[a-z]:\\|\\\\[\w.-]+\\)`, String.raw`\\`),
+  spacedPath(String.raw`\b[a-z]:/(?!/)`, "/"),
+  // Shared folders. A "//" comment has a space or no second slash, and a web host has a dot.
+  /(?<![\w:/\\])\/\/(?:(?:[\w-]+\.)+(?:ts\.net|local|lan|internal|home\.arpa)|(?:\d{1,3}\.){3}\d{1,3}|[\w-]+)(?::\d+)?\/[^\s/"'\x60<>\])},][^\s"'\x60<>\])},]*/gi,
+  /\b(?:smb|cifs|afp|nfs|ssh|sftp):\/\/[^\s<>"'\x60]+/gi,
+  /(?<![\w.-])(?:[\w-]+\.)+ts\.net(?![\w-])(?::\d+)?(?:\/[^\s"'\x60<>\])},]*)?/gi,
   // Common provider and source control tokens, even without a label.
   /\b(?:sk[-_]|pk_(?:live|test)_|rk_(?:live|test)_|gl_sk_|gh[pousr]_|github_pat_|xox[baprs]-|glpat-|npm_|hf_|cog_)[\w+/-]+/gi,
   /\b(?:(?:AKIA|ASIA)[A-Z\d]{4,}|AIza[\w-]{4,})/g,
@@ -42,19 +56,42 @@ const patterns = [
   billedAmount,
 ];
 
+// Computer names come from the local connection catalog and can include a person's name. Tools
+// print them in any letter case. This runs on every changed block, so compile each list once.
+const labelPatterns = new WeakMap<readonly string[], RegExp | null>();
+function labelPattern(labels: readonly string[]) {
+  let pattern = labelPatterns.get(labels);
+  if (pattern === undefined) {
+    const names = labels
+      .filter(Boolean)
+      .toSorted((a, b) => b.length - a.length)
+      .map((name) => name.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"));
+    pattern = names.length
+      ? new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${names.join("|")})(?![\p{L}\p{N}])`, "giu")
+      : null;
+    labelPatterns.set(labels, pattern);
+  }
+  return pattern;
+}
+
 type Span = { start: number; end: number };
 
-export function privateSpans(text: string, labels: readonly string[] = []): Span[] {
+/**
+ * `pieces` are where elements split the text on screen. A name alone in its own piece counts even
+ * when the text runs on beside it, as in a row that reads "MidnightSWARM-1" but shows two labels.
+ */
+export function privateSpans(
+  text: string,
+  labels: readonly string[] = [],
+  pieces: readonly Span[] = [],
+): Span[] {
   if (!text) return [];
   const spans: Span[] = [];
-  // Computer names come from the local connection catalog. They can include a
-  // person's name. Match them literally, even when a label contains punctuation.
-  for (const label of labels) {
-    if (!label) continue;
-    let index = text.indexOf(label);
-    while (index >= 0) {
-      spans.push({ start: index, end: index + label.length });
-      index = text.indexOf(label, index + label.length);
+  const names = labelPattern(labels);
+  if (names) {
+    for (const { start, end } of [{ start: 0, end: text.length }, ...pieces]) {
+      for (const hit of text.slice(start, end).matchAll(names))
+        spans.push({ start: start + hit.index, end: start + hit.index + hit[0].length });
     }
   }
   for (const pattern of patterns) {

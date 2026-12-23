@@ -470,6 +470,42 @@ function selectGuides({
       !/\b(?:humanoit|2d|sprites?|ui|icons?|portraits?|concept art)\b/.test(request) &&
       (previousSkills?.includes("anime-characters") ||
         (unrealCombat && (mazat || /\b(?:anime|chibi|cel[- ]shaded)\b/.test(request)))));
+  // Keep clip sourcing, combat and illustration on their existing paths.
+  const explicitLocomotion = /\b(?:character-motion|character motion skill)\b/.test(request);
+  const locomotion =
+    explicitLocomotion ||
+    (!uthana &&
+      !/\b(?:parry|weapon|swords?|blades?|combat|mocap|motion capture|reference videos?|video references?|2d|sprites?|icons?|posters?|illustrations?|concept art)\b/.test(
+        request,
+      ) &&
+      ((/\b(?:leg ik|foot ik|feet ik|hip (?:movement|motion|sway|shift(?:s|ing)?)|pelvis (?:movement|motion|sway)|weight (?:shifts?|transfer)|foot placement|foot gaps?|floating (?:feet|foot|heel)|(?:feet|foot) hover(?:ing)?|foot slid(?:e|ing)|feet slid(?:e|ing)|toes? clip(?:s|ping)?|heel slip(?:s|ping)?|capsule collision|gameplay collision|uneven terrain|grounding feet|hurdles?)\b/.test(
+        request,
+      ) &&
+        /\b(?:three[. -]?js|ue\s*5|unreal|rigged|characters?|humanoit|mazat|vrm|locomotion|running|jumping)\b/.test(
+          request,
+        ) &&
+        !/\b(?:vehicles?|cars?|trucks?|wheels?)\b/.test(request)) ||
+        /\b(?:live (?:leg|foot) ik|planted turns?|running turns?|gait tuning|tune (?:the |my |her |his )?gait|stride length|landing compression|hurdle traversal|auto[- ]?jump over (?:low )?(?:obstacles?|hurdles?))\b/.test(
+          request,
+        ) ||
+        (/\b(?:gait|foot planting|foot sliding|toe clipping|heel slip|ankle drift|arm swing|braking|low hurdles?|stride|feet (?:slide|sliding))\b/.test(
+          request,
+        ) &&
+          (mazat ||
+            animeRig ||
+            /\b(?:humanoit|realistic[- ]humans?|3d characters?|rigged characters?|locomotion|vrm)\b/.test(
+              request,
+            )))));
+  if (
+    (!role || role === "artist" || role === "gameplay") &&
+    locomotion &&
+    enabledGameSkill("character-motion", disabled)
+  ) {
+    if (mazat || animeRig || /\bvrm\b/.test(request)) add("anime-characters");
+    else if (/\b(?:humanoit|realistic[- ]humans?)\b/.test(request)) add("realistic-humans");
+    add("character-motion");
+    return [...selected];
+  }
   if ((!role || role === "artist") && (mazat || animeRig || animeCombat)) {
     add("anime-characters");
     if (motion) add("motion-reference");

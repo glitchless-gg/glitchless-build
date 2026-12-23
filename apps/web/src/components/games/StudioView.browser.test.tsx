@@ -1,17 +1,36 @@
 import { RegistryContext } from "@effect/atom-react";
-import { DEFAULT_SERVER_SETTINGS, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  EnvironmentId,
+  GameSyncError,
+  ProjectId,
+  ThreadId,
+  type GameComputers,
+  type HostResourcesSnapshot,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import { render } from "../../../test/render";
-import { setBroadcastMode } from "../../broadcast/broadcastMode";
+import { act, fakeTimers, render } from "../../../test/render";
+import {
+  installBroadcastMode,
+  setBroadcastComputerLabels,
+  setBroadcastMode,
+} from "../../broadcast/broadcastMode";
 import appCss from "../../index.css?inline";
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
+import { projectEnvironment } from "../../state/projects";
 import { serverEnvironment } from "../../state/server";
+import { environmentThreadShells } from "../../state/threads";
 import { makeThreadFixture } from "../../test-fixtures";
 import { StudioTour } from "../onboarding/StudioTour";
 import { SidebarProvider } from "../ui/sidebar";
+import { ToastProvider } from "../ui/toast";
+import { seedComputers } from "./computersFixture";
 import { saveLook } from "./coverStore";
+import { GameSync } from "./GameSync";
 import { StudioView } from "./StudioView";
 import { studioLayoutKey } from "./studioLayout";
 
@@ -180,9 +199,11 @@ it("shows local box art and current goals on stream until the creator opts out",
   }
   await screen.getByRole("button", { name: "Hide names" }).click();
   await expect.element(screen.getByText("Game 01")).toBeVisible();
-  for (const hidden of ["covers.webp", "Try the shortcut", "Add a night race"]) {
+  for (const hidden of ["Try the shortcut", "Add a night race"]) {
     expect(screen.container.innerHTML).not.toContain(hidden);
   }
+  // The art is what a streamer is showing. Only the words are private.
+  expect(first().innerHTML).toContain("covers.webp");
   await screen.getByRole("button", { name: "Show names" }).click();
   await vi.waitFor(() => expect(first().innerHTML).toContain("covers.webp"));
   expect(first().textContent).toContain("Try the shortcut");
@@ -274,4 +295,323 @@ it.each([1320, 375])("tours the live Studio and game panel at %i px", async (wid
   await expect.element(card.getByRole("heading", { name: "Connect your tools" })).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/settings/tools"));
+});
+
+const local = EnvironmentId.make("local");
+const swarm = EnvironmentId.make("swarm");
+const load = (cpuUtilization: number): HostResourcesSnapshot => ({
+  sampledAt: 0,
+  cpuUtilization,
+  cpuCount: 16,
+  availableMemoryBytes: 8,
+  totalMemoryBytes: 32,
+});
+
+it.each([1320, 375])(
+  "names each computer, what dropped and which run went quiet at %i px",
+  async (width) => {
+    using stack = new DisposableStack();
+    const { games, queue } = sampleStudio(stack);
+    const { innerWidth, innerHeight } = window;
+    await using _reset = { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
+    await page.viewport(width, 812);
+    const start = Date.parse("2026-12-21T09:00:00Z");
+    const minutesAgo = (minutes: number) => new Date(start - minutes * 60_000).toISOString();
+    // Studio's rows hold a running thread's time back, so all of these look an hour old there.
+    const held = games.map((entry, index) => ({
+      ...entry,
+      thread: { ...entry.thread, updatedAt: minutesAgo(60) },
+      status: index === 3 ? ("attention" as const) : ("working" as const),
+      notice: index === 3 ? ("approval" as const) : undefined,
+    }));
+    const helper = scopeThreadRef(swarm, ThreadId.make("helper"));
+    const working = held.map((entry, index) => {
+      const lead = scopeThreadRef(local, entry.thread.id);
+      return {
+        ...entry,
+        work: { lead: entry.thread, threads: index === 2 ? [lead, helper] : [lead], current: true },
+      };
+    });
+    const offline = {
+      ...working[4]!,
+      status: "offline" as const,
+      cooking: false,
+      work: undefined,
+      away: new Map([[EnvironmentId.make("mini"), { waiting: 2, cooking: true }]]),
+    };
+    // Midnight is silent, Reef streams, Valley's helper streams and Tower waits for an approval.
+    const live = [12, 0, 60, 60].map((minutes, index) =>
+      Atom.make({ ...held[index]!.thread, updatedAt: minutesAgo(minutes) }),
+    );
+    const helping = Atom.make({ ...held[2]!.thread, updatedAt: minutesAgo(1) });
+    const shell = vi.spyOn(environmentThreadShells, "threadShellAtom");
+    stack.defer(() => shell.mockRestore());
+    shell.mockImplementation((ref) =>
+      ref.threadId === helper.threadId
+        ? helping
+        : live[held.findIndex((entry) => entry.thread.id === ref.threadId)]!,
+    );
+    const resources = vi.spyOn(serverEnvironment, "liveHostResources");
+    stack.defer(() => resources.mockRestore());
+    const loads = [0.2, 0.91].map((cpu) => Atom.make(AsyncResult.success(load(cpu))));
+    resources.mockImplementation(({ environmentId }) => loads[environmentId === swarm ? 1 : 0]!);
+    const save = vi
+      .spyOn(serverEnvironment.updateSettings, "run")
+      .mockImplementation(() => Effect.never);
+    stack.defer(() => save.mockRestore());
+    const registry = AtomRegistry.make({
+      initialValues: [
+        ...seedComputers([
+          { id: local, name: "Stream PC", settings: { heavyWorkEnvironmentId: swarm } },
+          { id: swarm, name: "SWARM-1" },
+          { id: EnvironmentId.make("mini"), name: "Old Mini", phase: "offline" },
+        ]),
+        Atom.initialValue(serverEnvironment.updateSettings.permissionAtom(local), true),
+      ],
+    });
+    stack.defer(() => registry.dispose());
+    const timers = stack.use(fakeTimers({ now: start }));
+    await using screen = await render(
+      <RegistryContext value={registry}>
+        <SidebarProvider>
+          <StudioView games={[...working.slice(0, 4), offline]} queue={queue.slice(3, 4)} />
+        </SidebarProvider>
+      </RegistryContext>,
+      { router: "/studio" },
+    );
+    const computers = screen.getByRole("region", { name: "Computers" });
+    const rows = () =>
+      computers
+        .getByRole("listitem")
+        .elements()
+        .map((row) => row.textContent);
+    expect(rows()).toEqual([
+      expect.stringMatching(/Stream PC.*Connected.*4 cooking.*CPU 20%.*Memory 75%/),
+      expect.stringMatching(/SWARM-1.*Heavy work.*Connected.*1 cooking.*CPU 91%.*Turn off/),
+      expect.stringMatching(/Old Mini.*Offline$/),
+    ]);
+    // An offline computer is never asked for its load.
+    expect(resources.mock.calls.map(([target]) => target.environmentId)).not.toContain("mini");
+
+    const inbox = screen.getByRole("region", { name: "Inbox" });
+    await expect
+      .element(inbox.getByText("Old Mini is offline. 2 things were waiting. 1 game was cooking."))
+      .toBeVisible();
+    expect(inbox.getByRole("button").elements()).toHaveLength(1);
+    await expect.element(inbox.getByText("Stream PC")).toBeVisible();
+
+    const quiet = () =>
+      screen
+        .getByRole("region", { name: "Games" })
+        .getByRole("listitem")
+        .elements()
+        .map((card) => /No update for (\d+) min/.exec(card.textContent)?.[1]);
+    expect(quiet()).toEqual(["12", undefined, undefined, undefined, undefined]);
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+    expect(quiet()).toEqual(["22", "10", "11", undefined, undefined]);
+    // One new line of output clears it, without waiting for the next look.
+    await act(() =>
+      registry.set(live[0]!, {
+        ...held[0]!.thread,
+        updatedAt: new Date(start + 10 * 60_000).toISOString(),
+      }),
+    );
+    expect(quiet()).toEqual([undefined, "10", "11", undefined, undefined]);
+    expect(screen.container.textContent).not.toMatch(/stuck|stalled/i);
+    const main = screen.getByRole("main").element();
+    expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
+
+    // Nobody can see the load while the window is hidden, so nothing asks for it.
+    using hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    await act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(computers.element().textContent).not.toContain("CPU");
+    hidden.mockReturnValue("visible");
+    await act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(computers.element().textContent).toContain("CPU 91%");
+
+    timers[Symbol.dispose]();
+    const names = ["Stream PC", "SWARM-1", "Old Mini"];
+    stack.defer(installBroadcastMode(window));
+    stack.defer(() => setBroadcastComputerLabels([]));
+    setBroadcastComputerLabels(names);
+    setBroadcastMode(true);
+    await vi.waitFor(() => {
+      const masked = [...(CSS.highlights.get("glitchless-broadcast") ?? [])].map(String);
+      for (const name of names)
+        expect(masked.filter((text) => text === name)).toHaveLength(
+          screen.container.textContent.split(name).length - 1,
+        );
+    });
+    setBroadcastMode(false);
+
+    await computers.getByRole("button", { name: "Turn off heavy work" }).click();
+    expect(save.mock.calls[0]?.[1]).toEqual({
+      environmentId: local,
+      input: { patch: { heavyWorkEnvironmentId: null } },
+    });
+    await screen.getByRole("button", { name: "Open chat" }).first().click();
+    await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/local/turn-1"));
+  },
+);
+
+it.each([1320, 375])("copies a game to another computer and back at %i px", async (width) => {
+  using stack = new DisposableStack();
+  const { games } = sampleStudio(stack);
+  const { innerWidth, innerHeight } = window;
+  await using _reset = { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
+  await page.viewport(width, 812);
+  const status = Atom.make(AsyncResult.success<GameComputers>({ copies: [], syncs: [] }));
+  const follow = vi.spyOn(projectEnvironment, "gameComputers").mockReturnValue(status);
+  stack.defer(() => follow.mockRestore());
+  const sync = vi
+    .spyOn(projectEnvironment.syncGame, "run")
+    .mockImplementationOnce(() =>
+      Effect.fail(new GameSyncError({ reason: "offline", message: "SWARM-1 stopped answering." })),
+    )
+    .mockImplementation(() => Effect.void);
+  stack.defer(() => sync.mockRestore());
+  const permission = vi
+    .spyOn(projectEnvironment.syncGame, "permissionAtom")
+    .mockReturnValue(Atom.make(true));
+  stack.defer(() => permission.mockRestore());
+  const registry = AtomRegistry.make({
+    initialValues: [
+      ...seedComputers([
+        { id: local, name: "Stream PC" },
+        { id: swarm, name: "SWARM-1" },
+        { id: EnvironmentId.make("old"), name: "Old PC", capabilities: { gameSync: false } },
+        { id: EnvironmentId.make("mini"), name: "Mini", phase: "offline" },
+      ]),
+    ],
+  });
+  stack.defer(() => registry.dispose());
+  await using screen = await render(
+    <RegistryContext value={registry}>
+      <ToastProvider>
+        <SidebarProvider>
+          <StudioView games={games.slice(0, 1)} queue={[]} />
+        </SidebarProvider>
+      </ToastProvider>
+    </RegistryContext>,
+    { router: "/studio" },
+  );
+  type Sync = GameComputers["syncs"][number];
+  const report = (direction: Sync["direction"], progress: Sync["progress"]) =>
+    act(() =>
+      registry.set(
+        status,
+        AsyncResult.success<GameComputers>({
+          copies: [
+            {
+              environmentId: swarm,
+              remoteProjectId: ProjectId.make("remote-midnight"),
+              syncedAt: "2026-12-21T09:00:00Z",
+            },
+          ],
+          syncs: [{ environmentId: swarm, direction, progress }],
+        }),
+      ),
+    );
+  const dialog = page.getByRole("dialog");
+  const button = (name: string) => dialog.getByRole("button", { name, exact: true });
+  const more = screen.getByRole("button", { name: "More for Midnight" });
+  const item = (name: string) => page.getByRole("menuitem", { name });
+
+  // Studio can hold many games. None follows its copies until someone asks.
+  expect(follow).not.toHaveBeenCalled();
+  await more.click();
+  await expect.element(item("Copy to SWARM-1")).toBeVisible();
+  await expect.element(item("Update Glitchless Build on Old PC")).toBeDisabled();
+  await expect.element(item("Copy to Mini")).not.toBeInTheDocument();
+  await expect.element(item("Bring back changes from SWARM-1")).not.toBeInTheDocument();
+  await item("Copy to SWARM-1").click();
+  for (const fact of [
+    "This computer keeps its own copy.",
+    "Chat history stays here.",
+    ".env files and engine caches are not copied.",
+  ])
+    await expect.element(dialog.getByText(fact)).toBeVisible();
+  expect(sync).not.toHaveBeenCalled();
+  await button("Copy game").click();
+  await expect.element(dialog.getByText("SWARM-1 stopped answering.")).toBeVisible();
+  await expect.element(dialog.getByText(/picks up where it stopped/)).toBeVisible();
+  await button("Try again").click();
+  const send = {
+    environmentId: local,
+    input: { projectId: "Midnight", environmentId: swarm, direction: "send" },
+  };
+  expect(sync.mock.calls.map(([, input]) => input)).toEqual([send, send]);
+  await report("send", {
+    type: "copying",
+    files: 40,
+    totalFiles: 80,
+    bytes: 2 * 1024 ** 3,
+    totalBytes: 8 * 1024 ** 3,
+  });
+  await expect.element(dialog.getByText("40 of 80 files · 2.00 GB of 8.00 GB")).toBeVisible();
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+  await button("Close").first().click();
+  await screen.getByRole("button", { name: "Copying to SWARM-1 · 25%" }).click();
+  await report("send", {
+    type: "done",
+    remoteProjectId: ProjectId.make("remote-midnight"),
+    changed: 80,
+    conflicts: [],
+  });
+  await expect.element(button("Open on SWARM-1")).toBeVisible();
+  await button("Close").first().click();
+
+  await more.click();
+  await item("Bring back changes from SWARM-1").click();
+  await button("Bring back changes").click();
+  await vi.waitFor(() =>
+    expect(sync.mock.calls.at(-1)?.[1].input).toEqual({ ...send.input, direction: "bring" }),
+  );
+  await report("bring", {
+    type: "done",
+    remoteProjectId: ProjectId.make("remote-midnight"),
+    changed: 5,
+    conflicts: ["Maps/Arena.umap", "Config/Input.ini", "Hero.uasset"],
+    conflictFolder: "from-swarm",
+  });
+  await expect.element(dialog.getByText("5 files changed here.")).toBeVisible();
+  await expect
+    .element(dialog.getByText("You both changed 3 files. Yours are kept, theirs are in from-swarm"))
+    .toBeVisible();
+  setBroadcastMode(true);
+  await expect.element(dialog.getByText(/in a separate folder in your game/)).toBeVisible();
+  expect(document.body.textContent).not.toMatch(/from-swarm|Arena/);
+  await report("bring", { type: "failed", reason: "failed", message: "Couldn’t read Arena.umap" });
+  await expect.element(dialog.getByText("The copy didn’t finish.")).toBeVisible();
+  await expect.element(button("Try again")).toBeVisible();
+  expect(document.body.textContent).not.toContain("Arena");
+  setBroadcastMode(false);
+  await expect.element(dialog.getByText("Couldn’t read Arena.umap")).toBeVisible();
+
+  // The game panel has the same choices, and shows a copy that another window started.
+  await report("send", { type: "checking" });
+  await screen.rerender(
+    <RegistryContext value={registry}>
+      <GameSync
+        placement="rail"
+        environmentId={local}
+        projectId={ProjectId.make("Midnight")}
+        name="Midnight"
+      />
+    </RegistryContext>,
+  );
+  await expect.element(screen.getByRole("button", { name: "Copying to SWARM-1…" })).toBeVisible();
+  const mayChange = vi
+    .spyOn(serverEnvironment.updateSettings, "permissionAtom")
+    .mockReturnValue(Atom.make(true));
+  stack.defer(() => mayChange.mockRestore());
+  await screen.getByRole("button", { name: "Computers Heavy work off" }).click();
+  await expect.element(item("Bring back changes from SWARM-1")).toBeVisible();
+  const choice = (name: string) => page.getByRole("menuitemradio", { name });
+  await expect.element(choice("This computer")).toBeChecked();
+  await expect.element(choice("Old PC")).toBeDisabled();
+  await expect.element(choice("Mini Offline")).toBeDisabled();
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+  await item("Add a computer").click();
+  await expect.element(dialog.getByText("Use another computer from here")).toBeVisible();
 });

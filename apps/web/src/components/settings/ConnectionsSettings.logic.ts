@@ -1,5 +1,10 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  ConnectionBlockedError,
+  ConnectionTransientError,
+} from "@t3tools/client-runtime/connection";
 import * as DateTime from "effect/DateTime";
+import * as Schema from "effect/Schema";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { msg, plural, part as gtPart } from "gt-react";
 
@@ -34,6 +39,9 @@ import {
   getDesktopUpdateDownloadedVersion,
   resolveDesktopUpdateButtonAction,
 } from "../desktopUpdate.logic";
+
+const isConnectionBlockedError = Schema.is(ConnectionBlockedError);
+const isConnectionTransientError = Schema.is(ConnectionTransientError);
 
 /** Keep terminal:read with terminal:operate to avoid creating unseen shells on every script run. */
 export function togglePairingScopeSelection(
@@ -413,6 +421,64 @@ export function isServerNetworkAccessible(input: {
 
 export function isTailscaleHttpsEndpoint(endpoint: AdvertisedEndpoint): boolean {
   return endpoint.id.startsWith("tailscale-magicdns:");
+}
+
+/** The addresses another device can use to reach this computer, best first in each group. */
+export function pairingAddressChoices(endpoints: ReadonlyArray<AdvertisedEndpoint>): {
+  readonly tailscale: AdvertisedEndpoint | null;
+  readonly network: AdvertisedEndpoint | null;
+} {
+  const shareable = endpoints.filter(isQrShareableEndpoint);
+  const isTailscaleIp = (endpoint: AdvertisedEndpoint) => endpoint.id.startsWith("tailscale-ip:");
+  return {
+    tailscale: shareable.find(isTailscaleHttpsEndpoint) ?? shareable.find(isTailscaleIp) ?? null,
+    network:
+      shareable.find((endpoint) => endpoint.reachability === "lan") ??
+      shareable.find(
+        (endpoint) => !isTailscaleHttpsEndpoint(endpoint) && !isTailscaleIp(endpoint),
+      ) ??
+      null,
+  };
+}
+
+/** The refusal for a saved computer that answers at an address this app does not know yet. */
+export const isPairingConfigurationError = (error: unknown): boolean =>
+  isConnectionBlockedError(error) && error.reason === "configuration";
+
+/** What to do next when a link to another computer did not work. */
+export function addComputerFailureMessage(error: unknown, resolve: MessageResolver = m): string {
+  if (isConnectionTransientError(error)) {
+    return resolve(
+      msg(
+        "Can't reach that computer. Check that it is on, Glitchless Build is open there, and both computers are on the same Wi-Fi or network. On Windows, choose Allow if Windows Firewall asks about Glitchless Build.",
+      ),
+    );
+  }
+  if (isConnectionBlockedError(error)) {
+    switch (error.reason) {
+      // The other computer answers the same way to a wrong, used or expired code.
+      case "authentication":
+      case "permission":
+        return resolve(
+          msg(
+            "That code is wrong, already used or expired. Each link works once, for 5 minutes. Make a new link on the other computer and paste it here.",
+          ),
+        );
+      case "unsupported":
+        return resolve(
+          msg(
+            "The two computers have different versions of Glitchless Build. Update both, then make a new link and try again.",
+          ),
+        );
+      case "configuration":
+        return resolve(
+          msg(
+            "That link did not work. Copy the whole link from Add a computer on the other computer and paste it here.",
+          ),
+        );
+    }
+  }
+  return resolve(msg("Could not add that computer. Make a new link there and try again."));
 }
 
 export function endpointDefaultPreferenceKey(endpoint: AdvertisedEndpoint): string {

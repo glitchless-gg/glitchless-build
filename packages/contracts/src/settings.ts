@@ -1838,6 +1838,13 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   /** MCP servers from the agents' own configs that T3's agent sessions skip, by name. */
+  /**
+   * The linked computer that takes crew builders, compiles and playtests, so this one stays
+   * free to play or stream. Null keeps the work here.
+   */
+  heavyWorkEnvironmentId: Schema.NullOr(EnvironmentId).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   disabledAgentMcpServers: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
@@ -2553,6 +2560,7 @@ export const ServerSettingsPatch = Schema.Struct({
   backgroundCompactionEnabled: Schema.optionalKey(Schema.Boolean),
   mcpGatewayEnabled: Schema.optionalKey(Schema.Boolean),
   dismissedMcpSignIns: Schema.optionalKey(Schema.Array(Schema.String)),
+  heavyWorkEnvironmentId: Schema.optionalKey(Schema.NullOr(EnvironmentId)),
   disabledAgentMcpServers: Schema.optionalKey(Schema.Array(Schema.String)),
   backgroundActivity: Schema.optionalKey(
     Schema.Struct({

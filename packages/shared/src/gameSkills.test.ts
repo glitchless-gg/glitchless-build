@@ -21,6 +21,56 @@ import {
 const suggest = (text: string, options: Partial<SkillSelection> = {}) =>
   selectGameSkills({ text, disabled: [], driver: "codex", ...options });
 
+describe("Shared character locomotion", () => {
+  it("pairs motion with the rig without changing clip sourcing", () => {
+    expect(suggest("Tune Humanoit foot planting and running turns")).toEqual([
+      "realistic-humans",
+      "character-motion",
+    ]);
+    expect(suggest("Adjust the Mazat VRM gait and arm swing")).toEqual([
+      "anime-characters",
+      "character-motion",
+    ]);
+    expect(suggest("Add planted turns in Unreal 5.9", { role: "gameplay" })).toContain(
+      "character-motion",
+    );
+    expect(suggest("Fix foot placement on uneven terrain in Three.js")).toContain(
+      "character-motion",
+    );
+    expect(suggest("Tune hip movement when running in UE5.9")).toContain("character-motion");
+    expect(suggest("Three.js weight shifts for my character")).toContain("character-motion");
+    expect(suggest("Weight transfer on a race car in Three.js")).not.toContain("character-motion");
+    expect(suggest("Fix the foot gap on stairs in UE5.9")).toContain("character-motion");
+    expect(suggest("Floating feet in Three.js")).toContain("character-motion");
+    expect(suggest("Foot sliding on stairs in Three.js")).toContain("character-motion");
+    expect(suggest("Toes clip on slopes in Unreal 5.9")).toContain("character-motion");
+    expect(suggest("Fix heel slip on my VRM")).toContain("character-motion");
+    expect(suggest("Fix toe clipping on my 2D sprites")).not.toContain("character-motion");
+    expect(suggest("Threejs capsule collision on stairs")).toContain("character-motion");
+    expect(suggest("Three.js truck wheels on uneven terrain")).not.toContain("character-motion");
+    expect(suggest("Live leg IK and gameplay collision in UE5.9")).toContain("character-motion");
+    expect(suggest("Mazat running on uneven terrain in Unreal")).toEqual([
+      "anime-characters",
+      "character-motion",
+    ]);
+    expect(suggest("Tune Humanoit foot IK on ramps")).toEqual([
+      "realistic-humans",
+      "character-motion",
+    ]);
+    expect(suggest("UE5 truck wheels on uneven terrain")).not.toContain("character-motion");
+    expect(suggest("Paint a 2D sprite on uneven terrain")).not.toContain("character-motion");
+    expect(suggest("Use the shared character motion skill")).toEqual(["character-motion"]);
+    expect(suggest("Mazat sword swing and foot planting")).not.toContain("character-motion");
+    expect(suggest("$character-motion")).toEqual(["character-motion"]);
+    expect(suggest("Find mocap for planted turns")).not.toContain("character-motion");
+    expect(suggest("Draw sprites for planted turns")).not.toContain("character-motion");
+    expect(suggest("Improve the braking of the race car")).not.toContain("character-motion");
+    expect(
+      suggest("Tune the gait", { disabled: toggleGameSkill("character-motion", [], false) }),
+    ).not.toContain("character-motion");
+  });
+});
+
 describe("Hypercook", () => {
   it.each(["codex", "claudeAgent", "antigravity"])(
     "honors explicit craft requests and the disabled switch on %s",
@@ -253,6 +303,7 @@ it("keeps live checkpoints, provider limits and player verification in the bundl
       "first-playable",
       [
         "2–5 minutes",
+        "one twist from the subject",
         "game_check",
         "localPlaytest",
         "previewRepaired",

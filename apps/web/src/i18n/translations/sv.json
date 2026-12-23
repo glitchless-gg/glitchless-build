@@ -482,6 +482,7 @@
     " kan nås."
   ],
   "4cc505ac3795d0e4": "Inte nåbar",
+  "61f5c8f0cc58aca3": "Behöver en https- eller Tailscale-adress",
   "9734646e5b74dc5a": "Parkopplingskoden nekades",
   "b85b2b5b53c9a874": "En annan miljö svarade",
   "8e4409d2062d8f3d": "Kunde inte hämta en parkopplingskod där",
@@ -12282,6 +12283,12 @@
   "302a342c960809a4": "Den här anslutningen kan inte bläddra i värdens mappar.",
   "49d1fea9aeb4b81f": "Lokal mapp",
   "8189d02cba6c761a": "Öppna ett spel på den här datorn",
+  "41aca71881585993": [
+    "Öppna ett spel på ",
+    [
+      "name"
+    ]
+  ],
   "acb524f6a50b3802": "Nytt spel",
   "45b56effefb25663": "Skapa en spelmapp med lokal versionshistorik",
   "51ad61d5f3c5a30e": [
@@ -12345,6 +12352,8 @@
   "6960765617ec5e06": "Använd Glitchless Build i en annan app (MCP)",
   "c4a57796810f295b": "Öppna arbetsflöden",
   "07c0228ccabbb5af": "Öppna studion",
+  "6ce97ba29c4551e7": "Lägg till en dator",
+  "5391def2909b10de": "Öppna på telefonen",
   "cb786d50180baabf": "Öppna användning",
   "43bf8f748f083289": "Fokusera nästa område i arbetsytan",
   "b67bb846c01caafa": "Fokusera föregående område i arbetsytan",
@@ -16842,38 +16851,35 @@
   "86f5769278f5fa4d": "Utöver endast läsning kan den starta, skicka meddelanden till och stoppa trådar, och ingen av dem kan köras med mer än det läge du väljer.",
   "c23d250614736b26": "Den här länken lägger till en backend i den här webbläsaren. Fortsätt bara om du litar på den.",
   "5d1c75098c21a509": "Den här parkopplingslänken har en ogiltig backend-värd.",
-  "48b511289e51ad01": "Den här parkopplingslänken saknar backend-värd eller token.",
+  "210b0b975604106c": "Den här parkopplingslänken är inte komplett. Kopiera hela länken igen.",
   "5c2718d4f7ef8bb4": "Autentiseringen misslyckades.",
-  "bc7a91e980bb3f7e": "Den här miljön kräver en betrodd parkopplingsuppgift innan appen kan ansluta.",
-  "04d7c7702163bd03": "Ange en parkopplingstoken för att starta en session med den här miljön.",
-  "e61e79836e5bca45": "Både skrivbordshanterad parkoppling och engångstoken för parkoppling godtas i den här miljön.",
-  "55713c5bebdb24d3": "Den här miljön hanteras av skrivbordsappen. Öppna den från skrivbordsappen eller klistra in en startuppgift om en har utfärdats uttryckligen.",
-  "8ac3744ac74d19db": "Den här miljön godtar engångstoken för parkoppling. Parkopplingslänkar kan öppna den här sidan direkt, eller så kan du klistra in token här.",
-  "7cb779231e4f820f": "Parkopplar med den här miljön",
+  "14b062bf7885c8f1": "Ansluter till Glitchless Build",
   "99858026f977832b": "Validerar parkopplingslänken och förbereder din session.",
-  "fc03a0237e29235f": "Parkoppla med den här miljön",
-  "4135d4b702fde4fb": "Klistra in en engångstoken eller en parkopplingshemlighet",
+  "7e8422b9ca77f8c2": "Anslut till Glitchless Build",
+  "6fd8ee10b3d8535a": "Ange engångskoden från datorn som kör Build.",
+  "d8a0849569cc8308": "Skriv eller klistra in engångskoden",
   "e9e3ed9c04e0efe7": "Parkopplar...",
-  "05327c6d878240e2": "Den här engångstoken för parkoppling har redan skickats. Begär en ny parkopplingslänk.",
+  "452e0c36ff29771a": "Den här länken har redan använts. Skapa en ny på den andra datorn.",
   "82a09ed05494de55": "Ansluter till den här backenden.",
-  "286f560cf94d61be": [
+  "35b8436c0ee04032": [
     [
       "environment"
     ],
-    " är sparad i den här webbläsaren."
+    " är redo i den här webbläsaren."
   ],
-  "726870412367ce8a": "Miljön är sparad i den här webbläsaren.",
-  "e416bd50e982c826": [
+  "8d73b75b79f77b5b": "Datorn är redo i den här webbläsaren.",
+  "aeb253472bfa8704": [
     [
       "error"
     ],
-    " Om backenden godtog den här engångstoken, begär en ny parkopplingslänk innan du försöker igen."
+    " Om det fortsätter att hända, skapa en ny länk på den andra datorn."
   ],
   "f5fb0b0689675a1d": "Backenden parkopplades",
   "62c756d18cdfaa1a": "Parkopplingen misslyckades",
   "d3d17822e1244e3f": "Lägga till den här backenden?",
   "a27785e04cae4305": "Parkopplar backend",
-  "8049e9ba2e8b4867": "Parkopplingstoken",
+  "f1a1d5bbe0c78854": "Kod",
+  "472a3a6b5487a3d5": "För att få en kod öppnar du Studio i Glitchless Build på den datorn och väljer sedan ”Öppna på telefonen” eller ”Lägg till en dator”.",
   "4f7aa9206a014532": [
     "Värd:",
     " ",
@@ -19929,6 +19935,12 @@
   "92347683e33e9f02": "Vidarebefordra till den här datorn, för alla appar här",
   "3c7763243445b28d": "Stoppa server",
   "ab3eb29c2afd79f9": "Behöver svar",
+  "b921674b1b786b45": [
+    "Skickar spelet till ",
+    [
+      "label"
+    ]
+  ],
   "9a471246c0b75e69": "Subagenter",
   "92c8a109ed3c88cf": "Rapport från hjälparen",
   "bb587c71ad619254": "Kunde inte läsa in subagenter",
@@ -22799,6 +22811,7 @@
   "737f93729d4a304d": "Realistiska människor",
   "cfa817c4b09f182b": "Fotorealistiska scener",
   "4c25570de54580bc": "Bildgranskning",
+  "3950783f8e5fdb78": "Karaktärsrörelser",
   "8577d8f76e2c9a7c": "Rörelsereferens",
   "acc4a38944f75f3a": "Från video till spel",
   "d0609b232712ed09": "Speltester",
@@ -22935,6 +22948,189 @@
   "dcc82cf9922f1fea": "Uppladdad · Butler har skickat versionen till din kanal.",
   "2ffaf5f8f9aea964": "Bearbetad · itch.io har förberett den uppladdade versionen.",
   "a4ef1a61dc6103ca": "Offentlig version verifierad · en utloggad spelare har laddat samma version.",
+  "fe9a02b3a980a129": "Använd en annan dator härifrån",
+  "eec47fd19f6435a4": "Välj det här på datorn du spelar eller streamar på.",
+  "0333ea8a9f8ed33d": "Låt en annan dator använda den här",
+  "85969ac6d563c209": "Välj det här på datorn som ska göra jobbet.",
+  "0a4f78ba434e1d88": "Ansluten. Välj vad den ska göra.",
+  "671146d16179b703": "Inte ansluten just nu.",
+  "542c36aa88fdbc69": "Klistra in hela länken. Den börjar med http och slutar med en kod.",
+  "670ee2f660cdfcf1": "Koden kommer inte från den här datorn. Kontrollera att du har valt rätt dator, eller klistra in dess länk i stället.",
+  "2d9c4b75b7831217": "Skriv hela koden som visas på den andra datorn, till exempel ABCD-EFGH-JKLM-NPQR.",
+  "8f3069d671f5b506": "Länken kommer från den här datorn. Skapa länken på den andra.",
+  "90158fec3c48bef0": "ABCD-EFGH-JKLM-NPQR",
+  "54696ff0d5fe1b8e": "Anslut",
+  "62ab2227a7124a3f": [
+    "Ansluter till ",
+    [
+      "name"
+    ],
+    "…"
+  ],
+  "543984340b46f008": [
+    [
+      "name"
+    ],
+    " svarar inte. Kontrollera att datorn är på, att Glitchless Build är öppet där och uppdaterat och att båda datorerna är på samma nätverk."
+  ],
+  "94f81168b90e56d1": "Det tar några sekunder.",
+  "2bbdc1915deb2857": [
+    [
+      "name"
+    ],
+    " är redo"
+  ],
+  "ee66dcdbb2b66616": [
+    "Uppdatera Glitchless Build på ",
+    [
+      "name"
+    ],
+    " så att den kan ta emot tunga jobb från den här datorn."
+  ],
+  "3bfb35e6204ad044": [
+    "Nytt spel på ",
+    [
+      "name"
+    ]
+  ],
+  "cdd9fe02d8350e82": [
+    "Ingen AI är inloggad på ",
+    [
+      "name"
+    ],
+    ". Öppna Glitchless Build där och logga in på Claude eller Codex, annars kan inget arbete starta på den."
+  ],
+  "99cb0f9b3c68cbdf": [
+    "Inloggad där: ",
+    [
+      "providers"
+    ]
+  ],
+  "fe131a68b627ffbf": [
+    "Du använder ",
+    [
+      "providers"
+    ],
+    " här, men är inte inloggad på ",
+    [
+      "name"
+    ],
+    ". Logga in där också, annars kan team som använder det inte arbeta på ",
+    [
+      "name"
+    ],
+    "."
+  ],
+  "c59a15ba7fb505bd": [
+    [
+      "main"
+    ],
+    " når inte ",
+    [
+      "name"
+    ],
+    ". Båda måste vara på samma nätverk, och Windows Firewall måste tillåta Glitchless Build på ",
+    [
+      "name"
+    ],
+    "."
+  ],
+  "085617581bff052a": [
+    "En annan dator svarade på den adressen. Ta bort ",
+    [
+      "name"
+    ],
+    " i Inställningar och lägg till den igen."
+  ],
+  "943570a05986fdf3": [
+    [
+      "name"
+    ],
+    " släppte inte in ",
+    [
+      "main"
+    ],
+    ". Lägg till ",
+    [
+      "name"
+    ],
+    " igen med en ny länk."
+  ],
+  "28fa05e37ca2352e": [
+    "Kunde inte ansluta ",
+    [
+      "main"
+    ],
+    " till ",
+    [
+      "name"
+    ],
+    ". Kontrollera att båda har senaste Glitchless Build och försök sedan igen."
+  ],
+  "b0add6a81e241644": "Kunde inte spara det. Försök igen.",
+  "63b22f5820318f69": [
+    "Kör tunga jobb på ",
+    [
+      "name"
+    ]
+  ],
+  "c02684c7198dfcba": [
+    "Tunga jobb körs på ",
+    [
+      "name"
+    ],
+    " nu. Om du slår på det här flyttas de till ",
+    [
+      "target"
+    ],
+    "."
+  ],
+  "0378434b36c0e8da": [
+    "Ansluter ",
+    [
+      "main"
+    ],
+    " till ",
+    [
+      "name"
+    ],
+    "…"
+  ],
+  "2b9c93ff562ec17c": [
+    "Någon som redan är på ditt nätverk kan ta kontroll över ",
+    [
+      "name"
+    ],
+    ": läsa filer och köra kommandon. Gör det bara hemma, på ett Wi-Fi du litar på. För en krypterad anslutning, använd Tailscale på båda datorerna."
+  ],
+  "759ae4486a1a3553": "Låt en annan dator använda den här",
+  "947fab1335f0da7d": "Skapa en länk här och klistra sedan in den på den andra datorn.",
+  "4088988687df4553": "Lägg till en dator",
+  "4c47430709e2d686": "Låt dina andra datorer bygga medan du spelar eller streamar.",
+  "53fd6f1a8ec47a28": "Redan tillagd",
+  "8913b48ceca32cef": "Använd en annan dator härifrån",
+  "0df09f3d4ef5b4e1": [
+    "Installera Glitchless Build på den andra datorn från",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": "glitchless.gg/build"
+    },
+    " och logga in på Claude eller Codex."
+  ],
+  "d2aa250a341c6125": "Öppna ”Lägg till en dator” där, välj ”Låt en annan dator använda den här” och skapa en länk.",
+  "5c6c1f0456942807": "Välj den här och skriv dess kod, eller klistra in länken.",
+  "bd98464a80057a66": "Klistra in länken här.",
+  "6d8ca04e48358519": "Letar efter datorer i närheten…",
+  "f301a6f97e83ef6d": "Datorer i närheten",
+  "c0086a06ccc75a3a": "Länk från den andra datorn",
+  "2cae9584cc037a58": "Kod från den andra datorn",
+  "d7ca817c0d71a768": "Lägger till datorn…",
+  "bed1539fa3ca2f3c": "Det tar några sekunder.",
+  "a18dee8e00afda3e": "Byggen, kompileringar och tester körs där, så att den här datorn hålls ledig. Team kan redigera filer och köra kommandon där, precis som här.",
+  "4b9ec6f1cb3706bd": "Den här anslutningen är inte krypterad",
+  "3ffb8b68e723121d": "Slå på ändå",
   "5cc739b91afa5abf": "Uppskjutning",
   "8d9ed89173d5adb9": "Skogsportal",
   "dd31d37efe3f849b": "Kvällstur",
@@ -22995,6 +23191,7 @@
       "name"
     ]
   ],
+  "7282470f30bfed0d": "Bild från hjälpare",
   "562d4c3942588d93": "Vad ska ledaren behålla eller ändra?",
   "93c49217f0bcaad3": "Öppnar förslag…",
   "c290af9517fb7ec8": "Förslaget är inte tillgängligt. Be ledaren kontrollera hjälparens fil.",
@@ -23015,12 +23212,26 @@
       "task"
     ]
   ],
+  "ec6eff94a496a06f": [
+    "på ",
+    [
+      "computer"
+    ]
+  ],
   "66c20b263c2283d8": [
     "Aktiva (",
     [
       "active"
     ],
     ")"
+  ],
+  "eeab02890410a947": [
+    "på",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "1435ad11b1e8a56b": "Svärm",
   "1f10e89dd6e464a1": "På gång",
@@ -23058,6 +23269,7 @@
   "45a10661e5110c3a": "Skriver",
   "48573375a9f866fd": "Bygger spelet",
   "5fd3e9d8430ef53c": "I kö",
+  "1ebb171aaab7610b": "Skickar spelet",
   "7283cc1db6431d18": "Kan ta emot feedback",
   "f109a0fc6954b480": "Öppna teamstudion",
   "a83e9b3f55e8a93e": [
@@ -23073,6 +23285,16 @@
   "bad8d825cfbc6c4c": "Auto",
   "2d16d82400e06669": "Bifogade färdigheter",
   "c1a7fb78b689ac66": "Hypercook",
+  "1bd6f9501dc8dffa": [
+    "Anslut till",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "för att titta"
+  ],
   "895189fe9712e28a": "Teamledare · Hypercook bifogad",
   "7d56fa7caeae378e": "Glitchy arbetar",
   "fb140a574e7e249a": "Resurser",
@@ -23110,6 +23332,11 @@
   "31c7cd9bec0263f0": "Ta bort tema",
   "e30b840393c5dc4c": "Importera",
   "60de9b3fc5578132": "Använd tema",
+  "3655093bce23adf0": "Förstora bilden",
+  "1921236dc2cad785": "Sedd av agenten",
+  "1a1203287957a5a8": "Bilder",
+  "c3be3e585fc086fb": "Sedd av agenten",
+  "372dd9af25d9784c": "Bilder",
   "06dcc735fbbb5729": "Kontrollera din Devin-token och anslut igen.",
   "ec695e6e8152653c": "Åtkomst nekad. Kontrollera organisationens behörigheter för sessioner.",
   "4a8419b1fd97caa0": "Kontrollera organisationen eller öppna sessionen i Devin.",
@@ -23228,7 +23455,6 @@
   "a2bfdeceb2a5a688": "Ingen dator är länkad. Starta en ny för att köra uppgiften.",
   "b11e1284fee7d4c5": "Ny dator",
   "8926cd2b89fd6a50": "Kontrollera status",
-  "54696ff0d5fe1b8e": "Anslut",
   "dc2a6d999d0f1c18": "Moln",
   "0bb229440fb631b5": "Ny uppgift",
   "22500687ed6e0cab": "Visa session",
@@ -23679,6 +23905,18 @@
   "dfcdd363185a8ebd": "Förbereder en kopia…",
   "6c6dbc861df74104": "Prova den aktuella versionen i en separat kopia medan teamet arbetar vidare.",
   "da8c1735d9d5fff3": "Du kan spela en kopia när den första webbläsarscenen är klar.",
+  "6ff12555dd7ff1d1": [
+    "Öppnades på ",
+    [
+      "name"
+    ]
+  ],
+  "7f55f7f5aa85744e": [
+    "Öppnas på ",
+    [
+      "name"
+    ]
+  ],
   "f7f007a281361400": "Spela kopian",
   "945e3cef01470796": "Kopia",
   "6a6b85bd0fbc1a28": "Jämför i spelet",
@@ -23691,6 +23929,13 @@
     ]
   ],
   "af0caa9b75142f1f": "Versionen har ändrats. Tryck på Spela igen när den är klar.",
+  "3c63845b77cccda9": [
+    "Projektet öppnades i redigeraren på ",
+    [
+      "name"
+    ],
+    ". Tryck på Spela där för att börja."
+  ],
   "3ae5f8afd279009f": "Projektet öppnades i redigeraren. Tryck på Spela där för att börja.",
   "2e4ecf5bedfea5ee": "Spelet håller redan på att öppnas.",
   "6687b107372afc3c": "Unity kunde inte öppna versionen. Kontrollera redigerarens version och om projektet redan är öppet.",
@@ -23961,6 +24206,293 @@
   "2002952404189044": "Nästa version",
   "b149fb469599d6d0": "Rensa val",
   "52da6ecd8819141d": "Välj den här versionen",
+  "7e839e21ca61f065": "den andra datorn",
+  "8e9e526fdc3d4ed4": "Kopieringen kunde inte starta.",
+  "7853b21d3a742e4e": [
+    "Uppdatera Glitchless Build på ",
+    [
+      "name"
+    ]
+  ],
+  "379e5b87019986be": [
+    "Kopiera till ",
+    [
+      "name"
+    ]
+  ],
+  "fdeb396f1132af69": [
+    "Hämta tillbaka ändringar från ",
+    [
+      "name"
+    ]
+  ],
+  "fdcf26a33767bef3": [
+    "Mer för ",
+    [
+      "name"
+    ]
+  ],
+  "d48119e9d0e34864": "Tunga jobb av",
+  "06bac017b2d9122b": [
+    "Kopieringen till ",
+    [
+      "name"
+    ],
+    " blev inte klar"
+  ],
+  "6e147504e3112d29": [
+    "Ändringarna från ",
+    [
+      "name"
+    ],
+    " kopierades inte klart"
+  ],
+  "f050370d802379ea": [
+    "Kopierat till ",
+    [
+      "name"
+    ]
+  ],
+  "f4a58898cdf98a9a": [
+    "Ändringarna från ",
+    [
+      "name"
+    ],
+    " är här"
+  ],
+  "8d7499416fd0abf4": [
+    "Kopierar till ",
+    [
+      "name"
+    ],
+    "…"
+  ],
+  "7d3acbeafb6fa5a3": [
+    "Hämtar ändringar från ",
+    [
+      "name"
+    ],
+    "…"
+  ],
+  "f9bf1492be8c8662": [
+    "Kopierar till ",
+    [
+      "name"
+    ],
+    " · ",
+    [
+      "percent"
+    ],
+    " %"
+  ],
+  "98399a5ee8f59954": [
+    "Hämtar ändringar från ",
+    [
+      "name"
+    ],
+    " · ",
+    [
+      "percent"
+    ],
+    " %"
+  ],
+  "2c315a0c0c3f33df": [
+    "Spelet finns inte i listan på ",
+    [
+      "name"
+    ],
+    " än. Försök igen om en stund."
+  ],
+  "d58324c69d2050a5": [
+    "Hela spelet kopieras till ",
+    [
+      "name"
+    ],
+    ", så att du kan bygga, köra och testa det där."
+  ],
+  "62cb2b503fbf5c8a": "Den här datorn behåller sin egen kopia.",
+  "85969d5664035239": [
+    "En egen kopia finns kvar på ",
+    [
+      "name"
+    ],
+    "."
+  ],
+  "de9c5abc5d2c9354": "Chatthistoriken stannar här.",
+  "ca65c2e489ccf461": [
+    "Chatthistoriken stannar på ",
+    [
+      "name"
+    ],
+    "."
+  ],
+  "db651a94d3232641": [
+    "Filer som har ändrats på ",
+    [
+      "name"
+    ],
+    " kopieras tillbaka. Om samma fil har ändrats på båda datorerna behålls din, och den andra hamnar i en separat mapp."
+  ],
+  "4251ec78c81fa187": "Kopiera spelet",
+  "431c5531864fd589": "Hämta tillbaka ändringar",
+  "a007cbf7c06f0d60": [
+    "Öppna på ",
+    [
+      "name"
+    ]
+  ],
+  "88825cfa786f04bf": "Kopierar",
+  "b536e04d395bbecf": [
+    [
+      "files"
+    ],
+    " av ",
+    [
+      "totalFiles"
+    ],
+    " filer · ",
+    [
+      "copied"
+    ],
+    " av ",
+    [
+      "total"
+    ]
+  ],
+  "90c134892d02b541": "Inga andra filer har ändrats.",
+  "2f72155b0cc8ced3": "Båda datorerna har redan samma filer.",
+  "4a2d03fc374e91da": [
+    [
+      "changed",
+      "plural",
+      {
+        "one": [
+          [
+            "changed"
+          ],
+          " fil ändrades på ",
+          [
+            "name"
+          ],
+          "."
+        ],
+        "other": [
+          [
+            "changed"
+          ],
+          " filer ändrades på ",
+          [
+            "name"
+          ],
+          "."
+        ]
+      }
+    ]
+  ],
+  "90d9d77e0763d093": [
+    [
+      "changed",
+      "plural",
+      {
+        "one": [
+          [
+            "changed"
+          ],
+          " fil ändrades här."
+        ],
+        "other": [
+          [
+            "changed"
+          ],
+          " filer ändrades här."
+        ]
+      }
+    ]
+  ],
+  "a7d7ec95f61dcdb4": [
+    [
+      "both",
+      "plural",
+      {
+        "one": [
+          [
+            "both"
+          ],
+          " fil ändrades på båda datorerna. Den egna versionen finns kvar på ",
+          [
+            "name"
+          ],
+          "."
+        ],
+        "other": [
+          [
+            "both"
+          ],
+          " filer ändrades på båda datorerna. De egna versionerna finns kvar på ",
+          [
+            "name"
+          ],
+          "."
+        ]
+      }
+    ]
+  ],
+  "0d0214a664b2a4cd": [
+    [
+      "both",
+      "plural",
+      {
+        "one": [
+          [
+            "both"
+          ],
+          " fil ändrades på båda datorerna. Din behålls, den andra finns i ",
+          [
+            "folder"
+          ]
+        ],
+        "other": [
+          [
+            "both"
+          ],
+          " filer ändrades på båda datorerna. Dina behålls, de andra finns i ",
+          [
+            "folder"
+          ]
+        ]
+      }
+    ]
+  ],
+  "51ea608c90db5d4b": [
+    [
+      "both",
+      "plural",
+      {
+        "one": [
+          [
+            "both"
+          ],
+          " fil ändrades på båda datorerna. Din behålls, den andra finns i en separat mapp i ditt spel."
+        ],
+        "other": [
+          [
+            "both"
+          ],
+          " filer ändrades på båda datorerna. Dina behålls, de andra finns i en separat mapp i ditt spel."
+        ]
+      }
+    ]
+  ],
+  "95144acf42ef307e": "Kopieringen blev inte klar.",
+  "bec5248765691978": "Datorer",
+  "0f5f91eeee6cc8d7": "Tunga jobb för alla spel körs på",
+  "2be83c704095d235": "Den här datorn",
+  "a9bc416083778683": "En dator som den här appen inte är ansluten till",
+  "e3d183bab5a90055": ".env-filer och motorns cachefiler kopieras inte.",
+  "0a742746e36c34b2": "Kontrollerar vad som behöver kopieras…",
+  "be51d90171e5d0ca": "Du kan stänga det här. Kopieringen fortsätter.",
+  "aec91420b60651d8": "Anslut datorerna",
+  "6552937f4c53529d": "Filer som redan har kopierats finns kvar, så ett nytt försök fortsätter där det stannade.",
   "9574bf8e7bfba116": "Spelmotor",
   "84b0644bf021f5a1": "Grafik",
   "6eefc4a4a2fea182": "Kod",
@@ -24255,6 +24787,10 @@
   "76661732f93f6fdc": "Konfigurera livereglage",
   "e63224c2cf8b214b": "Lokal granskning är inte tillgänglig. Du kan ändå lämna en kommentar.",
   "640bc45206dc4338": "Skicka till Glitchy",
+  "15785e819ca49925": "Öppna på telefonen",
+  "a9c4a02c09012725": "Rikta telefonens kamera mot koden för att titta, godkänna och spela från telefonen.",
+  "4f1b8212c5f4c0af": "Röst och aviseringar kräver Tailscale. Vanligt Wi-Fi räcker för att titta, godkänna och spela.",
+  "47adf797a29dd2a9": "iPhone-tips: för en app i helskärm skannar du koden, lägger till sidan på hemskärmen och öppnar den därifrån. Om den ber om en kod skapar du en ny länk här och skriver dess kod, eftersom appen på hemskärmen kanske inte delar inloggningen i Safari.",
   "e0806bcc8d0a4378": [
     "Tryck på ",
     [
@@ -24361,6 +24897,72 @@
   "cd98535a14e3beac": "Förhandsvisning av tider. Våg 1 slutar vid den registrerade tiden.",
   "6d49999f19231b80": "Återställ",
   "adba8db570e88470": "Endast det här speltestet ändras. Dina spelfiler förblir oförändrade.",
+  "baea44b441572f9b": "Kunde inte slå på nätverksåtkomst. Försök igen.",
+  "c8a6cbb02b71230b": [
+    [
+      "working",
+      "plural",
+      {
+        "one": [
+          [
+            "working"
+          ],
+          " chatt arbetar just nu. Den kommer att stoppas."
+        ],
+        "other": [
+          [
+            "working"
+          ],
+          " chattar arbetar just nu. De kommer att stoppas."
+        ]
+      }
+    ]
+  ],
+  "45fad473410b5d42": "Stoppa arbetet, slå på och starta om",
+  "0cc0393ac8566eb4": "Slå på och starta om",
+  "51f01c255497aae3": "Så ansluter den andra enheten",
+  "548bde5f676909d2": "Skapar en länk…",
+  "98279512d924217b": "Visa koden",
+  "1019ad3bd3e289bf": "Skapa en länk",
+  "49c1c062c8241cbc": "Skapa en ny länk",
+  "83e7fe6401f0176f": "Länk",
+  "2c5376a3ae346e30": [
+    "Fungerar en gång. Går ut om ",
+    [
+      "time"
+    ],
+    ". Alla som har länken kan använda Glitchless Build på den här datorn."
+  ],
+  "8e954d6ac93b9d56": "Du använder Glitchless Build i en webbläsare. Öppna Glitchless Build-appen på datorn du vill dela och välj sedan ”Lägg till en dator” där.",
+  "282e4fde2cf2cbc7": "Du använder Glitchless Build i en webbläsare. Öppna Glitchless Build-appen på datorn och välj sedan ”Öppna på telefonen” där.",
+  "937c295d363fcadc": "Kontrollerar den här datorns nätverk…",
+  "fa7818cb01fb0af2": "Den här datorn är inte ansluten till något nätverk. Anslut den till Wi-Fi eller med kabel och försök sedan igen.",
+  "d64a0c05da37dd60": "Låt först andra enheter nå den här datorn. De behöver fortfarande en länk från dig för att komma in.",
+  "f242a9b13a4c54cc": "Glitchless Build startas om",
+  "143d54d18a12d2c0": "När appen är tillbaka öppnar du ”Lägg till en dator” igen för att få länken.",
+  "b4a7ab47ab57333c": "När appen är tillbaka öppnar du ”Öppna på telefonen” igen för att få koden.",
+  "b9dafc5e9f1cf8d3": "Dold medan du sänder live",
+  "fc3c15d2026e4577": "Alla som ser länken kan ta sig in. Stäng av sändningsläget för att visa den.",
+  "ee71eac30c78f40c": "Samma Wi-Fi eller nätverk",
+  "1009fde60b52eef0": "Fungerar var du än är. Den andra enheten behöver Tailscale med samma konto.",
+  "74e726b6b9896eb5": "Båda enheterna måste vara på samma Wi-Fi eller nätverk.",
+  "b433db85bdbd3dd1": "Kunde inte skapa en länk. Försök igen.",
+  "adf0fab986c31de0": "Den här enheten kan inte skapa länkar. Använd Glitchless Build-appen på själva datorn.",
+  "4a0e806818f325c6": "Länken har gått ut.",
+  "90e5b559c588ee59": [
+    "Kod:",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "aca8614c30787026": "Kunde inte kopiera. Markera länken och kopiera den själv.",
+  "af168c6117e236ae": "Skicka länken till din andra dator. Öppna ”Lägg till en dator” där, välj ”Använd en annan dator härifrån” och klistra in den.",
   "b952e6242b1ca8e8": "Bild kopierad som PNG",
   "5b4acf98e651a8ed": "Bild hämtad som PNG",
   "4a8f9bf41889bd1f": "Kunde inte ta en bild. Använd enhetens kortkommando för skärmbilder.",
@@ -24374,6 +24976,89 @@
   "d7fd5405856262ab": "Inkorg",
   "74f2a3cac928b01b": "Visa alla",
   "3159c4f6f80940f4": "Inkorg",
+  "4a597557f4e2eb2c": [
+    "Processor ",
+    [
+      "percent"
+    ],
+    " %"
+  ],
+  "9d5e1d0c4b4b9289": [
+    "Minne ",
+    [
+      "percent"
+    ],
+    " %"
+  ],
+  "0e996c055df4097b": [
+    [
+      "cooking"
+    ],
+    " på gång"
+  ],
+  "dee86701c7262c18": "Stäng av tunga jobb",
+  "84cecaee71fcd4ed": [
+    "Skicka tunga jobb till ",
+    [
+      "name"
+    ]
+  ],
+  "9e0eb57c2f561b54": [
+    "Byggen, kompileringar och speltester körs på ",
+    [
+      "name"
+    ],
+    "."
+  ],
+  "a0b5392030727fa0": "Skicka tunga jobb hit",
+  "542c426f19d70b10": "Datorer",
+  "3528efb8a4dbc331": [
+    [
+      "name"
+    ],
+    " är offline."
+  ],
+  "ca6d3ab61d3a84ae": [
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [
+          [
+            "waiting"
+          ],
+          " sak väntade."
+        ],
+        "other": [
+          [
+            "waiting"
+          ],
+          " saker väntade."
+        ]
+      }
+    ]
+  ],
+  "e661f657793774b9": [
+    [
+      "cooking",
+      "plural",
+      {
+        "one": [
+          [
+            "cooking"
+          ],
+          " spel var på gång."
+        ],
+        "other": [
+          [
+            "cooking"
+          ],
+          " spel var på gång."
+        ]
+      }
+    ]
+  ],
+  "e0e9a676d568495a": "Tunga jobb",
   "e5303c69b96c06dc": "Granska ändringar",
   "73f13b4284abf688": [
     [
@@ -24394,6 +25079,13 @@
         ]
       }
     ]
+  ],
+  "e132e985bba66568": [
+    "Ingen uppdatering på ",
+    [
+      "minutes"
+    ],
+    " min"
   ],
   "fb7e6c7efc1ba3ed": [
     "Flytta ",
@@ -24430,12 +25122,6 @@
   ],
   "d8ca360cfa5e87ad": "Studio",
   "3ff64bbec87ebbb9": "Hög förbrukning",
-  "0e996c055df4097b": [
-    [
-      "cooking"
-    ],
-    " på gång"
-  ],
   "4fcccc31a98f5da6": [
     [
       "needs",
@@ -24507,6 +25193,24 @@
   "b05271938868c0f4": "Under en sändning kräver den här vyn webbläsaren i Build.",
   "8a244e7d80d89da6": "Det gick inte att öppna Resurser. Kontrollera spelets mappar och skrivbehörigheter.",
   "bbb3d22f658679a5": "Det gick inte att öppna Referenser på den här datorn.",
+  "d8975661c102addf": "Kunde inte ändra var tunga jobb körs. Försök igen.",
+  "94f751c78e1d548e": [
+    "Kunde inte kontrollera anslutningen till ",
+    [
+      "name"
+    ],
+    ". Försök igen."
+  ],
+  "b2bbc456c77ab007": [
+    [
+      "main"
+    ],
+    " når inte ",
+    [
+      "name"
+    ],
+    " just nu. Kontrollera att båda är på."
+  ],
   "6a7141609521663f": "Återställ reglage",
   "ab124b78f794e8f1": "Spara värden",
   "d498e8e9a32fe62b": "Kunde inte nå servern.",
@@ -29828,6 +30532,11 @@
       }
     ]
   ],
+  "b0fe360d766a790b": "Kan inte nå den datorn. Kontrollera att den är på, att Glitchless Build är öppet där och att båda datorerna är på samma Wi-Fi eller nätverk. I Windows väljer du Tillåt om Windows Firewall frågar om Glitchless Build.",
+  "c9ba62948f04dac8": "Koden är fel, redan använd eller har gått ut. Varje länk fungerar en gång, i 5 minuter. Skapa en ny länk på den andra datorn och klistra in den här.",
+  "9a155f6db80dbf69": "De två datorerna har olika versioner av Glitchless Build. Uppdatera båda, skapa sedan en ny länk och försök igen.",
+  "bfc7924d87c0386f": "Länken fungerade inte. Kopiera hela länken från ”Lägg till en dator” på den andra datorn och klistra in den här.",
+  "548c96b6cc709984": "Kunde inte lägga till den datorn. Skapa en ny länk där och försök igen.",
   "4ee96a892dc0c0d9": "Öppnar webbappen, ingen installation behövs",
   "a5352b78d2b927b7": "Enheter på samma nätverk",
   "bcc6fe6a75afe4c6": "Enheter på ditt privata nätverk",

@@ -15,6 +15,7 @@ import {
   FlagIcon,
   GripVerticalIcon,
   LightbulbIcon,
+  MonitorIcon,
   PlayIcon,
   UserRoundIcon,
   WifiOffIcon,
@@ -25,11 +26,14 @@ import { serverEnvironment } from "../../state/server";
 import { useThreadPopout } from "../../threadPopoutStore";
 import { Button } from "../ui/button";
 import { sampleWorkspace } from "./coverStore";
-import { GameCover, CoverArt } from "./GameCover";
+import { GameCover } from "./GameCover";
 import { DevinCloudButton } from "./DevinCloud";
-import type { StudioGame } from "./gameActivity";
+import { ComputerName } from "./ComputerName";
+import type { StudioGame, StudioItem } from "./gameActivity";
+import { GameSync } from "./GameSync";
 import { StudioNotice } from "./StudioAttention";
 import type { StudioPlayTarget as Target } from "./studioPlay";
+import { useQuietMinutes } from "./useStudioActivity";
 
 function GameObjective({
   entry,
@@ -88,16 +92,19 @@ function GameState({ status }: { readonly status: StudioGame["status"] }) {
 export function StudioGameCard({
   entry,
   name,
+  computer,
   broadcast,
   masked,
   target,
   dragId,
   controls,
   onOpen,
+  onOpenChat,
   onPlay,
 }: {
   readonly entry: StudioGame;
   readonly name: string;
+  readonly computer: string | undefined;
   readonly broadcast: boolean;
   readonly masked: boolean;
   readonly target: Target | undefined | null;
@@ -111,6 +118,7 @@ export function StudioGameCard({
       }
     | undefined;
   readonly onOpen: () => void;
+  readonly onOpenChat: (thread: StudioItem["thread"]) => void;
   readonly onPlay: (target: Target) => void;
 }) {
   const gt = useGT();
@@ -120,6 +128,10 @@ export function StudioGameCard({
   );
   const direction = settings?.projectSettingsOverrides[thread?.projectId ?? game.id]?.gameDirection;
   const popped = useThreadPopout(target?.ref ?? null);
+  const { notice, work } = entry;
+  // While it waits for an answer, silence is expected.
+  const asking = notice === "approval" || notice === "input" || notice === "request";
+  const minutes = useQuietMinutes(asking || status === "offline" ? undefined : work);
   const play = !popped && status !== "offline" && target;
   const { listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: dragId, disabled: !controls });
@@ -136,11 +148,7 @@ export function StudioGameCard({
       )}
     >
       <div className="relative flex w-full min-w-0 flex-1 items-center gap-3 px-3 py-2 @md/studio:py-3 @sm/card:gap-4">
-        {masked ? (
-          <CoverArt value={null} className={cover} />
-        ) : (
-          <GameCover game={game} className={cover} />
-        )}
+        <GameCover game={game} className={cover} />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <button
             type="button"
@@ -167,6 +175,12 @@ export function StudioGameCard({
             <span className="line-clamp-2 font-build text-base leading-snug font-semibold [overflow-wrap:anywhere] @xs/card:text-lg">
               {name}
             </span>
+            {computer && (
+              <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <MonitorIcon aria-hidden className="size-3.5 shrink-0" />
+                <ComputerName name={computer} className="truncate" />
+              </span>
+            )}
             {!masked && status !== "offline" && (
               <GameObjective entry={entry} broadcast={broadcast} direction={direction} />
             )}
@@ -190,6 +204,19 @@ export function StudioGameCard({
           </button>
           {!controls && (
             <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
+              {work && minutes !== null && (
+                <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  {gt`No update for ${{ minutes }} min`}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="relative"
+                    onClick={() => onOpenChat(work.lead)}
+                  >
+                    <T>Open chat</T>
+                  </Button>
+                </span>
+              )}
               {play && (
                 <Button
                   size="sm"
@@ -207,6 +234,14 @@ export function StudioGameCard({
                 placement="card"
                 source={{ game, thread, name, quest: direction?.quest }}
               />
+              {game.workspaceRoot !== sampleWorkspace && (
+                <GameSync
+                  placement="card"
+                  environmentId={thread?.environmentId ?? game.environmentId}
+                  projectId={thread?.projectId ?? game.id}
+                  name={name}
+                />
+              )}
             </div>
           )}
         </div>

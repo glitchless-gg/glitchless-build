@@ -15,10 +15,13 @@ import {
   crewRole,
   crewRoleModel,
   crewTargets,
+  creatorCrewRequest,
   matchesCrewBuilder,
   workerCeiling,
 } from "@t3tools/shared/glitchlessCrew";
 import type {
+  EnvironmentId,
+  OrchestrationV2CrewHelper,
   OrchestrationV2ThreadLinkMetadata,
   GuestShareId,
   OrchestrationV2SearchThreadInput,
@@ -736,6 +739,51 @@ function wakeWorkStartedAt(
 }
 
 const crewsEqual = Schema.toEquivalence(GlitchlessCrew);
+
+/** One job a crew lead hands out, here or on a linked computer. */
+interface CrewAssignment extends Pick<
+  Extract<OrchestrationV2Command, { readonly type: "delegated_task.request" }>,
+  | "commandId"
+  | "parentThreadId"
+  | "creationSource"
+  | "task"
+  | "title"
+  | "modelSelection"
+  | "runtimeMode"
+  | "interactionMode"
+  | "glitchlessReview"
+  | "glitchlessTargeted"
+  | "glitchlessPrototype"
+  | "glitchlessRole"
+  | "workspaceStrategy"
+> {
+  readonly type: "delegated_task.request" | "delegated_task.remote.request";
+  /** The linked computer it runs on; absent for a helper here. */
+  readonly environmentId?: EnvironmentId;
+}
+
+function crewDuties(role: CrewAssignment["glitchlessRole"]) {
+  const narrative = role === "story";
+  return {
+    artist: role === "artist",
+    narrative,
+    writer: role === "writer" || narrative,
+    researcher: role === "references",
+  };
+}
+
+/** What a helper sent from a linked computer's crew is there: the same as one started here. */
+function crewHelperFields({ folder, role }: OrchestrationV2CrewHelper) {
+  return {
+    glitchlessCrew: { mode: "solo" as const },
+    ...(role === undefined ? {} : { glitchlessRole: role }),
+    ...(folder === undefined
+      ? {}
+      : folder.startsWith("concept-")
+        ? { glitchlessArt: folder }
+        : { glitchlessPrototype: folder }),
+  };
+}
 const threadPullRequestLinksEqual = Schema.toEquivalence(Schema.NullOr(ThreadLinkedPullRequest));
 
 /** Unfinished runs (including queued) or open requests block moving a thread to another project. */
@@ -4532,6 +4580,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...(command.linkOrigin === undefined || command.delegatedFrom === undefined
         ? {}
         : { delegatedFrom: command.delegatedFrom }),
+      ...(command.linkOrigin === undefined || command.crewHelper === undefined
+        ? {}
+        : crewHelperFields(command.crewHelper)),
       ...(command.workflowRun === undefined ? {} : { workflowRun: command.workflowRun }),
       lineage: {
         parentThreadId: null,
@@ -11155,6 +11206,179 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ),
     );
 
+  /**
+   * Checks one job against the crew that hands it out: its models, one shared writer at a time,
+   * no repeated briefs. Holds for a helper here and for one on a linked computer.
+   */
+  const assertCrewAssignment = Effect.fn("orchestrationV2.assertCrewAssignment")(function* (
+    command: CrewAssignment,
+    parentThread: OrchestrationV2AppThread,
+    parentRun: OrchestrationV2Run,
+    activeCrew: NonNullable<OrchestrationV2AppThread["glitchlessCrew"]>,
+  ) {
+    const assignedModel = crewRoleModel(
+      activeCrew,
+      command.glitchlessReview ? "review" : command.glitchlessRole,
+    );
+    const roster =
+      command.glitchlessTargeted && command.creationSource === "mcp"
+        ? crewTargets(activeCrew, parentThread.modelSelection)
+        : undefined;
+    let namedTarget = roster?.find((pick) => matchesCrewBuilder(pick, command.modelSelection));
+    // Extend the roster only for a new model, never to bypass a saved model's options.
+    if (
+      roster &&
+      activeCrew.mode !== "solo" &&
+      !roster.some(
+        (pick) =>
+          pick.instanceId === command.modelSelection.instanceId &&
+          pick.model === command.modelSelection.model,
+      )
+    ) {
+      const { messages } = yield* projectionStore
+        .getThreadRecords(command.parentThreadId, ["messages"], {
+          messageRoles: ["user"],
+          messageRunIds: [parentRun.id],
+        })
+        .pipe(mapDispatchError(command));
+      if (creatorCrewRequest(messages)(command.modelSelection.model))
+        namedTarget = command.modelSelection;
+    }
+    if (command.glitchlessTargeted && !namedTarget) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause:
+          "Choose a crew model or one the creator explicitly requested this turn. No helper started.",
+      });
+    }
+    if (
+      !namedTarget &&
+      assignedModel &&
+      !matchesCrewBuilder(assignedModel, command.modelSelection)
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "Use the model chosen for this role. Leave the target unset so Build can assign it.",
+      });
+    }
+    const { artist, narrative, writer, researcher } = crewDuties(command.glitchlessRole);
+    const selectedWorker =
+      !!assignedModel ||
+      (activeCrew.workers?.some((worker) =>
+        writer
+          ? modelSelectionsEqual(worker, command.modelSelection)
+          : matchesCrewBuilder(worker, command.modelSelection),
+      ) ??
+        false);
+    const history = yield* projectionStore
+      .getThreadRecords(command.parentThreadId, ["subagents"])
+      .pipe(
+        Effect.mapError(
+          (cause) => new OrchestratorProjectionError({ threadId: command.parentThreadId, cause }),
+        ),
+      );
+    const scopedTasks = parentRun.glitchlessCrew
+      ? history.subagents.filter(
+          (task) => task.runId === parentRun.id || isOrchestrationV2WorkActive(task.status),
+        )
+      : history.subagents;
+    const cause = crewRefusal({ ...parentThread, glitchlessCrew: activeCrew }, scopedTasks, {
+      selectedWorker,
+      ...(namedTarget ? { namedTarget } : {}),
+      writer,
+      narrative,
+      researcher,
+      editsAllowed: parentThread.interactionMode === "default",
+      task: command.task,
+      provider: command.modelSelection.instanceId,
+      ...(command.environmentId ? { environmentId: command.environmentId } : {}),
+      ...(command.glitchlessPrototype ? { prototypeModel: command.modelSelection.model } : {}),
+      review: command.glitchlessReview === true,
+      isolated:
+        !!command.glitchlessPrototype || artist || command.workspaceStrategy?.type === "worktree",
+      withinMode: !isRuntimeModeAbove(
+        command.runtimeMode,
+        workerCeiling(
+          parentThread.runtimeMode,
+          command.interactionMode === "default" && !command.glitchlessReview,
+        ),
+      ),
+      plan: command.interactionMode === "plan",
+    });
+    if (cause)
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause,
+      });
+  });
+
+  /**
+   * Makes the folder a playable version or an artist's concepts go in. Runs inside the parent
+   * lock and after permission checks: only the server chooses the path.
+   */
+  const provisionHelperFolder = Effect.fn("orchestrationV2.provisionHelperFolder")(function* (
+    command: CrewAssignment,
+    parentThread: OrchestrationV2AppThread,
+  ) {
+    const artist = command.glitchlessRole === "artist";
+    if (!command.glitchlessPrototype && !artist) return undefined;
+    const project = yield* projects.get(parentThread.projectId).pipe(mapDispatchError(command));
+    if (
+      Option.isNone(project) ||
+      project.value.deletedAt !== null ||
+      project.value.archivedAt != null
+    )
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "The game folder is unavailable.",
+      });
+    const label =
+      command.title
+        ?.toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .slice(0, 48)
+        .replace(/^-|-$/g, "") || "version";
+    const folder = yield* fileSystem
+      .makeTempDirectory({
+        directory: parentThread.worktreePath ?? project.value.workspaceRoot,
+        prefix: (artist ? "concept-" : "playable-") + label + "-",
+      })
+      .pipe(
+        Effect.mapError(
+          (cause) =>
+            new OrchestratorDispatchError({
+              commandId: command.commandId,
+              commandType: command.type,
+              cause,
+            }),
+        ),
+      );
+    if (!artist && command.glitchlessPrototype && command.interactionMode === "default") {
+      // Later turns need not carry the new-game prompt. Check the managed
+      // game's current choice at allocation, including an explicit opt-out.
+      const starter = yield* inspectStarter(path, projectsRoot, project.value.workspaceRoot);
+      const preferred = (yield* serverSettings.getSettings.pipe(Effect.orDie))
+        .projectSettingsOverrides[parentThread.projectId]?.gameDirection?.engine;
+      const engine = playtestEngine(starter, preferred);
+      if (engine)
+        yield* createPlaytestKit(fileSystem, path, folder, engine).pipe(
+          Effect.mapError(
+            (cause) =>
+              new OrchestratorDispatchError({
+                commandId: command.commandId,
+                commandType: command.type,
+                cause,
+              }),
+          ),
+        );
+    }
+    return path.basename(folder);
+  });
+
   const dispatchDelegatedTaskRequest = Effect.fn("orchestrationV2.dispatch.delegatedTaskRequest")(
     function* (
       command: Extract<OrchestrationV2Command, { readonly type: "delegated_task.request" }>,
@@ -11214,10 +11438,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: "Only a local Build crew can keep a worker available.",
         });
       }
-      const artist = command.glitchlessRole === "artist";
-      const narrative = command.glitchlessRole === "story";
-      const writer = command.glitchlessRole === "writer" || narrative;
-      const researcher = command.glitchlessRole === "references";
+      const { artist, writer, researcher, narrative } = crewDuties(command.glitchlessRole);
       if (
         (command.glitchlessPrototype || command.glitchlessRole) &&
         (!activeCrew ||
@@ -11232,94 +11453,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: "This role or prototype requires a local, writable Build assignment.",
         });
       }
-      if (activeCrew) {
-        const assignedModel = crewRoleModel(
-          activeCrew,
-          command.glitchlessReview ? "review" : command.glitchlessRole,
-        );
-        const namedTarget =
-          command.glitchlessTargeted && command.creationSource === "mcp"
-            ? crewTargets(activeCrew, parentProjection.thread.modelSelection).find((pick) =>
-                matchesCrewBuilder(pick, command.modelSelection),
-              )
-            : undefined;
-        if (command.glitchlessTargeted && !namedTarget) {
-          return yield* new OrchestratorDispatchError({
-            commandId: command.commandId,
-            commandType: command.type,
-            cause: "Choose a model on the active crew. No helper started.",
-          });
-        }
-        if (
-          !namedTarget &&
-          assignedModel &&
-          !matchesCrewBuilder(assignedModel, command.modelSelection)
-        ) {
-          return yield* new OrchestratorDispatchError({
-            commandId: command.commandId,
-            commandType: command.type,
-            cause:
-              "Use the model chosen for this role. Leave the target unset so Build can assign it.",
-          });
-        }
-        const selectedWorker =
-          !!assignedModel ||
-          (activeCrew.workers?.some((worker) =>
-            writer
-              ? modelSelectionsEqual(worker, command.modelSelection)
-              : matchesCrewBuilder(worker, command.modelSelection),
-          ) ??
-            false);
-        const history = yield* projectionStore
-          .getThreadRecords(command.parentThreadId, ["subagents"])
-          .pipe(
-            Effect.mapError(
-              (cause) =>
-                new OrchestratorProjectionError({ threadId: command.parentThreadId, cause }),
-            ),
-          );
-        const scopedTasks = parentRun.glitchlessCrew
-          ? history.subagents.filter(
-              (task) => task.runId === parentRun.id || isOrchestrationV2WorkActive(task.status),
-            )
-          : history.subagents;
-        const cause = crewRefusal(
-          { ...parentProjection.thread, glitchlessCrew: activeCrew },
-          scopedTasks,
-          {
-            selectedWorker,
-            ...(namedTarget ? { namedTarget } : {}),
-            writer,
-            narrative,
-            researcher,
-            editsAllowed: parentProjection.thread.interactionMode === "default",
-            task: command.task,
-            provider: command.modelSelection.instanceId,
-            ...(command.glitchlessPrototype
-              ? { prototypeModel: command.modelSelection.model }
-              : {}),
-            review: command.glitchlessReview === true,
-            isolated:
-              !!command.glitchlessPrototype ||
-              artist ||
-              command.workspaceStrategy?.type === "worktree",
-            withinMode: !isRuntimeModeAbove(
-              command.runtimeMode,
-              workerCeiling(
-                parentProjection.thread.runtimeMode,
-                command.interactionMode === "default" && !command.glitchlessReview,
-              ),
-            ),
-            plan: command.interactionMode === "plan",
-          },
-        );
-        if (cause)
-          return yield* new OrchestratorDispatchError({
-            commandId: command.commandId,
-            commandType: command.type,
-            cause,
-          });
-      }
+      if (activeCrew)
+        yield* assertCrewAssignment(command, parentProjection.thread, parentRun, activeCrew);
       const targetAdapter = yield* providerAdapters.get(command.modelSelection.instanceId).pipe(
         Effect.mapError(
           (cause) =>
@@ -11350,71 +11485,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.title === undefined ? {} : { title: command.title }),
         ordinal: (yield* subagentCount(command.parentThreadId)) + 1,
       });
-      // Provision inside the parent lock and after permission checks. Only the
-      // server chooses the path. Receipts reuse the existing child on retry.
       const writerBase =
         writer && !narrative
           ? ((yield* serverSettings.getSettings.pipe(Effect.orDie)).projectSettingsOverrides[
               parentProjection.thread.projectId
             ]?.gameDirection?.revision ?? 0)
           : undefined;
-      let prototypeFolder: string | undefined;
-      if (command.glitchlessPrototype || artist) {
-        const project = yield* projects
-          .get(parentProjection.thread.projectId)
-          .pipe(mapDispatchError(command));
-        if (
-          Option.isNone(project) ||
-          project.value.deletedAt !== null ||
-          project.value.archivedAt != null
-        )
-          return yield* new OrchestratorDispatchError({
-            commandId: command.commandId,
-            commandType: command.type,
-            cause: "The game folder is unavailable.",
-          });
-        const label =
-          command.title
-            ?.toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .slice(0, 48)
-            .replace(/^-|-$/g, "") || "version";
-        const folder = yield* fileSystem
-          .makeTempDirectory({
-            directory: parentProjection.thread.worktreePath ?? project.value.workspaceRoot,
-            prefix: (artist ? "concept-" : "playable-") + label + "-",
-          })
-          .pipe(
-            Effect.mapError(
-              (cause) =>
-                new OrchestratorDispatchError({
-                  commandId: command.commandId,
-                  commandType: command.type,
-                  cause,
-                }),
-            ),
-          );
-        if (!artist && command.glitchlessPrototype && command.interactionMode === "default") {
-          // Later turns need not carry the new-game prompt. Check the managed
-          // game's current choice at allocation, including an explicit opt-out.
-          const starter = yield* inspectStarter(path, projectsRoot, project.value.workspaceRoot);
-          const preferred = (yield* serverSettings.getSettings.pipe(Effect.orDie))
-            .projectSettingsOverrides[parentProjection.thread.projectId]?.gameDirection?.engine;
-          const engine = playtestEngine(starter, preferred);
-          if (engine)
-            yield* createPlaytestKit(fileSystem, path, folder, engine).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new OrchestratorDispatchError({
-                    commandId: command.commandId,
-                    commandType: command.type,
-                    cause,
-                  }),
-              ),
-            );
-        }
-        prototypeFolder = path.basename(folder);
-      }
+      const prototypeFolder = yield* provisionHelperFolder(command, parentProjection.thread);
       const childThread: OrchestrationV2AppThread = {
         ...makeSubagentChildThread({
           parentThread: parentProjection.thread,
@@ -11761,7 +11838,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (crew && command.createdBy === "agent" && command.senderThreadId === parentThreadId) {
       if (
         !latest ||
-        !canMessageCrewAssignment(parent.thread, crew, child, latest) ||
+        !canMessageCrewAssignment(parent.thread, crew, child, latest, owner.id) ||
         (yield* stopReachedRun(command, parentThreadId, owner.id))
       ) {
         return yield* new OrchestratorDispatchError({
@@ -12154,22 +12231,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           (cause) => new OrchestratorProjectionError({ threadId: command.parentThreadId, cause }),
         ),
       );
-    if (parentProjection.thread.glitchlessCrew)
-      return yield* new OrchestratorDispatchError({
-        commandId: command.commandId,
-        commandType: command.type,
-        cause: "This crew works on the current computer. Remote helpers are disabled.",
-      });
     const parentRun = parentProjection.runs.find(
       (candidate) => candidate.id === command.parentRunId,
     );
     // A follow-up to a finished task there binds as one to a child here does.
-    const followsUp = parentProjection.subagents.some(
+    const previous = parentProjection.subagents.findLast(
       (task) =>
         task.result !== null &&
         task.remoteChild?.environmentId === command.remoteChild.environmentId &&
         task.remoteChild.threadId === command.remoteChild.threadId,
     );
+    const followsUp = previous !== undefined;
     if (
       parentRun === undefined ||
       (followsUp
@@ -12190,6 +12262,31 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: `Parent run ${command.parentRunId} is stopping.`,
       });
     }
+    const activeCrew = parentRun.glitchlessCrew ?? parentProjection.thread.glitchlessCrew;
+    const { gameCopy } = command.remoteChild;
+    if (activeCrew && !gameCopy)
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "A crew helper on another computer works in a copy of this game.",
+      });
+    // A follow-up continues an assignment that passed these checks when it was handed out.
+    const assignment =
+      activeCrew && gameCopy && !followsUp
+        ? {
+            ...command,
+            creationSource: "mcp" as const,
+            environmentId: command.remoteChild.environmentId,
+            runtimeMode: gameCopy.runtimeMode,
+            interactionMode: gameCopy.interactionMode,
+          }
+        : undefined;
+    if (assignment && activeCrew)
+      yield* assertCrewAssignment(assignment, parentProjection.thread, parentRun, activeCrew);
+    const helperFolder = assignment
+      ? yield* provisionHelperFolder(assignment, parentProjection.thread)
+      : previous?.glitchlessFolder;
+    const role = command.glitchlessRole ?? previous?.glitchlessRole;
     const now = yield* DateTime.now;
     const taskNodeId = idAllocator.derive.delegatedTaskNode({ commandId: command.commandId });
     const taskTurnItemId = idAllocator.derive.delegatedTaskTurnItem({
@@ -12236,6 +12333,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...common,
       type: "subagent.updated",
       payload: {
+        ...(role ? { glitchlessRole: role } : {}),
+        ...(helperFolder ? { glitchlessFolder: helperFolder } : {}),
+        ...(command.glitchlessTargeted ? { glitchlessTargeted: true } : {}),
+        ...(activeCrew &&
+        gameCopy?.interactionMode === "default" &&
+        !helperFolder &&
+        !crewDuties(role).writer &&
+        !crewDuties(role).researcher
+          ? { glitchlessSharedWriter: true }
+          : {}),
         id: taskNodeId,
         threadId: command.parentThreadId,
         runId: parentRun.id,
@@ -12489,6 +12596,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: `Delegated task ${command.taskId} is not a pending remote task of thread ${command.parentThreadId}.`,
       });
     }
+    const { remoteChild } = task;
+    const launched =
+      command.launched && remoteChild
+        ? {
+            remoteChild: {
+              ...remoteChild,
+              threadId: command.launched.threadId,
+              ...(command.launched.runId === null ? {} : { runId: command.launched.runId }),
+              ...(remoteChild.gameCopy
+                ? { gameCopy: { ...remoteChild.gameCopy, state: "there" as const } }
+                : {}),
+            },
+          }
+        : {};
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
     yield* emitEvent({
@@ -12498,7 +12619,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       nodeId: task.id,
       driver: task.driver,
       occurredAt: now,
-      payload: { ...task, status: "running", updatedAt: now },
+      payload: { ...task, ...launched, status: "running", updatedAt: now },
     });
     const node = parentProjection.nodes.find((candidate) => candidate.id === task.id);
     if (node !== undefined) {
@@ -12523,7 +12644,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
         driver: task.driver,
         occurredAt: now,
-        payload: { ...item, status: "running", updatedAt: now } as OrchestrationV2TurnItem,
+        payload: {
+          ...item,
+          ...launched,
+          status: "running",
+          updatedAt: now,
+        } as OrchestrationV2TurnItem,
       });
     }
   });
@@ -12624,7 +12750,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         !crew ||
         !task ||
         !child ||
-        !canMessageCrewAssignment(thread, crew, child, task) ||
+        !canMessageCrewAssignment(thread, crew, child, task, run.id) ||
         (yield* stopReachedRun(command, thread.id, run.id)) ||
         (yield* loadProjectionForCommand(command, ["subagents"], {
           latestCrewTaskFor: child.id,

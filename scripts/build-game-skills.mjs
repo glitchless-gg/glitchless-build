@@ -17,6 +17,7 @@ const names = [
   "realistic-humans",
   "anime-characters",
   "photoreal-scenes",
+  "character-motion",
   "motion-reference",
   "video-to-game",
   "game-art-review",
@@ -28,6 +29,17 @@ const names = [
 const root = new URL("../skills/", import.meta.url);
 // A link alone must never opt a new file into the distribution.
 const support = {
+  "character-motion": [
+    "integration.md",
+    "scripts/character-motion.mjs",
+    "scripts/CharacterMotion.h",
+    "scripts/CharacterTake.h",
+    "terrain.md",
+    "scripts/TerrainMotion.h",
+    "three-terrain.md",
+    "scripts/terrain-three.mjs",
+    "scripts/check-terrain.mjs",
+  ],
   "anime-characters": ["cast.md", "handoff.md"],
   "realistic-humans": [
     "cast.md",

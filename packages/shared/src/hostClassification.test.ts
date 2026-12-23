@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isPublicFaviconHost } from "./hostClassification.ts";
+import { isHomeNetworkHost, isPublicFaviconHost } from "./hostClassification.ts";
 
 describe("isPublicFaviconHost", () => {
   it("treats public hosts as public", () => {
@@ -58,4 +58,21 @@ describe("isPublicFaviconHost", () => {
       expect(isPublicFaviconHost(host), host).toBe(false);
     }
   });
+});
+
+it("counts only a router's own address ranges as a home network", () => {
+  const home = ["192.168.1.20", "10.0.0.5", "172.16.0.1", "172.31.255.255"];
+  const elsewhere = [
+    "192.169.1.1",
+    "172.32.0.1",
+    "11.0.0.1",
+    "8.8.8.8",
+    "127.0.0.1",
+    "100.100.1.1",
+    "169.254.1.1",
+    "192.168.1.20.example.com",
+    "swarm-1.local",
+    "fd00::1",
+  ];
+  expect([...home, ...elsewhere].filter(isHomeNetworkHost)).toEqual(home);
 });

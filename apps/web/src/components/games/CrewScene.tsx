@@ -8,12 +8,13 @@ import type {
   ProviderDriverKind,
   ProviderInstanceId,
 } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, Var } from "gt-react";
 import { memo, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { cn } from "~/lib/utils";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { ComputerName } from "./ComputerName";
 import { useCrewTheme, type StudioEffect } from "./crewThemes";
 import "./crewStudio.css";
 
@@ -125,7 +126,17 @@ export type Seat = {
   readonly attention?: "approval" | "user_input" | null;
   readonly sortTimeMs: number;
   readonly title: string;
+  /** The helper's current run, or its latest one once it stops, on the computer that has it. */
   readonly child?: { readonly ref: ScopedThreadRef; readonly runId: RunId } | undefined;
+  /** Set when the helper works on another computer. */
+  readonly computer?:
+    | {
+        readonly name: string;
+        readonly connected: boolean;
+        /** Its copy of the game is still on the way, so there is no chat to open yet. */
+        readonly sending?: boolean;
+      }
+    | undefined;
   readonly progress?: string | undefined;
   /** Explicit task label only. Desk titles can fall back to a prompt. */
   readonly assignment?: string | null | undefined;
@@ -146,6 +157,17 @@ export type Seat = {
   readonly card?: ReactNode;
 };
 type Mode = GlitchlessCrew["mode"];
+
+export function OnComputer({ name }: { name: string }) {
+  return (
+    <T>
+      on{" "}
+      <Var>
+        <ComputerName name={name} />
+      </Var>
+    </T>
+  );
+}
 
 export function useCrewRoleLabels() {
   const gt = useGT();
@@ -240,11 +262,15 @@ export function CrewRoom({
                         ? gt`Failed`
                         : null;
               const task = seat?.title ?? "";
-              const label = seat
+              const computer = seat?.computer;
+              const details = seat
                 ? [gt`Open helper for ${{ task }}`, seat.model?.label, signal]
                     .filter(Boolean)
                     .join(" · ")
                 : undefined;
+              const label = computer
+                ? details + " · " + gt`on ${{ computer: computer.name }}`
+                : details;
               const status = preview
                 ? pose === "done"
                   ? "completed"
@@ -305,7 +331,21 @@ export function CrewRoom({
                       {seat?.attention ? "!" : status === "failed" ? "×" : "…"}
                     </span>
                   )}
-                  {seat?.model && <CrewLogo model={seat.model} className={DESK_LOGO} />}
+                  {seat?.model && (
+                    <CrewLogo
+                      model={seat.model}
+                      className={cn(DESK_LOGO, computer && "bottom-[24%]")}
+                    />
+                  )}
+                  {computer && (
+                    <span
+                      aria-hidden
+                      data-crew="computer"
+                      className="pointer-events-none absolute bottom-0 left-1/2 max-w-full -translate-x-1/2 truncate rounded-sm bg-build-night px-1 text-2xs leading-tight text-white"
+                    >
+                      <ComputerName name={computer.name} />
+                    </span>
+                  )}
                   {lead && leadModel && (
                     <Tooltip>
                       <CrewLogo model={leadModel} className={DESK_LOGO} />
@@ -340,7 +380,15 @@ export function CrewRoom({
                       {seat.card ? (
                         <ThreadHoverCardPopup>{seat.card}</ThreadHoverCardPopup>
                       ) : (
-                        <TooltipPopup>{label}</TooltipPopup>
+                        <TooltipPopup>
+                          {details}
+                          {computer && (
+                            <>
+                              {" · "}
+                              <OnComputer name={computer.name} />
+                            </>
+                          )}
+                        </TooltipPopup>
                       )}
                     </Tooltip>
                   )}

@@ -177,9 +177,35 @@ describe("Studio activity", () => {
     });
     expect(online.games.map((g) => g.status)).toEqual(["attention", "idle"]);
     expect(online.games[0]?.thread).toBe(lead);
-    const offline = studioActivity(state);
+    expect(online.games.map((g) => g.away)).toEqual([undefined, undefined]);
+    const cached = studioActivity(state);
+    expect(cached.queue).toEqual([]);
+    expect(cached.games[1]).toMatchObject({ status: "offline", helpers: 0 });
+    // Nothing can be approved there, but the inbox can still say what it was waiting for.
+    const dropped = (thread: typeof task) => ({ ...thread, connectionPhase: "offline" as const });
+    const offline = studioActivity({
+      ...state,
+      threads: [
+        lead,
+        dropped(task),
+        dropped(run(delegated, "asks", { pendingRuntimeRequest: question })),
+        dropped(run(delegated, "settled", { settledOverride: "settled" })),
+      ],
+    });
     expect(offline.queue).toEqual([]);
     expect(offline.games[1]).toMatchObject({ status: "offline", helpers: 0 });
+    expect(offline.games[1]?.away).toEqual(new Map([[remote, { waiting: 2, cooking: true }]]));
+    expect(offline.games[0]?.away).toBeUndefined();
+    // A dropped connection reports a running thread as offline, not as working.
+    const cooking = studioActivity({ ...state, threads: [dropped(run(delegated, "compile"))] });
+    expect(cooking.games[1]?.away).toEqual(new Map([[remote, { waiting: 0, cooking: true }]]));
+    // Silence only means something while every helper's computer is sending updates.
+    const helper = { ...task, hasPendingApprovals: false };
+    const busy = { ...state, threads: [run(owner, "lead"), helper] };
+    const threads = [{ threadId: "lead" }, { threadId: "remote" }];
+    const both = studioActivity({ ...busy, live: new Set([local, remote]) });
+    expect(both.games[0]?.work).toMatchObject({ current: true, threads });
+    expect(studioActivity(busy).games[0]?.work).toMatchObject({ current: false, threads });
   });
 
   it("keeps independent approvals, failures and quota blocks accessible and drops a reviewed failure", () => {

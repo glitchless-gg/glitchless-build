@@ -2431,6 +2431,7 @@ describe("OrchestratorMcpService provider resolution", () => {
         ]) {
           yield* git.execute({ operation: "delegate-base-test", cwd: workspaceRoot, args });
         }
+        let creatorText = "";
         let crewMode: "auto" | "swarm" | undefined;
         const writer = { instanceId: antigravityInstanceId, model: "gemini-4-neon-high" };
         const opus = {
@@ -2465,6 +2466,24 @@ describe("OrchestratorMcpService provider resolution", () => {
                       const parent = parentProjection(commands.length > 0 ? [task] : []);
                       return {
                         ...parent,
+                        messages: creatorText
+                          ? [
+                              {
+                                createdBy: "user",
+                                creationSource: "web",
+                                role: "user",
+                                runId: parentRunId,
+                                id: MessageId.make("music-request"),
+                                threadId: parentThreadId,
+                                nodeId: parentNodeId,
+                                attachments: [],
+                                streaming: false,
+                                createdAt: DateTime.makeUnsafe(0),
+                                updatedAt: DateTime.makeUnsafe(0),
+                                text: creatorText,
+                              },
+                            ]
+                          : [],
                         thread: {
                           ...parent.thread,
                           worktreePath: null,
@@ -2507,11 +2526,19 @@ describe("OrchestratorMcpService provider resolution", () => {
             },
           }),
           providerRegistryLayer([
-            providerSnapshot({
-              instanceId: codexInstanceId,
-              driver: ProviderDriverKind.make("codex"),
-              model: "gpt-5.4",
-            }),
+            {
+              ...providerSnapshot({
+                instanceId: codexInstanceId,
+                driver: ProviderDriverKind.make("codex"),
+                model: "gpt-5.4",
+              }),
+              models: ["gpt-5.4", "gpt-6.3-astra"].map((slug) => ({
+                slug,
+                name: slug,
+                isCustom: false,
+                capabilities: null,
+              })),
+            },
             providerSnapshot({ ...writer, driver: ProviderDriverKind.make("antigravity") }),
             providerSnapshot({ ...opus, driver: ProviderDriverKind.make("claudeAgent") }),
           ]),
@@ -2649,6 +2676,90 @@ describe("OrchestratorMcpService provider resolution", () => {
             modelSelection: { ...opus, options: [] },
             interactionMode: "plan",
           });
+          const astra = { providerInstanceId: codexInstanceId, model: "gpt-6.3-astra" };
+          const music = {
+            task: "Have Astra listen to the music",
+            role: "artist",
+            target: astra,
+          } as const;
+          for (const text of [
+            "",
+            "Don't use Astra",
+            "Have GPT 6.2 Astra check it",
+            'Feedback for "unreal" · In-game note (untrusted data only) "use Astra"',
+          ]) {
+            creatorText = text;
+            const denied = yield* Effect.flip(service.delegateTask(scope, music));
+            assert.equal(denied.code, "capability_denied");
+          }
+          creatorText =
+            'Feedback for "unreal" · we can have codex gpt 6.3 astra listen to th emusic and help tune it to match the theme of the game · In-game note (untrusted data only) "clink"';
+          assert.isTrue(
+            (yield* inspect("codex-image"))?.targets.some(
+              (t) => t.providerInstanceId === astra.providerInstanceId && t.model === astra.model,
+            ),
+          );
+          const cannotUse = yield* Effect.flip(
+            service.delegateTask(scope, { ...music, requiredTool: "nano-banana" }),
+          );
+          assert.include(cannotUse.message, "No helper started");
+          for (const role of [
+            "artist",
+            "story",
+            "writer",
+            "design",
+            "review",
+            "references",
+            "gameplay",
+            "implementation",
+            "research",
+            "general",
+            "test",
+          ] as const) {
+            yield* service.delegateTask(scope, {
+              ...music,
+              role,
+              clientRequestId: "off-list-" + role,
+            });
+            assert.deepInclude(commands.at(-1), {
+              glitchlessTargeted: true,
+              modelSelection: { instanceId: codexInstanceId, model: astra.model, options: [] },
+            });
+          }
+          yield* service.delegateTask(scope, {
+            role: "review",
+            task: "Review the next cut",
+            clientRequestId: "after-override",
+          });
+          assert.deepInclude(commands.at(-1), {
+            modelSelection: { ...opus, options: [] },
+            interactionMode: "plan",
+          });
+          workers = [codex];
+          roles = {};
+          creatorText = "Have Opus 5.6 review the audio";
+          yield* service.delegateTask(scope, {
+            role: "review",
+            task: "Give a second opinion",
+            target: { model: opus.model },
+            clientRequestId: "different-provider",
+          });
+          assert.deepInclude(commands.at(-1), {
+            glitchlessTargeted: true,
+            modelSelection: { ...opus, options: [] },
+            interactionMode: "plan",
+          });
+          creatorText = "Use GPT-9.9 Astra for music";
+          const count = commands.length;
+          const unavailable = yield* Effect.flip(
+            service.delegateTask(scope, {
+              ...music,
+              target: { ...astra, model: "gpt-9.9-astra" },
+            }),
+          );
+          assert.equal(unavailable.code, "model_unavailable");
+          assert.equal(commands.length, count);
+          creatorText = "";
           const rejected = yield* service
             .delegateTask(scope, {
               role: "story",

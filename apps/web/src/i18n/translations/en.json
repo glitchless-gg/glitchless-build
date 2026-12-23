@@ -478,6 +478,7 @@
     " it can reach."
   ],
   "4cc505ac3795d0e4": "Unreachable",
+  "61f5c8f0cc58aca3": "Needs an https or Tailscale address",
   "9734646e5b74dc5a": "Pairing code refused",
   "b85b2b5b53c9a874": "Another environment answered",
   "8e4409d2062d8f3d": "Could not get a pairing code there",
@@ -12297,6 +12298,12 @@
   "302a342c960809a4": "This connection cannot browse host folders.",
   "49d1fea9aeb4b81f": "Local folder",
   "8189d02cba6c761a": "Open a game on this computer",
+  "41aca71881585993": [
+    "Open a game on ",
+    [
+      "name"
+    ]
+  ],
   "acb524f6a50b3802": "New game",
   "45b56effefb25663": "Start a game folder with local version history",
   "51ad61d5f3c5a30e": [
@@ -12360,6 +12367,8 @@
   "6960765617ec5e06": "Use Glitchless Build in another app (MCP)",
   "c4a57796810f295b": "Open workflows",
   "07c0228ccabbb5af": "Open Studio",
+  "6ce97ba29c4551e7": "Add a computer",
+  "5391def2909b10de": "Open on phone",
   "cb786d50180baabf": "Open usage",
   "43bf8f748f083289": "Focus Next Workspace Area",
   "b67bb846c01caafa": "Focus Previous Workspace Area",
@@ -16857,38 +16866,35 @@
   "86f5769278f5fa4d": "Beyond read only, it can start, message and stop threads, and none of them can run with more than the mode you pick.",
   "c23d250614736b26": "This link adds a backend to this browser. Continue only if you trust it.",
   "5d1c75098c21a509": "This pairing link has an invalid backend host.",
-  "48b511289e51ad01": "This pairing link is missing its backend host or token.",
+  "210b0b975604106c": "This pairing link is incomplete. Copy the whole link again.",
   "5c2718d4f7ef8bb4": "Authentication failed.",
-  "bc7a91e980bb3f7e": "This environment expects a trusted pairing credential before the app can connect.",
-  "04d7c7702163bd03": "Enter a pairing token to start a session with this environment.",
-  "e61e79836e5bca45": "Desktop-managed pairing and one-time pairing tokens are both accepted for this environment.",
-  "55713c5bebdb24d3": "This environment is desktop-managed. Open it from the desktop app or paste a bootstrap credential if one was issued explicitly.",
-  "8ac3744ac74d19db": "This environment accepts one-time pairing tokens. Pairing links can open this page directly, or you can paste the token here.",
-  "7cb779231e4f820f": "Pairing with this environment",
+  "14b062bf7885c8f1": "Connecting to Glitchless Build",
   "99858026f977832b": "Validating the pairing link and preparing your session.",
-  "fc03a0237e29235f": "Pair with this environment",
-  "4135d4b702fde4fb": "Paste a one-time token or pairing secret",
+  "7e8422b9ca77f8c2": "Connect to Glitchless Build",
+  "6fd8ee10b3d8535a": "Enter the one-time code from the computer that runs Build.",
+  "d8a0849569cc8308": "Type or paste the one-time code",
   "e9e3ed9c04e0efe7": "Pairing...",
-  "05327c6d878240e2": "This one-time pairing token was already submitted. Request a new pairing link.",
+  "452e0c36ff29771a": "This link was already used. Make a new one on the other computer.",
   "82a09ed05494de55": "Connecting to this backend.",
-  "286f560cf94d61be": [
+  "35b8436c0ee04032": [
     [
       "environment"
     ],
-    " is saved in this browser."
+    " is ready in this browser."
   ],
-  "726870412367ce8a": "The environment is saved in this browser.",
-  "e416bd50e982c826": [
+  "8d73b75b79f77b5b": "The computer is ready in this browser.",
+  "aeb253472bfa8704": [
     [
       "error"
     ],
-    " If the backend accepted this one-time token, request a new pairing link before retrying."
+    " If that keeps happening, make a new link on the other computer."
   ],
   "f5fb0b0689675a1d": "Backend paired",
   "62c756d18cdfaa1a": "Pairing failed",
   "d3d17822e1244e3f": "Add this backend?",
   "a27785e04cae4305": "Pairing backend",
-  "8049e9ba2e8b4867": "Pairing token",
+  "f1a1d5bbe0c78854": "Code",
+  "472a3a6b5487a3d5": "To get a code, open Studio in Glitchless Build on that computer, then choose Open on phone or Add a computer.",
   "4f7aa9206a014532": [
     "Host:",
     " ",
@@ -19954,6 +19960,12 @@
   "92347683e33e9f02": "Forward to this machine, for any app here",
   "3c7763243445b28d": "Stop server",
   "ab3eb29c2afd79f9": "Needs input",
+  "b921674b1b786b45": [
+    "Sending the game to ",
+    [
+      "label"
+    ]
+  ],
   "9a471246c0b75e69": "Subagents",
   "92c8a109ed3c88cf": "Worker update",
   "bb587c71ad619254": "Could not load subagents",
@@ -22826,6 +22838,7 @@
   "737f93729d4a304d": "Realistic humans",
   "cfa817c4b09f182b": "Photorealistic scenes",
   "4c25570de54580bc": "Art review",
+  "3950783f8e5fdb78": "Character motion",
   "8577d8f76e2c9a7c": "Motion reference",
   "acc4a38944f75f3a": "Video to game",
   "d0609b232712ed09": "Playtesting",
@@ -22962,6 +22975,189 @@
   "dcc82cf9922f1fea": "Uploaded · Butler sent the build to your channel.",
   "2ffaf5f8f9aea964": "Processed · itch.io finished preparing that upload.",
   "a4ef1a61dc6103ca": "Public version verified · a signed-out player loaded the same build.",
+  "fe9a02b3a980a129": "Use another computer from here",
+  "eec47fd19f6435a4": "Pick this on the computer you play or stream on.",
+  "0333ea8a9f8ed33d": "Let another computer use this one",
+  "85969ac6d563c209": "Pick this on the computer that will do the work.",
+  "0a4f78ba434e1d88": "Connected. Choose what it does.",
+  "671146d16179b703": "Not connected right now.",
+  "542c36aa88fdbc69": "Paste the whole link. It starts with http and ends with a code.",
+  "670ee2f660cdfcf1": "That code is not from this computer. Check you picked the right one, or paste its link instead.",
+  "2d9c4b75b7831217": "Type the whole code shown on the other computer, like ABCD-EFGH-JKLM-NPQR.",
+  "8f3069d671f5b506": "That link is from this computer. Make the link on the other one.",
+  "90158fec3c48bef0": "ABCD-EFGH-JKLM-NPQR",
+  "54696ff0d5fe1b8e": "Connect",
+  "62ab2227a7124a3f": [
+    "Connecting to ",
+    [
+      "name"
+    ],
+    "…"
+  ],
+  "543984340b46f008": [
+    [
+      "name"
+    ],
+    " is not answering. Check that it is on, Glitchless Build is open there and up to date, and both computers are on the same network."
+  ],
+  "94f81168b90e56d1": "This takes a few seconds.",
+  "2bbdc1915deb2857": [
+    [
+      "name"
+    ],
+    " is ready"
+  ],
+  "ee66dcdbb2b66616": [
+    "Update Glitchless Build on ",
+    [
+      "name"
+    ],
+    " so it can take heavy work from this computer."
+  ],
+  "3bfb35e6204ad044": [
+    "New game on ",
+    [
+      "name"
+    ]
+  ],
+  "cdd9fe02d8350e82": [
+    "No AI is signed in on ",
+    [
+      "name"
+    ],
+    ". Open Glitchless Build there and sign in to Claude or Codex, or work cannot start on it."
+  ],
+  "99cb0f9b3c68cbdf": [
+    "Signed in there: ",
+    [
+      "providers"
+    ]
+  ],
+  "fe131a68b627ffbf": [
+    "You use ",
+    [
+      "providers"
+    ],
+    " here, but it is not signed in on ",
+    [
+      "name"
+    ],
+    ". Sign in there too, or crews that use it cannot work on ",
+    [
+      "name"
+    ],
+    "."
+  ],
+  "c59a15ba7fb505bd": [
+    [
+      "main"
+    ],
+    " can’t reach ",
+    [
+      "name"
+    ],
+    ". Both must be on the same network, and Windows Firewall must allow Glitchless Build on ",
+    [
+      "name"
+    ],
+    "."
+  ],
+  "085617581bff052a": [
+    "A different computer answered at that address. Remove ",
+    [
+      "name"
+    ],
+    " in Settings and add it again."
+  ],
+  "943570a05986fdf3": [
+    [
+      "name"
+    ],
+    " did not let ",
+    [
+      "main"
+    ],
+    " in. Add ",
+    [
+      "name"
+    ],
+    " again with a new link."
+  ],
+  "28fa05e37ca2352e": [
+    "Could not connect ",
+    [
+      "main"
+    ],
+    " to ",
+    [
+      "name"
+    ],
+    ". Check that both have the newest Glitchless Build, then try again."
+  ],
+  "b0add6a81e241644": "Could not save that. Try again.",
+  "63b22f5820318f69": [
+    "Do heavy work on ",
+    [
+      "name"
+    ]
+  ],
+  "c02684c7198dfcba": [
+    "Heavy work runs on ",
+    [
+      "name"
+    ],
+    " now. Turning this on moves it to ",
+    [
+      "target"
+    ],
+    "."
+  ],
+  "0378434b36c0e8da": [
+    "Connecting ",
+    [
+      "main"
+    ],
+    " to ",
+    [
+      "name"
+    ],
+    "…"
+  ],
+  "2b9c93ff562ec17c": [
+    "Someone already on your network could take control of ",
+    [
+      "name"
+    ],
+    ": read its files and run commands. Only do this at home, on Wi-Fi you trust. For an encrypted connection, use Tailscale on both computers."
+  ],
+  "759ae4486a1a3553": "Let another computer use this one",
+  "947fab1335f0da7d": "Make a link here, then paste it on the other computer.",
+  "4088988687df4553": "Add a computer",
+  "4c47430709e2d686": "Let your other computers build while you play or stream.",
+  "53fd6f1a8ec47a28": "Already added",
+  "8913b48ceca32cef": "Use another computer from here",
+  "0df09f3d4ef5b4e1": [
+    "On the other computer, install Glitchless Build from",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": "glitchless.gg/build"
+    },
+    " and sign in to Claude or Codex."
+  ],
+  "d2aa250a341c6125": "There, open Add a computer, choose Let another computer use this one and make a link.",
+  "5c6c1f0456942807": "Pick it here and type its code, or paste the link.",
+  "bd98464a80057a66": "Paste the link here.",
+  "6d8ca04e48358519": "Looking for computers nearby…",
+  "f301a6f97e83ef6d": "Computers nearby",
+  "c0086a06ccc75a3a": "Link from the other computer",
+  "2cae9584cc037a58": "Code from the other computer",
+  "d7ca817c0d71a768": "Adding the computer…",
+  "bed1539fa3ca2f3c": "This takes a few seconds.",
+  "a18dee8e00afda3e": "Builds, compiles and tests run there, so this computer stays free. Crews can edit files and run commands there, as they do here.",
+  "4b9ec6f1cb3706bd": "This connection is not encrypted",
+  "3ffb8b68e723121d": "Turn on anyway",
   "5cc739b91afa5abf": "Liftoff",
   "8d9ed89173d5adb9": "Forest portal",
   "dd31d37efe3f849b": "Sunset drive",
@@ -23022,6 +23218,7 @@
       "name"
     ]
   ],
+  "7282470f30bfed0d": "Image from helper",
   "562d4c3942588d93": "What should the lead keep or change?",
   "93c49217f0bcaad3": "Opening sample…",
   "c290af9517fb7ec8": "This sample is unavailable. Ask the lead to check the helper’s file.",
@@ -23042,11 +23239,25 @@
       "task"
     ]
   ],
+  "ec6eff94a496a06f": [
+    "on ",
+    [
+      "computer"
+    ]
+  ],
   "66c20b263c2283d8": [
     [
       "active"
     ],
     " active"
+  ],
+  "eeab02890410a947": [
+    "on",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "1435ad11b1e8a56b": "Swarm",
   "1f10e89dd6e464a1": "Cooking",
@@ -23084,6 +23295,7 @@
   "45a10661e5110c3a": "Writing",
   "48573375a9f866fd": "Building the game",
   "5fd3e9d8430ef53c": "Queued",
+  "1ebb171aaab7610b": "Sending the game",
   "7283cc1db6431d18": "Available for feedback",
   "f109a0fc6954b480": "View crew studio",
   "a83e9b3f55e8a93e": [
@@ -23099,6 +23311,16 @@
   "bad8d825cfbc6c4c": "Auto",
   "2d16d82400e06669": "Skills attached",
   "c1a7fb78b689ac66": "Hypercook",
+  "1bd6f9501dc8dffa": [
+    "Connect to",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "to watch"
+  ],
   "895189fe9712e28a": "Lead · Hypercook attached",
   "7d56fa7caeae378e": "Glitchy working",
   "fb140a574e7e249a": "Assets",
@@ -23136,6 +23358,11 @@
   "31c7cd9bec0263f0": "Remove theme",
   "e30b840393c5dc4c": "Import",
   "60de9b3fc5578132": "Use theme",
+  "3655093bce23adf0": "Enlarge picture",
+  "1921236dc2cad785": "Viewed by agent",
+  "1a1203287957a5a8": "Pictures",
+  "c3be3e585fc086fb": "Viewed by agent",
+  "372dd9af25d9784c": "Pictures",
   "06dcc735fbbb5729": "Check your Devin token and reconnect.",
   "ec695e6e8152653c": "Access denied. Check your organization’s session permissions.",
   "4a8419b1fd97caa0": "Check the organization or open the session in Devin.",
@@ -23254,7 +23481,6 @@
   "a2bfdeceb2a5a688": "No linked machine. Start a new one to run this task.",
   "b11e1284fee7d4c5": "New machine",
   "8926cd2b89fd6a50": "Check status",
-  "54696ff0d5fe1b8e": "Connect",
   "dc2a6d999d0f1c18": "Cloud",
   "0bb229440fb631b5": "New task",
   "22500687ed6e0cab": "View session",
@@ -23706,6 +23932,18 @@
   "dfcdd363185a8ebd": "Preparing a copy…",
   "6c6dbc861df74104": "Try the current files in a separate copy while the crew works.",
   "da8c1735d9d5fff3": "Snapshot unlocks when the first browser scene exists.",
+  "6ff12555dd7ff1d1": [
+    "Opened on ",
+    [
+      "name"
+    ]
+  ],
+  "7f55f7f5aa85744e": [
+    "Opens on ",
+    [
+      "name"
+    ]
+  ],
   "f7f007a281361400": "Play snapshot",
   "945e3cef01470796": "Snapshot",
   "6a6b85bd0fbc1a28": "Compare in Play",
@@ -23718,6 +23956,13 @@
     ]
   ],
   "af0caa9b75142f1f": "This version changed. Press Play again when it’s ready.",
+  "3c63845b77cccda9": [
+    "The project opened in the editor on ",
+    [
+      "name"
+    ],
+    ". Press Play there to start."
+  ],
   "3ae5f8afd279009f": "The project opened in the editor. Press Play there to start.",
   "2e4ecf5bedfea5ee": "This game is already opening.",
   "6687b107372afc3c": "Unity couldn’t open this version. Check the editor version and whether the project is already open.",
@@ -23988,6 +24233,297 @@
   "2002952404189044": "Next version",
   "b149fb469599d6d0": "Clear selection",
   "52da6ecd8819141d": "Choose this version",
+  "7e839e21ca61f065": "the other computer",
+  "8e9e526fdc3d4ed4": "The copy couldn’t start.",
+  "7853b21d3a742e4e": [
+    "Update Glitchless Build on ",
+    [
+      "name"
+    ]
+  ],
+  "379e5b87019986be": [
+    "Copy to ",
+    [
+      "name"
+    ]
+  ],
+  "fdeb396f1132af69": [
+    "Bring back changes from ",
+    [
+      "name"
+    ]
+  ],
+  "fdcf26a33767bef3": [
+    "More for ",
+    [
+      "name"
+    ]
+  ],
+  "d48119e9d0e34864": "Heavy work off",
+  "06bac017b2d9122b": [
+    "Copy to ",
+    [
+      "name"
+    ],
+    " didn’t finish"
+  ],
+  "6e147504e3112d29": [
+    "Changes from ",
+    [
+      "name"
+    ],
+    " didn’t finish copying"
+  ],
+  "f050370d802379ea": [
+    "Copied to ",
+    [
+      "name"
+    ]
+  ],
+  "f4a58898cdf98a9a": [
+    "Changes from ",
+    [
+      "name"
+    ],
+    " are here"
+  ],
+  "8d7499416fd0abf4": [
+    "Copying to ",
+    [
+      "name"
+    ],
+    "…"
+  ],
+  "7d3acbeafb6fa5a3": [
+    "Bringing changes from ",
+    [
+      "name"
+    ],
+    "…"
+  ],
+  "f9bf1492be8c8662": [
+    "Copying to ",
+    [
+      "name"
+    ],
+    " · ",
+    [
+      "percent"
+    ],
+    "%"
+  ],
+  "98399a5ee8f59954": [
+    "Bringing changes from ",
+    [
+      "name"
+    ],
+    " · ",
+    [
+      "percent"
+    ],
+    "%"
+  ],
+  "2c315a0c0c3f33df": [
+    [
+      "name"
+    ],
+    " hasn’t listed the game yet. Try again in a moment."
+  ],
+  "d58324c69d2050a5": [
+    "The whole game goes to ",
+    [
+      "name"
+    ],
+    ", so you can build, run and test it there."
+  ],
+  "62cb2b503fbf5c8a": "This computer keeps its own copy.",
+  "85969d5664035239": [
+    [
+      "name"
+    ],
+    " keeps its own copy."
+  ],
+  "de9c5abc5d2c9354": "Chat history stays here.",
+  "ca65c2e489ccf461": [
+    "Chat history stays on ",
+    [
+      "name"
+    ],
+    "."
+  ],
+  "db651a94d3232641": [
+    "Files that changed on ",
+    [
+      "name"
+    ],
+    " are copied back. If you both changed a file, yours is kept and theirs goes in a separate folder."
+  ],
+  "4251ec78c81fa187": "Copy game",
+  "431c5531864fd589": "Bring back changes",
+  "a007cbf7c06f0d60": [
+    "Open on ",
+    [
+      "name"
+    ]
+  ],
+  "88825cfa786f04bf": "Copying",
+  "b536e04d395bbecf": [
+    [
+      "files"
+    ],
+    " of ",
+    [
+      "totalFiles"
+    ],
+    " files · ",
+    [
+      "copied"
+    ],
+    " of ",
+    [
+      "total"
+    ]
+  ],
+  "90c134892d02b541": "No other files changed.",
+  "2f72155b0cc8ced3": "Both computers already match.",
+  "4a2d03fc374e91da": [
+    [
+      "changed",
+      "plural",
+      {
+        "one": [
+          [
+            "changed"
+          ],
+          " file changed on ",
+          [
+            "name"
+          ],
+          "."
+        ],
+        "other": [
+          [
+            "changed"
+          ],
+          " files changed on ",
+          [
+            "name"
+          ],
+          "."
+        ]
+      }
+    ]
+  ],
+  "90d9d77e0763d093": [
+    [
+      "changed",
+      "plural",
+      {
+        "one": [
+          [
+            "changed"
+          ],
+          " file changed here."
+        ],
+        "other": [
+          [
+            "changed"
+          ],
+          " files changed here."
+        ]
+      }
+    ]
+  ],
+  "a7d7ec95f61dcdb4": [
+    [
+      "both",
+      "plural",
+      {
+        "one": [
+          "You both changed ",
+          [
+            "both"
+          ],
+          " file. ",
+          [
+            "name"
+          ],
+          " kept its own."
+        ],
+        "other": [
+          "You both changed ",
+          [
+            "both"
+          ],
+          " files. ",
+          [
+            "name"
+          ],
+          " kept its own."
+        ]
+      }
+    ]
+  ],
+  "0d0214a664b2a4cd": [
+    [
+      "both",
+      "plural",
+      {
+        "one": [
+          "You both changed ",
+          [
+            "both"
+          ],
+          " file. Yours is kept, theirs is in ",
+          [
+            "folder"
+          ]
+        ],
+        "other": [
+          "You both changed ",
+          [
+            "both"
+          ],
+          " files. Yours are kept, theirs are in ",
+          [
+            "folder"
+          ]
+        ]
+      }
+    ]
+  ],
+  "51ea608c90db5d4b": [
+    [
+      "both",
+      "plural",
+      {
+        "one": [
+          "You both changed ",
+          [
+            "both"
+          ],
+          " file. Yours is kept, theirs is in a separate folder in your game."
+        ],
+        "other": [
+          "You both changed ",
+          [
+            "both"
+          ],
+          " files. Yours are kept, theirs are in a separate folder in your game."
+        ]
+      }
+    ]
+  ],
+  "95144acf42ef307e": "The copy didn’t finish.",
+  "bec5248765691978": "Computers",
+  "0f5f91eeee6cc8d7": "Heavy work for all games runs on",
+  "2be83c704095d235": "This computer",
+  "a9bc416083778683": "A computer this app isn’t connected to",
+  "e3d183bab5a90055": ".env files and engine caches are not copied.",
+  "0a742746e36c34b2": "Checking what needs to be copied…",
+  "be51d90171e5d0ca": "You can close this. The copy keeps going.",
+  "aec91420b60651d8": "Connect the computers",
+  "6552937f4c53529d": "Files already copied are kept, so trying again picks up where it stopped.",
   "9574bf8e7bfba116": "Engine",
   "84b0644bf021f5a1": "Graphics",
   "6eefc4a4a2fea182": "Code",
@@ -24282,6 +24818,10 @@
   "76661732f93f6fdc": "Set up live controls",
   "e63224c2cf8b214b": "Local review unavailable. You can still leave a note.",
   "640bc45206dc4338": "Send to Glitchy",
+  "15785e819ca49925": "Open on phone",
+  "a9c4a02c09012725": "Point your phone’s camera at the code to watch, approve and play from your phone.",
+  "4f1b8212c5f4c0af": "Voice and notifications need Tailscale. Plain Wi-Fi is fine for watching, approving and playing.",
+  "47adf797a29dd2a9": "iPhone tip: for a full-screen app, scan the code, add the page to your Home Screen and open it from there. If it asks for a code, make a new link here and type its code, because the Home Screen app may not share Safari’s sign-in.",
   "e0806bcc8d0a4378": [
     "In a connected game, press ",
     [
@@ -24388,6 +24928,72 @@
   "cd98535a14e3beac": "Timing preview only. Wave 1 uses the recorded clear time.",
   "6d49999f19231b80": "Reset",
   "adba8db570e88470": "Only this playtest changes. Your game files stay the same.",
+  "baea44b441572f9b": "Could not turn on network access. Try again.",
+  "c8a6cbb02b71230b": [
+    [
+      "working",
+      "plural",
+      {
+        "one": [
+          [
+            "working"
+          ],
+          " chat is working right now. It will stop."
+        ],
+        "other": [
+          [
+            "working"
+          ],
+          " chats are working right now. They will stop."
+        ]
+      }
+    ]
+  ],
+  "45fad473410b5d42": "Stop the work, turn it on and restart",
+  "0cc0393ac8566eb4": "Turn it on and restart",
+  "51f01c255497aae3": "How the other device connects",
+  "548bde5f676909d2": "Making a link…",
+  "98279512d924217b": "Show the code",
+  "1019ad3bd3e289bf": "Make a link",
+  "49c1c062c8241cbc": "Make a new link",
+  "83e7fe6401f0176f": "Link",
+  "2c5376a3ae346e30": [
+    "Works once. Expires in ",
+    [
+      "time"
+    ],
+    ". Anyone with it can use Glitchless Build on this computer."
+  ],
+  "8e954d6ac93b9d56": "You are using Glitchless Build in a browser. Open the Glitchless Build app on the computer you want to share, then choose Add a computer there.",
+  "282e4fde2cf2cbc7": "You are using Glitchless Build in a browser. Open the Glitchless Build app on your computer, then choose Open on phone there.",
+  "937c295d363fcadc": "Checking this computer’s network…",
+  "fa7818cb01fb0af2": "This computer is not on a network. Connect it to Wi-Fi or a cable, then try again.",
+  "d64a0c05da37dd60": "First, let other devices reach this computer. They still need a link from you to get in.",
+  "f242a9b13a4c54cc": "Glitchless Build restarts",
+  "143d54d18a12d2c0": "When it is back, open Add a computer again to get the link.",
+  "b4a7ab47ab57333c": "When it is back, open Open on phone again to get the code.",
+  "b9dafc5e9f1cf8d3": "Hidden while you are live",
+  "fc3c15d2026e4577": "Anyone who sees this link could get in. Turn off Broadcast mode to show it.",
+  "ee71eac30c78f40c": "Same Wi-Fi or network",
+  "1009fde60b52eef0": "Works from anywhere. The other device needs Tailscale with the same account.",
+  "74e726b6b9896eb5": "Both devices must be on the same Wi-Fi or network.",
+  "b433db85bdbd3dd1": "Could not make a link. Try again.",
+  "adf0fab986c31de0": "This device cannot make links. Use the Glitchless Build app on the computer itself.",
+  "4a0e806818f325c6": "That link has expired.",
+  "90e5b559c588ee59": [
+    "Code:",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "aca8614c30787026": "Could not copy. Select the link and copy it yourself.",
+  "af168c6117e236ae": "Send this link to your other computer. There, open Add a computer, choose Use another computer from here and paste it.",
   "b952e6242b1ca8e8": "Frame copied as PNG",
   "5b4acf98e651a8ed": "Frame downloaded as PNG",
   "4a8f9bf41889bd1f": "Couldn’t snap this frame. Use your device’s screenshot shortcut.",
@@ -24401,6 +25007,89 @@
   "d7fd5405856262ab": "Inbox",
   "74f2a3cac928b01b": "Show all",
   "3159c4f6f80940f4": "Inbox",
+  "4a597557f4e2eb2c": [
+    "CPU ",
+    [
+      "percent"
+    ],
+    "%"
+  ],
+  "9d5e1d0c4b4b9289": [
+    "Memory ",
+    [
+      "percent"
+    ],
+    "%"
+  ],
+  "0e996c055df4097b": [
+    [
+      "cooking"
+    ],
+    " cooking"
+  ],
+  "dee86701c7262c18": "Turn off heavy work",
+  "84cecaee71fcd4ed": [
+    "Send heavy work to ",
+    [
+      "name"
+    ]
+  ],
+  "9e0eb57c2f561b54": [
+    "Builds, compiles and playtests run on ",
+    [
+      "name"
+    ],
+    "."
+  ],
+  "a0b5392030727fa0": "Send heavy work here",
+  "542c426f19d70b10": "Computers",
+  "3528efb8a4dbc331": [
+    [
+      "name"
+    ],
+    " is offline."
+  ],
+  "ca6d3ab61d3a84ae": [
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [
+          [
+            "waiting"
+          ],
+          " thing was waiting."
+        ],
+        "other": [
+          [
+            "waiting"
+          ],
+          " things were waiting."
+        ]
+      }
+    ]
+  ],
+  "e661f657793774b9": [
+    [
+      "cooking",
+      "plural",
+      {
+        "one": [
+          [
+            "cooking"
+          ],
+          " game was cooking."
+        ],
+        "other": [
+          [
+            "cooking"
+          ],
+          " games were cooking."
+        ]
+      }
+    ]
+  ],
+  "e0e9a676d568495a": "Heavy work",
   "e5303c69b96c06dc": "Review changes",
   "73f13b4284abf688": [
     [
@@ -24421,6 +25110,13 @@
         ]
       }
     ]
+  ],
+  "e132e985bba66568": [
+    "No update for ",
+    [
+      "minutes"
+    ],
+    " min"
   ],
   "fb7e6c7efc1ba3ed": [
     "Move ",
@@ -24459,12 +25155,6 @@
   ],
   "d8ca360cfa5e87ad": "Studio",
   "3ff64bbec87ebbb9": "Running hot",
-  "0e996c055df4097b": [
-    [
-      "cooking"
-    ],
-    " cooking"
-  ],
   "4fcccc31a98f5da6": [
     [
       "needs",
@@ -24536,6 +25226,24 @@
   "b05271938868c0f4": "This viewer needs Build’s browser during a broadcast.",
   "8a244e7d80d89da6": "Couldn’t open Assets. Check this game’s folders and write access.",
   "bbb3d22f658679a5": "Couldn’t open References on this computer.",
+  "d8975661c102addf": "Couldn’t change where heavy work runs. Try again.",
+  "94f751c78e1d548e": [
+    "Couldn’t check the connection to ",
+    [
+      "name"
+    ],
+    ". Try again."
+  ],
+  "b2bbc456c77ab007": [
+    [
+      "main"
+    ],
+    " can’t reach ",
+    [
+      "name"
+    ],
+    " right now. Check that both are on."
+  ],
   "6a7141609521663f": "Reset controls",
   "ab124b78f794e8f1": "Lock in values",
   "d498e8e9a32fe62b": "Could not reach the server.",
@@ -29883,6 +30591,11 @@
       }
     ]
   ],
+  "b0fe360d766a790b": "Can't reach that computer. Check that it is on, Glitchless Build is open there, and both computers are on the same Wi-Fi or network. On Windows, choose Allow if Windows Firewall asks about Glitchless Build.",
+  "c9ba62948f04dac8": "That code is wrong, already used or expired. Each link works once, for 5 minutes. Make a new link on the other computer and paste it here.",
+  "9a155f6db80dbf69": "The two computers have different versions of Glitchless Build. Update both, then make a new link and try again.",
+  "bfc7924d87c0386f": "That link did not work. Copy the whole link from Add a computer on the other computer and paste it here.",
+  "548c96b6cc709984": "Could not add that computer. Make a new link there and try again.",
   "4ee96a892dc0c0d9": "Opens the hosted app, no install needed",
   "a5352b78d2b927b7": "Devices on the same network",
   "bcc6fe6a75afe4c6": "Devices on your private network",

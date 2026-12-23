@@ -10,6 +10,7 @@ import {
   type DesktopSshEnvironmentTarget,
 } from "@t3tools/contracts";
 import {
+  connectionRoutes,
   RelayConnectionRegistration,
   RelayConnectionTarget,
 } from "@t3tools/client-runtime/connection";
@@ -45,10 +46,7 @@ import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { AnimatedHeight } from "../AnimatedHeight";
 import { environmentCatalog } from "~/connection/catalog";
-import {
-  connectPairing as connectPairingAtom,
-  connectSshEnvironment as connectSshEnvironmentAtom,
-} from "~/connection/onboarding";
+import { connectSshEnvironment as connectSshEnvironmentAtom } from "~/connection/onboarding";
 import { useEnvironmentQuery } from "~/state/query";
 import { desktopSshHostsStateAtom, filterDiscoveredSshHosts } from "~/state/desktopSshHosts";
 import { type EnvironmentPresentation, useRelayEnvironmentDiscovery } from "~/state/environments";
@@ -67,6 +65,7 @@ import {
   parseRemotePairingFields,
   formatDesktopSshConnectionError,
 } from "./ConnectionsSettings.logic";
+import { usePairEnvironment } from "./usePairEnvironment";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const SSH_PROTOCOL_NAME = "SSH";
@@ -75,6 +74,9 @@ const EMPTY_DISCOVERED_SSH_HOSTS: ReadonlyArray<DesktopDiscoveredSshHost> = [];
 // host's port separate from the address; no portless known_hosts entry has that form.
 const sshHostSuggestionValue = (target: DesktopDiscoveredSshHost) =>
   target.port === null ? target.alias : `[${target.alias}]:${target.port}`;
+
+const usesSshRoute = (environment: EnvironmentPresentation) =>
+  connectionRoutes(environment.entry).some((route) => route.target._tag === "SshConnectionTarget");
 
 export function AddEnvironmentDialog({
   open,
@@ -97,7 +99,13 @@ export function AddEnvironmentDialog({
   const gt = useGT();
   const desktopBridge = window.desktopBridge;
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
+  const pairEnvironment = usePairEnvironment();
+  // SSH setup installs upstream's server and has no Windows host, so Build offers it only to a
+  // machine that already uses it.
+  const offersSsh =
+    desktopBridge !== undefined &&
+    (import.meta.env.VITE_GLITCHLESS_BUILD !== "1" ||
+      (routeTarget !== null && usesSshRoute(routeTarget)));
   const connectSshEnvironment = useAtomCommand(connectSshEnvironmentAtom, {
     reportFailure: false,
   });
@@ -251,13 +259,13 @@ export function AddEnvironmentDialog({
     }
 
     const expected = routeTarget ?? prefill;
-    const result = await connectPairing({
+    const result = await pairEnvironment({
       ...remotePairingInput,
       ...(expected ? { expectedEnvironmentId: expected.environmentId } : {}),
     });
-    if (result._tag === "Failure") {
-      if (!isAtomCommandInterrupted(result)) {
-        const error = squashAtomCommandFailure(result);
+    if (result.kind !== "paired") {
+      if (result.kind === "failed") {
+        const { error } = result;
         const message =
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)
@@ -699,22 +707,22 @@ export function AddEnvironmentDialog({
         </DialogHeader>
         <DialogPanel>
           <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              {renderConnectionModeCard({
-                mode: "remote",
-                title: gt`Remote link`,
-                description: gt`Enter a backend host and pairing code.`,
-                icon: <ChevronsLeftRightEllipsisIcon aria-hidden className="size-4" />,
-              })}
-              {desktopBridge
-                ? renderConnectionModeCard({
-                    mode: "ssh",
-                    title: SSH_PROTOCOL_NAME,
-                    description: gt`Use local SSH config, agent, and tunnels for the backend.`,
-                    icon: <TerminalIcon aria-hidden className="size-4" />,
-                  })
-                : null}
-            </div>
+            {offersSsh ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {renderConnectionModeCard({
+                  mode: "remote",
+                  title: gt`Remote link`,
+                  description: gt`Enter a backend host and pairing code.`,
+                  icon: <ChevronsLeftRightEllipsisIcon aria-hidden className="size-4" />,
+                })}
+                {renderConnectionModeCard({
+                  mode: "ssh",
+                  title: SSH_PROTOCOL_NAME,
+                  description: gt`Use local SSH config, agent, and tunnels for the backend.`,
+                  icon: <TerminalIcon aria-hidden className="size-4" />,
+                })}
+              </div>
+            ) : null}
             <AnimatedHeight>
               {savedBackendMode === "ssh" ? renderSshFields() : renderRemoteModeBody()}
             </AnimatedHeight>

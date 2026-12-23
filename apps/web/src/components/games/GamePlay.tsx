@@ -53,6 +53,7 @@ import {
   type StudySettings,
 } from "./storyboard";
 import { useBuildCopies, type PlayCopy } from "./useBuildCopies";
+import { useComputers, useThisComputer } from "./computers";
 import { useShotSession } from "./MatchShot";
 import { completeFirstBuild } from "./newGameStart";
 import { recordBuildUsage } from "../../buildUsage";
@@ -146,6 +147,8 @@ export const PlayContext = createContext<{
   native: boolean;
   feedbackVersion: PlayVersion | undefined;
   opening: boolean;
+  /** The other computer a native game opens on. */
+  opensOn?: { name: string; opened: boolean } | undefined;
 } | null>(null);
 
 export function useGamePlay() {
@@ -170,6 +173,23 @@ export function GamePlayButton({ rail = false }: { rail?: boolean }) {
     : controls.canSnapshot
       ? gt`Try the current files in a separate copy while the crew works.`
       : gt`Snapshot unlocks when the first browser scene exists.`;
+  const place =
+    controls.opensOn &&
+    (controls.opensOn.opened
+      ? gt`Opened on ${{ name: controls.opensOn.name }}`
+      : gt`Opens on ${{ name: controls.opensOn.name }}`);
+  const elsewhere = place && (
+    <p
+      className={cn(
+        "min-w-0 text-xs text-muted-foreground",
+        rail
+          ? "truncate text-center"
+          : "line-clamp-2 max-w-20 leading-tight wrap-anywhere lg:max-w-40",
+      )}
+    >
+      {place}
+    </p>
+  );
   const primary = (
     <Button
       size={rail ? "xl" : "sm"}
@@ -234,6 +254,7 @@ export function GamePlayButton({ rail = false }: { rail?: boolean }) {
         {rail ? (
           <>
             {primary}
+            {elsewhere}
             {controls.testing && (
               <span role="status" className="truncate text-center text-xs text-muted-foreground">
                 {controls.testing}
@@ -258,6 +279,7 @@ export function GamePlayButton({ rail = false }: { rail?: boolean }) {
               {hasVersions && <GroupSeparator />}
               {chooser}
             </Group>
+            {elsewhere}
             {snapshot}
           </>
         )}
@@ -505,6 +527,9 @@ export function GamePlayProvider({
   );
   const canLaunch = !!game && !!ref && isServerThread && actions.canOperateTerminal && permitted;
   const thisComputer = useAtomValue(primaryEnvironmentIdAtom);
+  const viewer = useThisComputer();
+  const holder = useComputers().find(({ id }) => id === ref?.environmentId);
+  const elsewhere = holder && holder.id !== viewer ? holder.name : undefined;
   const saveSettings = useAtomCommand(serverEnvironment.updateSettings);
   const canSaveSettings = useAtomValue(
     game ? serverEnvironment.updateSettings.permissionAtom(game.environmentId) : noHost,
@@ -550,13 +575,19 @@ export function GamePlayProvider({
               ? "Engine missing"
               : "Failed",
       );
-    if (status === "opened") return;
+    if (status === "opened") {
+      if (elsewhere)
+        toastManager.add({ type: "success", title: gt`Opened on ${{ name: elsewhere }}` });
+      return;
+    }
     if (status === "changed") onLaunchChanged?.();
     const title =
       status === "changed"
         ? gt`This version changed. Press Play again when it’s ready.`
         : status === "editor"
-          ? gt`The project opened in the editor. Press Play there to start.`
+          ? elsewhere
+            ? gt`The project opened in the editor on ${{ name: elsewhere }}. Press Play there to start.`
+            : gt`The project opened in the editor. Press Play there to start.`
           : status === "busy"
             ? gt`This game is already opening.`
             : status === "missing-engine" && route.engine === "unity"
@@ -787,10 +818,14 @@ export function GamePlayProvider({
   const nativeChoices = routes.map((route) => ({
     id: "launch:" + route.id,
     name: route.name,
-    detail:
+    detail: [
       !target && route.id === primary?.id
         ? gt`${{ engine: gameEngineName(route.engine) }} · Default`
         : gameEngineName(route.engine),
+      elsewhere && gt`Opens on ${{ name: elsewhere }}`,
+    ]
+      .filter(Boolean)
+      .join(" · "),
     current: false,
     disabled: !canLaunch,
     play: () => void runVersion(route),
@@ -821,6 +856,9 @@ export function GamePlayProvider({
       });
     }
   }
+  // A saved page still plays in this window, wherever its files are.
+  const launches = native && (selected?.kind === "script" || (!target && !!primary));
+  const launched = lastLaunch?.scope === scope ? lastLaunch.route : undefined;
   // Reopen immutable copies by commit. A working tree is eligible only
   // while the exact page revision is still current. Snapshots are ephemeral.
   const saved =
@@ -872,8 +910,18 @@ export function GamePlayProvider({
               versions: choices,
               busy,
               native,
-              feedbackVersion: lastLaunch?.scope === scope ? lastLaunch.route : undefined,
+              feedbackVersion: launched,
               opening: opening === scope,
+              opensOn:
+                elsewhere && launches
+                  ? {
+                      name: elsewhere,
+                      opened:
+                        !!launched &&
+                        launched.id === primary?.id &&
+                        launched.stamp === primary.stamp,
+                    }
+                  : undefined,
               match: !!matchPath && !native,
               unpin: () => pin(undefined),
               snapshot: () => {

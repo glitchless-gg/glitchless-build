@@ -21,7 +21,7 @@ Example `{"action":"make","recipe":{"template":"akane","name":"Kaede","hair":"Wh
 
 ## Change motion
 
-Search with motions and query. Pass motion as a profile or game-relative JSON path on make or live save. Edit Hero/motion/profile.json and use retune with that source to refresh preview.mjs, play.html and Unreal together. Reload and retest. Keep clip IDs and timing in the profile. Check feet, gaze, sleeves and moving strikes.
+Use $character-motion for gait. Search with motions and query. Pass motion as a profile or game-relative JSON path on make or live save. Edit Hero/motion/profile.json and use retune with that source to refresh preview.mjs, play.html and Unreal together. Reload and retest. Keep clip IDs and timing in the profile. Check feet, gaze, sleeves and moving strikes.
 
 Tune sword in motion/profile.json for two-handed combat. In Three.js use swordRig, swordAction and swordCheck from preview.mjs. Require game_check sword metrics. In UE run `node Hero/UE/launch.mjs --sword --test`. Inspect sword.json and the replay. See handoff.md for grips, --trail and upgrades.
 

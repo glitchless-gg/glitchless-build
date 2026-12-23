@@ -315,6 +315,7 @@ export const make = Effect.gen(function* () {
       linkClientPairing: true,
       linkPairingForLink: true,
       threadImport: true,
+      ...(isBuild ? { gameSync: true } : {}),
       runScopedThreadWait: true,
       mcpApprovalCodes: true,
       peerLinkPairingCodes: true,

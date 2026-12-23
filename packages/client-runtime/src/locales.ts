@@ -32,7 +32,11 @@ function matchSupportedLocale(tag: string, supported: ReadonlyArray<string>): st
     return candidate === normalized || candidate === base;
   });
   if (exact || TRADITIONAL_CHINESE.test(normalized)) return exact;
-  return supported.find((locale) => locale.toLowerCase() === language);
+  // Another region's text beats English: pt and pt-PT read our pt-BR.
+  return (
+    supported.find((locale) => locale.toLowerCase() === language) ??
+    supported.find((locale) => locale.toLowerCase().startsWith(`${language}-`))
+  );
 }
 
 /** Saved setting to active locale; "system" and unknown values follow the host's languages. */

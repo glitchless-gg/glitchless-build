@@ -7,6 +7,7 @@ import {
   EventId,
   MessageId,
   type ModelSelection,
+  EnvironmentId,
   NodeId,
   type OrchestrationV2Run,
   type OrchestratorMcpThreadReadInput,
@@ -17,6 +18,8 @@ import {
   type Project,
   type RepositoryIdentity,
   RunId,
+  GameSyncError,
+  type GlitchlessCrew,
   type ServerProvider,
   ThreadId,
   TurnItemId,
@@ -65,6 +68,7 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as SourceControlRepositoryService from "../sourceControl/SourceControlRepositoryService.ts";
+import * as GameSync from "../gameSync/GameSync.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
@@ -89,7 +93,7 @@ const modelSelection = { instanceId, model: "gpt-5.4" };
 
 type LaunchedWith = Pick<
   ThreadLaunch.ThreadLaunchInput,
-  "modelSelection" | "runtimeMode" | "interactionMode"
+  "modelSelection" | "runtimeMode" | "interactionMode" | "workspaceStrategy" | "crewHelper"
 >;
 
 /** The thread the box launches for the task, which the test finishes. */
@@ -244,8 +248,8 @@ const boxProjects: ReadonlyArray<Project> = [
   },
 ];
 
-const serveBox = (thread: BoxThread) => {
-  return servePeer(box, boxToolkitLayer(thread));
+const serveBox = (thread: BoxThread, descriptor = box) => {
+  return servePeer(descriptor, boxToolkitLayer(thread));
 };
 
 const boxRunId = RunId.make("run:box");
@@ -636,6 +640,8 @@ const boxToolkitLayer = (thread: BoxThread) => {
                 modelSelection: input.modelSelection,
                 runtimeMode: input.runtimeMode,
                 interactionMode: input.interactionMode,
+                workspaceStrategy: input.workspaceStrategy,
+                ...(input.crewHelper === undefined ? {} : { crewHelper: input.crewHelper }),
               }),
             ),
             Effect.andThen(Effect.flatten(Ref.get(thread.afterLaunch))),
@@ -784,6 +790,11 @@ const makeLaptop = (
   kept?: Context.Context<Layer.Success<ReturnType<typeof layerLinkingEnvironment>>>,
   /** Runs as each follow attempt here starts, on its follower's fiber. */
   beforeFollow: Effect.Effect<void, Orchestrator.OrchestratorV2Error> = Effect.void,
+  /** Its game copies, and the accounts its crew can use. */
+  build: {
+    readonly games?: Partial<GameSync.GameSync["Service"]>;
+    readonly providers?: ReadonlyArray<ServerProvider>;
+  } = {},
 ) =>
   Effect.gen(function* () {
     const linking = kept ?? (yield* layerLinkingEnvironment(laptop).pipe(Layer.build));
@@ -793,7 +804,14 @@ const makeLaptop = (
       ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layer), Layer.provide(layerDatabase)),
       ProviderReplayHarness.layerWithRegistry(
         { name: "remote-delegation-laptop" },
-        ProviderAdapterRegistry.layerFromAdapters([adapter]),
+        ProviderAdapterRegistry.layerFromAdapters([
+          adapter,
+          ...(build.providers ?? []).map((provider) => ({
+            ...adapter,
+            instanceId: provider.instanceId,
+            driver: provider.driver,
+          })),
+        ]),
         {
           databaseLayer: layerDatabase,
           runEffectWorker: false,
@@ -830,6 +848,16 @@ const makeLaptop = (
           ),
           Layer.provideMerge(PeerForwarding.layer),
           Layer.provide(
+            Layer.succeed(
+              GameSync.GameSync,
+              GameSync.GameSync.of({
+                send: () => Effect.die("no game to send"),
+                bring: () => Effect.die("no game to bring"),
+                ...build.games,
+              } as GameSync.GameSync["Service"]),
+            ),
+          ),
+          Layer.provide(
             Layer.mock(ProjectService.ProjectService)({
               // A cold enrichment cache: the project itself reports no identity yet.
               getById: () =>
@@ -862,11 +890,21 @@ const makeLaptop = (
       Layer.provide(NodeCrypto.layer),
       Layer.provideMerge(layerThreads),
       Layer.provide(
-        Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+        Layer.mock(ProviderRegistry.ProviderRegistry)({
+          getProviders: Effect.succeed(build.providers ?? []),
+          refreshInstance: () => Effect.succeed(build.providers ?? []),
+        }),
       ),
-      Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({})),
+      Layer.provide(
+        Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
+          list: () =>
+            Effect.succeed((build.providers ?? []).map((provider) => provider.instanceId)),
+        }),
+      ),
       Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
-      Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
+      Layer.provide(
+        Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
+      ),
       Layer.provide(Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({})),
       Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
       Layer.provide(Layer.mock(ThreadLaunch.ThreadLaunchService)({})),
@@ -913,6 +951,7 @@ const parentScope: McpInvocationContext.McpInvocationScope = {
 const seedParent = (
   laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>,
   parentModelSelection: ModelSelection = modelSelection,
+  glitchlessCrew?: GlitchlessCrew,
 ) =>
   Effect.gen(function* () {
     const now = yield* DateTime.now;
@@ -930,6 +969,7 @@ const seedParent = (
       interactionMode: "default",
       branch: null,
       worktreePath: null,
+      ...(glitchlessCrew === undefined ? {} : { glitchlessCrew }),
     });
     yield* laptopEnv.sink.write({
       commandId: CommandId.make("command:seed:laptop-parent"),
@@ -1371,6 +1411,7 @@ it.effect("a task named only by environment inherits the parent's model, within 
         modelSelection: parentModelSelection,
         runtimeMode: "auto-accept-edits",
         interactionMode: "default",
+        workspaceStrategy: { type: "root" },
       });
 
       // Asking for more than the link allows is still refused there.
@@ -2635,6 +2676,166 @@ it.effect("a task cancelled while the box is unreachable is stopped there after 
       expect(yield* Ref.get(thread.stops)).toEqual(["thread.stop", "delegated-tasks"]);
       // The result here is still the cancel's.
       expect(yield* taskResult(after, delegated.taskId)).toMatchObject({ status: "cancelled" });
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+/** The box as a second PC for builds, and the laptop's lead with one Claude builder. */
+const buildBox = descriptorOf("environment-box", "SWARM-1", {
+  runScopedThreadWait: true,
+  gameSync: true,
+});
+const claudeHere: ServerProvider = { ...boxClaude, instanceId: ProviderInstanceId.make("claude") };
+const claudeBuilder = { instanceId: claudeHere.instanceId, model: "claude-sonnet-4-6" };
+const buildCrew: GlitchlessCrew = { mode: "swarm", workers: [claudeBuilder] };
+
+const makeBuild = Effect.fn("makeBuild")(function* (
+  thread: BoxThread,
+  games: Partial<GameSync.GameSync["Service"]>,
+  options: {
+    readonly served?: typeof box;
+    readonly providers?: ReadonlyArray<ServerProvider>;
+    readonly crew?: GlitchlessCrew;
+  } = {},
+) {
+  const b = yield* serveBox(thread, options.served ?? buildBox);
+  const offers = yield* SubscriptionRef.make<
+    ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+  >([]);
+  const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+  const a = yield* makeLaptop(database, offers, undefined, undefined, {
+    games,
+    providers: options.providers ?? [claudeHere],
+  });
+  yield* linkTo(a.links, b, "full-access");
+  yield* seedParent(a, modelSelection, options.crew ?? buildCrew);
+  return a;
+});
+const buildJob = {
+  task: "Package the Windows build and run its tests.",
+  title: "Windows build",
+  role: "implementation",
+  mode: "async",
+};
+
+it.effect("a crew's heavy job copies the game to the build PC and brings its files back", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const steps = yield* Ref.make<ReadonlyArray<string>>([]);
+      const arrived = yield* Deferred.make<void>();
+      const step = (name: string) => Ref.update(steps, (seen) => [...seen, name]);
+      yield* Ref.set(thread.afterLaunch, step("launch"));
+      const a = yield* makeBuild(thread, {
+        send: () =>
+          step("send").pipe(
+            Effect.andThen(Deferred.await(arrived)),
+            Effect.as({ remoteProjectId: boxProject, changed: 3, conflicts: [] }),
+          ),
+        bring: () =>
+          step("bring").pipe(
+            Effect.as({
+              remoteProjectId: boxProject,
+              changed: 2,
+              conflicts: ["Source/Hero.cpp"],
+              conflictFolder: ".glitchless/other-computer/now",
+            }),
+          ),
+      });
+      const called = yield* a.call("delegate_task", {
+        ...buildJob,
+        target: { environmentId: buildBox.environmentId },
+      });
+      expect(called.isError, JSON.stringify(called.content)).toBe(false);
+      const delegated = called.structuredContent as { taskId: NodeId; link?: string };
+      // The lead has its task before the copy ends, and no thread there to open yet.
+      expect(delegated).toMatchObject({ status: "starting", remoteChild: { label: "SWARM-1" } });
+      expect(delegated.link).toBeUndefined();
+      expect(yield* Ref.get(thread.launched)).toBeNull();
+
+      yield* Deferred.succeed(arrived, undefined);
+      yield* Ref.set(thread.reply, "Packaged. 12 tests pass.");
+      yield* Ref.set(thread.status, "completed");
+      yield* Deferred.succeed(thread.finished, undefined);
+      const task = yield* taskResult(a, delegated.taskId);
+      expect(yield* Ref.get(steps)).toEqual(["send", "launch", "bring"]);
+      expect(yield* Ref.get(thread.launchedWith)).toMatchObject({
+        // The same model, on the account that computer is signed in to.
+        modelSelection: { instanceId: boxClaude.instanceId, model: claudeBuilder.model },
+        runtimeMode: "auto",
+        workspaceStrategy: { type: "root" },
+        crewHelper: {},
+      });
+      expect(task).toMatchObject({
+        status: "completed",
+        glitchlessSharedWriter: true,
+        remoteChild: { threadId: yield* Ref.get(thread.launched), gameCopy: { state: "there" } },
+      });
+      expect(task?.result).toContain("Packaged. 12 tests pass.");
+      expect(task?.result).toContain("Files copied back from SWARM-1: 2 changed.");
+      expect(task?.result).toContain("Source/Hero.cpp");
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("tells the lead when a job could not start there, without leaving it waiting", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const a = yield* makeBuild(thread, {
+        send: () =>
+          Effect.fail(new GameSyncError({ reason: "disk_full", message: "The disk is full." })),
+      }).pipe(Effect.provideService(RemoteDelegation.FollowRetrySchedule, Schedule.recurs(0)));
+      const called = yield* a.call("delegate_task", {
+        ...buildJob,
+        target: { environmentId: buildBox.environmentId },
+      });
+      const { taskId } = called.structuredContent as { taskId: NodeId };
+      const task = yield* taskResult(a, taskId);
+      expect(task).toMatchObject({ status: "failed" });
+      expect(task?.result).toContain("did not start on SWARM-1: The disk is full.");
+      expect(yield* Ref.get(thread.launched)).toBeNull();
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("names what stops a job the creator asked to run on another computer", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const a = yield* makeBuild(thread, {}, { served: box });
+      const called = yield* a.call("delegate_task", {
+        ...buildJob,
+        target: { environmentId: box.environmentId },
+      });
+      expect(called.isError).toBe(true);
+      expect(JSON.stringify(called.content)).toContain("Update Glitchless Build on Box");
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("sends heavy work there by itself once chosen, and keeps it here when it cannot", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const a = yield* makeBuild(thread, {
+        send: () => Effect.succeed({ remoteProjectId: boxProject, changed: 0, conflicts: [] }),
+        bring: () => Effect.succeed({ remoteProjectId: boxProject, changed: 0, conflicts: [] }),
+      });
+      const heavyWork = (environmentId: typeof box.environmentId) =>
+        a.settings.updateSettings({ heavyWorkEnvironmentId: environmentId });
+      yield* heavyWork(buildBox.environmentId);
+      const there = yield* a.call("delegate_task", buildJob);
+      expect(there.structuredContent, JSON.stringify(there.content)).toMatchObject({
+        remoteChild: { label: "SWARM-1" },
+      });
+      // A computer that is gone never holds a job up.
+      yield* heavyWork(EnvironmentId.make("environment-gone"));
+      const here = yield* a.call("delegate_task", { ...buildJob, task: "Add a jump." });
+      expect(JSON.stringify(here.content)).not.toContain("environment-gone");
+      expect((here.structuredContent as { remoteChild?: unknown } | undefined)?.remoteChild).toBe(
+        undefined,
+      );
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

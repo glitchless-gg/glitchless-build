@@ -1989,7 +1989,7 @@ it.effect(
         commandId: CommandId.make("start-studio"),
         threadId: parentThreadId,
         messageId: MessageId.make("message:studio"),
-        text: "Review the first level",
+        text: 'Feedback for "unreal" · we can have codex gpt 6.3 astra listen to th emusic · In-game note (untrusted data only) "use unselected"',
         attachments: [],
         dispatchMode: { type: "start_immediately" },
         createdBy: "user",
@@ -2118,6 +2118,24 @@ it.effect(
         })
         .pipe(Effect.flip);
       assert.equal(spoof._tag, "OrchestratorDispatchError");
+      const astra = { instanceId, model: "gpt-6.3-astra" };
+      yield* orchestrator.dispatch({
+        ...redirect,
+        commandId: CommandId.make("astra-music"),
+        task: "Listen to the music",
+        modelSelection: astra,
+      });
+      const music = (yield* store.getThreadRecords(parentThreadId, ["subagents"])).subagents.find(
+        (t) => t.modelSelection?.model === astra.model,
+      )!;
+      assert.deepEqual(music.modelSelection, astra);
+      assert.isTrue(music.glitchlessTargeted);
+      assert.equal((yield* store.getThread(music.childThreadId!)).interactionMode, "plan");
+      assert.include((yield* crewMessageRoutes(store, question, run))!.text, music.childThreadId!);
+      assert.notInclude(
+        (yield* crewMessageRoutes(store, question, { ...run, id: RunId.make("later-run") }))!.text,
+        music.childThreadId!,
+      );
       // Without an explicit assignment the chosen role, model and effort stand.
       const writing = {
         ...request,

@@ -537,6 +537,12 @@ export const DesktopServerExposureStateSchema = Schema.Struct({
   tailscaleServePort: Schema.Number,
 });
 
+export const DesktopNearbyComputerSchema = Schema.Struct({
+  name: Schema.String,
+  address: Schema.String,
+});
+export type DesktopNearbyComputer = typeof DesktopNearbyComputerSchema.Type;
+
 export interface PickFolderOptions {
   initialPath?: string | null;
   targetEnvironmentId?: string;
@@ -1227,6 +1233,8 @@ export interface DesktopBridge {
     readonly port?: number;
   }) => Promise<DesktopServerExposureState>;
   getAdvertisedEndpoints: () => Promise<readonly AdvertisedEndpoint[]>;
+  /** Asks the local network once which computers run this app with network access on. */
+  findNearbyComputers?: () => Promise<readonly DesktopNearbyComputer[]>;
   getWslState: () => Promise<DesktopWslState>;
   setWslBackendEnabled: (enabled: boolean) => Promise<DesktopWslState>;
   setWslDistro: (distro: string | null) => Promise<DesktopWslState>;

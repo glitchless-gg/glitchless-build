@@ -40,6 +40,7 @@ export type BuildUsageTask = typeof BuildUsageTask.Type;
 export const BUILD_USAGE_SKILLS = [
   "anime-characters",
   "antigravity-image-generation",
+  "character-motion",
   "codex-image-generation",
   "crew-theme",
   "first-playable",

@@ -23,6 +23,7 @@ import {
   getServerExposureState,
   setServerExposureMode,
   setTailscaleServeEnabled,
+  findNearbyComputers,
 } from "./methods/serverExposure.ts";
 import {
   bootstrapSshBearerSession,
@@ -166,6 +167,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(setServerExposureMode);
   yield* ipc.handle(setTailscaleServeEnabled);
   yield* ipc.handle(getAdvertisedEndpoints);
+  yield* ipc.handle(findNearbyComputers);
 
   yield* ipc.handle(getWslState);
   yield* ipc.handle(setWslBackendEnabled);

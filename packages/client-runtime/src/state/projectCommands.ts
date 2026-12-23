@@ -27,6 +27,7 @@ import {
   createEnvironmentCommand,
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
+  createEnvironmentRpcSubscriptionAtomFamily,
 } from "./runtime.ts";
 import { createProject, deleteProject, updateProject } from "../operations/commands.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -257,6 +258,19 @@ export function createProjectEnvironmentAtoms<R, E>(
         mode: "serial",
         key: ({ environmentId, input }) => "playable:" + environmentId + ":" + input.projectId,
       },
+    }),
+    syncGame: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:sync-game",
+      tag: WS_METHODS.projectsSyncGame,
+      scheduler: projectScheduler,
+      concurrency: {
+        mode: "serial",
+        key: ({ environmentId, input }) => "sync:" + environmentId + ":" + input.projectId,
+      },
+    }),
+    gameComputers: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:projects:game-computers",
+      tag: WS_METHODS.projectsGameComputers,
     }),
     assetBoard: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:asset-board",

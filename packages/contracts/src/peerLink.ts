@@ -57,6 +57,11 @@ export const PeerLinkCreateInput = Schema.Struct({
   expectedEnvironmentId: Schema.optionalKey(EnvironmentId),
   /** What the user calls that environment, to name it when it cannot be reached. */
   expectedLabel: Schema.optionalKey(TrimmedNonEmptyString),
+  /**
+   * The user accepted that this link's credentials cross their own network unencrypted. Needs
+   * `expectedEnvironmentId`, and applies only when no encrypted address answers as it.
+   */
+  allowHomeNetworkHttp: Schema.optionalKey(Schema.Boolean),
 });
 export type PeerLinkCreateInput = typeof PeerLinkCreateInput.Type;
 
@@ -86,22 +91,31 @@ export class PeerLinkError extends Schema.TaggedError<PeerLinkError>()("PeerLink
   message: Schema.String,
   /** The environment that answered at the addresses of the one the user picked, when one did. */
   answeredAs: Schema.optionalKey(Schema.String),
+  /** The peer answered, but only over plain http on a home network, which the user has not allowed. */
+  needsHomeNetworkHttp: Schema.optionalKey(Schema.Boolean),
   cause: Schema.optionalKey(Schema.Defect()),
 }) {}
 
 /** What went wrong with one link, as a batch reports it per machine. */
-export type PeerLinkFailureKind = "unreachable" | "code_refused" | "wrong_environment" | "other";
+export type PeerLinkFailureKind =
+  | "unreachable"
+  | "unencrypted"
+  | "code_refused"
+  | "wrong_environment"
+  | "other";
 
 export const peerLinkFailureKind = (
-  error: Pick<PeerLinkError, "reason" | "answeredAs">,
+  error: Pick<PeerLinkError, "reason" | "answeredAs" | "needsHomeNetworkHttp">,
 ): PeerLinkFailureKind =>
   error.answeredAs !== undefined
     ? "wrong_environment"
-    : error.reason === "unreachable" || error.reason === "not_a_t3_environment"
-      ? "unreachable"
-      : error.reason === "pairing_rejected"
-        ? "code_refused"
-        : "other";
+    : error.needsHomeNetworkHttp
+      ? "unencrypted"
+      : error.reason === "unreachable" || error.reason === "not_a_t3_environment"
+        ? "unreachable"
+        : error.reason === "pairing_rejected"
+          ? "code_refused"
+          : "other";
 
 /**
  * Where an environment serves one of its threads to an environment linked to it, signed in with

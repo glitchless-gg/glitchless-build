@@ -35,6 +35,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.projectsPlaytest]: AuthPreviewOperateScope,
   [WS_METHODS.projectsLaunchGame]: AuthTerminalOperateScope,
   [WS_METHODS.projectsGameHistory]: AuthOrchestrationOperateScope,
+  [WS_METHODS.projectsSyncGame]: AuthFilesystemWriteScope,
+  [WS_METHODS.projectsGameComputers]: AuthOrchestrationReadScope,
   [WS_METHODS.projectsAssetBoard]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsAssetReview]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsPlayable]: AuthSourceControlWriteScope,

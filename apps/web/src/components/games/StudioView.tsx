@@ -29,8 +29,10 @@ import { Button } from "../ui/button";
 import { SidebarInset } from "../ui/sidebar";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { CrewRoom } from "./CrewScene";
+import { useComputers } from "./computers";
 import type { StudioGame, StudioItem } from "./gameActivity";
 import { StudioAttention } from "./StudioAttention";
+import { StudioComputers, useAwayComputers } from "./StudioComputers";
 import { StudioGameCard } from "./StudioGameCard";
 import { StudioQuota } from "./StudioQuota";
 import { useStudioLayout } from "./studioLayout";
@@ -118,6 +120,11 @@ export function StudioView({
   const visible = ordered.filter(({ game }) => !layout.hidden.has(game.projectKey));
   const hidden = ordered.filter(({ game }) => layout.hidden.has(game.projectKey));
   const inbox = queue.filter(({ game }) => !layout.hidden.has(game.projectKey));
+  const computers = useComputers();
+  const away = useAwayComputers(visible, computers);
+  const computerNames = new Map(
+    computers.length > 1 ? computers.map(({ id, name }) => [id, name] as const) : [],
+  );
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   // Drag announcements use numbers, never project keys (which can contain paths).
   const ids = new Map(games.map((entry, i) => [entry.game.projectKey, i + 1]));
@@ -183,7 +190,15 @@ export function StudioView({
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 pt-2 pb-12 @lg/studio:px-6 @3xl/studio:gap-3 @3xl/studio:px-8">
           <StudioSummary games={visible} />
           <StudioQuota />
-          <StudioAttention queue={inbox} names={names} broadcast={broadcast} onOpen={open} />
+          <StudioComputers games={visible} computers={computers} />
+          <StudioAttention
+            queue={inbox}
+            away={away}
+            names={names}
+            computers={computerNames}
+            broadcast={broadcast}
+            onOpen={open}
+          />
           <section aria-label={gt`Games`}>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 font-build text-lg font-semibold">
@@ -280,6 +295,7 @@ export function StudioView({
                         key={game.projectKey}
                         entry={entry}
                         name={name}
+                        computer={computerNames.get(thread?.environmentId ?? game.environmentId)}
                         broadcast={broadcast}
                         masked={broadcast && (mask || name !== game.displayName)}
                         target={playFor(entry.playThread)}
@@ -301,6 +317,7 @@ export function StudioView({
                           if (thread) open(thread);
                           else void startThread(scopeProjectRef(game.environmentId, game.id));
                         }}
+                        onOpenChat={open}
                         onPlay={(target) => {
                           clearSelection();
                           void navigate({

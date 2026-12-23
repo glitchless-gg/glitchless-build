@@ -172,16 +172,22 @@ it("hides connected computer names when the catalog loads after the banner", asy
   using _runtime = setup();
   const name = "Sam’s MacBook (Art)";
   await using screen = await render(
-    <p>
-      Not signed in on Sam’s <strong>MacBook (Art)</strong>
-    </p>,
+    <>
+      <p>
+        Not signed in on Sam’s <strong>MacBook (Art)</strong>
+      </p>
+      <div>
+        <span>Midnight</span>
+        <span>{name}</span>
+      </div>
+    </>,
   );
   screen.container.querySelector("p")?.setAttribute("title", "Sign in on " + name);
   const visible = () => [...(CSS.highlights.get("glitchless-broadcast") ?? [])].map(String);
   try {
     setBroadcastMode(true);
     setBroadcastComputerLabels([name]);
-    expect(visible()).toContain(name);
+    expect(visible()).toEqual([name, name]);
     expect(screen.container.querySelector("p")?.title).toBe("Sign in on ••••");
     setBroadcastMode(false);
     expect(screen.container.querySelector("p")?.title).toBe("Sign in on " + name);

@@ -7,10 +7,13 @@ import {
   MessageCircleQuestionIcon,
   ShieldCheckIcon,
   UserRoundIcon,
+  WifiOffIcon,
 } from "lucide-react";
 import { useId, useState } from "react";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
+import { ComputerName } from "./ComputerName";
 import type { StudioItem } from "./gameActivity";
 
 function useStudioSignals() {
@@ -41,12 +44,17 @@ export function StudioNotice({ kind }: { readonly kind: StudioItem["kind"] }) {
 
 export function StudioAttention({
   queue,
+  away,
   names,
+  computers,
   broadcast,
   onOpen,
 }: {
   readonly queue: readonly StudioItem[];
+  readonly away: readonly { readonly id: EnvironmentId; readonly text: string }[];
   readonly names: ReadonlyMap<string, string>;
+  /** Empty while there is only one computer, so its name isn't repeated on every row. */
+  readonly computers: ReadonlyMap<EnvironmentId, string>;
   readonly broadcast: boolean;
   readonly onOpen: (thread: StudioItem["thread"]) => void;
 }) {
@@ -54,7 +62,7 @@ export function StudioAttention({
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
   const labels = useStudioSignals();
-  if (queue.length === 0) return null;
+  if (queue.length === 0 && away.length === 0) return null;
   const show = expanded ? queue : queue.slice(0, 3);
   return (
     <section className="sticky top-0 z-10 bg-background py-2" aria-label={gt`Inbox`}>
@@ -63,7 +71,9 @@ export function StudioAttention({
           <h2 className="font-build text-base font-semibold">
             <T>Inbox</T>
           </h2>
-          <span className="text-sm text-muted-foreground tabular-nums">{queue.length}</span>
+          {queue.length > 0 && (
+            <span className="text-sm text-muted-foreground tabular-nums">{queue.length}</span>
+          )}
           {queue.length > 3 && (
             <div className="ms-auto">
               <Button
@@ -84,6 +94,7 @@ export function StudioAttention({
         >
           {show.map((item) => {
             const { icon: Icon, label, action } = labels[item.kind];
+            const computer = computers.get(item.thread.environmentId);
             return (
               <li key={item.key}>
                 <button
@@ -104,6 +115,12 @@ export function StudioAttention({
                     </span>
                     <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground @2xl/studio:text-sm">
                       <span className="truncate">{label}</span>
+                      {computer && (
+                        <ComputerName
+                          name={computer}
+                          className="max-w-1/2 shrink-0 truncate border-s ps-2"
+                        />
+                      )}
                       {!broadcast && item.thread.title && (
                         <span className="hidden min-w-0 flex-1 truncate border-s ps-2 text-xs @4xl/studio:block">
                           {item.thread.title}
@@ -119,6 +136,15 @@ export function StudioAttention({
               </li>
             );
           })}
+          {away.map(({ id, text }) => (
+            <li
+              key={id}
+              className="flex items-center gap-3 px-4 py-2 text-sm text-muted-foreground"
+            >
+              <WifiOffIcon aria-hidden className="size-4 shrink-0" />
+              <span className="min-w-0 wrap-anywhere">{text}</span>
+            </li>
+          ))}
         </ul>
       </div>
     </section>

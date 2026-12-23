@@ -44,6 +44,49 @@ it("hides links that grant access through their path and keeps public pages read
   expect(redactBroadcastText(shown)).toBe(shown);
 });
 
+it("hides network addresses and whole Windows paths, leaving comments and web links readable", () => {
+  const cases = [
+    ["Copied to //SWARM-1/Shared/x today", "Copied to •••• today"],
+    ["//nas.local/games/a.uproject", "••••"],
+    ["Open smb://nas/share then play", "Open •••• then play"],
+    ["Paired with swarm-1.tail1234.ts.net.", "Paired with ••••."],
+    ["swarm-1.tail1234.ts.net:4312/play ready", "•••• ready"],
+    ["D:\\Games\\Night Lights\\a.js is ready", "•••• is ready"],
+    ["Saved D:\\My Games\\Night Lights\\a.js, 3 of 4", "Saved ••••, 3 of 4"],
+    ["C:\\Program Files (x86)\\Epic Games\\UE_5.8\\Build.bat failed", "•••• failed"],
+    ["D:/Games/Night Lights/Night.uproject built", "•••• built"],
+    ["\\\\SWARM-1\\My Share\\a.js copied", "•••• copied"],
+    ["Copy D:\\Games\\a.js to E:\\Games\\b.js now", "Copy •••• to •••• now"],
+  ] as const;
+  for (const [text, masked] of cases) expect(redactBroadcastText(text)).toBe(masked);
+  for (const shown of [
+    "// Tune the jump and/or the dash",
+    "//TODO tune the jump",
+    "//cdn.example.com/lib/three.js",
+    "https://example.test//assets/a.png",
+    "Drive D: has 40 GB free, 3/4 used",
+    "interface ts.network and options.ts.nettle",
+    "Smb shares and night lights stay on",
+  ])
+    expect(redactBroadcastText(shown)).toBe(shown);
+});
+
+it("hides computer names in any letter case, but not inside other words", () => {
+  const labels = ["SWARM-1", "Mac", "Sam’s PC (Art)"];
+  expect(
+    redactBroadcastText("swarm-1 / Swarm-1_log / SWARM-1 / sam’s pc (art) / MAC", labels),
+  ).toBe("•••• / ••••_log / •••• / •••• / ••••");
+  const shown = "SWARM-10, a swarm of 1, machine, macaroni and Sam’s PC";
+  expect(redactBroadcastText(shown, labels)).toBe(shown);
+});
+
+it("reads a very long line of near matches without covering it", () => {
+  for (const part of ["a.", "a ", "//", "//a", "a-", "C:\\a ", "C:/a b ", "smb:/", "x@"]) {
+    const text = part.repeat(40_000) + " Ready to play";
+    expect(redactBroadcastText(text, ["SWARM-1"]).endsWith(" Ready to play")).toBe(true);
+  }
+});
+
 it("merges overlapping credential matches and masks secrets without assuming a specific provider", () => {
   const pemLabel = "PRIVATE KEY";
   const text = [

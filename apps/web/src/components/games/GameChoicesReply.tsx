@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { T, useGT } from "gt-react";
 import { use, useEffect, useEffectEvent, useRef, useState, type ContextType } from "react";
 import * as Schema from "effect/Schema";
@@ -141,12 +142,21 @@ function Versions() {
 }
 
 function Assets({ game, live }: { game: Game; live: boolean }) {
-  // Same local machine and file permissions as opening the full Assets page.
+  // Reviewing works from any computer. The full board only opens on the one that has the files.
   const open = useAssetBoard();
-  return open ? <Review game={game} open={open} live={live} /> : null;
+  const allowed = useAtomValue(projectEnvironment.assetReview.permissionAtom(game.environmentId));
+  return allowed ? <Review game={game} open={open} live={live} /> : null;
 }
 
-function Review({ game, open, live }: { game: Game; open: () => Promise<void>; live: boolean }) {
+function Review({
+  game,
+  open,
+  live,
+}: {
+  game: Game;
+  open: (() => Promise<void>) | null;
+  live: boolean;
+}) {
   const gt = useGT();
   const owner = useOwnerWindow();
   const card = useRef<HTMLElement>(null);
@@ -248,7 +258,7 @@ function Review({ game, open, live }: { game: Game; open: () => Promise<void>; l
           <T>Recent art</T>
         </span>
         <div className="flex items-center gap-1">
-          {board?.status !== "closed" && (
+          {open && board?.status !== "closed" && (
             <Button variant="ghost" size="sm-multiline" onClick={open}>
               <T>Open Assets</T>
             </Button>

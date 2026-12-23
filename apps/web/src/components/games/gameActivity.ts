@@ -18,7 +18,7 @@ import {
   pendingSubagentRequestsByThread,
   subagentRequest,
 } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
@@ -44,6 +44,22 @@ export interface StudioGame {
   readonly status: "attention" | "ready" | "working" | "idle" | "offline";
   readonly notice?: StudioItem["kind"] | undefined;
   readonly helpers: number;
+  readonly cooking: boolean;
+  readonly work?: StudioWork | undefined;
+  /** What each computer was doing for this game when its updates stopped. */
+  readonly away?: ReadonlyMap<EnvironmentId, StudioAway> | undefined;
+}
+
+export interface StudioWork {
+  readonly lead: Thread;
+  /** Working leads and their working helpers, on any computer. */
+  readonly threads: readonly ScopedThreadRef[];
+  /** Every one of those computers is sending updates, so silence means something. */
+  readonly current: boolean;
+}
+
+export interface StudioAway {
+  readonly waiting: number;
   readonly cooking: boolean;
 }
 
@@ -132,6 +148,69 @@ function inboxEntries(
   return requests;
 }
 
+function isWorking(thread: Thread, kind: ReturnType<typeof signal>) {
+  return kind === "working" || (thread.runningSubagentCount ?? 0) > 0 || !!thread.remoteWorking;
+}
+
+function workingThreads(
+  roots: readonly Thread[],
+  children: ReadonlyMap<string, Thread[]>,
+  visits: Visits,
+) {
+  const pending = [...roots];
+  const seen = new Set(roots.map(threadKey));
+  for (const parent of pending) {
+    for (const child of children.get(threadKey(parent)) ?? []) {
+      const key = threadKey(child);
+      // The last known state still says whether a helper on a dropped computer was working.
+      if (seen.has(key) || !isWorking(child, lastSignal(child, visits))) continue;
+      seen.add(key);
+      pending.push(child);
+    }
+  }
+  return pending.map((thread) => scopeThreadRef(thread.environmentId, thread.id));
+}
+
+// A dropped connection replaces "working" with "offline". Read what it was before that.
+function lastSignal(thread: Thread, visits: Visits) {
+  return signal({ ...thread, connectionPhase: undefined }, visits);
+}
+
+function lastKnown(
+  threads: readonly Thread[],
+  children: ReadonlyMap<string, Thread[]>,
+  visits: Visits,
+  now: string,
+): StudioAway | null {
+  let waiting = 0;
+  let cooking = false;
+  for (const thread of threads) {
+    if (thread.settledOverride === "settled" || effectiveSnoozed(thread, { now })) continue;
+    const kind = lastSignal(thread, visits);
+    cooking ||= isWorking(thread, kind);
+    // Finished work isn't waiting on anyone.
+    if (!kind || kind === "working" || kind === "ready") continue;
+    waiting += inboxEntries(thread, kind, children).filter(
+      (entry) => entry.thread.environmentId === thread.environmentId,
+    ).length;
+  }
+  return waiting || cooking ? { waiting, cooking } : null;
+}
+
+function byProjectKey(threads: readonly Thread[], delegatedUnderParent: ReadonlySet<string>) {
+  const projects = new Map<string, Thread[]>();
+  for (const thread of filterVisibleThreadListThreads(threads, { delegatedUnderParent })) {
+    if (thread.deletedAt) continue;
+    const key = scopedProjectKey(thread);
+    const rows = projects.get(key);
+    if (rows) rows.push(thread);
+    else projects.set(key, [thread]);
+  }
+  return projects;
+}
+
+const noParents: ReadonlySet<string> = new Set();
+
 export function studioActivity(input: {
   readonly groups: readonly Game[];
   readonly threads: readonly Thread[];
@@ -141,16 +220,12 @@ export function studioActivity(input: {
   readonly now: string;
 }) {
   const groups = pickableProjectGroups(input.groups).filter((game) => !game.isScratch);
-  const byProject = new Map<string, Thread[]>();
-  for (const thread of filterVisibleThreadListThreads(input.threads, {
-    delegatedUnderParent: input.delegatedUnderParent,
-  })) {
-    if (thread.deletedAt) continue;
-    const key = scopedProjectKey(thread);
-    const rows = byProject.get(key);
-    if (rows) rows.push(thread);
-    else byProject.set(key, [thread]);
-  }
+  const byProject = byProjectKey(input.threads, input.delegatedUnderParent);
+  // Its parent on another computer can't pass on a request from a computer that dropped.
+  const awayByProject = byProjectKey(
+    input.threads.filter((thread) => !input.live.has(thread.environmentId)),
+    noParents,
+  );
   const children = indexChildren(input.threads);
   const queue: StudioItem[] = [];
   const games = groups.map((game): StudioGame => {
@@ -166,9 +241,21 @@ export function studioActivity(input: {
     let working: Thread | undefined;
     let first: StudioItem | undefined;
     let target: Thread | undefined;
+    const leads: Thread[] = [];
+    const away = new Map<EnvironmentId, StudioAway>();
     for (const ref of game.memberProjectRefs) {
       const key = scopedProjectKey(ref);
-      if (archived.has(key) || !input.live.has(ref.environmentId)) continue;
+      if (archived.has(key)) continue;
+      if (!input.live.has(ref.environmentId)) {
+        const known = lastKnown(awayByProject.get(key) ?? [], children, input.visits, input.now);
+        const other = away.get(ref.environmentId);
+        if (known)
+          away.set(ref.environmentId, {
+            waiting: known.waiting + (other?.waiting ?? 0),
+            cooking: known.cooking || !!other?.cooking,
+          });
+        continue;
+      }
       online = true;
       for (const thread of byProject.get(key) ?? []) {
         if (!latest || thread.updatedAt > latest.updatedAt) latest = thread;
@@ -184,13 +271,11 @@ export function studioActivity(input: {
         if (thread.settledOverride === "settled" || effectiveSnoozed(thread, { now: input.now }))
           continue;
         const kind = signal(thread, input.visits);
-        const count = thread.runningSubagentCount ?? 0;
-        helpers += count;
-        if (
-          (kind === "working" || count > 0 || thread.remoteWorking) &&
-          (!working || thread.updatedAt > working.updatedAt)
-        )
-          working = thread;
+        helpers += thread.runningSubagentCount ?? 0;
+        if (isWorking(thread, kind)) {
+          leads.push(thread);
+          if (!working || thread.updatedAt > working.updatedAt) working = thread;
+        }
         if (kind === "working" || !kind) continue;
         for (const entry of inboxEntries(thread, kind, children)) {
           if (!input.live.has(entry.thread.environmentId)) continue;
@@ -203,6 +288,7 @@ export function studioActivity(input: {
         }
       }
     }
+    const refs = working && workingThreads(leads, children, input.visits);
     const passive = working ? "working" : online ? "idle" : "offline";
     return {
       game,
@@ -212,6 +298,13 @@ export function studioActivity(input: {
       notice: first?.kind,
       helpers,
       cooking: !!working,
+      work: working &&
+        refs && {
+          lead: working,
+          threads: refs,
+          current: refs.every((ref) => input.live.has(ref.environmentId)),
+        },
+      away: away.size ? away : undefined,
     };
   });
   return { games, queue: queue.sort(compareItems) };

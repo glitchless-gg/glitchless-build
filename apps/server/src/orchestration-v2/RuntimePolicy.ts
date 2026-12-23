@@ -1,4 +1,5 @@
 import {
+  isDelegatedAppThread,
   isRuntimeModeAbove,
   managedRuntimeModeCeilingMessage,
   ModelSelection,
@@ -188,8 +189,7 @@ export const layerFromProjectStore: Layer.Layer<
             providerInstanceId: input.modelSelection.instanceId,
             cause: "This playable folder is unavailable or no longer inside the game.",
           });
-          if (!fs || !path || input.thread.lineage.relationshipToParent !== "subagent")
-            return yield* invalid;
+          if (!fs || !path || !isDelegatedAppThread(input.thread)) return yield* invalid;
           const root = yield* fs.realPath(cwd).pipe(Effect.mapError(() => invalid));
           const folder = path.join(root, assignmentFolder);
           // An artist can be reactivated after its empty scratch directory was retired.

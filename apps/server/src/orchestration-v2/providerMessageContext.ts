@@ -66,7 +66,7 @@ export const crewMessageRoutes = Effect.fn("crewMessageRoutes")(function* (
     const list = retained ? idle : recipients;
     if (list.length === 8 || task.cancelledRunId !== undefined) continue;
     const child = yield* projections.getThreadShell(id).pipe(Effect.orElseSucceed(() => null));
-    if (!child || !canMessageCrewAssignment(view.thread, crew, child, task)) continue;
+    if (!child || !canMessageCrewAssignment(view.thread, crew, child, task, run.id)) continue;
     list.push({
       taskId: task.id,
       threadId: id,

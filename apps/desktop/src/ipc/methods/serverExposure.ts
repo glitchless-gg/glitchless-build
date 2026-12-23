@@ -1,5 +1,6 @@
 import {
   AdvertisedEndpoint,
+  DesktopNearbyComputerSchema,
   DesktopServerExposureModeSchema,
   DesktopServerExposureStateSchema,
 } from "@t3tools/contracts";
@@ -8,6 +9,7 @@ import * as Schema from "effect/Schema";
 
 import * as DesktopLifecycle from "../../app/DesktopLifecycle.ts";
 import * as DesktopServerExposure from "../../backend/DesktopServerExposure.ts";
+import * as NearbyComputers from "../../backend/NearbyComputers.ts";
 import * as IpcChannels from "../channels.ts";
 import * as DesktopIpc from "../DesktopIpc.ts";
 
@@ -66,4 +68,11 @@ export const getAdvertisedEndpoints = DesktopIpc.makeIpcMethod({
     const serverExposure = yield* DesktopServerExposure.DesktopServerExposure;
     return yield* serverExposure.getAdvertisedEndpoints;
   }),
+});
+
+export const findNearbyComputers = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.FIND_NEARBY_COMPUTERS_CHANNEL,
+  payload: Schema.Void,
+  result: Schema.Array(DesktopNearbyComputerSchema),
+  handler: () => NearbyComputers.findNearbyComputers,
 });

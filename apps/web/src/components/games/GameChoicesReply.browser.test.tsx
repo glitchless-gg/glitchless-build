@@ -1,5 +1,8 @@
 import { RegistryContext } from "@effect/atom-react";
-import { PrimaryConnectionTarget } from "@t3tools/client-runtime/connection";
+import {
+  BearerConnectionTarget,
+  PrimaryConnectionTarget,
+} from "@t3tools/client-runtime/connection";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   AuthStandardClientScopes,
@@ -25,7 +28,7 @@ import { PlaytestReply } from "./PlaytestReply";
 import { GamePlayProvider } from "./GamePlay";
 import { GameContext } from "./gameContext";
 
-function fixture() {
+function fixture(remote: boolean) {
   const environmentId = EnvironmentId.make("choices-host");
   const threadRef = scopeThreadRef(environmentId, ThreadId.make("choices-thread"));
   const game = {
@@ -39,12 +42,10 @@ function fixture() {
     updatedAt: "2026-03-01T00:00:00.000Z",
     scripts: [],
   };
-  const target = new PrimaryConnectionTarget({
-    environmentId,
-    label: "Preview",
-    httpBaseUrl: location.origin,
-    wsBaseUrl: "ws://localhost",
-  });
+  const urls = { httpBaseUrl: location.origin, wsBaseUrl: "ws://localhost" };
+  const target = remote
+    ? new BearerConnectionTarget({ environmentId, label: "SWARM-1", connectionId: "swarm" })
+    : new PrimaryConnectionTarget({ environmentId, label: "Preview", ...urls });
   const pictures = ["Orchard at dusk", "Market", "First harvest"].map((name, i) => ({
     path: "art/picture-" + i + ".png",
     name,
@@ -83,8 +84,8 @@ function fixture() {
           target,
           environmentId,
           label: target.label,
-          httpBaseUrl: target.httpBaseUrl,
-          socketUrl: target.wsBaseUrl,
+          httpBaseUrl: urls.httpBaseUrl,
+          socketUrl: urls.wsBaseUrl,
           httpAuthorization: null,
         }),
         fixed,
@@ -111,12 +112,16 @@ function fixture() {
   return { registry, game, threadRef, pictures };
 }
 
-it.each([1320, 375])(
-  "uses real play choices and reviews only the selected local picture on a click at %i px",
-  async (width) => {
+it.each([
+  { width: 1320, remote: false },
+  { width: 375, remote: false },
+  { width: 375, remote: true },
+])(
+  "uses real play choices and reviews only the selected picture on a click at $width px (remote: $remote)",
+  async ({ width, remote }) => {
     const original = [innerWidth, innerHeight] as const;
     await page.viewport(width, 830);
-    const { registry, game, threadRef, pictures } = fixture();
+    const { registry, game, threadRef, pictures } = fixture(remote);
     const releaseCatalog = registry.mount(environmentCatalog.catalogAtom);
     const releaseSession = registry.mount(environmentSession.sessionStateAtom(game.environmentId));
     await using _cleanup = {
@@ -211,6 +216,8 @@ it.each([1320, 375])(
     await button("Review assets here").click();
     await expect.element(screen.getByRole("img", { name: "Orchard at dusk" })).toBeVisible();
     await expect.element(button("Keep")).toBeEnabled();
+    // The pictures review from anywhere. The full board only opens beside its files.
+    expect(button("Open Assets").elements()).toHaveLength(remote ? 0 : 1);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
     expect(screen.container.scrollWidth).toBeLessThanOrEqual(screen.container.clientWidth);
     board = { status: "ready", items: [pictures[1]!, ...board.items] };
@@ -240,6 +247,9 @@ it.each([1320, 375])(
       { action: "redo", key: pictures[0]!.key },
       { action: "clear", key: pictures[0]!.key },
     ]);
+    expect(commands.mock.calls.every(([, arg]) => arg.environmentId === game.environmentId)).toBe(
+      true,
+    );
     expect(open).not.toHaveBeenCalled();
     using _hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
     document.dispatchEvent(new Event("visibilitychange"));

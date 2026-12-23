@@ -7,17 +7,19 @@ import { isGameSkill } from "@t3tools/shared/gameSkills";
 import { useAssistantMessageText, useQuietThreadVisibleTurnItems } from "~/state/entities";
 import { useBroadcastMode } from "~/broadcast/broadcastMode";
 import { useSkillLabels } from "../game-tools/GameSkills";
-import { T, useGT } from "gt-react";
+import { T, useGT, Var } from "gt-react";
 import { use, useState, useEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { usePortalContainer } from "../ui/portal-container";
 import { RelativeTime } from "../RelativeTime";
 import { AgentElapsed } from "../chat/AgentElapsed";
 import { cn } from "~/lib/utils";
+import { ComputerName } from "./ComputerName";
 import {
   CrewBanner,
   CrewLogo,
   CrewRoom,
+  OnComputer,
   type Seat,
   type SeatModel,
   useCrewRoleLabels,
@@ -263,11 +265,13 @@ export function CrewStatus({ row, brief = false }: { row: Seat; brief?: boolean 
             ? gt`Failed`
             : row.status === "pending"
               ? gt`Queued`
-              : row.available
-                ? gt`Available for feedback`
-                : row.status === "running"
-                  ? (liveAction ?? activity)
-                  : null;
+              : row.active && row.computer?.sending
+                ? gt`Sending the game`
+                : row.available
+                  ? gt`Available for feedback`
+                  : row.status === "running"
+                    ? (liveAction ?? activity)
+                    : null;
   const line = progress === row.assignment?.trim() ? undefined : progress;
   const hypercook = row.active && row.role === "builder" && row.gameSkills?.includes("hypercook");
   return (
@@ -280,6 +284,12 @@ export function CrewStatus({ row, brief = false }: { row: Seat; brief?: boolean 
       >
         <strong className="font-semibold">{roles[row.role ?? "builder"]}</strong>
         {[state, count, row.model?.label].map((part) => part && " · " + part)}
+        {row.computer && (
+          <>
+            {" · "}
+            <OnComputer name={row.computer.name} />
+          </>
+        )}
         {hypercook && (
           <span className="ms-1 inline-flex items-center gap-0.5 rounded-md bg-primary/10 px-1.5 py-0.5 align-middle font-semibold text-primary">
             <FlameIcon aria-hidden className="size-3" />
@@ -287,6 +297,17 @@ export function CrewStatus({ row, brief = false }: { row: Seat; brief?: boolean 
           </span>
         )}
       </span>
+      {row.computer && !row.computer.connected && !row.computer.sending && (
+        <span className="wrap-anywhere">
+          <T>
+            Connect to{" "}
+            <Var>
+              <ComputerName name={row.computer.name} />
+            </Var>{" "}
+            to watch
+          </T>
+        </span>
+      )}
       {line ? (
         <span className="line-clamp-2 wrap-anywhere">{line}</span>
       ) : !brief && row.update ? (

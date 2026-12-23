@@ -25,6 +25,8 @@ A [peer link](../../apps/server/src/peer/PeerLinks.ts) lets one environment's ag
 by signing in to the target's `/mcp` as an ordinary OAuth client (`t3code-peer-link`). The receiving
 side lists and revokes it in Sharing & access like any other session, and owns its expiry/renewal.
 
+- **Plain HTTP needs the user's yes.** `allowHomeNetworkHttp` is set only after a person accepts the
+  warning in the client. An encrypted address that answers always wins, and a link never keeps both.
 - **Mode ceilings always narrow.** Forwarded calls carry the calling agent's modes in
   `T3-Mode-Limit`, which the receiving `/mcp` can only intersect downward with the link's approved
   access.

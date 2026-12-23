@@ -3,6 +3,7 @@ import {
   crewRole,
   crewRoleModel,
   crewTargets,
+  creatorCrewRequest,
   isDirectCrewChild,
   roleTitles,
   workerCeiling,
@@ -1609,6 +1610,12 @@ const make = Effect.gen(function* () {
         ),
       );
 
+  const creatorRequest = (threadId: ThreadId, runId: RunId) =>
+    loadThreadRecords(threadId, ["messages"], {
+      messageRoles: ["user"],
+      messageRunIds: [runId],
+    }).pipe(Effect.map(({ messages }) => creatorCrewRequest(messages)));
+
   // Runs on every MCP call, and long threads hold thousands of records; callers need only active runs.
   const loadCallerRecords = <K extends "runs">(threadId: ThreadId, fields: ReadonlyArray<K>) =>
     loadThreadRecords(threadId, fields, {
@@ -2558,7 +2565,9 @@ const make = Effect.gen(function* () {
       task.result === null
         ? (yield* remoteDelegation.runStatus(scope, task)) === "starting"
           ? "starting"
-          : "running"
+          : task.remoteChild?.gameCopy?.state === "sending"
+            ? "starting"
+            : "running"
         : task.status === "completed" ||
             task.status === "failed" ||
             task.status === "cancelled" ||
@@ -2606,7 +2615,10 @@ const make = Effect.gen(function* () {
         ? {}
         : {
             remoteChild: task.remoteChild,
-            link: formatThreadLink(task.remoteChild, task.remoteChild.title),
+            // No thread to open there until the game has arrived.
+            ...(task.remoteChild.gameCopy?.state === "sending"
+              ? {}
+              : { link: formatThreadLink(task.remoteChild, task.remoteChild.title) }),
           }),
       childRunId: null,
       childNodeId: task.id,
@@ -3278,15 +3290,19 @@ const make = Effect.gen(function* () {
         cwd,
       );
       const inherited = parent?.thread.modelSelection;
-      const artist =
-        input.requiredTool && parent && crew
-          ? yield* crewToolOptions(
-              input.requiredTool,
-              parent.thread,
-              crewTargets(crew, parent.thread.modelSelection),
-              providers,
-            )
-          : undefined;
+      let artist;
+      if (input.requiredTool && parent && crew && leadRun) {
+        const requested = yield* creatorRequest(parent.thread.id, leadRun.id);
+        const candidates = crewTargets(crew, parent.thread.modelSelection);
+        for (const provider of providers) {
+          if (!isProviderAvailable(provider) || !enabledForCaller(provider)) continue;
+          for (const model of provider.models) {
+            if (requested(model.slug))
+              candidates.push({ instanceId: provider.instanceId, model: model.slug });
+          }
+        }
+        artist = yield* crewToolOptions(input.requiredTool, parent.thread, candidates, providers);
+      }
       const searchTerms =
         input.search?.normalize("NFD").toLowerCase().split(/\s+/).filter(Boolean) ?? [];
       return {
@@ -3379,21 +3395,19 @@ const make = Effect.gen(function* () {
         input.target === undefined
           ? undefined
           : PeerForwarding.remoteTarget(callerScope, input.target.environmentId);
-      if (input.target !== undefined && environmentId !== undefined) {
-        if (input.requiredTool || input.keepAwake)
+      const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
+      // A crew's job goes through the crew's own checks below, wherever it runs.
+      if (
+        input.target !== undefined &&
+        environmentId !== undefined &&
+        !parent.thread.glitchlessCrew
+      ) {
+        if (input.requiredTool || input.keepAwake || input.isolation === "prototype")
           return yield* failure(
             "invalid_request",
-            "Build tool checks and worker retention require a local crew.",
+            "Build tool checks, playable folders and worker retention need a Build crew.",
           );
-        if (input.isolation === "prototype")
-          return yield* failure("invalid_request", "Playable folders are local to Build.");
         yield* requireCapability(callerScope);
-        const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
-        if (parent.thread.glitchlessCrew)
-          return yield* failure(
-            "capability_denied",
-            "This crew uses local helpers only. Remote delegation is off.",
-          );
         // The task's child runs as an ordinary thread there; this thread keeps the task.
         const { taskId } = yield* remoteDelegation.delegate(scope, {
           ...input,
@@ -3404,11 +3418,15 @@ const make = Effect.gen(function* () {
           ? awaitTask(scope, taskId, taskId, input.timeoutMs)
           : readTask(scope, taskId, false, true);
       }
-      const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
       if (
         input.target?.projectId !== undefined &&
-        input.target.projectId !== parent.thread.projectId
+        (environmentId !== undefined || input.target.projectId !== parent.thread.projectId)
       ) {
+        if (environmentId !== undefined)
+          return yield* failure(
+            "invalid_request",
+            "Omit target.projectId: Build copies this game to that computer itself.",
+          );
         return yield* failure(
           "invalid_request",
           "A local task runs in this thread's project. Omit target.projectId, or pass target.environmentId to run it in that environment's project.",
@@ -3525,7 +3543,38 @@ const make = Effect.gen(function* () {
                   )),
             )
           : undefined;
-      const requestedWorker = named?.find((pick) => pick === roleModel) ?? named?.[0];
+      let requestedWorker = named?.find((pick) => pick === roleModel) ?? named?.[0];
+      if (
+        named?.length === 0 &&
+        hint?.model &&
+        (yield* creatorRequest(parent.thread.id, parentRun.id))(hint.model)
+      ) {
+        const model = hint.model;
+        const candidates = toolProviders.filter(
+          (p) =>
+            (!hint.driverKind || hint.driverKind === p.driver) &&
+            advertisedModel(p, model) &&
+            isProviderAvailable(p),
+        );
+        const instanceId =
+          hint.providerInstanceId ??
+          (candidates.length === 1 ? candidates[0]?.instanceId : undefined);
+        if (
+          hint.driverKind &&
+          !toolProviders.some((p) => p.instanceId === instanceId && p.driver === hint.driverKind)
+        ) {
+          return yield* failure(
+            "invalid_request",
+            "The named account and provider do not match. No helper started.",
+          );
+        }
+        if (!instanceId)
+          return yield* failure(
+            "provider_unavailable",
+            "Specify the exact available account and model from orchestrator_capabilities. No helper started.",
+          );
+        requestedWorker = { instanceId, model };
+      }
       if (
         named &&
         (!requestedWorker ||
@@ -3537,7 +3586,7 @@ const make = Effect.gen(function* () {
           "capability_denied",
           named.length
             ? "More than one crew model matches. Specify the exact model and account from selectedModels. No helper started."
-            : "That model isn’t on the active crew. Choose it in Worker models. No helper started.",
+            : "For a model outside the crew, the creator must name it for this task. Use its exact account and model ID from orchestrator_capabilities. No helper started.",
         );
       const worker =
         requestedWorker ??
@@ -3596,6 +3645,71 @@ const make = Effect.gen(function* () {
         parent.thread.interactionMode,
         crew && !implement ? "plan" : input.interactionMode,
       );
+      if (environmentId !== undefined) {
+        if (input.isolation === "worktree")
+          return yield* failure(
+            "invalid_request",
+            'A helper on another computer already works in its own copy of the game. Omit isolation, or use "prototype" for a separate playable.',
+          );
+        if (input.keepAwake || tool || creative === "writer" || creative === "story")
+          return yield* failure(
+            "invalid_request",
+            "Writers, required tools and workers kept awake stay on this computer. Leave target.environmentId unset for this job.",
+          );
+      }
+      // Builders, artists and testers use the computer the player picked for heavy work. When it
+      // cannot take one, the job runs here rather than waiting for a computer that may be off.
+      const heavyWork =
+        environmentId ??
+        (implement &&
+        !isRetryOfAcceptedDelegation &&
+        !input.keepAwake &&
+        !tool &&
+        creative !== "writer" &&
+        creative !== "story" &&
+        input.isolation !== "worktree"
+          ? yield* serverSettings.getSettings.pipe(
+              Effect.map((settings) => settings.heavyWorkEnvironmentId ?? undefined),
+              Effect.orElseSucceed(() => undefined),
+            )
+          : undefined);
+      if (heavyWork !== undefined) {
+        const instanceId = yield* remoteDelegation
+          .crewInstance(scope, heavyWork, target.modelSelection)
+          .pipe(
+            Effect.catch((error) =>
+              environmentId !== undefined
+                ? Effect.fail(error)
+                : Effect.logInfo("Heavy work stays on this computer", {
+                    environmentId: heavyWork,
+                    reason: error.message,
+                  }).pipe(Effect.as(undefined)),
+            ),
+          );
+        if (instanceId !== undefined) {
+          const { taskId } = yield* remoteDelegation.offload(scope, {
+            commandId,
+            environmentId: heavyWork,
+            instanceId,
+            parentThreadId: scope.thread.threadId,
+            parentRunId: parentRun.id,
+            parentNodeId: parentRun.rootNodeId,
+            task: taskPrompt(input),
+            title: title ?? (implement && creative ? roleTitles[creative] : undefined),
+            modelSelection: target.modelSelection,
+            runtimeMode,
+            interactionMode,
+            ...(prototype ? { glitchlessPrototype: true } : {}),
+            ...(implement && creative ? { glitchlessRole: creative } : {}),
+            ...(input.role === "review" ? { glitchlessReview: true } : {}),
+            ...(requestedWorker ? { glitchlessTargeted: true } : {}),
+            completionWake: input.mode === "wait" ? "settled_only" : "always",
+          });
+          return yield* input.mode === "wait"
+            ? awaitTask(scope, taskId, key, input.timeoutMs)
+            : readTask(scope, taskId, false, true);
+        }
+      }
       // Planners and reviewers need the current working copy, including uncommitted edits.
       const newWorktree =
         input.isolation === "worktree" &&
@@ -4497,7 +4611,7 @@ const make = Effect.gen(function* () {
         const task = subagents.findLast(
           (t) => t.childThreadId === child.id && t.origin === "app_owned",
         );
-        if (!task || !canMessageCrewAssignment(parent.thread, crew, child, task))
+        if (!task || !canMessageCrewAssignment(parent.thread, crew, child, task, leadRun.id))
           return yield* failure(
             "capability_denied",
             "This worker is unavailable. Message a current active or retained helper with t3_thread_send in auto mode.",

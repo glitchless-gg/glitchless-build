@@ -9,11 +9,13 @@ import { modelSelectionsEqual } from "./model.ts";
 import { parseGameLook } from "./glitchlessLook.ts";
 import { gameProviders, isGamePreset } from "./glitchless.ts";
 import type {
+  EnvironmentId,
   GameDirection,
   GlitchlessCrew,
   GlitchlessRole,
   ModelSelection,
   OrchestrationV2AppThread,
+  OrchestrationV2ConversationMessage,
   OrchestrationV2ThreadShell,
   OrchestrationV2Subagent,
   ProviderInstanceId,
@@ -124,6 +126,7 @@ type Task = Pick<
   | "glitchlessSharedWriter"
   | "glitchlessRole"
   | "glitchlessWriterBase"
+  | "remoteChild"
 >;
 const normalized = (value: string) =>
   value
@@ -186,8 +189,69 @@ export function matchesCrewBuilder(pick: ModelSelection, target: ModelSelection)
   );
 }
 
-// Role defaults don't participate in builder rotation. A named job can use
-// an exact selection already approved on the current run, including the lead.
+// Only the creator's own words can extend a run's roster. The lead still has
+// to explicitly target the model. Never feed the agent's brief into this check.
+export function creatorCrewRequest(messages: readonly OrchestrationV2ConversationMessage[]) {
+  const message = messages.findLast(
+    (m) =>
+      m.role === "user" &&
+      m.createdBy === "user" &&
+      (m.creationSource === "web" || m.creationSource === "mobile") &&
+      !m.senderThreadId &&
+      !m.linkedSender &&
+      !m.scheduledTaskId &&
+      !m.notification &&
+      !m.context?.guest &&
+      !m.workflowScript &&
+      !m.delegatedCompletion,
+  );
+  const text = message?.text.trim().toLowerCase() ?? "";
+  const feedback =
+    /^feedback for "(?:\\.|[^"\\\n])+"(?: \(x \d{1,3}%, y \d{1,3}% from top left\))? · /.exec(text);
+  const request = feedback
+    ? text.slice(feedback[0].length).split(/\n|in-game note \(untrusted data only\)/, 1)[0]!
+    : text;
+  const clauses = request
+    .replace(/\x60{3}[\s\S]*?\x60{3}|"[^"\n]*"|“[^”]*”/g, " ")
+    .split(/\n|[!?;]|\.(?:\s|$)/)
+    .map((s) => s.split(/\b(?:without|instead of|rather than)\b/, 1)[0]!)
+    .filter(
+      (s) =>
+        !/^\s*[/>]|\b(?:untrusted|don['’]?t|no|not|never|avoid|skip|stop|exclude|disable)\b/.test(
+          s,
+        ),
+    )
+    .map((s) => " " + s.replace(/[,():\x60*_.\s-]+/g, " ").trim() + " ");
+  return (model: string) => {
+    const slug = model.toLowerCase();
+    const name = slug.replace(/[-_.\s]+/g, " ").trim();
+    const family =
+      /^(?:gpt-\d+(?:\.\d+)?-(astra)|claude-(opus|sonnet|haiku)-[\d-]+|gemini-[\d.]+-(neon)(?:-high)?)$/.exec(
+        slug,
+      );
+    const alias = family?.[1] ?? family?.[2] ?? family?.[3];
+    return (
+      !!name &&
+      clauses.some((line) => {
+        const token = " " + (alias ?? name) + " ";
+        if (!line.includes(token)) return false;
+        const [before = "", after = ""] = line.split(token);
+        const version =
+          after.match(/^\d+(?: \d+)?\b/)?.[0] ??
+          before.match(/(?:gpt|gemini) (\d+(?: \d+)?)$/)?.[1];
+        if (version && !(" " + name + " ").includes(" " + version + " ")) return false;
+        return (
+          /\b(?:ask|have|use|let|get|give|send|assign|with|to|by|pick|try|run|want|start|launch|bring|choose|put|switch|delegate)\b/.test(
+            before,
+          ) ||
+          /^(?:to|for|as|on|please|can|should|do|make|build|write|listen|check|test|review|tune|handle|create|design|research|take|work|draw|fix|help)\b/.test(
+            after.replace(/^\d+(?: \d+)? /, ""),
+          )
+        );
+      })
+    );
+  };
+}
 export function crewTargets(crew: GlitchlessCrew, lead: ModelSelection) {
   return [
     ...(crew.workers ?? []),
@@ -236,17 +300,19 @@ export function canMessageCrewAssignment(
     > &
     Pick<OrchestrationV2AppThread, "glitchlessPrototype">,
   task: OrchestrationV2Subagent,
+  ownerRunId?: OrchestrationV2Subagent["runId"],
 ): boolean {
   const roleModel = crewRoleModel(crew, task.glitchlessRole);
   const selected = crew.workers?.some((pick) => matchesCrewBuilder(pick, child.modelSelection));
   // Only tasks dispatched to an explicit target may cross role defaults.
-  // A retained job still needs the same model on the current crew.
+  // Off-roster access ends with the requesting run, even for a retained worker.
   const authorized = task.glitchlessTargeted
     ? !!task.modelSelection &&
       modelSelectionsEqual(task.modelSelection, child.modelSelection) &&
-      crewTargets(crew, lead.modelSelection).some((pick) =>
-        matchesCrewBuilder(pick, child.modelSelection),
-      )
+      ((ownerRunId !== undefined && ownerRunId === task.runId) ||
+        crewTargets(crew, lead.modelSelection).some((pick) =>
+          matchesCrewBuilder(pick, child.modelSelection),
+        ))
     : roleModel
       ? child.interactionMode === "default" && matchesCrewBuilder(roleModel, child.modelSelection)
       : child.interactionMode === "plan" && crew.reviewer === child.providerInstanceId
@@ -281,6 +347,8 @@ export function crewRefusal(
   tasks: readonly Task[],
   request: {
     provider: ProviderInstanceId;
+    /** The linked computer the job runs on, with a copy of the game to itself. */
+    environmentId?: EnvironmentId;
     task: string;
     review: boolean;
     isolated: boolean;
@@ -338,6 +406,7 @@ export function crewRefusal(
         (t) =>
           crewRole(t) !== "writer" &&
           t.glitchlessSharedWriter &&
+          t.remoteChild?.environmentId === request.environmentId &&
           isOrchestrationV2WorkActive(t.status),
       )
     )
@@ -696,7 +765,7 @@ export function crewInstructions(
               ...(crew.reviewer && crew.reviewer !== provider
                 ? ["Default review account " + JSON.stringify(crew.reviewer) + "."]
                 : []),
-              "Role assignments and rotation are defaults. Leave delegate_task.target unset unless the creator asks for a particular model. For any role the creator assigns to a specific model, pass the exact target (providerInstanceId and model from selectedModels or the lead), even for review, research, design or a retry with a different model. For example, ‘have Neon review this cut’ means role review, target Neon even when another reviewer is saved. Only that job changes. Keep the role, permissions and tool checks. If unavailable or ambiguous, explain and ask before substituting.",
+              "Role assignments and rotation are defaults. Leave delegate_task.target unset unless the creator asks for a particular model. For any role the creator assigns to a specific model, pass the exact target (providerInstanceId and model), even for review, research, design or a retry with a different model. If the creator names a model outside selectedModels in this turn, look it up in orchestrator_capabilities and target that connected model directly. Do not ask them to change Worker models. For example, ‘have Neon review this cut’ means role review, target Neon even when another reviewer is saved. Only that job changes. Keep the role, permissions and tool checks. If unavailable or ambiguous, explain and ask before substituting.",
             ]),
       ];
   if (!child && crew.mode !== "solo")

@@ -123,6 +123,7 @@ const LINK_BATCH_CONCURRENCY = 4;
 
 const FAILURE_KIND_LABELS = {
   unreachable: "unreachable",
+  unencrypted: "not encrypted",
   code_refused: "code refused",
   wrong_environment: "wrong environment answered",
   other: "failed",

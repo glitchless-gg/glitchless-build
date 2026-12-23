@@ -181,6 +181,8 @@ export const linkBatchFailureLabel = (
   switch (failure) {
     case "unreachable":
       return resolve(msg("Unreachable"));
+    case "unencrypted":
+      return resolve(msg("Needs an https or Tailscale address"));
     case "code_refused":
       return resolve(msg("Pairing code refused"));
     case "wrong_environment":
@@ -228,6 +230,8 @@ export async function linkWithMintedCode(input: {
   readonly access: AuthMcpClientAccess;
   readonly mint: MintPairingCode;
   readonly link: (input: PeerLinkCreateInput) => Promise<Result.Result<unknown, unknown>>;
+  /** Set only once the user accepted a link that crosses their own network unencrypted. */
+  readonly allowHomeNetworkHttp?: boolean;
 }): Promise<LinkAttemptOutcome> {
   const { machine } = input;
   const [url, ...alternateUrls] = machine.urls;
@@ -242,6 +246,7 @@ export async function linkWithMintedCode(input: {
       expectedLabel: machine.label,
       pairingCode: minted.success,
       access: input.access,
+      ...(input.allowHomeNetworkHttp ? { allowHomeNetworkHttp: true } : {}),
     });
     return Result.isSuccess(linked) ? { kind: "linked" } : linkFailure(linked.failure);
   } catch {

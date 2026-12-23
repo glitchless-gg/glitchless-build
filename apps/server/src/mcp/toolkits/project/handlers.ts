@@ -19,6 +19,7 @@ import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
 import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -585,6 +586,17 @@ const launchesThread = McpToolAccess.startsThreads(
           )?.supportedRuntimeModes,
         });
       }
+      const helperFolder = linkOrigin === undefined ? undefined : input.crewHelper?.folder;
+      // A copied game brings files, not empty folders, and an artist's starts out empty.
+      if (helperFolder !== undefined && project !== undefined) {
+        const path = yield* Path.Path;
+        yield* FileSystem.FileSystem.pipe(
+          Effect.flatMap((fs) =>
+            fs.makeDirectory(path.join(project.workspaceRoot, helperFolder), { recursive: true }),
+          ),
+          Effect.mapError(unavailable),
+        );
+      }
       const result = yield* ThreadMessageIntake.launchThread({
         commandId,
         threadId,
@@ -615,6 +627,9 @@ const launchesThread = McpToolAccess.startsThreads(
         ...(linkOrigin === undefined ? {} : { linkOrigin }),
         // Kept only alongside linkOrigin: thread.create drops it otherwise.
         ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
+        ...(linkOrigin === undefined || input.crewHelper === undefined
+          ? {}
+          : { crewHelper: input.crewHelper }),
         // A link's word for it, like `delegatedFrom`: nothing else may name a run.
         ...(linkOrigin === undefined || input.workflowRun === undefined
           ? {}

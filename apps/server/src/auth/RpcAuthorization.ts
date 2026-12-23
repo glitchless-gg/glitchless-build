@@ -204,6 +204,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.projectsGameHistory]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectsGameChoices]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectsGameLibrary]: AuthOrchestrationOperateScope,
+  [WS_METHODS.projectsSyncGame]: AuthFilesystemWriteScope,
+  [WS_METHODS.projectsGameComputers]: AuthOrchestrationReadScope,
   [WS_METHODS.projectsAssetBoard]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsAssetReview]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsSpectator]: AuthPreviewOperateScope,

@@ -21,6 +21,7 @@ import {
 } from "@t3tools/client-runtime/state/subagentRuntime";
 import {
   deriveThreadSubagentsOverview,
+  subagentThreadTarget,
   type ThreadSubagentOverviewRow,
 } from "@t3tools/client-runtime/state/thread-subagents";
 import { subagentRequest, threadFamilyRead } from "@t3tools/client-runtime/state/threads";
@@ -36,7 +37,7 @@ import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { crewRole } from "@t3tools/shared/glitchlessCrew";
 import { useNavigate } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
-import { part, plural, T, useGT, useMessages, Var } from "gt-react";
+import { part, plural, T, useGT, useMessages } from "gt-react";
 import {
   ArrowUpRightIcon,
   BotIcon,
@@ -49,7 +50,7 @@ import { createContext, Fragment, use, useState, type ReactNode } from "react";
 
 import { RelativeTime } from "~/components/RelativeTime";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
-import { openSideThread } from "~/lib/sideChatPane";
+import { openLinkedThreadRead, openSideThread } from "~/lib/sideChatPane";
 import { cn } from "~/lib/utils";
 import { requestWorkspaceFocus } from "~/lib/workspaceFocus";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -67,6 +68,7 @@ import {
 import { useEnvironment, useEnvironmentProviders } from "~/state/environments";
 import { useLinkedThreadOpener } from "~/state/linkedThreadView";
 import { orchestrationEnvironment } from "~/state/orchestration";
+import { useLinkedEnvironments } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
 import { threadEnvironment, threadFamilies } from "~/state/threads";
@@ -106,6 +108,9 @@ const TRIGGER_CLASS =
 interface PanelCtxValue {
   readonly gameCrew: boolean;
   readonly seats: ReadonlyMap<string, Seat>;
+  /** The one desk showing its pictures. */
+  readonly openedDesk: string | null;
+  readonly toggleDesk: (key: string) => void;
   readonly threadRef: ScopedThreadRef;
   readonly currentThread: Pick<
     OrchestrationV2ThreadShell,
@@ -133,6 +138,28 @@ const PanelCtx = createContext<PanelCtxValue | null>(null);
 function nonEmptyTitle(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed && trimmed.length > 0 ? trimmed : null;
+}
+
+const requestOf = (shell: OrchestrationV2ThreadShell | null) =>
+  shell === null ? null : subagentRequest(shell);
+
+/** The pictures of a crew desk under its row, indented to the row's text. */
+function DeskPictures({ row }: { row: ThreadSubagentOverviewRow }) {
+  const ctx = use(PanelCtx)!;
+  const seat = ctx.seats.get(row.key);
+  if (!seat) return null;
+  return (
+    <div
+      className="pe-2"
+      style={{ paddingInlineStart: `${2.625 + Math.min(row.depth, 3) * 1.25}rem` }}
+    >
+      <DeskSnapshots
+        row={seat}
+        open={ctx.openedDesk === row.key}
+        onToggle={() => ctx.toggleDesk(row.key)}
+      />
+    </div>
+  );
 }
 
 function focusOpenedPanelThread(parentRef: ScopedThreadRef, childThreadId: ThreadId) {
@@ -346,9 +373,13 @@ function RemoteSubagentRow(props: {
   const { remoteChild } = subagent;
   const childRef = scopeThreadRef(remoteChild.environmentId, remoteChild.threadId);
   const childShell = useQuietThreadShell(childRef);
-  const connected = useEnvironment(remoteChild.environmentId)?.connection.phase === "connected";
+  const environment = useEnvironment(remoteChild.environmentId);
+  const connected = environment?.connection.phase === "connected";
+  const computer = environment?.label ?? remoteChild.label;
+  // Until the game has arrived there, the recorded thread does not exist.
+  const sending = remoteChild.gameCopy?.state === "sending";
   const titles = useEnvironmentQuery(
-    connected && childShell === null
+    connected && childShell === null && !sending
       ? orchestrationEnvironment.threadTitles({
           environmentId: childRef.environmentId,
           input: { threadIds: [childRef.threadId] },
@@ -361,11 +392,18 @@ function RemoteSubagentRow(props: {
       nonEmptyTitle(subagent.title) ??
       gt`Subagent`,
   );
-  const opener = useLinkedThreadOpener(ctx.threadRef, remoteChild, title);
+  const opener = useLinkedThreadOpener(ctx.threadRef, sending ? undefined : remoteChild, title);
   const provider = ctx.providersByEnvironment
     .get(remoteChild.environmentId)
     ?.find((entry) => entry.instanceId === subagent.providerInstanceId);
   const preview = formatCompactPreview(subagentDetailPreview(subagent));
+  const seat = ctx.seats.get(row.key);
+  const attention =
+    seat?.attention === "approval"
+      ? gt`Needs approval`
+      : seat?.attention === "user_input"
+        ? gt`Needs input`
+        : null;
 
   return (
     <li className="list-none">
@@ -383,21 +421,25 @@ function RemoteSubagentRow(props: {
         }
         title={title}
         titleBadge={
-          <span className="shrink-0 text-2xs text-muted-foreground">
-            <T>
-              on <Var>{remoteChild.label}</Var>
-            </T>
-          </span>
+          seat ? null : (
+            <span className="shrink-0 text-2xs text-muted-foreground">
+              <OnComputer name={computer} />
+            </span>
+          )
         }
         trailing={
           <SubagentRowTrailing
             status={row.status}
             active={row.active}
+            attention={attention}
+            timeOnly={!!seat && workPriority(seat) > 0}
             timing={toSubagentElapsedInput(row)}
           />
         }
         meta={
-          preview ? (
+          seat ? (
+            <CrewStatus row={seat} />
+          ) : preview ? (
             <span
               className={cn(
                 "min-w-0 flex-1 truncate",
@@ -413,14 +455,17 @@ function RemoteSubagentRow(props: {
         tooltip={
           <TooltipPopup side="left">
             <span className="block font-medium">{title}</span>
-            <span className="block text-muted-foreground">
-              {opener?.mode === "linked"
-                ? gt`Read the thread on ${{ label: remoteChild.label }}`
-                : gt`Open on ${{ label: remoteChild.label }}`}
+            <span data-broadcast-secret className="block text-muted-foreground">
+              {opener === null
+                ? gt`Sending the game to ${{ label: computer }}`
+                : opener.mode === "linked"
+                  ? gt`Read the thread on ${{ label: computer }}`
+                  : gt`Open on ${{ label: computer }}`}
             </span>
           </TooltipPopup>
         }
       />
+      <DeskPictures row={row} />
     </li>
   );
 }
@@ -778,6 +823,7 @@ function SubagentRowItem(props: {
           ) : null
         }
       />
+      <DeskPictures row={row} />
 
       {workflowGroup !== null && workflowExpanded && providerInstanceId ? (
         <div className="flex flex-col">
@@ -829,7 +875,9 @@ import {
   IdleCrewToggle,
   workPriority,
 } from "../games/CrewStudio";
-import type { Seat } from "../games/CrewScene";
+import { OnComputer, type Seat } from "../games/CrewScene";
+import { useRemoteHelpers } from "../games/remoteHelpers";
+import { DeskSnapshots } from "../games/DeskSnapshots";
 import { crewSeatModel } from "../games/crewSeat";
 import { GameContext } from "../games/gameContext";
 
@@ -856,6 +904,8 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
   const hiddenKeys = useHiddenThreadKeys();
   const allProjects = useProjects();
   const reopenedRemoteTasks = useReopenedRemoteTasks(threadRef);
+  const remoteHelpers = useRemoteHelpers(threadRef);
+  const { connected: connectedIds, saved: savedComputers } = remoteHelpers;
   const openSurfaces = useRightPanelStore(
     (state) => selectThreadRightPanelState(state.byThreadKey, threadRef).surfaces,
   );
@@ -876,6 +926,20 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
     isThreadHidden: (targetId) => hiddenKeys.has(threadKey({ environmentId, threadId: targetId })),
     resolve: m,
   });
+
+  const linkedComputers = useLinkedEnvironments(
+    overview.rows.some(
+      ({ subagent }) =>
+        subagent?.remoteChild && !connectedIds.has(subagent.remoteChild.environmentId),
+    )
+      ? environmentId
+      : null,
+  );
+  const shellOf = ({ childShell, subagent }: ThreadSubagentOverviewRow) => {
+    const remote = subagent?.remoteChild;
+    if (!remote || !connectedIds.has(remote.environmentId)) return childShell;
+    return remoteHelpers.shellOf(remote);
+  };
 
   const projects = allProjects.filter((project) => project.environmentId === environmentId);
   const openInMain = (targetThreadId: ThreadId) => {
@@ -915,6 +979,34 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
     });
     if (target === "panel") focusOpenedPanelThread(threadRef, targetThreadId);
   };
+  // Opens where the helper runs, or read-only through this computer's link to it.
+  const openRemote = (subagent: OrchestrationV2Subagent, title: string) => {
+    const target = subagentThreadTarget(
+      subagent,
+      environmentId,
+      (id) => (savedComputers.has(id) ? { connected: connectedIds.has(id) } : undefined),
+      (id) => linkedComputers.has(id),
+    );
+    if (target?.linked) {
+      openLinkedThreadRead({
+        panelRef: threadRef,
+        target: {
+          viaEnvironmentId: target.linked.viaEnvironmentId,
+          environmentId: target.environmentId,
+          threadId: target.threadId,
+          label: savedComputers.get(target.environmentId) ?? target.linked.label,
+          title,
+        },
+        intent: "primary",
+        navigate,
+      });
+    } else if (target) {
+      void navigate({
+        to: "/$environmentId/$threadId",
+        params: buildThreadRouteParams(scopeThreadRef(target.environmentId, target.threadId)),
+      });
+    }
+  };
   const crewRun = projection?.runs.findLast(
     (run) =>
       run.glitchlessCrew &&
@@ -927,6 +1019,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
   const broadcast = useBroadcastMode();
   const [expanded, setExpanded] = useState<string | null>(null);
   const rosterKey = JSON.stringify([environmentId, threadId, crewRun?.id]);
+  const [openedDesk, setOpenedDesk] = useState<string | null>(null);
   const showIdle = expanded === rosterKey;
   const retained = new Set(
     availableCrew(game?.research ?? projection?.subagents ?? []).map((task) => task.id),
@@ -940,7 +1033,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
             (!!row.subagent && retained.has(row.subagent.id)) ||
             row.status === "failed" ||
             !!row.workflowGroup ||
-            !!(row.childShell && subagentRequest(row.childShell)),
+            !!requestOf(shellOf(row)),
         )
       : overview.rows;
   const idleCount = overview.rows.length - seats.length;
@@ -949,9 +1042,24 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
   const crewSeats = new Map<string, Seat>(
     crew || game
       ? overview.rows.map((row) => {
-          const { subagent, childShell } = row;
+          const { subagent } = row;
+          const childShell = shellOf(row);
           const child = row.childThreadId;
-          const local = child && child !== threadId && !subagent?.remoteChild ? child : null;
+          const remote = subagent?.remoteChild;
+          const local = child && child !== threadId && !remote ? child : null;
+          const connected = !!remote && connectedIds.has(remote.environmentId);
+          const sending = remote?.gameCopy?.state === "sending";
+          const ref = local
+            ? scopeThreadRef(environmentId, local)
+            : connected && !sending
+              ? remote
+              : null;
+          // A desk at work follows its live run. Pictures of a stopped one come from its last.
+          const runId =
+            (row.active ? childShell?.activeRunId : childShell?.latestRunId) ?? remote?.runId;
+          const seatProviders = remote
+            ? providersByEnvironment.get(remote.environmentId)
+            : providers;
           const role = (subagent && crewRole(subagent)) ?? "builder";
           const title = formatSubagentDisplayTitle(
             nonEmptyTitle(childShell?.title) ??
@@ -961,9 +1069,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
           const model = crewSeatModel({
             task: subagent,
             threadSelection: childShell?.modelSelection,
-            providers: subagent?.remoteChild
-              ? providersByEnvironment.get(subagent.remoteChild.environmentId)
-              : providers,
+            providers: seatProviders,
             resolve: m,
           });
           const timing = toSubagentElapsedInput(row);
@@ -979,14 +1085,15 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
                   : null),
             ),
             child:
-              local && childShell?.activeRunId
-                ? { ref: scopeThreadRef(environmentId, local), runId: childShell.activeRunId }
+              ref && runId
+                ? { ref: scopeThreadRef(ref.environmentId, ref.threadId), runId }
                 : undefined,
+            computer: remote && remoteHelpers.computerOf(remote),
             gameSkills: subagent?.gameSkills,
             role,
             active: row.active,
             available: !row.active && !!subagent && retained.has(subagent.id),
-            attention: childShell ? subagentRequest(childShell) : null,
+            attention: requestOf(childShell),
             sortTimeMs: row.sortTimeMs,
             title,
             model,
@@ -1003,8 +1110,8 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
                       ? childShell?.modelSelection
                       : subagent.modelSelection
                   }
-                  provider={providers?.find((entry) => entry.instanceId === model.instanceId)}
-                  providers={broadcast ? undefined : providers}
+                  provider={seatProviders?.find((entry) => entry.instanceId === model.instanceId)}
+                  providers={broadcast ? undefined : seatProviders}
                   driver={model.driver}
                   elapsed={<AgentElapsed agent={timing} />}
                   status={row.status}
@@ -1012,7 +1119,11 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
                   progress={subagent.progress}
                 />
               ) : undefined,
-            ...(local ? { open: () => showThread(local, "primary") } : {}),
+            ...(local
+              ? { open: () => showThread(local, "primary") }
+              : remote && !sending
+                ? { open: () => openRemote(subagent, title) }
+                : {}),
           };
           return [row.key, seat] as const;
         })
@@ -1107,6 +1218,8 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
           projects,
           providers,
           seats: crewSeats,
+          openedDesk,
+          toggleDesk: (key) => setOpenedDesk(openedDesk === key ? null : key),
           providersByEnvironment,
           openSurfaceIds: new Set(openSurfaces.map((surface) => surface.id)),
           workflowMemberDescendants: overview.workflowMemberDescendants,

@@ -110,7 +110,6 @@ export function CrewSamples({
   rail?: boolean;
   studio?: boolean;
 }) {
-  const broadcast = useBroadcastMode();
   const game = use(GameContext);
   const gt = useGT();
   const review = use(SampleContext);
@@ -141,7 +140,7 @@ export function CrewSamples({
             onClick={() => open(s.id)}
             className="flex min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-md py-1 text-2xs hover:bg-primary/5 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
           >
-            {studio && !broadcast && s.concept && s.child ? (
+            {studio && s.concept && s.child ? (
               <FileSample
                 thumbnail
                 environmentId={game.game.environmentId}
@@ -175,6 +174,7 @@ export function CrewReviewProvider({
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [occupied, setOccupied] = useState(false);
   const gt = useGT();
+  const broadcast = useBroadcastMode();
   const active = samples.find((s) => s.id === selected);
   const open = (id: string | null) => {
     setSelected(id);
@@ -226,7 +226,7 @@ export function CrewReviewProvider({
                       environmentId={game.game.environmentId}
                       threadId={active.child}
                       path={active.image}
-                      label={active.name}
+                      label={broadcast ? gt`Image from helper` : active.name}
                     />
                   ) : null}
                 </div>

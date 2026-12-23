@@ -77,9 +77,11 @@ import {
   RotateCcwIcon,
   SettingsIcon,
   MonitorIcon,
+  MonitorUpIcon,
   PinIcon,
   PinOffIcon,
   PlugIcon,
+  SmartphoneIcon,
   SquarePenIcon,
   TextSearchIcon,
   UserPlusIcon,
@@ -278,6 +280,8 @@ import {
   scrollCommandPaletteRowIntoView,
 } from "./CommandPaletteResults";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
+import { AddComputerDialog } from "./games/AddComputer";
+import { OpenOnPhoneDialog } from "./games/OpenOnPhone";
 import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
@@ -355,6 +359,9 @@ function isRunningCustomFrontend(): boolean {
   return runningCustomFrontend;
 }
 
+/** Outlives the palette, which closes as it opens one. */
+type DeviceDialog = "computer" | "phone";
+
 export function CommandPalette({ children }: { children: ReactNode }) {
   useCommandPaletteMount();
   const state = useCommandPaletteStore();
@@ -362,6 +369,7 @@ export function CommandPalette({ children }: { children: ReactNode }) {
   const openChildSearch = (mode: "files" | "content", context: CommandPaletteReturnContext) =>
     dispatchCommandPalette({ _tag: "OpenChildSearch", mode, context });
   const composerHandleRef = useRef<ChatComposerHandle | null>(null);
+  const [deviceDialog, setDeviceDialog] = useState<DeviceDialog | null>(null);
 
   return (
     <ComposerHandleContext value={composerHandleRef}>
@@ -391,9 +399,18 @@ export function CommandPalette({ children }: { children: ReactNode }) {
           openIntent={state.openIntent}
           setOpen={setOpen}
           openChildSearch={openChildSearch}
+          openDeviceDialog={setDeviceDialog}
           initialContext={state.restoredSearch}
         />
       </CommandDialog>
+      <AddComputerDialog
+        open={deviceDialog === "computer"}
+        onOpenChange={(open) => setDeviceDialog(open ? "computer" : null)}
+      />
+      <OpenOnPhoneDialog
+        open={deviceDialog === "phone"}
+        onOpenChange={(open) => setDeviceDialog(open ? "phone" : null)}
+      />
     </ComposerHandleContext>
   );
 }
@@ -412,6 +429,7 @@ function CommandPaletteDialog(props: {
     mode: "files" | "content",
     context: CommandPaletteReturnContext,
   ) => void;
+  readonly openDeviceDialog: (dialog: DeviceDialog) => void;
   readonly initialContext: CommandPaletteReturnContext | undefined;
 }) {
   const gt = useGT();
@@ -458,6 +476,7 @@ function CommandPaletteDialog(props: {
           openIntent={props.openIntent}
           setOpen={props.setOpen}
           openChildSearch={props.openChildSearch}
+          openDeviceDialog={props.openDeviceDialog}
           initialContext={props.initialContext}
         />
       )}
@@ -472,6 +491,7 @@ function OpenCommandPaletteDialog(props: {
     mode: "files" | "content",
     context: CommandPaletteReturnContext,
   ) => void;
+  readonly openDeviceDialog: (dialog: DeviceDialog) => void;
   readonly initialContext: CommandPaletteReturnContext | undefined;
 }) {
   const gt = useGT();
@@ -479,7 +499,7 @@ function OpenCommandPaletteDialog(props: {
   const router = useRouter();
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
-  const { openChildSearch, setOpen } = props;
+  const { openChildSearch, openDeviceDialog, setOpen } = props;
   const { environments } = useEnvironments();
   const setEnvironmentPinned = useSetEnvironmentPinned();
   const [workspaceFolder] = useState(() =>
@@ -650,8 +670,23 @@ function OpenCommandPaletteDialog(props: {
   const [browseGeneration, setBrowseGeneration] = useState(0);
   const [browseNavigation] = useState(createBrowseNavigationCoordinator);
   const welcomeDraft = props.openIntent?.kind === "welcome-game" ? props.openIntent.draft : null;
+  const heavyWorkEnvironmentId = environments.find(
+    (environment) => environment.environmentId === primaryEnvironmentId,
+  )?.serverConfig?.settings.heavyWorkEnvironmentId;
+  // The computer that does this one's heavy work, while it can take a new game.
+  const heavyWorkComputer = environments.find(
+    (environment) =>
+      environment.environmentId === heavyWorkEnvironmentId &&
+      canCreateProjectInEnvironment(environment.connection.phase) &&
+      environment.serverConfig?.newProjectsRoot,
+  );
+  // An idea typed for one computer stays on it.
+  const welcomeEnvironmentId =
+    welcomeDraft?.idea === "" && welcomeDraft.environmentId === primaryEnvironmentId
+      ? (heavyWorkComputer?.environmentId ?? welcomeDraft.environmentId)
+      : (welcomeDraft?.environmentId ?? null);
   const [addProjectEnvironmentId, setAddProjectEnvironmentId] = useState<EnvironmentId | null>(
-    welcomeDraft?.environmentId ?? null,
+    welcomeEnvironmentId,
   );
   const [isPickingProjectFolder, setIsPickingProjectFolder] = useState(false);
   const [addProjectCloneFlow, setAddProjectCloneFlow] = useState<AddProjectCloneFlow | null>(null);
@@ -660,9 +695,9 @@ function OpenCommandPaletteDialog(props: {
     readonly sourcesEnvironmentId: EnvironmentId | null;
     readonly initialIdea?: string;
   } | null>(() =>
-    welcomeDraft
+    welcomeDraft && welcomeEnvironmentId
       ? {
-          environmentId: welcomeDraft.environmentId,
+          environmentId: welcomeEnvironmentId,
           sourcesEnvironmentId: null,
           initialIdea: welcomeDraft.idea,
         }
@@ -1303,13 +1338,20 @@ function OpenCommandPaletteDialog(props: {
     environmentId: EnvironmentId,
     readinessBySource: AddProjectRemoteSourceReadiness,
   ): CommandPaletteView["groups"] => {
+    const otherComputer = environments.find(
+      (environment) =>
+        environment.environmentId === environmentId && environmentId !== primaryEnvironmentId,
+    );
     const sourceItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [
       {
         kind: "action",
         value: `action:add-project:${environmentId}:local`,
         searchTerms: ["local", "folder", "directory", "browse", "game", "open"],
         title: gt`Local folder`,
-        description: gt`Open a game on this computer`,
+        description:
+          otherComputer === undefined
+            ? gt`Open a game on this computer`
+            : gt`Open a game on ${{ name: otherComputer.label }}`,
         icon: <FolderPlusIcon className={ITEM_ICON_CLASS} />,
         keepOpen: true,
         run: async () => {
@@ -1552,9 +1594,9 @@ function OpenCommandPaletteDialog(props: {
   };
 
   const openNewProjectFlow = () => {
-    const defaultOption = newProjectEnvironmentOptions.toSorted(
-      compareAddProjectEnvironmentBaseOrder,
-    )[0];
+    const defaultOption =
+      heavyWorkComputer ??
+      newProjectEnvironmentOptions.toSorted(compareAddProjectEnvironmentBaseOrder)[0];
     if (defaultOption) startNewProject(defaultOption.environmentId, null);
   };
 
@@ -2060,6 +2102,29 @@ function OpenCommandPaletteDialog(props: {
       await navigate({ to: "/studio" });
     },
   });
+
+  actionItems.push(
+    {
+      kind: "action",
+      value: "action:add-computer",
+      searchTerms: ["computer", "pc", "second", "remote", "connect", "pair", "offload", "ssh"],
+      title: gt`Add a computer`,
+      icon: <MonitorUpIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        openDeviceDialog("computer");
+      },
+    },
+    {
+      kind: "action",
+      value: "action:open-on-phone",
+      searchTerms: ["phone", "mobile", "iphone", "android", "qr", "pair"],
+      title: gt`Open on phone`,
+      icon: <SmartphoneIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        openDeviceDialog("phone");
+      },
+    },
+  );
 
   actionItems.push({
     kind: "action",
@@ -3456,7 +3521,7 @@ function OpenCommandPaletteDialog(props: {
         projectsRoot={newProjectsRoot}
         projects={projects}
         targets={newProjectPublishTargets}
-        environments={initialIdea === undefined ? newProjectEnvironmentOptions : []}
+        environments={initialIdea ? [] : newProjectEnvironmentOptions}
         onEnvironmentChange={switchNewProjectEnvironment}
         creating={isCreatingNewProject}
         disabled={!canSubmitNewProject}

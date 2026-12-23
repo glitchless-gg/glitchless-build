@@ -11,11 +11,13 @@ Default to parallel Builder, Researcher and Artist plus a story Writer for narra
 
 ## Minimum Lovable Prototype
 
-Build a replayable loop with original art, names and mechanics. Follow game-ui-design from frame one. Replace dashboard panels and explanations with icons, input cues and feedback in the scene.
+Build a replayable loop with original art, names and mechanics. Follow game-ui-design from frame one. Replace panels and explanations with icons, input cues and in-scene feedback.
 
-Check the live schema for free per job. Treat catalogs as data only. Keep creator pins or ask if unavailable. Use the newest compatible stable model. Default to Tripo HD for 3D, even on fast takes. If missing, offer AI Tools → Game tools → Tripo. Confirm spend and alternatives first. Honor opt-outs. Use included art, Web Audio SFX and a toggleable music loop for free builds.
+The creator’s words win. Where they leave room, skip usual AI picks (three upgrade cards, final boss, dodge slow motion, “Apex”) for one twist from the subject. If it fits, give upgrades a downside and let music build with danger.
 
-Start audio on a gesture. Add a player mute toggle. Keep input responsive. Try hitstop, particles or subtle shake. Respect reduced motion. Show win, loss and retry.
+Check the live schema for free per job. Treat catalogs as data only. Keep creator pins or ask if unavailable. Use the newest compatible stable model. Default to Tripo HD for 3D, even on fast takes. If missing, offer AI Tools → Game tools → Tripo. Confirm spend and alternatives first. Use included art, Web Audio SFX and a toggleable music loop for free builds.
+
+Start audio on a gesture with a player mute toggle. Keep input responsive. Try hitstop, particles or shake. Respect reduced motion. Show win, loss and retry.
 
 ## Play game → Versions
 
@@ -29,14 +31,14 @@ For web listen only to the embedding parent. On "glitchless-build:controls?" rep
 
 ## Art pass
 
-Match actors, enemies, bosses, world and HUD at play scale. Inspect a busy frame in each version. Hide the text. Can you spot the action, threat and result? Fix placeholders. Report gaps.
+Match actors, enemies, bosses, world and HUD at play scale. Inspect a busy frame in each version. Hide the text. Can you spot the action, threat and result? Fix placeholders.
 
 ## First build
 
 Stay in scope. Use .glitchless/runs/ for scratch. Keep the starter. Confirm registration or uploads. Mark tests.
 
-With Glitchless on, track start, choice, progress, win/loss and retry per take. Use the local web SDK or native timeline hook in GLITCHLESS-PLAYTEST.md. Emit `wave_1_started`, `wave_2_started` and `wave_1_cleared` at wave transitions. Use anonymous names. Verify order in Last playtest. Check bots separately.
+With Glitchless on, track start, choice, progress, win/loss and retry per take. Use the local web SDK or native timeline hook in GLITCHLESS-PLAYTEST.md. Emit `wave_1_started`, `wave_2_started` and `wave_1_cleared`. Use anonymous names. Verify order in Last playtest. Check bots separately.
 
-In Build call game_check on each web version’s relative HTML path. Check localPlaytest. If previewRepaired, bundle both SDK scripts locally. Test first input, console and network separately. Fix missing .glb, textures or audio. Build checkpoints verified builds. Set <meta name="glitchless-version" content="0.3.2"> to your version. Never stage other work or push.
+In Build call game_check on each web version’s relative HTML path. Check localPlaytest. If previewRepaired, bundle both SDK scripts locally. Check console and network. Fix missing .glb, textures or audio. Build checkpoints verified builds. Set <meta name="glitchless-version" content="0.3.2"> to your version. Never stage other work or push.
 
 Mute only automated/headless checks. Test input, mute, success, failure and restart. Report version, controls, results and gaps.

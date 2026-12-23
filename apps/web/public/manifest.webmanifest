@@ -1,12 +1,12 @@
 {
   "id": "/",
   "name": "Glitchless Build",
-  "short_name": "Glitchless Build",
+  "short_name": "Build",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#161616",
-  "theme_color": "#161616",
+  "background_color": "#0b1222",
+  "theme_color": "#0b1222",
   "icons": [
     {
       "src": "/favicon-32x32.png",

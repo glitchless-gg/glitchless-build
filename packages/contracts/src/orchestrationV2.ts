@@ -1158,6 +1158,18 @@ export type OrchestrationV2SubagentWorkflow = typeof OrchestrationV2SubagentWork
  */
 const DedupedBodyMarker = Schema.optionalKey(Schema.Literal(true));
 
+const GlitchlessHelperFolder = Schema.String.check(
+  Schema.isPattern(/^(?:playable|concept)-[a-z0-9-]{1,48}-[a-zA-Z0-9]{6}$/),
+);
+
+/** What a crew lead on a linked computer sends along with a helper's job. */
+export const OrchestrationV2CrewHelper = Schema.Struct({
+  /** The helper's own folder in the copied game: a playable version or an artist's concepts. */
+  folder: Schema.optional(GlitchlessHelperFolder),
+  role: Schema.optional(GlitchlessRole),
+});
+export type OrchestrationV2CrewHelper = typeof OrchestrationV2CrewHelper.Type;
+
 /**
  * Where an app-owned task runs when it runs in a linked environment instead
  * of in a child thread here: that environment and the ordinary thread it runs
@@ -1183,6 +1195,19 @@ export const OrchestrationV2RemoteTaskChild = Schema.Struct({
    * one owed, so each reaches the thread there once however often it is sent.
    */
   stopCount: Schema.optional(NonNegativeInt),
+  /**
+   * The task works in a copy of this game there. While `sending`, the game is still on its way:
+   * nothing runs there and `threadId` names no thread yet. Its files come back before it completes.
+   */
+  gameCopy: Schema.optional(
+    Schema.Struct({
+      state: Schema.Literals(["sending", "there"]),
+      /** The instance there that stands in for the crew's own choice here. */
+      instanceId: ProviderInstanceId,
+      runtimeMode: RuntimeMode,
+      interactionMode: ProviderInteractionMode,
+    }),
+  ),
 });
 export type OrchestrationV2RemoteTaskChild = typeof OrchestrationV2RemoteTaskChild.Type;
 
@@ -1196,9 +1221,7 @@ export const OrchestrationV2Subagent = Schema.Struct({
   glitchlessSharedWriter: Schema.optional(Schema.Boolean),
   glitchlessWriterBase: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   glitchlessResearcher: Schema.optional(Schema.Boolean),
-  glitchlessFolder: Schema.optional(
-    Schema.String.check(Schema.isPattern(/^(?:playable|concept)-[a-z0-9-]{1,48}-[a-zA-Z0-9]{6}$/)),
-  ),
+  glitchlessFolder: Schema.optional(GlitchlessHelperFolder),
   id: NodeId,
   threadId: ThreadId,
   runId: Schema.NullOr(RunId),
@@ -3785,6 +3808,8 @@ export const OrchestrationV2Command = Schema.Union([
     group: Schema.optional(ThreadGroup),
     /** Only the server sets this; a client's thread.create never carries one. */
     linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
+    /** The crew assignment a linked computer's lead gave this thread. Kept only with `linkOrigin`. */
+    crewHelper: Schema.optional(OrchestrationV2CrewHelper),
     /** Only the server sets this, with `linkOrigin`, for a linked environment's delegated task. */
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     /** Only the server sets this, for a thread that is a workflow run's agent step. */
@@ -4279,7 +4304,7 @@ export const OrchestrationV2Command = Schema.Union([
     runtimeMode: RuntimeMode,
     interactionMode: ProviderInteractionMode,
     glitchlessReview: Schema.optional(Schema.Boolean),
-    /** An explicit local target for this job. Dispatch rechecks it against the active crew. */
+    /** An explicit local target for this job. Dispatch rechecks the crew and current creator request. */
     glitchlessTargeted: Schema.optional(Schema.Boolean),
     glitchlessPrototype: Schema.optional(Schema.Boolean),
     glitchlessKeepAwake: Schema.optional(Schema.Boolean),
@@ -4478,6 +4503,11 @@ const OrchestrationV2InternalCommand = Schema.Union([
     completionWake: Schema.optional(Schema.Literals(["always", "settled_only"])),
     /** Its run there is queued: the task is pending until `delegated_task.remote.start`. */
     queued: Schema.optional(Schema.Boolean),
+    /** A crew's assignment, checked against the crew as a helper here is. */
+    glitchlessReview: Schema.optional(Schema.Boolean),
+    glitchlessTargeted: Schema.optional(Schema.Boolean),
+    glitchlessPrototype: Schema.optional(Schema.Boolean),
+    glitchlessRole: Schema.optional(GlitchlessRole),
   }),
   /** The queued run there of a pending remote task started: the task runs. */
   Schema.Struct({
@@ -4485,6 +4515,8 @@ const OrchestrationV2InternalCommand = Schema.Union([
     commandId: CommandId,
     parentThreadId: ThreadId,
     taskId: NodeId,
+    /** The thread there, for a task recorded before its game had arrived. */
+    launched: Schema.optional(Schema.Struct({ threadId: ThreadId, runId: Schema.NullOr(RunId) })),
   }),
   /**
    * Completes a delegated task that ran in a linked environment, with what its

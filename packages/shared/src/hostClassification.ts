@@ -87,6 +87,17 @@ export const isTailnetHost = (host: string): boolean => {
   return ipv6 !== null && ipv6PrefixMatches(ipv6, [0xfd7a, 0x115c, 0xa1e0, 0, 0, 0, 0, 0], 48);
 };
 
+/** A home or office router's own address range (RFC 1918), never a name, which can resolve elsewhere. */
+export const isHomeNetworkHost = (host: string): boolean => {
+  const parts = parseIpv4Address(host);
+  return (
+    parts !== null &&
+    (parts[0] === 10 ||
+      (parts[0] === 172 && parts[1]! >= 16 && parts[1]! <= 31) ||
+      (parts[0] === 192 && parts[1] === 168))
+  );
+};
+
 export const isSharedAddressSpaceHost = (host: string): boolean => {
   const parts = parseIpv4Address(host);
   return parts !== null && parts[0] === 100 && parts[1]! >= 64 && parts[1]! <= 127;

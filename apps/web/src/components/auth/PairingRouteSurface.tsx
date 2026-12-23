@@ -1,7 +1,6 @@
 import { Alert, AlertDescription } from "../ui/alert";
-import type { AuthSessionState } from "@t3tools/contracts";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, Var } from "gt-react";
 import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { connectPairing } from "../../connection/onboarding";
@@ -16,14 +15,14 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { m } from "../../i18n/messages";
 
 export function PairingPendingSurface() {
   const gt = useGT();
   return (
     <StandalonePage>
       <StandalonePageHeader
-        title={gt`Pairing with this environment`}
+        title={gt`Connecting to Glitchless Build`}
         description={gt`Validating the pairing link and preparing your session.`}
       />
     </StandalonePage>
@@ -31,16 +30,13 @@ export function PairingPendingSurface() {
 }
 
 export function PairingRouteSurface({
-  auth,
   initialErrorMessage,
   onAuthenticated,
 }: {
-  auth: AuthSessionState["auth"];
   initialErrorMessage?: string;
   onAuthenticated: () => void;
 }) {
   const gt = useGT();
-  const messages = useMessages();
   const [autoPairToken] = useState(peekPairingTokenFromUrl);
   const [credential, setCredential] = useState(autoPairToken ?? "");
   const [errorMessage, setErrorMessage] = useState(initialErrorMessage ?? "");
@@ -91,14 +87,14 @@ export function PairingRouteSurface({
   return (
     <StandalonePage>
       <StandalonePageHeader
-        title={gt`Pair with this environment`}
-        description={describeAuthGate(auth.bootstrapMethods, messages)}
+        title={gt`Connect to Glitchless Build`}
+        description={gt`Enter the one-time code from the computer that runs Build.`}
       />
 
       <form className="mt-6 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
         <div className="space-y-2">
           <label className="text-sm font-medium" htmlFor="pairing-token">
-            <T>Pairing token</T>
+            <T>Code</T>
           </label>
           <Input
             id="pairing-token"
@@ -109,7 +105,7 @@ export function PairingRouteSurface({
             disabled={isSubmitting}
             nativeInput
             onChange={(event) => setCredential(event.currentTarget.value)}
-            placeholder={gt`Paste a one-time token or pairing secret`}
+            placeholder={gt`Type or paste the one-time code`}
             spellCheck={false}
             value={credential}
           />
@@ -137,7 +133,10 @@ export function PairingRouteSurface({
       </form>
 
       <div className="mt-6 rounded-lg border border-border/70 bg-background/55 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
-        {describeSupportedMethods(auth.bootstrapMethods, messages)}
+        <T>
+          To get a code, open Studio in Glitchless Build on that computer, then choose Open on phone
+          or Add a computer.
+        </T>
       </div>
     </StandalonePage>
   );
@@ -168,7 +167,7 @@ export function HostedPairingRouteSurface() {
       ? m(msg("This link adds a backend to this browser. Continue only if you trust it."))
       : request
         ? m(msg("This pairing link has an invalid backend host."))
-        : m(msg("This pairing link is missing its backend host or token.")),
+        : m(msg("This pairing link is incomplete. Copy the whole link again.")),
   );
   const [canRetry, setCanRetry] = useState(false);
   // Nothing is sent to the link's host until the user confirms.
@@ -178,16 +177,14 @@ export function HostedPairingRouteSurface() {
   const submitHostedPairingRequest = async () => {
     if (!request) {
       setStatus("error");
-      setMessage(gt`This pairing link is missing its backend host or token.`);
+      setMessage(gt`This pairing link is incomplete. Copy the whole link again.`);
       setCanRetry(false);
       return;
     }
 
     if (tokenSubmittedRef.current) {
       setStatus("error");
-      setMessage(
-        gt`This one-time pairing token was already submitted. Request a new pairing link.`,
-      );
+      setMessage(gt`This link was already used. Make a new one on the other computer.`);
       setCanRetry(false);
       return;
     }
@@ -206,8 +203,8 @@ export function HostedPairingRouteSurface() {
       setStatus("paired");
       setMessage(
         request.label
-          ? gt`${{ environment: request.label }} is saved in this browser.`
-          : gt`The environment is saved in this browser.`,
+          ? gt`${{ environment: request.label }} is ready in this browser.`
+          : gt`The computer is ready in this browser.`,
       );
       return;
     }
@@ -216,7 +213,7 @@ export function HostedPairingRouteSurface() {
     setStatus("error");
     setCanRetry(true);
     setMessage(
-      gt`${{ error: errorMessageFromUnknown(squashAtomCommandFailure(result)) }} If the backend accepted this one-time token, request a new pairing link before retrying.`,
+      gt`${{ error: errorMessageFromUnknown(squashAtomCommandFailure(result)) }} If that keeps happening, make a new link on the other computer.`,
     );
   };
 
@@ -303,47 +300,4 @@ function errorMessageFromUnknown(error: unknown): string {
   }
 
   return m(msg("Authentication failed."));
-}
-
-function describeAuthGate(
-  bootstrapMethods: ReadonlyArray<string>,
-  resolve: MessageResolver,
-): string {
-  if (bootstrapMethods.includes("desktop-bootstrap")) {
-    return resolve(
-      msg("This environment expects a trusted pairing credential before the app can connect."),
-    );
-  }
-
-  return resolve(msg("Enter a pairing token to start a session with this environment."));
-}
-
-function describeSupportedMethods(
-  bootstrapMethods: ReadonlyArray<string>,
-  resolve: MessageResolver,
-): string {
-  if (
-    bootstrapMethods.includes("desktop-bootstrap") &&
-    bootstrapMethods.includes("one-time-token")
-  ) {
-    return resolve(
-      msg(
-        "Desktop-managed pairing and one-time pairing tokens are both accepted for this environment.",
-      ),
-    );
-  }
-
-  if (bootstrapMethods.includes("desktop-bootstrap")) {
-    return resolve(
-      msg(
-        "This environment is desktop-managed. Open it from the desktop app or paste a bootstrap credential if one was issued explicitly.",
-      ),
-    );
-  }
-
-  return resolve(
-    msg(
-      "This environment accepts one-time pairing tokens. Pairing links can open this page directly, or you can paste the token here.",
-    ),
-  );
 }

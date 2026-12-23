@@ -16,6 +16,7 @@ import { availableCrew, CrewActivity, CrewWork, CrewRoom } from "./CrewStudio";
 import { useStudioPreference } from "./crewThemes";
 import { crewSeatModel } from "./crewSeat";
 import { GameContext } from "./gameContext";
+import { useRemoteHelpers } from "./remoteHelpers";
 import { railRow } from "./GameLinks";
 import { formatCompactPreview, toSubagentElapsedInput } from "../chat/threadSubagentsPanel.logic";
 import { subagentDetailPreview } from "@t3tools/client-runtime/state/subagent-display";
@@ -41,6 +42,9 @@ export function LiveCrew({ rail = false, models = false }: { rail?: boolean; mod
   const shells = useDescendantSubagentShells(
     tasks.length || retained.length ? (context?.threadRef ?? null) : null,
   );
+  const remoteHelpers = useRemoteHelpers(
+    [...tasks, ...retained].some((task) => task.remoteChild) ? (context?.threadRef ?? null) : null,
+  );
   if (!context || (!rail && (!context.onStudio || !run || !crew))) return null;
   const byId = new Map(shells.map((s) => [s.id, s]));
   const Panel = context.onStudio ? "button" : "div";
@@ -59,8 +63,12 @@ export function LiveCrew({ rail = false, models = false }: { rail?: boolean; mod
   const providers = providersByEnvironment.get(environmentId);
   const records = new Map(context.research?.map((task) => [task.id, task]));
   const rows = [...tasks, ...retained].map((task, index) => {
-    const shell =
-      task.childThreadId && !task.remoteChild ? byId.get(task.childThreadId) : undefined;
+    const remote = task.remoteChild;
+    const shell = remote
+      ? remoteHelpers.shellOf(remote)
+      : task.childThreadId
+        ? byId.get(task.childThreadId)
+        : undefined;
     const record = records.get(task.id);
     return {
       key: task.id,
@@ -70,10 +78,11 @@ export function LiveCrew({ rail = false, models = false }: { rail?: boolean; mod
       attention: shell ? subagentRequest(shell) : null,
       child: shell?.activeRunId
         ? {
-            ref: scopeThreadRef(context.game.environmentId, shell.id),
+            ref: scopeThreadRef(remote?.environmentId ?? environmentId, shell.id),
             runId: shell.activeRunId,
           }
         : undefined,
+      computer: remote && remoteHelpers.computerOf(remote),
       gameSkills: task.gameSkills,
       title: task.title ?? "",
       status: task.status,
@@ -83,9 +92,7 @@ export function LiveCrew({ rail = false, models = false }: { rail?: boolean; mod
       model: crewSeatModel({
         task: record,
         threadSelection: shell?.modelSelection,
-        providers: task.remoteChild
-          ? providersByEnvironment.get(task.remoteChild.environmentId)
-          : providers,
+        providers: remote ? providersByEnvironment.get(remote.environmentId) : providers,
         resolve: m,
       }),
       update: record && formatCompactPreview(subagentDetailPreview(record)),

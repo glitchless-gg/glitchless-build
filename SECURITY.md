@@ -108,7 +108,10 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
   paths outside projects.
 - Plain HTTP on a LAN or tailnet is the user's choice. `t3 serve` warns when
   advertising a non-loopback HTTP address. The iOS app allows arbitrary loads so
-  it can reach these addresses.
+  it can reach these addresses. A peer link's code and token use plain HTTP only
+  to an RFC 1918 address of the picked environment, when no encrypted address
+  answers and the user accepted a warning for that link. Agents' link requests
+  cannot ask for it.
 - `access-control-allow-origin: *` on the environment API. Auth is a bearer
   header, so the wildcard grants nothing a caller without a token lacks.
 - Rendered Markdown loads remote images and media from the host its author

@@ -42,12 +42,14 @@ import { MenuItem, MenuSub, MenuSubPopup, MenuSubTrigger } from "../ui/menu";
 import { toastManager } from "../ui/toast";
 
 import { BoxArtEditor } from "./BoxArtEditor";
+import { sampleWorkspace } from "./coverStore";
 import { GameCover } from "./GameCover";
 import { GameLinks, railRow, railSection, useGameLinks } from "./GameLinks";
 import { DevinCloudButton } from "./DevinCloud";
 import { TourButton } from "../onboarding/TourButton";
 import { GameContext } from "./gameContext";
 import { useAssetBoard, useGameLibrary } from "./useGameLibrary";
+import { GameSync } from "./GameSync";
 import { GameTasks } from "./GameTasks";
 
 import { LiveCrew } from "./LiveCrew";
@@ -366,6 +368,15 @@ export function GameRail({ compact = false }: { compact?: boolean }) {
       {game ? <QuestTracker /> : null}
       <CrewSamples rail />
       <GameTasks compact={compact} />
+      {game && game.workspaceRoot !== sampleWorkspace && (
+        <GameSync
+          key={game.environmentId + game.id}
+          placement="rail"
+          environmentId={game.environmentId}
+          projectId={game.id}
+          name={game.title}
+        />
+      )}
       {game && <DevinCloudButton placement="rail" source={{ game, quest: context?.quest }} />}
       {game && (
         <details data-tour="tools" className={cn("group/connections", railSection)}>

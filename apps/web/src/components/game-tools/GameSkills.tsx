@@ -34,6 +34,7 @@ export function useSkillLabels() {
     "realistic-humans": gt`Realistic humans`,
     "photoreal-scenes": gt`Photorealistic scenes`,
     "game-art-review": gt`Art review`,
+    "character-motion": gt`Character motion`,
     "motion-reference": gt`Motion reference`,
     "video-to-game": gt`Video to game`,
     "glitchless-playtest": gt`Playtesting`,

@@ -281,7 +281,26 @@ Glitchy checks which of your selected models can use the requested tool. One eli
 - Ask for more versions in the same conversation. Build has no fixed worker count or total number of starts. Explicit counts and requests to work alone guide the lead. Provider availability, usage limits and approval settings still apply. A worker cannot start another crew. Build blocks duplicate tasks and overlapping builders in the same shared game folder.
 - A short **Cooking** animation celebrates one builder or artist starting. It shows **Swarm** when several helpers are working together. Choose **Quiet** or turn on system reduced motion to suppress the animation. Open **Crew studio** to follow each task and inspect the worker’s thread. An exclamation mark means a worker needs approval or an answer.
 
-Build-managed workers run on the same computer. Separate folders keep the variants organized, but do not isolate untrusted code. Use a trusted project and check what the agent actually ran.
+Build-managed workers run on the same computer unless you [use other computers](#use-other-computers). Separate folders keep the variants organized, but do not isolate untrusted code. Use a trusted project and check what the agent actually ran.
+
+### Use other computers
+
+Let another computer do the heavy work, such as Unreal builds, compiles and playtests, while you play or stream on this one.
+
+1. Install Build from [glitchless.gg/build](https://glitchless.gg/build) on the other computer and sign in to Claude or Codex there. Install the engine there too if your game needs one.
+2. There, open **Studio → Add a computer → Let another computer use this one**. Turn on network access if asked, which restarts Build, then make a link.
+3. Here, open **Studio → Add a computer → Use another computer from here** and paste the link. On the same network you can also pick the computer from **Computers nearby** and type its code.
+4. Turn on **Do heavy work** for it. Over plain Wi-Fi, Build warns that the connection is not encrypted and asks before going on.
+
+From then on, a crew’s building, art and testing jobs run on that computer. Build copies the game over first and brings changed files back when each job ends. Progress, questions and approvals show here, in **Crew studio** and the Studio **Inbox**. If that computer is off or missing the AI a job needs, the job runs here instead. You can also name a computer in chat, such as “Package the Windows build on SWARM-1 and run the tests.”
+
+To move a whole game yourself, open the **…** menu on its Studio card and choose **Copy to** or **Bring back changes from**. When both computers changed the same file, yours stays in place and the other version goes in `.glitchless/other-computer` inside the game folder. Only changed files are sent after the first copy. Engine caches, `.git`, `node_modules` and `.env` files stay where they are, so set up any keys on the other computer yourself. Helpers put packaged builds, test reports and screenshots in the game’s `Builds` folder, which comes back complete.
+
+The link lets this computer’s agents change files and run commands on the other one. Only connect computers you own and trust. Each link works once.
+
+On plain Wi-Fi that connection is not encrypted, so someone already on the network could take control of the other computer. Use it only at home, on Wi-Fi you trust. With Tailscale on both computers the connection is encrypted.
+
+To check on work from your phone, choose **Studio → Open on phone** and scan the code. Watching, approving and playing browser games work over the same Wi-Fi. Voice and notifications need Tailscale.
 
 ## Skills and game art
 

@@ -11,13 +11,19 @@ import {
   type OrchestratorMcpThreadSendInput,
   type OrchestratorMcpThreadSendResult,
   type OrchestratorMcpThreadTimelineItem,
+  type GameSyncError,
+  type ModelSelection,
+  type OrchestrationV2InternalCommand,
   type OrchestrationV2RemoteTaskChild,
+  type OrchestrationV2AppThread,
   type OrchestrationV2Subagent,
   type ProjectId,
   type ProviderInstanceId,
   ProviderDriverKind,
+  type ProviderInteractionMode,
   type RunId,
-  type ThreadId,
+  type RuntimeMode,
+  ThreadId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -33,6 +39,7 @@ import * as Stream from "effect/Stream";
 import * as Tool from "effect/ai/Tool";
 import { withExecutedModelNote } from "@t3tools/provider-core/server/subagentProjection";
 
+import * as GameSync from "../gameSync/GameSync.ts";
 import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { ProjectToolkit } from "../mcp/toolkits/project/tools.ts";
 import {
@@ -58,6 +65,11 @@ const FOLLOW_WAIT_MS = 10 * 60 * 1_000;
 const PENDING_WAIT_MS = 15 * 1_000;
 /** A linked environment that stops answering is retried, backing off to this. */
 const FOLLOW_MAX_BACKOFF = Duration.minutes(5);
+/** How often a job's start on another computer is tried again before the lead is told. */
+const START_RETRIES = 3;
+/** Told to a helper on a copied game: an engine's own output folders never come back. */
+const copyNote = (folder: string | undefined) =>
+  `[You are working in a copy of the game on another computer. When you finish, the files you changed ${folder === undefined ? "" : `in ${folder} `}are copied back to the lead${folder === undefined ? "" : ", and nothing outside that folder is"}. Engine folders are not: Unreal's Saved, Intermediate, Binaries and DerivedDataCache, Unity's Library, Temp and Logs, Godot's .godot. Nor are .git, node_modules, .env files or links. Put anything the lead or player needs in ${folder === undefined ? "the game's Builds folder" : `${folder}/Builds`}, which is copied complete: a packaged build (for Unreal, archive it there; zip a Mac app), test reports, logs and screenshots. Name those files in your report.]`;
 /** A follower that hits this many defects in a row fails its task instead of retrying. */
 const FOLLOW_MAX_DEFECTS = 3;
 /** How a follower retries; tests step it by hand. */
@@ -98,6 +110,31 @@ export class RemoteDelegation extends Context.Service<
         readonly target: NonNullable<OrchestratorMcpDelegateTaskInput["target"]> & {
           readonly environmentId: EnvironmentId;
         };
+      },
+    ) => Effect.Effect<{ readonly taskId: NodeId }, OrchestratorMcpFailure>;
+    /**
+     * Which instance there would run a crew's job on `selection`'s model, or why that computer
+     * cannot take one now. Starts nothing.
+     */
+    readonly crewInstance: (
+      scope: ThreadScope,
+      environmentId: EnvironmentId,
+      selection: ModelSelection,
+    ) => Effect.Effect<ProviderInstanceId, OrchestratorMcpFailure>;
+    /**
+     * Hands a crew's job to a linked computer and returns at once. The task waits here while the
+     * game is copied there, then runs like any task there; its files come back before it completes.
+     */
+    readonly offload: (
+      scope: ThreadScope,
+      command: Omit<
+        Extract<OrchestrationV2InternalCommand, { type: "delegated_task.remote.request" }>,
+        "type" | "driver" | "remoteChild" | "queued"
+      > & {
+        readonly environmentId: EnvironmentId;
+        readonly instanceId: ProviderInstanceId;
+        readonly runtimeMode: RuntimeMode;
+        readonly interactionMode: ProviderInteractionMode;
       },
     ) => Effect.Effect<{ readonly taskId: NodeId }, OrchestratorMcpFailure>;
     /**
@@ -156,10 +193,14 @@ const isFinal = (error: OrchestratorMcpFailure) =>
   error.code === "thread_not_found" ||
   error.code === "run_not_found";
 
+const asFailure = (error: GameSyncError) =>
+  new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message });
+
 const make = Effect.gen(function* () {
   const followRetry = yield* FollowRetrySchedule;
   const forwarding = yield* PeerForwarding.PeerForwarding;
   const links = yield* PeerLinks.PeerLinks;
+  const games = yield* GameSync.GameSync;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -466,6 +507,196 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const crewInstance: RemoteDelegation["Service"]["crewInstance"] = Effect.fn(
+    "RemoteDelegation.crewInstance",
+  )(function* (scope, environmentId, selection) {
+    const refuse = (message: string) =>
+      new OrchestratorMcpFailure({ code: "provider_unavailable", message });
+    const peer = yield* links
+      .resolve(environmentId)
+      .pipe(Effect.mapError((error) => refuse(error.message)));
+    const { label } = peer.link;
+    if (peer.capabilities.gameSync !== true)
+      return yield* refuse(`Update Glitchless Build on ${label} to send it work.`);
+    if (peer.link.access !== "full-access")
+      return yield* refuse(`${label} does not let this computer build there. Connect it again.`);
+    const driver = (yield* providerRegistry.getProviders).find(
+      (provider) => provider.instanceId === selection.instanceId,
+    )?.driver;
+    if (driver === undefined) return yield* refuse("This model's account is no longer set up.");
+    const { providers } = yield* forwarding.call(scope, RemoteCapabilitiesTool, environmentId, {});
+    const candidates = providers.filter(
+      (provider) =>
+        provider.driverKind === driver &&
+        provider.canRunChildTask &&
+        // A long list is cut short there, and the launch checks the model again.
+        (provider.omittedModels !== undefined ||
+          provider.models.some((model) => model.id === selection.model)),
+    );
+    const chosen =
+      candidates.find((provider) => provider.providerInstanceId === selection.instanceId) ??
+      candidates[0];
+    return chosen === undefined
+      ? yield* refuse(
+          `${label} cannot run ${selection.model}. Sign in to that model's app there first.`,
+        )
+      : chosen.providerInstanceId;
+  });
+
+  const offload: RemoteDelegation["Service"]["offload"] = Effect.fn("RemoteDelegation.offload")(
+    function* (scope, { environmentId, instanceId, runtimeMode, interactionMode, ...command }) {
+      const link = yield* links.get(environmentId).pipe(
+        Effect.map(Option.getOrUndefined),
+        Effect.orElseSucceed(() => undefined),
+      );
+      const driver =
+        (yield* providerRegistry.getProviders).find(
+          (provider) => provider.instanceId === command.modelSelection.instanceId,
+        )?.driver ?? ProviderDriverKind.make("remote");
+      const recorded = yield* threads
+        .dispatch({
+          ...command,
+          type: "delegated_task.remote.request",
+          driver,
+          queued: true,
+          remoteChild: {
+            environmentId,
+            // Names nothing until the game has arrived and its thread starts.
+            threadId: ThreadId.make(`sending:${command.commandId}`),
+            label: link?.label ?? environmentId,
+            ...(command.title === undefined ? {} : { title: command.title }),
+            gameCopy: { state: "sending", instanceId, runtimeMode, interactionMode },
+          },
+        })
+        .pipe(
+          Effect.tapError((cause) =>
+            Effect.logWarning("remote-delegation.offload-refused", {
+              parentThreadId: command.parentThreadId,
+              cause,
+            }),
+          ),
+          Effect.mapError(
+            (error) =>
+              new OrchestratorMcpFailure({
+                code: "orchestration_error",
+                message: `Unable to create delegated task: ${
+                  error._tag === "OrchestratorDispatchError" && typeof error.cause === "string"
+                    ? error.cause
+                    : "it could not be recorded."
+                }`,
+              }),
+          ),
+        );
+      const event = recorded.storedEvents.find(
+        (stored) => stored.event.type === "subagent.updated",
+      );
+      if (event?.event.type !== "subagent.updated")
+        return yield* new OrchestratorMcpFailure({
+          code: "orchestration_error",
+          message: "The delegated task was not recorded.",
+        });
+      const taskId = event.event.payload.id;
+      yield* followOne(command.parentThreadId, taskId).pipe(Effect.forkIn(followers));
+      return { taskId };
+    },
+  );
+
+  /** Copies the game there and starts the helper on it. Running it again after a restart resumes. */
+  const startInCopy = Effect.fn("RemoteDelegation.startInCopy")(function* (
+    scope: ThreadScope,
+    parent: OrchestrationV2AppThread,
+    task: OrchestrationV2Subagent,
+    remote: OrchestrationV2RemoteTaskChild,
+    copy: NonNullable<OrchestrationV2RemoteTaskChild["gameCopy"]>,
+  ) {
+    const { remoteProjectId } = yield* games.send({
+      projectId: parent.projectId,
+      environmentId: remote.environmentId,
+      checkout: parent.worktreePath ?? undefined,
+    });
+    const options = task.modelSelection?.options;
+    const launched = yield* forwarding.call(
+      scope,
+      ProjectToolkit.tools.t3_thread_launch,
+      remote.environmentId,
+      {
+        projectId: remoteProjectId,
+        title: task.title ?? parent.title,
+        modelSelection: {
+          instanceId: copy.instanceId,
+          model: task.modelSelection?.model ?? task.model ?? parent.modelSelection.model,
+          ...(options === undefined ? {} : { options }),
+        },
+        runtimeMode: copy.runtimeMode,
+        interactionMode: copy.interactionMode,
+        // The copied files are in that game's own folder; a worktree there would start empty.
+        workspaceStrategy: { type: "root" },
+        message: `${task.prompt}\n\n${copyNote(task.glitchlessFolder)}`,
+        clientRequestId: `offload:${task.id}`,
+        delegatedFrom: { environmentId: hereId, threadId: parent.id, title: parent.title },
+        crewHelper: {
+          ...(task.glitchlessFolder === undefined ? {} : { folder: task.glitchlessFolder }),
+          ...(task.glitchlessRole === undefined ? {} : { role: task.glitchlessRole }),
+        },
+      },
+    );
+    yield* threads
+      .dispatch({
+        type: "delegated_task.remote.start",
+        commandId: CommandId.make(`command:remote-task-start:${task.id}`),
+        parentThreadId: parent.id,
+        taskId: task.id,
+        launched: { threadId: launched.threadId, runId: launched.runId },
+      })
+      .pipe(
+        // Cancelled here while it was starting there: nothing here would ever follow it.
+        Effect.tapError(() =>
+          stopThere(scope, { ...remote, threadId: launched.threadId }, "stop").pipe(
+            Effect.ignoreCause({ log: true }),
+          ),
+        ),
+      );
+  });
+
+  /**
+   * Brings a helper's files back, and says what came. A computer that is offline is waited for,
+   * like its reply; anything else leaves the files there and says so.
+   */
+  const filesFrom = Effect.fn("RemoteDelegation.filesFrom")(function* (
+    parent: OrchestrationV2AppThread,
+    task: OrchestrationV2Subagent,
+    remote: OrchestrationV2RemoteTaskChild,
+  ) {
+    const name = remote.label;
+    return yield* games
+      .bring({
+        projectId: parent.projectId,
+        environmentId: remote.environmentId,
+        checkout: parent.worktreePath ?? undefined,
+        only: task.glitchlessFolder,
+      })
+      .pipe(
+        Effect.map(
+          ({ changed, conflicts, conflictFolder }) =>
+            [
+              `[Files copied back from ${name}: ${changed} changed.`,
+              ...(conflicts.length === 0
+                ? []
+                : [
+                    `${conflicts.length} also changed here, so this computer's version was kept and theirs is in ${conflictFolder}: ${conflicts.slice(0, 20).join(", ")}${conflicts.length > 20 ? ", …" : ""}. Compare them before you finish.`,
+                  ]),
+            ].join(" ") + "]",
+        ),
+        Effect.catch((error) =>
+          error.reason === "offline"
+            ? Effect.fail(asFailure(error))
+            : Effect.succeed(
+                `[Its files are still on ${name} and were not copied back: ${error.message}]`,
+              ),
+        ),
+      );
+  });
+
   const followUp: RemoteDelegation["Service"]["followUp"] = Effect.fn("RemoteDelegation.followUp")(
     function* (scope, environmentId, request, sent) {
       // A steer joins a run that is already some task's, or no one's.
@@ -508,6 +739,9 @@ const make = Effect.gen(function* () {
             threadId: sent.threadId,
             label: finished.remoteChild.label,
             runId: sent.runId,
+            ...(finished.remoteChild.gameCopy === undefined
+              ? {}
+              : { gameCopy: finished.remoteChild.gameCopy }),
           },
           completionWake: "always",
           ...(sent.delivery === "queued" ? { queued: true } : {}),
@@ -862,6 +1096,18 @@ const make = Effect.gen(function* () {
         ((task.status === "cancelled" || task.status === "interrupted") &&
           remote.stoppedThere !== true)
       ) {
+        // Ended before its game had arrived, so no thread there was ever started.
+        if (remote.gameCopy?.state === "sending") {
+          yield* complete(
+            parentThreadId,
+            taskId,
+            terminalStatus(task.status),
+            task.result,
+            "stopped",
+            remote.stopCount,
+          );
+          return yield* settled(parentThreadId, taskId);
+        }
         const count = remote.stopCount === undefined ? "stop" : `stop-${remote.stopCount}`;
         // Named for its run too: a follow-up task shares the thread there and counts its own stops.
         const key = remote.runId === undefined ? count : `${count}:${remote.runId}`;
@@ -905,6 +1151,24 @@ const make = Effect.gen(function* () {
           Option.isSome(ended) ? Effect.succeed({ endedHere: true } as const) : Effect.never,
         ),
       );
+    if (remote.gameCopy?.state === "sending") {
+      yield* startInCopy(scope, thread, task, remote, remote.gameCopy).pipe(
+        Effect.retry({ times: START_RETRIES, schedule: followRetry }),
+        // The lead can still do the job here, so it hears at once instead of waiting for a computer
+        // that may stay off.
+        Effect.catch((error) =>
+          complete(
+            parentThreadId,
+            taskId,
+            "failed",
+            `This job did not start on ${remote.label}: ${error.message} Nothing ran there. Do it on this computer instead, or try ${remote.label} again later.`,
+            "stopped",
+          ),
+        ),
+        Effect.raceFirst(endedHere),
+      );
+      return false;
+    }
     const pending = task.status === "pending";
     const waited = yield* forwarding
       .waitForThread(scope, remote.environmentId, {
@@ -992,11 +1256,12 @@ const make = Effect.gen(function* () {
       resultRun.status === "failed",
       resultRun.status === "completed",
     );
+    const text = result.text ?? noReply;
     yield* complete(
       parentThreadId,
       taskId,
       terminalStatus(resultRun.status),
-      result.text ?? noReply,
+      remote.gameCopy === undefined ? text : `${text}\n\n${yield* filesFrom(thread, task, remote)}`,
       "ran-out",
       undefined,
       result.executedModel,
@@ -1089,6 +1354,28 @@ const make = Effect.gen(function* () {
               : "cancelled",
         } satisfies OrchestratorMcpTaskCancelResult;
       }
+      if (remote.gameCopy?.state === "sending") {
+        yield* complete(
+          task.threadId,
+          task.id,
+          "cancelled",
+          reason === undefined ? "Cancelled." : `Cancelled: ${reason}`,
+          "stopped",
+        ).pipe(
+          Effect.mapError(
+            () =>
+              // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field
+              new OrchestratorMcpFailure({
+                code: "orchestration_error",
+                message: "Unable to record the cancellation.",
+              }),
+          ),
+        );
+        return {
+          taskId: task.id,
+          status: "cancel_requested",
+        } satisfies OrchestratorMcpTaskCancelResult;
+      }
       // A link that is gone or a machine that is down still cancels the task
       // here; its follower keeps trying to stop it there, across restarts.
       const unstopped = yield* stopTaskThere(there, remote, key, reason).pipe(
@@ -1164,7 +1451,15 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.ignoreCause({ log: true })),
     );
 
-  return RemoteDelegation.of({ delegate, followUp, cancel, runStatus, start });
+  return RemoteDelegation.of({
+    delegate,
+    crewInstance,
+    offload,
+    followUp,
+    cancel,
+    runStatus,
+    start,
+  });
 });
 
 /** A defect, logged, as a failure, so a retry covers it. */

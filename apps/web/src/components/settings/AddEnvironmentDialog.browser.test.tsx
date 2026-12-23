@@ -66,10 +66,17 @@ function Owner({ prefill = null }: { readonly prefill?: AddEnvironmentPrefill | 
   );
 }
 
-function setup() {
+function setup(build: "1" | "" = "1") {
   mocks.connectSshEnvironment.mockClear();
   mocks.connectPairing.mockClear();
-  return stubGlobal("desktopBridge", {});
+  vi.stubEnv("VITE_GLITCHLESS_BUILD", build);
+  const bridge = stubGlobal("desktopBridge", {});
+  return {
+    [Symbol.dispose]() {
+      bridge[Symbol.dispose]();
+      vi.unstubAllEnvs();
+    },
+  };
 }
 
 const remoteCard = () => page.getByRole("button", { name: /Remote link/ });
@@ -90,6 +97,15 @@ async function expectDefaultModeAfterReopen() {
 }
 
 describe("AddEnvironmentDialog", () => {
+  it("leaves SSH out of Build, where a new computer pairs with a link", async () => {
+    using _bridge = setup();
+    await using _screen = await render(<Owner />);
+
+    await userEvent.click(page.getByRole("button", { name: "Add environment" }));
+    await expect.element(page.getByPlaceholder("PAIRCODE")).toBeInTheDocument();
+    await expect.element(sshCard()).not.toBeInTheDocument();
+  });
+
   it("pairs with a machine chosen elsewhere only if it answers as that machine", async () => {
     using _bridge = setup();
     const vm = EnvironmentId.make("vm");
@@ -107,7 +123,7 @@ describe("AddEnvironmentDialog", () => {
   });
 
   it("connects over SSH to a machine chosen elsewhere only if it answers as that machine", async () => {
-    using _bridge = setup();
+    using _bridge = setup("");
     const vm = EnvironmentId.make("vm");
     await using _screen = await render(
       <Owner prefill={{ environmentId: vm, label: "vm", host: "vm.example.ts.net" }} />,
@@ -126,7 +142,7 @@ describe("AddEnvironmentDialog", () => {
   });
 
   it("reopens on Remote link after adding an SSH environment", async () => {
-    using _bridge = setup();
+    using _bridge = setup("");
     await using _screen = await render(<Owner />);
 
     await openDialogOnSsh();

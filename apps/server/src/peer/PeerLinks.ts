@@ -37,7 +37,11 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
-import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
+import {
+  isHomeNetworkHost,
+  isLocalLoopbackHost,
+  isTailnetHost,
+} from "@t3tools/shared/hostClassification";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -174,6 +178,7 @@ const failStorage = (cause: unknown) =>
  * The base URL a peer is reached at, normalised to its origin. The pairing
  * code and then the link's token travel to it, so plain http is accepted only
  * where the network already encrypts: this machine, or a Tailscale address.
+ * `answeringAs` alone makes an exception, for a home network the user accepted.
  */
 const peerOrigin = (url: string) => {
   const parsed = URL.parse(url);
@@ -199,6 +204,12 @@ const peerOrigin = (url: string) => {
     );
   }
   return Effect.succeed(parsed.origin);
+};
+
+/** The origin of a plain http address on a home network, which `peerOrigin` refuses. */
+const homeNetworkHttpOrigin = (url: string) => {
+  const parsed = URL.parse(url);
+  return parsed?.protocol === "http:" && isHomeNetworkHost(parsed.hostname) ? parsed.origin : null;
 };
 
 /** The system error under a failed connection, such as ECONNREFUSED or ENOTFOUND. */
@@ -466,21 +477,22 @@ const make = Effect.gen(function* () {
   );
 
   /**
-   * The addresses that answer as `environmentId`, in the order given, with
-   * what the first one answered. Addresses this environment would not send
-   * credentials to are skipped; when none answers as it, the failure says why
-   * for each.
+   * The addresses that answer as `environmentId`, in order, with what the first answered.
+   * Those unfit for credentials are skipped, and a failure says why for each. Plain http on
+   * a home network needs `allowHomeNetworkHttp` and is dropped when an encrypted one answers.
    */
   const answeringAs = Effect.fn("PeerLinks.answeringAs")(function* (
     urls: ReadonlyArray<string>,
     environmentId: EnvironmentId,
     name: string,
+    allowHomeNetworkHttp: boolean,
   ) {
     const checked = yield* Effect.forEach(
       urls,
       (url) =>
         Effect.gen(function* () {
-          const origin = yield* peerOrigin(url);
+          const homeOrigin = homeNetworkHttpOrigin(url);
+          const origin = homeOrigin ?? (yield* peerOrigin(url));
           // Loopback is this machine, where anything may answer as the one picked.
           if (isOwnLoopback(new URL(origin).hostname)) {
             return yield* new PeerLinkError({
@@ -496,13 +508,22 @@ const make = Effect.gen(function* () {
               answeredAs: descriptor.label,
             });
           }
-          return { origin, descriptor };
+          return { origin, descriptor, encrypted: homeOrigin === null };
         }).pipe(Effect.result),
       { concurrency: "unbounded" },
     );
-    const matching = checked.flatMap((result) =>
+    const answered = checked.flatMap((result) =>
       Result.isSuccess(result) ? [result.success] : [],
     );
+    const encrypted = answered.filter((found) => found.encrypted);
+    if (encrypted.length === 0 && answered.length > 0 && !allowHomeNetworkHttp) {
+      return yield* new PeerLinkError({
+        reason: "unreachable",
+        message: `${answered[0]!.origin} is plain http, which would send the link's credentials unencrypted. Use the https or Tailscale address of ${name}.`,
+        needsHomeNetworkHttp: true,
+      });
+    }
+    const matching = encrypted.length > 0 ? encrypted : answered;
     const first = matching[0];
     if (first === undefined) {
       const failures = checked.flatMap((result) =>
@@ -544,6 +565,7 @@ const make = Effect.gen(function* () {
             urls,
             input.expectedEnvironmentId,
             input.expectedLabel ?? input.expectedEnvironmentId,
+            input.allowHomeNetworkHttp === true,
           );
     const row = yield* readRow(peer.environmentId);
     const stored = Option.isSome(row) ? yield* toLink(row.value) : undefined;

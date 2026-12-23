@@ -214,6 +214,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.projectsGameHistory]: "orchestration",
   [WS_METHODS.projectsGameChoices]: "orchestration",
   [WS_METHODS.projectsGameLibrary]: "orchestration",
+  [WS_METHODS.projectsSyncGame]: "workspace",
+  [WS_METHODS.projectsGameComputers]: "workspace",
   [WS_METHODS.projectsAssetBoard]: "workspace",
   [WS_METHODS.projectsAssetReview]: "workspace",
   [WS_METHODS.projectsPlayable]: "workspace",

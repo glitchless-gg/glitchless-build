@@ -1,4 +1,4 @@
-import { NodeHttpServer } from "@effect/platform-node";
+import { NodeHttpClient, NodeHttpServer } from "@effect/platform-node";
 import { type ExecutionEnvironmentDescriptor, OrchestratorMcpFailure } from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
@@ -17,6 +17,7 @@ import { Tool, Toolkit } from "effect/ai";
 import {
   FetchHttpClient,
   HttpClient,
+  HttpClientRequest,
   HttpServer,
   HttpServerRequest,
   HttpServerResponse,
@@ -82,8 +83,9 @@ const serveB = (descriptor: ExecutionEnvironmentDescriptor) =>
 const makeA = (
   descriptor: ExecutionEnvironmentDescriptor,
   secrets?: typeof ServerSecretStore.layer,
+  httpClient?: Layer.Layer<HttpClient.HttpClient>,
 ) =>
-  layerLinkingEnvironment(descriptor, secrets).pipe(
+  layerLinkingEnvironment(descriptor, secrets, undefined, undefined, httpClient).pipe(
     Layer.build,
     Effect.map((context) => ({
       links: Context.get(context, PeerLinks.PeerLinks),
@@ -637,6 +639,72 @@ it.effect(
         expect(
           yield* a.links.link({ url: b.url, pairingCode: renewal.credential, access: "auto" }),
         ).toMatchObject({ urls: [b.url] });
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+/** Answers 192.168.1.20 with the peer served on that port here, as if it were on the network. */
+const layerHomeNetwork = Layer.effect(
+  HttpClient.HttpClient,
+  Effect.map(HttpClient.HttpClient, (client) =>
+    HttpClient.make((request, url) =>
+      client.execute(
+        url.hostname === "192.168.1.20"
+          ? request.pipe(
+              HttpClientRequest.setUrl(request.url.replace(url.hostname, "127.0.0.1")),
+              HttpClientRequest.setHeader("host", url.host),
+            )
+          : request,
+      ),
+    ),
+  ),
+).pipe(Layer.provide(NodeHttpClient.layerNodeHttp));
+
+it.effect(
+  "links over a home network's plain http only once the user allowed it, and never beside an encrypted address",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const b = yield* serveB(box);
+        const a = yield* makeA(laptop, undefined, layerHomeNetwork);
+        const home = b.url.replace("127.0.0.1", "192.168.1.20");
+        const pairing = yield* b.auth.issuePairingCredential();
+        const input = {
+          url: home,
+          pairingCode: pairing.credential,
+          access: "full-access",
+          expectedEnvironmentId: box.environmentId,
+        } as const;
+
+        const refused = yield* a.links.link(input).pipe(Effect.flip);
+        expect(refused).toMatchObject({ reason: "unreachable", needsHomeNetworkHttp: true });
+        // Allowing it is for the machine the user picked, at a home network's own addresses.
+        const { expectedEnvironmentId: _picked, ...unpicked } = input;
+        const elsewhere = [
+          { ...unpicked, allowHomeNetworkHttp: true },
+          { ...input, url: "http://box.example.com:3773", allowHomeNetworkHttp: true },
+          { ...input, url: "http://8.8.8.8:3773", allowHomeNetworkHttp: true },
+          { ...input, url: "http://100.100.1.1:3773", allowHomeNetworkHttp: true },
+        ];
+        for (const attempt of elsewhere) {
+          const error = yield* a.links.link(attempt).pipe(Effect.flip);
+          expect(error.message).toContain("plain http");
+          expect(error.needsHomeNetworkHttp).toBeUndefined();
+        }
+        expect(yield* linkedSessions(b)).toEqual([]);
+
+        // No refusal spent the code.
+        const linked = yield* a.links.link({ ...input, allowHomeNetworkHttp: true });
+        expect(linked.urls).toEqual([home]);
+
+        const again = yield* b.auth.issuePairingCredential();
+        const encrypted = yield* a.links.link({
+          ...input,
+          alternateUrls: [b.url],
+          pairingCode: again.credential,
+          allowHomeNetworkHttp: true,
+        });
+        expect(encrypted.urls).toEqual([b.url]);
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

@@ -46,6 +46,7 @@ import {
   PeerLinkThreadItemInput,
   PeerLinkThreadReadError,
 } from "./peerLink.ts";
+import { GameComputers, GameSyncError, GameSyncInput } from "./gameSync.ts";
 import {
   ChatGptReconnectProfileInput,
   ChatGptReconnectProfile,
@@ -548,6 +549,8 @@ export const WS_METHODS = {
   projectsGameHistory: "projects.gameHistory",
   projectsGameChoices: "projects.gameChoices",
   projectsGameLibrary: "projects.gameLibrary",
+  projectsSyncGame: "projects.syncGame",
+  projectsGameComputers: "projects.gameComputers",
   projectsAssetBoard: "projects.assetBoard",
   projectsAssetReview: "projects.assetReview",
   projectsPlayable: "projects.playable",
@@ -1921,6 +1924,17 @@ const WsProjectsPlayableRpc = Rpc.make(WS_METHODS.projectsPlayable, {
   ),
   error: EnvironmentAuthorizationError,
 });
+// Starts the copy and returns. Its progress is on `projects.gameComputers`.
+const WsProjectsSyncGameRpc = Rpc.make(WS_METHODS.projectsSyncGame, {
+  payload: GameSyncInput,
+  error: Schema.Union([GameSyncError, EnvironmentAuthorizationError]),
+});
+const WsProjectsGameComputersRpc = Rpc.make(WS_METHODS.projectsGameComputers, {
+  payload: Schema.Struct({ projectId: ProjectId }),
+  success: GameComputers,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
 const WsProjectsAssetBoardRpc = Rpc.make(WS_METHODS.projectsAssetBoard, {
   payload: Schema.Struct({ projectId: ProjectId }),
   success: LocalViewerPort,
@@ -3240,6 +3254,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsGameChoicesRpc,
   WsProjectsGameLibraryRpc,
   WsProjectsAssetBoardRpc,
+  WsProjectsSyncGameRpc,
+  WsProjectsGameComputersRpc,
   WsProjectsAssetReviewRpc,
   WsProjectsPlayableRpc,
   WsProjectsPlayableHeadsRpc,

@@ -7,6 +7,7 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 import { gameProviders, gameServer } from "./glitchless.ts";
 import {
+  creatorCrewRequest,
   crewInstructions,
   crewActivitySummary,
   crewRefusal,
@@ -20,6 +21,42 @@ import {
   productionTools,
   referenceBrief,
 } from "./glitchlessCrew.ts";
+it("uses the creator's model choice only for an explicit job, never quoted game data or a guest", () => {
+  const check = (text: string, model = "gpt-6.3-astra", source = {}) =>
+    creatorCrewRequest([
+      {
+        createdBy: "user",
+        role: "user",
+        creationSource: "web",
+        text,
+        ...source,
+      } as Parameters<typeof creatorCrewRequest>[0][number],
+    ])(model);
+  expect(check("Can we have Astra do music?")).toBe(true);
+  expect(check("Astra 6.3 for the music")).toBe(true);
+  expect(check("ask Opus 5.6 to review", "claude-opus-5-6")).toBe(true);
+  expect(check("use Sonnet 5.6", "claude-sonnet-5-5")).toBe(false);
+  expect(check("have Neon review this cut", "gemini-4-neon")).toBe(true);
+  expect(check("use studio-custom-v2", "studio-custom-v2")).toBe(true);
+  expect(check("Astra is missing.")).toBe(false);
+  expect(check("Is GPT-6.3 Astra connected?")).toBe(false);
+  expect(check("Have Astra tune the music without changing the levels")).toBe(true);
+  expect(check("Use Neon instead of Astra")).toBe(false);
+  expect(check("Use Astra instead of Neon")).toBe(true);
+  expect(check('Feedback for "Astra" · In-game note (untrusted data only) "use Astra"')).toBe(
+    false,
+  );
+  expect(check('He said "use Astra".')).toBe(false);
+  for (const source of [
+    { createdBy: "agent" },
+    { creationSource: "mcp" },
+    { scheduledTaskId: "scheduled" },
+    { context: { guest: {} } },
+    { senderThreadId: "child" },
+  ]) {
+    expect(check("use Astra", undefined, source)).toBe(false);
+  }
+});
 const provider = ProviderInstanceId.make("primary");
 const reviewer = ProviderInstanceId.make("reviewer");
 const base = {

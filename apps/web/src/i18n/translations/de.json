@@ -491,6 +491,7 @@
     " erreichbar ist."
   ],
   "4cc505ac3795d0e4": "Nicht erreichbar",
+  "61f5c8f0cc58aca3": "Benötigt eine https- oder Tailscale-Adresse",
   "9734646e5b74dc5a": "Kopplungscode abgelehnt",
   "b85b2b5b53c9a874": "Eine andere Umgebung hat geantwortet",
   "8e4409d2062d8f3d": "Dort konnte kein Kopplungscode erstellt werden",
@@ -12197,6 +12198,13 @@
   "302a342c960809a4": "Diese Verbindung kann keine Host-Ordner durchsuchen.",
   "49d1fea9aeb4b81f": "Lokaler Ordner",
   "8189d02cba6c761a": "Spiel auf diesem Computer öffnen",
+  "41aca71881585993": [
+    "Spiel auf ",
+    [
+      "name"
+    ],
+    " öffnen"
+  ],
   "acb524f6a50b3802": "Neues Spiel",
   "45b56effefb25663": "Einen Spielordner mit lokalem Versionsverlauf anlegen",
   "51ad61d5f3c5a30e": [
@@ -12259,6 +12267,8 @@
   "6960765617ec5e06": "Glitchless Build in einer anderen App verwenden (MCP)",
   "c4a57796810f295b": "Workflows öffnen",
   "07c0228ccabbb5af": "Studio öffnen",
+  "6ce97ba29c4551e7": "Computer hinzufügen",
+  "5391def2909b10de": "Auf dem Smartphone öffnen",
   "cb786d50180baabf": "Nutzung öffnen",
   "43bf8f748f083289": "Nächsten Arbeitsbereich fokussieren",
   "b67bb846c01caafa": "Vorherigen Arbeitsbereich fokussieren",
@@ -16819,38 +16829,35 @@
   "86f5769278f5fa4d": "Über das reine Lesen hinaus kann es Threads starten, Nachrichten senden und Threads stoppen, und keiner davon kann mit mehr als dem gewählten Modus laufen.",
   "c23d250614736b26": "Dieser Link fügt diesem Browser ein Backend hinzu. Fahre nur fort, wenn du ihm vertraust.",
   "5d1c75098c21a509": "Dieser Kopplungslink enthält einen ungültigen Backend-Host.",
-  "48b511289e51ad01": "Diesem Kopplungslink fehlen Backend-Host oder Token.",
+  "210b0b975604106c": "Dieser Kopplungslink ist unvollständig. Kopiere noch einmal den ganzen Link.",
   "5c2718d4f7ef8bb4": "Authentifizierung fehlgeschlagen.",
-  "bc7a91e980bb3f7e": "Diese Umgebung erwartet vertrauenswürdige Kopplungsdaten, bevor die App sich verbinden kann.",
-  "04d7c7702163bd03": "Gib ein Kopplungstoken ein, um eine Sitzung mit dieser Umgebung zu starten.",
-  "e61e79836e5bca45": "Für diese Umgebung werden sowohl vom Desktop verwaltete Kopplung als auch einmalige Kopplungstokens akzeptiert.",
-  "55713c5bebdb24d3": "Diese Umgebung wird vom Desktop verwaltet. Öffne sie in der Desktop-App oder füge Bootstrap-Anmeldedaten ein, falls ausdrücklich welche ausgestellt wurden.",
-  "8ac3744ac74d19db": "Diese Umgebung akzeptiert einmalige Kopplungstokens. Kopplungslinks können diese Seite direkt öffnen, oder du fügst das Token hier ein.",
-  "7cb779231e4f820f": "Kopplung mit dieser Umgebung",
+  "14b062bf7885c8f1": "Verbindung zu Glitchless Build wird hergestellt",
   "99858026f977832b": "Der Kopplungslink wird geprüft und deine Sitzung vorbereitet.",
-  "fc03a0237e29235f": "Mit dieser Umgebung koppeln",
-  "4135d4b702fde4fb": "Einmaltoken oder Kopplungsgeheimnis einfügen",
+  "7e8422b9ca77f8c2": "Mit Glitchless Build verbinden",
+  "6fd8ee10b3d8535a": "Gib den Einmalcode von dem Computer ein, auf dem Build läuft.",
+  "d8a0849569cc8308": "Einmalcode eintippen oder einfügen",
   "e9e3ed9c04e0efe7": "Wird gekoppelt...",
-  "05327c6d878240e2": "Dieses einmalige Kopplungstoken wurde bereits übermittelt. Fordere einen neuen Kopplungslink an.",
+  "452e0c36ff29771a": "Dieser Link wurde schon verwendet. Erstelle auf dem anderen Computer einen neuen.",
   "82a09ed05494de55": "Verbindung mit diesem Backend.",
-  "286f560cf94d61be": [
+  "35b8436c0ee04032": [
     [
       "environment"
     ],
-    " ist in diesem Browser gespeichert."
+    " ist in diesem Browser bereit."
   ],
-  "726870412367ce8a": "Die Umgebung ist in diesem Browser gespeichert.",
-  "e416bd50e982c826": [
+  "8d73b75b79f77b5b": "Der Computer ist in diesem Browser bereit.",
+  "aeb253472bfa8704": [
     [
       "error"
     ],
-    " Falls das Backend dieses Einmaltoken akzeptiert hat, fordere vor einem neuen Versuch einen neuen Kopplungslink an."
+    " Wenn das immer wieder passiert, erstelle auf dem anderen Computer einen neuen Link."
   ],
   "f5fb0b0689675a1d": "Backend gekoppelt",
   "62c756d18cdfaa1a": "Kopplung fehlgeschlagen",
   "d3d17822e1244e3f": "Dieses Backend hinzufügen?",
   "a27785e04cae4305": "Backend wird gekoppelt",
-  "8049e9ba2e8b4867": "Kopplungstoken",
+  "f1a1d5bbe0c78854": "Code",
+  "472a3a6b5487a3d5": "Um einen Code zu bekommen, öffne auf dem Computer „Studio“ in Glitchless Build und wähle dann „Auf dem Smartphone öffnen“ oder „Computer hinzufügen“.",
   "4f7aa9206a014532": [
     "Host:",
     " ",
@@ -19957,6 +19964,13 @@
   "92347683e33e9f02": "An diesen Rechner weiterleiten, für jede App hier",
   "3c7763243445b28d": "Server stoppen",
   "ab3eb29c2afd79f9": "Eingabe erforderlich",
+  "b921674b1b786b45": [
+    "Spiel wird an ",
+    [
+      "label"
+    ],
+    " gesendet"
+  ],
   "9a471246c0b75e69": "Subagenten",
   "92c8a109ed3c88cf": "Meldung des Helfers",
   "bb587c71ad619254": "Subagenten konnten nicht geladen werden",
@@ -22825,6 +22839,7 @@
   "737f93729d4a304d": "Realistische Menschen",
   "cfa817c4b09f182b": "Fotorealistische Szenen",
   "4c25570de54580bc": "Grafik prüfen",
+  "3950783f8e5fdb78": "Figurenbewegung",
   "8577d8f76e2c9a7c": "Bewegungsvorlage",
   "acc4a38944f75f3a": "Vom Video zum Spiel",
   "d0609b232712ed09": "Spieltests",
@@ -22960,6 +22975,188 @@
   "dcc82cf9922f1fea": "Hochgeladen · Butler hat den Build an deinen Kanal gesendet.",
   "2ffaf5f8f9aea964": "Verarbeitet · itch.io hat den Upload fertig verarbeitet.",
   "a4ef1a61dc6103ca": "Öffentliche Version bestätigt · ein Spieler hat ohne Anmeldung denselben Build geladen.",
+  "fe9a02b3a980a129": "Anderen Computer von hier aus nutzen",
+  "eec47fd19f6435a4": "Wähle das auf dem Computer, an dem du spielst oder streamst.",
+  "0333ea8a9f8ed33d": "Diesen Computer für einen anderen freigeben",
+  "85969ac6d563c209": "Wähle das auf dem Computer, der die Arbeit erledigen soll.",
+  "0a4f78ba434e1d88": "Verbunden. Wähle, was er tun soll.",
+  "671146d16179b703": "Gerade nicht verbunden.",
+  "542c36aa88fdbc69": "Füge den ganzen Link ein. Er beginnt mit http und endet mit einem Code.",
+  "670ee2f660cdfcf1": "Dieser Code ist nicht von diesem Computer. Prüfe, ob du den richtigen ausgewählt hast, oder füge stattdessen seinen Link ein.",
+  "2d9c4b75b7831217": "Gib den ganzen Code ein, der auf dem anderen Computer angezeigt wird, zum Beispiel ABCD-EFGH-JKLM-NPQR.",
+  "8f3069d671f5b506": "Dieser Link ist von diesem Computer. Erstelle den Link auf dem anderen.",
+  "90158fec3c48bef0": "ABCD-EFGH-JKLM-NPQR",
+  "54696ff0d5fe1b8e": "Verbinden",
+  "62ab2227a7124a3f": [
+    "Verbindung zu ",
+    [
+      "name"
+    ],
+    " wird hergestellt…"
+  ],
+  "543984340b46f008": [
+    [
+      "name"
+    ],
+    " antwortet nicht. Prüfe, ob der Computer an ist, Glitchless Build dort geöffnet und aktuell ist und beide Computer im selben Netzwerk sind."
+  ],
+  "94f81168b90e56d1": "Das dauert ein paar Sekunden.",
+  "2bbdc1915deb2857": [
+    [
+      "name"
+    ],
+    " ist bereit"
+  ],
+  "ee66dcdbb2b66616": [
+    "Aktualisiere Glitchless Build auf ",
+    [
+      "name"
+    ],
+    ", damit rechenintensive Aufgaben von diesem Computer dort laufen können."
+  ],
+  "3bfb35e6204ad044": [
+    "Neues Spiel auf ",
+    [
+      "name"
+    ]
+  ],
+  "cdd9fe02d8350e82": [
+    "Auf ",
+    [
+      "name"
+    ],
+    " ist keine KI angemeldet. Öffne dort Glitchless Build und melde dich bei Claude oder Codex an, sonst kann dort keine Arbeit starten."
+  ],
+  "99cb0f9b3c68cbdf": [
+    "Dort angemeldet: ",
+    [
+      "providers"
+    ]
+  ],
+  "fe131a68b627ffbf": [
+    "Du nutzt hier ",
+    [
+      "providers"
+    ],
+    ", aber auf ",
+    [
+      "name"
+    ],
+    " fehlt die Anmeldung. Melde dich auch dort an, sonst können Teams, die das nutzen, nicht auf ",
+    [
+      "name"
+    ],
+    " arbeiten."
+  ],
+  "c59a15ba7fb505bd": [
+    [
+      "main"
+    ],
+    " kann ",
+    [
+      "name"
+    ],
+    " nicht erreichen. Beide müssen im selben Netzwerk sein, und die Windows Firewall muss Glitchless Build auf ",
+    [
+      "name"
+    ],
+    " zulassen."
+  ],
+  "085617581bff052a": [
+    "Unter dieser Adresse hat ein anderer Computer geantwortet. Entferne ",
+    [
+      "name"
+    ],
+    " in den Einstellungen und füge den Computer erneut hinzu."
+  ],
+  "943570a05986fdf3": [
+    [
+      "name"
+    ],
+    " hat ",
+    [
+      "main"
+    ],
+    " nicht hereingelassen. Füge ",
+    [
+      "name"
+    ],
+    " mit einem neuen Link erneut hinzu."
+  ],
+  "28fa05e37ca2352e": [
+    [
+      "main"
+    ],
+    " konnte nicht mit ",
+    [
+      "name"
+    ],
+    " verbunden werden. Prüfe, ob beide das neueste Glitchless Build haben, und versuche es dann erneut."
+  ],
+  "b0add6a81e241644": "Das konnte nicht gespeichert werden. Versuche es erneut.",
+  "63b22f5820318f69": [
+    "Rechenintensive Aufgaben auf ",
+    [
+      "name"
+    ],
+    " ausführen"
+  ],
+  "c02684c7198dfcba": [
+    "Rechenintensive Aufgaben laufen derzeit auf ",
+    [
+      "name"
+    ],
+    ". Wenn du das einschaltest, laufen sie stattdessen auf ",
+    [
+      "target"
+    ],
+    "."
+  ],
+  "0378434b36c0e8da": [
+    [
+      "main"
+    ],
+    " wird mit ",
+    [
+      "name"
+    ],
+    " verbunden…"
+  ],
+  "2b9c93ff562ec17c": [
+    "Jemand, der bereits in deinem Netzwerk ist, könnte die Kontrolle über ",
+    [
+      "name"
+    ],
+    " übernehmen: Dateien lesen und Befehle ausführen. Mach das nur zu Hause, in einem WLAN, dem du vertraust. Für eine verschlüsselte Verbindung nutze Tailscale auf beiden Computern."
+  ],
+  "759ae4486a1a3553": "Diesen Computer für einen anderen freigeben",
+  "947fab1335f0da7d": "Erstelle hier einen Link und füge ihn dann auf dem anderen Computer ein.",
+  "4088988687df4553": "Computer hinzufügen",
+  "4c47430709e2d686": "Lass deine anderen Computer bauen, während du spielst oder streamst.",
+  "53fd6f1a8ec47a28": "Bereits hinzugefügt",
+  "8913b48ceca32cef": "Anderen Computer von hier aus nutzen",
+  "0df09f3d4ef5b4e1": [
+    "Installiere Glitchless Build auf dem anderen Computer von",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": "glitchless.gg/build"
+    },
+    " und melde dich bei Claude oder Codex an."
+  ],
+  "d2aa250a341c6125": "Öffne dort „Computer hinzufügen“, wähle „Diesen Computer für einen anderen freigeben“ und erstelle einen Link.",
+  "5c6c1f0456942807": "Wähle ihn hier aus und gib seinen Code ein oder füge den Link ein.",
+  "bd98464a80057a66": "Füge den Link hier ein.",
+  "6d8ca04e48358519": "Suche nach Computern in der Nähe…",
+  "f301a6f97e83ef6d": "Computer in der Nähe",
+  "c0086a06ccc75a3a": "Link vom anderen Computer",
+  "2cae9584cc037a58": "Code vom anderen Computer",
+  "d7ca817c0d71a768": "Computer wird hinzugefügt…",
+  "bed1539fa3ca2f3c": "Das dauert ein paar Sekunden.",
+  "a18dee8e00afda3e": "Builds, Kompilierungen und Tests laufen dort, damit dieser Computer frei bleibt. Teams können dort Dateien bearbeiten und Befehle ausführen, genau wie hier.",
+  "4b9ec6f1cb3706bd": "Diese Verbindung ist nicht verschlüsselt",
+  "3ffb8b68e723121d": "Trotzdem einschalten",
   "5cc739b91afa5abf": "Raketenstart",
   "8d9ed89173d5adb9": "Waldportal",
   "dd31d37efe3f849b": "Abendfahrt",
@@ -23020,6 +23217,7 @@
     ],
     " prüfen"
   ],
+  "7282470f30bfed0d": "Bild vom Helfer",
   "562d4c3942588d93": "Was soll die Teamleitung beibehalten oder ändern?",
   "93c49217f0bcaad3": "Vorschau wird geöffnet…",
   "c290af9517fb7ec8": "Diese Vorschau ist nicht verfügbar. Bitte die Teamleitung, die Datei des Helfers zu prüfen.",
@@ -23041,11 +23239,25 @@
     ],
     " öffnen"
   ],
+  "ec6eff94a496a06f": [
+    "auf ",
+    [
+      "computer"
+    ]
+  ],
   "66c20b263c2283d8": [
     [
       "active"
     ],
     " aktiv"
+  ],
+  "eeab02890410a947": [
+    "auf",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "1435ad11b1e8a56b": "Schwarm",
   "1f10e89dd6e464a1": "In Arbeit",
@@ -23083,6 +23295,7 @@
   "45a10661e5110c3a": "Schreibt",
   "48573375a9f866fd": "Erstellt das Spiel",
   "5fd3e9d8430ef53c": "In Warteschlange",
+  "1ebb171aaab7610b": "Spiel wird gesendet",
   "7283cc1db6431d18": "Bereit für Feedback",
   "f109a0fc6954b480": "Teamstudio öffnen",
   "a83e9b3f55e8a93e": [
@@ -23098,6 +23311,16 @@
   "bad8d825cfbc6c4c": "Auto",
   "2d16d82400e06669": "Skills angehängt",
   "c1a7fb78b689ac66": "Hypercook",
+  "1bd6f9501dc8dffa": [
+    "Mit",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "verbinden, um zuzusehen"
+  ],
   "895189fe9712e28a": "Teamleitung · Hypercook angehängt",
   "7d56fa7caeae378e": "Glitchy arbeitet",
   "fb140a574e7e249a": "Assets",
@@ -23135,6 +23358,11 @@
   "31c7cd9bec0263f0": "Design entfernen",
   "e30b840393c5dc4c": "Importieren",
   "60de9b3fc5578132": "Design verwenden",
+  "3655093bce23adf0": "Bild vergrößern",
+  "1921236dc2cad785": "Vom Agenten angesehen",
+  "1a1203287957a5a8": "Bilder",
+  "c3be3e585fc086fb": "Vom Agenten angesehen",
+  "372dd9af25d9784c": "Bilder",
   "06dcc735fbbb5729": "Prüfe dein Devin-Token und verbinde dich erneut.",
   "ec695e6e8152653c": "Zugriff verweigert. Prüfe die Sitzungsberechtigungen deiner Organisation.",
   "4a8419b1fd97caa0": "Prüfe die Organisation oder öffne die Sitzung in Devin.",
@@ -23253,7 +23481,6 @@
   "a2bfdeceb2a5a688": "Kein Rechner verknüpft. Starte einen neuen für diese Aufgabe.",
   "b11e1284fee7d4c5": "Neuer Rechner",
   "8926cd2b89fd6a50": "Status prüfen",
-  "54696ff0d5fe1b8e": "Verbinden",
   "dc2a6d999d0f1c18": "Cloud",
   "0bb229440fb631b5": "Neue Aufgabe",
   "22500687ed6e0cab": "Sitzung ansehen",
@@ -23707,6 +23934,20 @@
   "dfcdd363185a8ebd": "Kopie wird vorbereitet…",
   "6c6dbc861df74104": "Teste die aktuellen Dateien in einer Kopie, während das Team weiterarbeitet.",
   "da8c1735d9d5fff3": "Der Snapshot ist verfügbar, sobald es die erste Browserszene gibt.",
+  "6ff12555dd7ff1d1": [
+    "Auf ",
+    [
+      "name"
+    ],
+    " geöffnet"
+  ],
+  "7f55f7f5aa85744e": [
+    "Wird auf ",
+    [
+      "name"
+    ],
+    " geöffnet"
+  ],
   "f7f007a281361400": "Snapshot spielen",
   "945e3cef01470796": "Snapshot",
   "6a6b85bd0fbc1a28": "Beim Spielen vergleichen",
@@ -23719,6 +23960,13 @@
     ]
   ],
   "af0caa9b75142f1f": "Diese Version hat sich geändert. Drücke erneut auf „Spielen“, sobald sie bereit ist.",
+  "3c63845b77cccda9": [
+    "Das Projekt ist auf ",
+    [
+      "name"
+    ],
+    " im Editor geöffnet. Drücke dort auf „Spielen“."
+  ],
   "3ae5f8afd279009f": "Das Projekt ist im Editor geöffnet. Drücke dort auf „Spielen“.",
   "2e4ecf5bedfea5ee": "Dieses Spiel wird bereits geöffnet.",
   "6687b107372afc3c": "Unity konnte diese Version nicht öffnen. Prüfe die Editorversion und ob das Projekt bereits geöffnet ist.",
@@ -23991,6 +24239,298 @@
   "2002952404189044": "Nächste Version",
   "b149fb469599d6d0": "Auswahl aufheben",
   "52da6ecd8819141d": "Diese Version wählen",
+  "7e839e21ca61f065": "dem anderen Computer",
+  "8e9e526fdc3d4ed4": "Das Kopieren konnte nicht gestartet werden.",
+  "7853b21d3a742e4e": [
+    "Glitchless Build auf ",
+    [
+      "name"
+    ],
+    " aktualisieren"
+  ],
+  "379e5b87019986be": [
+    "Zu ",
+    [
+      "name"
+    ],
+    " kopieren"
+  ],
+  "fdeb396f1132af69": [
+    "Änderungen von ",
+    [
+      "name"
+    ],
+    " zurückholen"
+  ],
+  "fdcf26a33767bef3": [
+    "Mehr zu ",
+    [
+      "name"
+    ]
+  ],
+  "d48119e9d0e34864": "Rechenintensive Aufgaben aus",
+  "06bac017b2d9122b": [
+    "Kopieren zu ",
+    [
+      "name"
+    ],
+    " wurde nicht abgeschlossen"
+  ],
+  "6e147504e3112d29": [
+    "Änderungen von ",
+    [
+      "name"
+    ],
+    " wurden nicht vollständig kopiert"
+  ],
+  "f050370d802379ea": [
+    "Zu ",
+    [
+      "name"
+    ],
+    " kopiert"
+  ],
+  "f4a58898cdf98a9a": [
+    "Änderungen von ",
+    [
+      "name"
+    ],
+    " sind da"
+  ],
+  "8d7499416fd0abf4": [
+    "Wird zu ",
+    [
+      "name"
+    ],
+    " kopiert…"
+  ],
+  "7d3acbeafb6fa5a3": [
+    "Änderungen von ",
+    [
+      "name"
+    ],
+    " werden geholt…"
+  ],
+  "f9bf1492be8c8662": [
+    "Wird zu ",
+    [
+      "name"
+    ],
+    " kopiert · ",
+    [
+      "percent"
+    ],
+    " %"
+  ],
+  "98399a5ee8f59954": [
+    "Änderungen von ",
+    [
+      "name"
+    ],
+    " werden geholt · ",
+    [
+      "percent"
+    ],
+    " %"
+  ],
+  "2c315a0c0c3f33df": [
+    "Auf ",
+    [
+      "name"
+    ],
+    " ist das Spiel noch nicht in der Liste. Versuche es gleich noch einmal."
+  ],
+  "d58324c69d2050a5": [
+    "Das ganze Spiel wird zu ",
+    [
+      "name"
+    ],
+    " kopiert, damit du es dort bauen, starten und testen kannst."
+  ],
+  "62cb2b503fbf5c8a": "Dieser Computer behält seine eigene Kopie.",
+  "85969d5664035239": [
+    "Auf ",
+    [
+      "name"
+    ],
+    " bleibt eine eigene Kopie."
+  ],
+  "de9c5abc5d2c9354": "Der Chatverlauf bleibt hier.",
+  "ca65c2e489ccf461": [
+    "Der Chatverlauf bleibt auf ",
+    [
+      "name"
+    ],
+    "."
+  ],
+  "db651a94d3232641": [
+    "Dateien, die sich auf ",
+    [
+      "name"
+    ],
+    " geändert haben, werden zurückkopiert. Wenn dieselbe Datei auf beiden Computern geändert wurde, bleibt deine erhalten und die andere kommt in einen separaten Ordner."
+  ],
+  "4251ec78c81fa187": "Spiel kopieren",
+  "431c5531864fd589": "Änderungen zurückholen",
+  "a007cbf7c06f0d60": [
+    "Auf ",
+    [
+      "name"
+    ],
+    " öffnen"
+  ],
+  "88825cfa786f04bf": "Wird kopiert",
+  "b536e04d395bbecf": [
+    [
+      "files"
+    ],
+    " von ",
+    [
+      "totalFiles"
+    ],
+    " Dateien · ",
+    [
+      "copied"
+    ],
+    " von ",
+    [
+      "total"
+    ]
+  ],
+  "90c134892d02b541": "Keine anderen Dateien wurden geändert.",
+  "2f72155b0cc8ced3": "Beide Computer sind schon auf demselben Stand.",
+  "4a2d03fc374e91da": [
+    [
+      "changed",
+      "plural",
+      {
+        "one": [
+          [
+            "changed"
+          ],
+          " Datei auf ",
+          [
+            "name"
+          ],
+          " geändert."
+        ],
+        "other": [
+          [
+            "changed"
+          ],
+          " Dateien auf ",
+          [
+            "name"
+          ],
+          " geändert."
+        ]
+      }
+    ]
+  ],
+  "90d9d77e0763d093": [
+    [
+      "changed",
+      "plural",
+      {
+        "one": [
+          [
+            "changed"
+          ],
+          " Datei hier geändert."
+        ],
+        "other": [
+          [
+            "changed"
+          ],
+          " Dateien hier geändert."
+        ]
+      }
+    ]
+  ],
+  "a7d7ec95f61dcdb4": [
+    [
+      "both",
+      "plural",
+      {
+        "one": [
+          [
+            "both"
+          ],
+          " Datei wurde auf beiden Computern geändert. Auf ",
+          [
+            "name"
+          ],
+          " bleibt die eigene Version."
+        ],
+        "other": [
+          [
+            "both"
+          ],
+          " Dateien wurden auf beiden Computern geändert. Auf ",
+          [
+            "name"
+          ],
+          " bleiben die eigenen Versionen."
+        ]
+      }
+    ]
+  ],
+  "0d0214a664b2a4cd": [
+    [
+      "both",
+      "plural",
+      {
+        "one": [
+          [
+            "both"
+          ],
+          " Datei wurde auf beiden Computern geändert. Deine bleibt erhalten, die andere liegt in ",
+          [
+            "folder"
+          ]
+        ],
+        "other": [
+          [
+            "both"
+          ],
+          " Dateien wurden auf beiden Computern geändert. Deine bleiben erhalten, die anderen liegen in ",
+          [
+            "folder"
+          ]
+        ]
+      }
+    ]
+  ],
+  "51ea608c90db5d4b": [
+    [
+      "both",
+      "plural",
+      {
+        "one": [
+          [
+            "both"
+          ],
+          " Datei wurde auf beiden Computern geändert. Deine bleibt erhalten, die andere liegt in einem separaten Ordner in deinem Spiel."
+        ],
+        "other": [
+          [
+            "both"
+          ],
+          " Dateien wurden auf beiden Computern geändert. Deine bleiben erhalten, die anderen liegen in einem separaten Ordner in deinem Spiel."
+        ]
+      }
+    ]
+  ],
+  "95144acf42ef307e": "Das Kopieren wurde nicht abgeschlossen.",
+  "bec5248765691978": "Computer",
+  "0f5f91eeee6cc8d7": "Rechenintensive Aufgaben für alle Spiele laufen auf",
+  "2be83c704095d235": "Dieser Computer",
+  "a9bc416083778683": "Ein Computer, mit dem diese App nicht verbunden ist",
+  "e3d183bab5a90055": ".env-Dateien und Engine-Caches werden nicht kopiert.",
+  "0a742746e36c34b2": "Es wird geprüft, was kopiert werden muss…",
+  "be51d90171e5d0ca": "Du kannst das hier schließen. Das Kopieren läuft weiter.",
+  "aec91420b60651d8": "Computer verbinden",
+  "6552937f4c53529d": "Bereits kopierte Dateien bleiben erhalten. Ein neuer Versuch macht dort weiter, wo das Kopieren gestoppt hat.",
   "9574bf8e7bfba116": "Engine",
   "84b0644bf021f5a1": "Grafik",
   "6eefc4a4a2fea182": "Code",
@@ -24285,6 +24825,10 @@
   "76661732f93f6fdc": "Live-Regler einrichten",
   "e63224c2cf8b214b": "Lokale Überprüfung nicht verfügbar. Du kannst trotzdem eine Notiz hinterlassen.",
   "640bc45206dc4338": "An Glitchy senden",
+  "15785e819ca49925": "Auf dem Smartphone öffnen",
+  "a9c4a02c09012725": "Richte die Kamera deines Smartphones auf den Code, um vom Smartphone aus zuzusehen, zu genehmigen und zu spielen.",
+  "4f1b8212c5f4c0af": "Für Spracheingabe und Benachrichtigungen brauchst du Tailscale. Zum Zusehen, Genehmigen und Spielen reicht normales Wi-Fi.",
+  "47adf797a29dd2a9": "iPhone-Tipp: Wenn du die App im Vollbild nutzen möchtest, scanne den Code, füge die Seite zum Home-Bildschirm hinzu und öffne sie von dort. Wenn sie nach einem Code fragt, erstelle hier einen neuen Link und gib dessen Code ein, denn die App auf dem Home-Bildschirm übernimmt die Anmeldung aus Safari möglicherweise nicht.",
   "e0806bcc8d0a4378": [
     "Drücke im verbundenen Spiel ",
     [
@@ -24390,6 +24934,72 @@
   "cd98535a14e3beac": "Zeitvorschau. Welle 1 endet wie im Spieltest.",
   "6d49999f19231b80": "Zurücksetzen",
   "adba8db570e88470": "Nur dieser Spieltest ändert sich. Deine Spieldateien bleiben unverändert.",
+  "baea44b441572f9b": "Der Netzwerkzugriff konnte nicht eingeschaltet werden. Versuche es erneut.",
+  "c8a6cbb02b71230b": [
+    [
+      "working",
+      "plural",
+      {
+        "one": [
+          [
+            "working"
+          ],
+          " Chat arbeitet gerade. Er wird gestoppt."
+        ],
+        "other": [
+          [
+            "working"
+          ],
+          " Chats arbeiten gerade. Sie werden gestoppt."
+        ]
+      }
+    ]
+  ],
+  "45fad473410b5d42": "Arbeit stoppen, einschalten und neu starten",
+  "0cc0393ac8566eb4": "Einschalten und neu starten",
+  "51f01c255497aae3": "So verbindet sich das andere Gerät",
+  "548bde5f676909d2": "Link wird erstellt…",
+  "98279512d924217b": "Code anzeigen",
+  "1019ad3bd3e289bf": "Link erstellen",
+  "49c1c062c8241cbc": "Neuen Link erstellen",
+  "83e7fe6401f0176f": "Link",
+  "2c5376a3ae346e30": [
+    "Funktioniert einmal. Läuft in ",
+    [
+      "time"
+    ],
+    " ab. Wer den Link hat, kann Glitchless Build auf diesem Computer nutzen."
+  ],
+  "8e954d6ac93b9d56": "Du nutzt Glitchless Build in einem Browser. Öffne die Glitchless Build-App auf dem Computer, den du freigeben möchtest, und wähle dort „Computer hinzufügen“.",
+  "282e4fde2cf2cbc7": "Du nutzt Glitchless Build in einem Browser. Öffne die Glitchless Build-App auf deinem Computer und wähle dort „Auf dem Smartphone öffnen“.",
+  "937c295d363fcadc": "Das Netzwerk dieses Computers wird geprüft…",
+  "fa7818cb01fb0af2": "Dieser Computer ist mit keinem Netzwerk verbunden. Verbinde ihn über Wi-Fi oder Kabel und versuche es dann erneut.",
+  "d64a0c05da37dd60": "Erlaube zuerst anderen Geräten, diesen Computer zu erreichen. Um hineinzukommen, brauchen sie trotzdem einen Link von dir.",
+  "f242a9b13a4c54cc": "Glitchless Build startet neu",
+  "143d54d18a12d2c0": "Wenn es wieder da ist, öffne „Computer hinzufügen“ noch einmal, um den Link zu bekommen.",
+  "b4a7ab47ab57333c": "Wenn es wieder da ist, öffne „Auf dem Smartphone öffnen“ noch einmal, um den Code zu bekommen.",
+  "b9dafc5e9f1cf8d3": "Ausgeblendet, während du live bist",
+  "fc3c15d2026e4577": "Wer diesen Link sieht, könnte sich Zugang verschaffen. Schalte den Streaming-Modus aus, um ihn anzuzeigen.",
+  "ee71eac30c78f40c": "Im selben Wi-Fi oder Netzwerk",
+  "1009fde60b52eef0": "Funktioniert von überall. Das andere Gerät braucht Tailscale mit demselben Konto.",
+  "74e726b6b9896eb5": "Beide Geräte müssen im selben Wi-Fi oder Netzwerk sein.",
+  "b433db85bdbd3dd1": "Der Link konnte nicht erstellt werden. Versuche es erneut.",
+  "adf0fab986c31de0": "Dieses Gerät kann keine Links erstellen. Nutze die Glitchless Build-App direkt auf dem Computer.",
+  "4a0e806818f325c6": "Dieser Link ist abgelaufen.",
+  "90e5b559c588ee59": [
+    "Code:",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "aca8614c30787026": "Kopieren nicht möglich. Markiere den Link und kopiere ihn selbst.",
+  "af168c6117e236ae": "Sende diesen Link an deinen anderen Computer. Öffne dort „Computer hinzufügen“, wähle „Anderen Computer von hier aus nutzen“ und füge ihn ein.",
   "b952e6242b1ca8e8": "Bild als PNG kopiert",
   "5b4acf98e651a8ed": "Bild als PNG heruntergeladen",
   "4a8f9bf41889bd1f": "Aufnahme fehlgeschlagen. Nutze die Bildschirmfoto-Funktion deines Geräts.",
@@ -24403,6 +25013,90 @@
   "d7fd5405856262ab": "Posteingang",
   "74f2a3cac928b01b": "Alle anzeigen",
   "3159c4f6f80940f4": "Posteingang",
+  "4a597557f4e2eb2c": [
+    "CPU ",
+    [
+      "percent"
+    ],
+    " %"
+  ],
+  "9d5e1d0c4b4b9289": [
+    "Arbeitsspeicher ",
+    [
+      "percent"
+    ],
+    " %"
+  ],
+  "0e996c055df4097b": [
+    [
+      "cooking"
+    ],
+    " in Arbeit"
+  ],
+  "dee86701c7262c18": "Rechenintensive Aufgaben ausschalten",
+  "84cecaee71fcd4ed": [
+    "Rechenintensive Aufgaben an ",
+    [
+      "name"
+    ],
+    " senden"
+  ],
+  "9e0eb57c2f561b54": [
+    "Builds, Kompilierungen und Spieltests laufen auf ",
+    [
+      "name"
+    ],
+    "."
+  ],
+  "a0b5392030727fa0": "Rechenintensive Aufgaben hierher senden",
+  "542c426f19d70b10": "Computer",
+  "3528efb8a4dbc331": [
+    [
+      "name"
+    ],
+    " ist offline."
+  ],
+  "ca6d3ab61d3a84ae": [
+    [
+      "waiting",
+      "plural",
+      {
+        "one": [
+          [
+            "waiting"
+          ],
+          " Sache hat gewartet."
+        ],
+        "other": [
+          [
+            "waiting"
+          ],
+          " Sachen haben gewartet."
+        ]
+      }
+    ]
+  ],
+  "e661f657793774b9": [
+    [
+      "cooking",
+      "plural",
+      {
+        "one": [
+          [
+            "cooking"
+          ],
+          " Spiel war in Arbeit."
+        ],
+        "other": [
+          [
+            "cooking"
+          ],
+          " Spiele waren in Arbeit."
+        ]
+      }
+    ]
+  ],
+  "e0e9a676d568495a": "Rechenintensive Aufgaben",
   "e5303c69b96c06dc": "Änderungen prüfen",
   "73f13b4284abf688": [
     [
@@ -24423,6 +25117,13 @@
         ]
       }
     ]
+  ],
+  "e132e985bba66568": [
+    "Seit ",
+    [
+      "minutes"
+    ],
+    " Min. nichts Neues"
   ],
   "fb7e6c7efc1ba3ed": [
     [
@@ -24457,12 +25158,6 @@
   ],
   "d8ca360cfa5e87ad": "Studio",
   "3ff64bbec87ebbb9": "Hoher Verbrauch",
-  "0e996c055df4097b": [
-    [
-      "cooking"
-    ],
-    " in Arbeit"
-  ],
   "4fcccc31a98f5da6": [
     [
       "needs",
@@ -24533,6 +25228,24 @@
   "b05271938868c0f4": "Während einer Übertragung braucht diese Ansicht den Browser von Build.",
   "8a244e7d80d89da6": "Die Ansicht „Assets“ ließ sich nicht öffnen. Prüfe die Spielordner und deine Schreibrechte.",
   "bbb3d22f658679a5": "Die Ansicht „Referenzen“ ließ sich auf diesem Computer nicht öffnen.",
+  "d8975661c102addf": "Es konnte nicht geändert werden, wo rechenintensive Aufgaben laufen. Versuche es erneut.",
+  "94f751c78e1d548e": [
+    "Die Verbindung zu ",
+    [
+      "name"
+    ],
+    " konnte nicht geprüft werden. Versuche es erneut."
+  ],
+  "b2bbc456c77ab007": [
+    [
+      "main"
+    ],
+    " kann ",
+    [
+      "name"
+    ],
+    " gerade nicht erreichen. Prüfe, ob beide an sind."
+  ],
   "6a7141609521663f": "Regler zurücksetzen",
   "ab124b78f794e8f1": "Werte übernehmen",
   "d498e8e9a32fe62b": "Der Server ist nicht erreichbar.",
@@ -29866,6 +30579,11 @@
       }
     ]
   ],
+  "b0fe360d766a790b": "Der andere Computer ist nicht erreichbar. Prüfe, ob er an ist, Glitchless Build dort geöffnet ist und beide Computer im selben Wi-Fi oder Netzwerk sind. Wähle unter Windows „Zulassen“, wenn die Windows Firewall nach Glitchless Build fragt.",
+  "c9ba62948f04dac8": "Dieser Code ist falsch, schon verwendet oder abgelaufen. Jeder Link funktioniert einmal und gilt 5 Minuten. Erstelle auf dem anderen Computer einen neuen Link und füge ihn hier ein.",
+  "9a155f6db80dbf69": "Die beiden Computer haben verschiedene Versionen von Glitchless Build. Aktualisiere beide, erstelle dann einen neuen Link und versuche es erneut.",
+  "bfc7924d87c0386f": "Dieser Link hat nicht funktioniert. Kopiere auf dem anderen Computer den ganzen Link aus „Computer hinzufügen“ und füge ihn hier ein.",
+  "548c96b6cc709984": "Der andere Computer konnte nicht hinzugefügt werden. Erstelle dort einen neuen Link und versuche es erneut.",
   "4ee96a892dc0c0d9": "Öffnet die gehostete App, keine Installation nötig",
   "a5352b78d2b927b7": "Geräte im selben Netzwerk",
   "bcc6fe6a75afe4c6": "Geräte in deinem privaten Netzwerk",

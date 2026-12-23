@@ -31,11 +31,11 @@ Check timing and ignoredTags. Use one voice, 0.5–90 seconds.
 
 ## Movement
 
-With locomotion true check Jump and Leap in play.html. Layer Dialogue on the face. For eyes call pose.restore() before mixer.update(), then pose.apply(). Test idle for 30s, blink and speech.
+Test Jump and Leap in play.html with locomotion true. Use $character-motion for gait. Layer Dialogue. Call pose.restore() before mixer.update(), then pose.apply(). Test idle 30s, blink and speech.
 
-Set actions true (--actions) for play.html#blend. For sword combat use sword true (--sword) for five cuts and a thrust. See [Grip and Play](sword.md). Queue 1 at chainAt. Match preferredVelocity. Use 2 for Pulse, Q to strafe. Layer from c_spine0 over gait. Preserve feet through touchdown. For UE 5.9 use unreal/PierBlend.
+Set actions true (--actions) for play.html#blend. Use sword true (--sword) for five cuts and a thrust. See [Grip and Play](sword.md). Queue 1 at chainAt. Match preferredVelocity. Use 2 for Pulse, Q to strafe. Layer from c_spine0 over gait. Preserve feet through touchdown. For UE 5.9 use unreal/PierBlend.
 
-Motions take name, file and optional action. Use Blender for authorized BVH, FBX or GLB. Confirm uploads and charges.
+Motions take name, file and optional action. Use Blender for approved BVH, FBX or GLB. Confirm uploads and fees.
 
 ## Standalone
 

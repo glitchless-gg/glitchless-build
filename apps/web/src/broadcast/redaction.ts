@@ -48,7 +48,7 @@ function scanBlock(block: Block, mask: Highlight | undefined, labels: readonly s
   const flush = () => {
     if (!text) return;
     let i = 0;
-    for (const span of privateSpans(text, labels)) {
+    for (const span of privateSpans(text, labels, parts.length > 1 ? parts : [])) {
       sensitive = true;
       if (!mask) break;
       while (parts[i]!.end <= span.start) i++;

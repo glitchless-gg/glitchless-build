@@ -45,6 +45,7 @@ import {
   useEnvironmentScopeDenied,
   usePreparedConnection,
 } from "~/state/session";
+import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { accessConfig } from "../auth/ConnectAgentSurface";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
@@ -748,6 +749,12 @@ export function peerLinkStatusText(health: PeerLinkHealth, gt: ReturnType<typeof
 export function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSummary) {
   const gt = useGT();
   const unlink = useAtomCommand(peerLinkEnvironment.unlink, { label: UNLINK_COMMAND_LABEL });
+  const heavyWorkEnvironmentId = useAtomValue(
+    serverEnvironment.settingsValueAtom(environmentId),
+  )?.heavyWorkEnvironmentId;
+  const saveSettings = useAtomCommand(serverEnvironment.updateSettings, {
+    label: "stop heavy work on a forgotten environment",
+  });
   const [busy, setBusy] = useState(false);
   const forget = async () => {
     const confirmed = await (requestConfirmDialog(
@@ -759,6 +766,10 @@ export function useForgetPeerLink(environmentId: EnvironmentId, link: PeerLinkSu
     const result = await unlink({ environmentId, input: { environmentId: link.environmentId } });
     setBusy(false);
     if (result._tag === "Success") {
+      // Heavy work cannot reach a forgotten computer, so it comes back here.
+      if (heavyWorkEnvironmentId === link.environmentId) {
+        void saveSettings({ environmentId, input: { patch: { heavyWorkEnvironmentId: null } } });
+      }
       if (result.value.removed && result.value.endedThere !== true) {
         toastManager.add({
           type: "warning",

@@ -14,6 +14,7 @@ import { CommandPalette } from "./CommandPalette";
 import { NoProjectsHero } from "./NoProjectsHero";
 import { SidebarProvider } from "./ui/sidebar";
 import { openCommandPalette, openNewGame, openWelcomeGame } from "../commandPaletteBus";
+import { dispatchCommandPalette } from "../commandPaletteStore";
 import { DraftId } from "../composerDraftStore";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { filesystemEnvironment } from "../state/filesystem";
@@ -31,6 +32,7 @@ const scopes = vi.hoisted(() => ({
   isBrowsePending: false,
   lookupRepository: vi.fn(),
   hasRemote: false,
+  heavyWork: null as string | null,
   browse: vi.fn().mockResolvedValue({ _tag: "Success", value: { entries: [] } }),
   moveWorkspace: vi.fn().mockResolvedValue({ _tag: "Success" }),
   createNewProject: vi.fn<() => Promise<typeof createdProject>>(),
@@ -48,6 +50,7 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
   scopes.denied = deniedScope;
   scopes.sourceControl = sourceControl;
   scopes.hasRemote = false;
+  scopes.heavyWork = null;
   scopes.browse.mockClear();
   scopes.moveWorkspace.mockClear();
   scopes.createNewProject.mockReset().mockResolvedValue(createdProject);
@@ -115,7 +118,10 @@ vi.mock("../state/environments", async (original) => {
       entry: { target: { _tag: "PrimaryConnectionTarget" } },
       serverConfig: {
         environment: { platform: { os: "linux" }, capabilities: { projectCloneTracking: true } },
-        settings: { addProjectBaseDirectory: "/workspace/" },
+        settings: {
+          addProjectBaseDirectory: "/workspace/",
+          heavyWorkEnvironmentId: scopes.heavyWork,
+        },
         newProjectsRoot: "/workspace/",
       },
     },
@@ -259,6 +265,44 @@ it("opens the welcome idea once on its own computer and waits for the creator", 
   await expect.element(field).toHaveValue("Make a comet derby");
   expect(scopes.createNewProject).not.toHaveBeenCalled();
   expect(scopes.openDraft).not.toHaveBeenCalled();
+});
+
+it("starts a new game on the computer that does the heavy work, and lets you pick another", async () => {
+  setup();
+  scopes.hasRemote = true;
+  scopes.heavyWork = "remote";
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => expect(openNewGame(environmentId)).toBe(true));
+  await page.getByText("Options", { exact: true }).click();
+  const computer = page.getByRole("combobox", { name: "Computer" });
+  await expect.element(computer).toHaveValue("remote");
+  await computer.selectOptions("local");
+  await expect.element(computer).toHaveValue("local");
+});
+
+it("opens an empty New game form on the computer that was just added", async () => {
+  setup();
+  scopes.hasRemote = true;
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() =>
+    dispatchCommandPalette({
+      _tag: "OpenWelcomeGame",
+      draft: { environmentId: EnvironmentId.make("remote"), idea: "" },
+    }),
+  );
+  await expect
+    .element(page.getByRole("textbox", { name: "What do you want to make?" }))
+    .toHaveValue("");
+  await page.getByText("Options", { exact: true }).click();
+  await expect.element(page.getByRole("combobox", { name: "Computer" })).toHaveValue("remote");
+});
+
+it("opens Add a computer from the palette", async () => {
+  setup();
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ query: "> second" }));
+  await page.getByText("Add a computer", { exact: true }).click();
+  await expect.element(page.getByRole("dialog", { name: "Add a computer" })).toBeVisible();
 });
 
 it("keeps a welcome idea whose form could not open for the next New game", async () => {
