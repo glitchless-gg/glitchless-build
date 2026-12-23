@@ -152,7 +152,8 @@ try {
       console.log("Packaged updater verified against the local feed.");
       step = "checking first launch";
     }
-    if (await welcome.isVisible()) {
+    const firstRun = await welcome.isVisible();
+    if (firstRun) {
       await page
         .getByRole("heading", { name: "Welcome to Glitchless Build" })
         .waitFor({ timeout: STEP_TIMEOUT_MS });
@@ -165,6 +166,13 @@ try {
     if (values.fresh || !(await target.isVisible())) {
       step = "starting without an agent";
       await start.click({ timeout: STEP_TIMEOUT_MS });
+    }
+    if (values.fresh && firstRun) {
+      // Empty setup briefly shows Home before the Studio tour opens.
+      step = "leaving the first-run Studio tour";
+      await page.getByRole("button", { name: "Skip tour", exact: true }).click({
+        timeout: STEP_TIMEOUT_MS,
+      });
     }
     step = "waiting for the workspace after setup";
     await target.waitFor({ timeout: STEP_TIMEOUT_MS });
