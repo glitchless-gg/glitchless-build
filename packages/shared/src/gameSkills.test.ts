@@ -45,6 +45,35 @@ describe("Hypercook", () => {
     },
   );
 
+  it.each(["claudeAgent", "codex", "antigravity"])(
+    "gives only assigned builders the lead's full Hypercook guide on %s",
+    (driver) => {
+      const assigned = { driver, delegated: true, inheritedHypercook: true };
+      for (const builder of [{ crewBuilder: true }, { prototype: true }]) {
+        const job = { ...assigned, ...builder };
+        const skills = suggest("Build the rooftop level", job);
+        expect(skills[0]).toBe("hypercook");
+        const guides = gameGuideContext(skills, "");
+        expect(guides.filter((g) => g.key === "build_guide_hypercook")).toHaveLength(1);
+        expect(guides[0]?.text).toContain("Each builder owns both passes");
+        expect(guides[0]?.text).toContain("Builders do not spawn more helpers");
+        expect(
+          suggest("Build the rooftop level", {
+            ...job,
+            disabled: toggleGameSkill("hypercook", [], false),
+          }),
+        ).not.toContain("hypercook");
+        expect(suggest("Use $hypercook", { ...job, inheritedHypercook: false })).not.toContain(
+          "hypercook",
+        );
+      }
+      for (const role of ["references", "artist", "story", "writer", "gameplay"] as const) {
+        expect(suggest("$hypercook the game", { ...assigned, role })).not.toContain("hypercook");
+      }
+      expect(suggest("Review this hypercook job", assigned)).not.toContain("hypercook");
+    },
+  );
+
   it("never infers the expensive pass from routine edits, previous runs or game data", () => {
     for (const text of [
       "make a 3D platformer",

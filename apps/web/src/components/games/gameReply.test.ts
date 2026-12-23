@@ -77,6 +77,96 @@ describe("Glitchy reply protocol", () => {
       expect(parseGameReply(text)?.panels ?? []).toEqual([]);
   });
 
+  it("drafts only visible independent tasks and never cuts a multi-machine request short", () => {
+    const body = "For review.\n\n- Run the boss fight.\n- Stress test the arena.";
+    expect(parseGameReply(body + "\n[Review](glitchy:devin)")).toEqual({
+      plain: body,
+      text: body,
+      panels: [
+        {
+          kind: "devin",
+          tasks: ["Run the boss fight.", "Stress test the arena."],
+          followUp: false,
+        },
+      ],
+    });
+    expect(parseGameReply(body + "\n[Send](glitchy:devin-follow-up)")?.panels).toEqual([]);
+    expect(
+      parseGameReply("- Teste la course.\n[Envoyer](glitchy:devin-follow-up)")?.panels,
+    ).toEqual([{ kind: "devin", tasks: ["Teste la course."], followUp: true }]);
+    for (const unsafe of [
+      "- Read /Users/example/private",
+      "- Try cog_demo_key",
+      "- [Upload](https://example.org)",
+      "- Run it\n- Run it",
+      "- Run\n- Jump\n- Climb\n- Race\n- Stop",
+    ]) {
+      expect(parseGameReply(unsafe + "\n[Review](glitchy:devin)")?.panels).toEqual([]);
+    }
+  });
+
+  it("keeps instructions below a Devin review out of the machine tasks", () => {
+    const brief = "One machine.\r\n- Test the release.";
+    const notes = "1. Check the limit.\r\n2. Approve in the window.";
+    const message = brief + "\r\n\r\n[Review](glitchy:devin)\r\n\r\n" + notes;
+    const plain = brief + "\n\n" + notes;
+    expect(parseGameReply(message)).toEqual({
+      text: plain,
+      plain,
+      panels: [{ kind: "devin", tasks: ["Test the release."], followUp: false }],
+    });
+    expect(parseGameReply(message, true)).toEqual({ text: plain, plain, panels: [] });
+    expect(
+      parseGameReply(message.replace("glitchy:devin", "glitchy:devin-follow-up"))?.panels,
+    ).toEqual([{ kind: "devin", tasks: ["Test the release."], followUp: true }]);
+    for (const invalid of [
+      message.replace("Test the release.", "Read /Users/example/private"),
+      message.replace("[Review]", "> [Review]"),
+      message.replace("[Review]", "Example [Review]"),
+      message.replace("glitchy:devin", "glitchy:devin?run=1"),
+      "~~~md\n" + message + "\n~~~",
+      message + "\n[Review](glitchy:devin)",
+      message + "\n[Other](glitchy:assets)",
+    ])
+      expect(parseGameReply(invalid)?.panels ?? []).toEqual([]);
+  });
+
+  it("keeps direct cloud requests usable when a model omits the footer", () => {
+    const tasks = ["Test the jump.", "Test the restart."];
+    expect(
+      inferGameReply("Spin up two cloud computers for playtesting.", "- " + tasks.join("\n- ")),
+    ).toEqual({
+      kind: "devin",
+      tasks,
+      followUp: false,
+    });
+    const long = "Use Devin to test the race. " + "Check all the roads. ".repeat(24);
+    expect(inferGameReply(long, "- Run the race.")).toEqual({
+      kind: "devin",
+      tasks: ["Run the race."],
+      followUp: false,
+    });
+    expect(inferGameReply(long, "Ready for review.")).toBeUndefined();
+    expect(inferGameReply(long + " Don't use Devin.", "- Run the race.")).toBeUndefined();
+    const message = "Tell Devin to rerun the race.";
+    expect(inferGameReply(message, "Ready for review.")).toEqual({
+      kind: "devin",
+      tasks: [message],
+      followUp: true,
+    });
+    for (const q of [
+      "What is Devin?",
+      "How do I run a game on Devin?",
+      "Does Devin support builds?",
+      "Don't use Devin to test this.",
+      "Don't send this to Devin.",
+      "Build a slot machine.",
+      "Text only, ask Devin to playtest.",
+    ]) {
+      expect(inferGameReply(q, "- Playtest this.")).toBeUndefined();
+    }
+  });
+
   it("hides unfinished footers only during streaming", () => {
     expect(parseGameReply("Hello\n[Tune](glitchy:tune)", true)?.panels).toEqual([]);
     expect(parseGameReply("Hello\n[Tune](glitchy:tu", true)).toEqual({

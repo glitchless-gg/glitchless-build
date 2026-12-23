@@ -1,4 +1,5 @@
 import { installBuildUsage } from "./methods/buildUsage.ts";
+import { installDevinCloud } from "./methods/devinCloud.ts";
 import { startFileDrag } from "./methods/fileDrag.ts";
 import * as Effect from "effect/Effect";
 
@@ -120,6 +121,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(chooseCustomFrontend);
   yield* ipc.handle(getDatabaseMigrationProgress);
   yield* installBuildUsage();
+  yield* installDevinCloud();
   yield* installRelayTelemetryEnabled();
   yield* ipc.handleSync(getSystemLocale);
   yield* ipc.handleSync(getPreferredSystemLanguages);

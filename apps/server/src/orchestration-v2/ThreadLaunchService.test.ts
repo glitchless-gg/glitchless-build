@@ -1345,6 +1345,11 @@ it.effect("keeps an approved builder when the lead adds a reasoning level", () =
       glitchlessCrew: { mode: "swarm", workers: [builder, opus, sonnet] },
     });
     const run = (yield* threads.getThreadProjection(threadId)).runs[0]!;
+    // The real provider start freezes these on the lead after launch.
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE orchestration_v2_projection_runs
+      SET payload_json = json_set(payload_json, '$.gameSkills', json('["hypercook","game-media"]'))
+      WHERE run_id = ${run.id}`;
     const high = { id: "reasoningEffort", value: "high" };
     const request = {
       type: "delegated_task.request",
@@ -1400,7 +1405,11 @@ it.effect("keeps an approved builder when the lead adds a reasoning level", () =
       [builder.model, opus.model, sonnet.model].sort(),
     );
     assert.equal(new Set(versions.map((v) => v.glitchlessFolder)).size, 3);
-    for (const v of versions) assert.match(v.glitchlessFolder!, /^playable-/);
+    for (const v of versions) {
+      assert.match(v.glitchlessFolder!, /^playable-/);
+      const worker = yield* threads.getThreadProjection(v.childThreadId!);
+      assert.deepEqual(worker.runs[0]?.gameSkills, ["hypercook"]);
+    }
   }).pipe(Effect.provide(Layer.mergeAll(harness.layer, NodeServices.layer)), Effect.scoped);
 });
 
@@ -1473,6 +1482,11 @@ it.effect("starts local builds in parallel even if an older client saved a crew 
         glitchlessCrew: key === "full" ? { mode: "auto" } : { mode: "auto", pace: "chill" },
       });
       const parent = (yield* threads.getThreadProjection(threadId)).runs[0]!;
+      if (key !== "full") {
+        yield* sql`UPDATE orchestration_v2_projection_runs
+          SET payload_json = json_set(payload_json, '$.gameSkills', json('["hypercook"]'))
+          WHERE run_id = ${parent.id}`;
+      }
       yield* threads.dispatch({
         type: "delegated_task.request",
         commandId: CommandId.make("task:" + key),
@@ -1489,8 +1503,9 @@ it.effect("starts local builds in parallel even if an older client saved a crew 
         creationSource: "mcp",
       });
       const child = (yield* threads.getThreadProjection(threadId)).subagents[0]!.childThreadId!;
-      const { thread } = yield* threads.getThreadProjection(child);
+      const { thread, runs } = yield* threads.getThreadProjection(child);
       assert.deepEqual(thread.glitchlessCrew, { mode: "solo" });
+      assert.deepEqual(runs[0]?.gameSkills, key === "build" ? ["hypercook"] : undefined);
       return child;
     });
     const build = yield* assign("build");

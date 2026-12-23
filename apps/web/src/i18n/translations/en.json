@@ -12064,6 +12064,7 @@
   "be0b9f34b5532fca": "What gets shared?",
   "6e34667874d59468": "Glitchless gets the app version, operating system, game engine, AI provider, features used, voice or text input type, wait times, launch and feedback results, and types of errors or crashes.",
   "a4cdae6aee17a9fe": "Reports show which built-in skills were attached or read and whether supported tools succeeded. Custom names, tool inputs and outputs stay private.",
+  "9a28ab45f10c25a6": "Build also reports which built-in services are connected and how many Devin sessions start. Account details and session links stay private.",
   "f6d091e4bd2cafac": "A report might show that someone played a Godot game on macOS after four minutes.",
   "30c738a7e7f5ece2": "Each attempt gets a random ID. Usage reports never include account or device IDs, game names, messages, files, recordings, screenshots or logs.",
   "9ab1ea15fe7ea27b": "Turn sharing off in Settings → About to stop reports and discard unsent data.",
@@ -18181,7 +18182,6 @@
     ],
     " again"
   ],
-  "f43fa890850a3e27": "Turned off",
   "34866ffe6c166212": "Turn off",
   "7833bb766b06f6d4": "Don't ask again",
   "03266c0790a8be16": [
@@ -20039,6 +20039,7 @@
       "v": "v"
     }
   ],
+  "96a133a94e7bb5e9": "Hypercook attached",
   "31c5a7eb89641aba": "Edit from here",
   "918cd5477d0c0e9b": "Show full message",
   "b11d48e47593e6a3": [
@@ -22986,12 +22987,6 @@
   "4091ae0987229343": "Only this device stores the square cover. Choose a PNG, JPEG or WebP up to 12 MB.",
   "391dace978fc4877": "Open draft",
   "6b29b4a746766c96": "Worker models",
-  "fd941c76206ac9fb": [
-    "Story · ",
-    [
-      "model"
-    ]
-  ],
   "98c670af7c48b541": "Same as lead",
   "cb488f11efc75351": "Neon High",
   "e0c9ea9885ac855d": "Story and dialogue",
@@ -23103,9 +23098,11 @@
   ],
   "bad8d825cfbc6c4c": "Auto",
   "2d16d82400e06669": "Skills attached",
-  "6bc7d41e095831d3": "Show all",
+  "c1a7fb78b689ac66": "Hypercook",
+  "895189fe9712e28a": "Lead · Hypercook attached",
   "7d56fa7caeae378e": "Glitchy working",
   "fb140a574e7e249a": "Assets",
+  "6bc7d41e095831d3": "Show all",
   "b279f3558e8e53b6": "Glitchy is at the center desk. Helpers appear here when a task starts.",
   "879e4616c9c496c7": "Swarm",
   "eef559e1fd1b2b7a": "Lead",
@@ -23139,6 +23136,189 @@
   "31c7cd9bec0263f0": "Remove theme",
   "e30b840393c5dc4c": "Import",
   "60de9b3fc5578132": "Use theme",
+  "06dcc735fbbb5729": "Check your Devin token and reconnect.",
+  "ec695e6e8152653c": "Access denied. Check your organization’s session permissions.",
+  "4a8419b1fd97caa0": "Check the organization or open the session in Devin.",
+  "a0e1d937bf9af734": "Check your details and try again.",
+  "b7e16f966e6d5323": "The connection changed. Check your Devin account.",
+  "fbf2e908190ebd98": "Check your Devin credits and usage limits.",
+  "c5cefbec2c57c63d": "Another Devin request or session is in progress.",
+  "d50a12b776558730": "Couldn’t reach Devin. Check your connection and session status.",
+  "55e04da662ddaf43": "Devin may have started this task. Check your sessions before trying again.",
+  "810afae88d4ebabf": "Check Devin before sending again. Your message may have arrived.",
+  "04a8be1512aaf8fb": "Choose a readable game folder with files to share.",
+  "a38fd7ed84e8885f": "The selection changed. Review the folder again.",
+  "00415d715b2170ad": "Choose a smaller folder, up to 100 MiB and 5,000 files.",
+  "7e0f1e10ab06535b": "Can’t access secure storage. Unlock it and restart Build, or disconnect.",
+  "624bb65e2d8fa2c2": "Disconnecting clears the saved connection and all session links on this computer. Running sessions keep using Devin credits.",
+  "e2c5ea27abcb6906": "Open a game and choose Cloud → Devin Cloud to send a task.",
+  "f9247b168fd14151": "Confirm disconnect",
+  "c692c133fd042255": "Disconnect",
+  "52975a2cb2949d1c": "Setup guide",
+  "f93690fc3b338c77": "Organization ID",
+  "93feeede8aa09e82": "Personal access token",
+  "5d03f1f13d57992c": "Connect Devin",
+  "02c8d067b71e3bb0": "Run tasks on Devin’s machines using your account. Connect with a personal access token that can use Devin sessions.",
+  "b086adf2369321b0": "Build stores the token in secure storage when available. Connecting checks access without starting a paid session.",
+  "37826cbf9477c728": "Playtest",
+  "77c87fb026108945": "Prototype",
+  "34d5256371db555f": "Custom task",
+  "bf77c96433f16396": "Task for Devin",
+  "f562d1de73444038": [
+    "Machine ",
+    [
+      "number"
+    ]
+  ],
+  "eb58add3d0a153db": "Describe the game and what you want back.",
+  "aefe3575b503db24": "Add current quest",
+  "1e6e014fe40f71b9": "Add branch",
+  "8e64db450d54430a": "Copy failed",
+  "03d8ccb4748b255c": "Copy task",
+  "24a53ee93ee98032": "Remove task",
+  "ec45da2868462cf4": "Add another machine",
+  "96ee0632894337ba": "Game version",
+  "466a81cb8ffc4a7a": "Task only",
+  "41df9356769f0076": "Choose game version",
+  "c3b761adcfd31bae": "Play default",
+  "21d75ca0252f0ef5": "This version is no longer available. Choose another version or folder.",
+  "8a1642d4321c4add": [
+    "Use ",
+    [
+      "name"
+    ]
+  ],
+  "567d035ad1712666": "Checking files…",
+  "23fa8bca3385c2e9": "Prepare files",
+  "cb58766272413fa7": "Change folder",
+  "a32193057b4f4bb5": "Choose game folder",
+  "9f5195c601e84c1d": [
+    "Review files (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "c370c26b5fc2d308": [
+    [
+      "size"
+    ],
+    " MiB · ",
+    [
+      "skipped"
+    ],
+    " skipped"
+  ],
+  "46ed3829fb7c8ec5": "Check for private files. Only the listed files go to Devin when you start.",
+  "7a0918f0362c33a1": "GitHub repository",
+  "e07897daa1cb3f63": "Enter owner/repo for a repository Devin can access.",
+  "c83e44beda8b5b2e": "Devin uses the pushed code. Local changes stay on this computer.",
+  "968dd4e6a767a045": "Without a repository, Devin starts from your task alone.",
+  "7e2eae4bd6e18ecd": "Machine label",
+  "702dd0c9b362f3af": "Devin default",
+  "319fa5aadb7e3956": "ACU limit",
+  "48c25d986b063f53": [
+    [
+      "count"
+    ],
+    " machines × ",
+    [
+      "limit"
+    ],
+    " ACUs each · ",
+    [
+      "total"
+    ],
+    " ACUs total"
+  ],
+  "f9eb336c5a5feabc": "Enter a whole number of ACUs, at least 1.",
+  "1324d470941c3e08": "Check the task for each machine and its settings.",
+  "cf0659dd48913788": "Start on Devin Cloud",
+  "56d19cef6a02c1cb": "Open Devin",
+  "decdcaa51cf30d5e": "For GPU access, use the platform label from your Devin organization.",
+  "8ee150bf1089dba9": "Devin may have started an earlier task for this game. Link that session or check Devin before starting another.",
+  "3982d83070df9d72": "Build sends this task and these settings to Devin. Your plan’s usage and billing apply. Closing Build leaves the session running.",
+  "195a8f736618882b": "Connect your account to choose files and set a usage limit, or paste the task into Devin yourself.",
+  "5e51aaed04c4b229": "Send this task and the game files to one Devin machine. Limit 5 ACUs.",
+  "b67f95226b33fae0": "Approve 5 ACUs and start",
+  "a9eacd5390f1ea9e": [
+    "Or send “",
+    [
+      "phrase"
+    ],
+    "” in chat."
+  ],
+  "fc4d22d805be5987": "Account",
+  "26539205e64b5afa": "Manage connection",
+  "845aebb6db2c3b6d": "Show on stream",
+  "a2bfdeceb2a5a688": "No linked machine. Start a new one to run this task.",
+  "b11e1284fee7d4c5": "New machine",
+  "8926cd2b89fd6a50": "Check status",
+  "54696ff0d5fe1b8e": "Connect",
+  "dc2a6d999d0f1c18": "Cloud",
+  "0bb229440fb631b5": "New task",
+  "22500687ed6e0cab": "View session",
+  "b070ac40f2b6b8dd": "Review in Devin",
+  "8a9b35e83bf54aea": "Turn off Broadcast mode to show private task and account details.",
+  "d05d6b3b9582f42c": "Viewers can see tasks, file names, the repository and your organization ID.",
+  "e98c1b44869ea41c": "This connection and session links will be lost when Build quits.",
+  "a8fa28f838d036a9": "Run a playtest or prototype on a remote machine from a game’s Cloud panel.",
+  "8cf734ae98a20618": "Added to draft",
+  "d2e3f6e12cfb4df4": "Draft for Glitchy",
+  "46a0cfe4778c6f6d": "Copy response",
+  "37d2aea96ddff398": "Live updates unavailable",
+  "e2290236d5b208a0": "Follow-up for this machine",
+  "a8f51e2b0078fdf3": "Sent to Devin",
+  "c09091ec0c72573e": "Sending can wake this machine and use Devin credits.",
+  "539e308d230d4268": "Send to Devin",
+  "0c85646fb7ed0eb7": "Open in Build",
+  "fcd6950191fce98a": "Couldn’t open the session here. Try Open Devin.",
+  "0be84e5b4d2f0a85": "Hide report",
+  "0c8cdc4aa13fb985": "View report",
+  "beaf75e3fddc7b17": "Review pull request",
+  "79c783717a2d702d": "Couldn’t load this report. Try Open Devin.",
+  "e678cf93baebc2bd": "Latest reply",
+  "2e228b01cd98151c": "No reply yet.",
+  "24c61c41afd9d3a8": "Open the session to view the full history and files.",
+  "60eab1d916808e0a": "Task complete",
+  "c586db72f5ff82e4": "Session not found",
+  "b8000a7d9fccbc13": "Earlier session link",
+  "3f3aecd89cb6679f": "Link session",
+  "9c6b14a42cba2dc4": "I checked. No session started.",
+  "6906222db4dac2ad": [
+    "Last checked ",
+    [
+      "time"
+    ]
+  ],
+  "3fb2b146eb2e54f9": [
+    [
+      "used"
+    ],
+    " ACUs"
+  ],
+  "850fc067f6af85f7": [
+    "Limit ",
+    [
+      "maxAcu"
+    ],
+    " ACUs"
+  ],
+  "239573579610cccc": [
+    [
+      "used"
+    ],
+    " of ",
+    [
+      "maxAcu"
+    ],
+    " ACUs"
+  ],
+  "371d3f3bb8c43db8": "End this Devin session permanently? You won’t be able to resume it.",
+  "f4c52712d46fcb46": "Remove this link from Build? This won’t stop the machine in Devin.",
+  "17b34e9685bfc460": "End permanently",
+  "b4ad44e0fd81b5b8": "Remove link",
+  "d98a41c47d07d4fc": "End session",
   "2c01f019d88c89a0": "A game file failed to load",
   "2787ed01d3f948b9": "Preview blocked a resource",
   "6118db2cf7de8910": "No playable scene appeared",
@@ -23541,8 +23721,16 @@
   "3ae5f8afd279009f": "The project opened in the editor. Press Play there to start.",
   "2e4ecf5bedfea5ee": "This game is already opening.",
   "6687b107372afc3c": "Unity couldn’t open this version. Check the editor version and whether the project is already open.",
-  "3e372c78982b7563": "Build couldn’t find a compatible player for this version.",
+  "b454fdd3a7a5a57a": [
+    "Build couldn’t find a matching version of ",
+    [
+      "engine"
+    ],
+    "."
+  ],
   "cf3305ef5cf381ea": "This version couldn’t start.",
+  "31856bc14b85c3d6": "If Godot is on this computer, choose the folder it’s in.",
+  "16b4c53c12aac779": "Choose folder",
   "9ac1425e6727e8af": "Fix with Glitchy",
   "e50bb2832b8fbaf9": "Play game",
   "51f4787092d69236": "Play last build",
@@ -23562,6 +23750,12 @@
       "engine"
     ],
     " · Default"
+  ],
+  "f80b176e48b37080": [
+    [
+      "version"
+    ],
+    " is still in progress"
   ],
   "0700eecaabdb9a29": "Couldn’t start this action.",
   "574fa3f29e3c252b": "Couldn’t open a draft for this game.",
@@ -23800,7 +23994,6 @@
   "1b2f8d3a2f992d34": "Sound",
   "106e3b2f72152ead": "Physics",
   "4d25baa041a2873e": "Game data",
-  "96ee0632894337ba": "Game version",
   "39da1f1b0428e828": "Checking project files…",
   "9b2afe127df5385a": "No tools identified in these files yet.",
   "57417d8386bf23e2": "Built with",
@@ -24888,34 +25081,10 @@
   "32e8a8f154768130": "Could not save your sharing preference",
   "972d604968512b3b": "Start and share",
   "984e030769dc4bbc": "Get started",
-  "b1dd9584dcf50717": "Start with an idea",
-  "212ab43bf3e97d5f": "Choose Add a game, then New game. Type or say what the player does.",
-  "057efbae29fbaf21": "Glitchy asks a few questions to shape the first playable version.",
-  "8429fe887169b570": "Already know what you want? Glitchy can start building from your description.",
-  "eafe10bc79846287": "Meet your crew",
-  "8d08207c044a3914": "Ask Glitchy to try three tracks at once. Helpers can work on each one in parallel.",
-  "67095d6aaf4fd6a8": "See what each helper is doing and which ones need your input.",
-  "cbe46dcaaacfdef4": "Check the current goal, review past decisions or save an idea for later.",
-  "434fc8a4a313c84e": "Explore the game panel",
-  "6a0e301d406989f9": "The gamepad in chat opens this panel. Try the buttons here to see what they do.",
-  "62183f8a39390a16": "Collect examples from other games to show Glitchy the look you want.",
-  "d08e17479bca0756": "Review the art and sound your crew makes. Choose Keep or Redo.",
-  "6ce97499a143f61e": "See the concept, rules and decisions the Historian keeps up to date.",
-  "ade9552f2cd33dc3": "The plug opens optional tools for art, music, voices and your game engine.",
-  "e5aed28f4521b634": "Play and give feedback",
-  "2f674342eaf1d8a3": "Try these controls on the sample. Press F8 or select Review to see how feedback works.",
-  "957b40384b1a35ef": "Play opens the latest build. Use Versions to try other takes, compare them or revisit a saved build.",
-  "797a9ff1236fe580": "Choose Versions to revisit an earlier build without changing the current one.",
-  "768b89bb3699e4fe": "Try a separate copy of the work in progress. It may still have rough edges.",
-  "1abbdb55c6be0d4a": "In your game, type or dictate a note. Choose Send to Glitchy before leaving play.",
-  "d23bbda18ad81e2c": "Make the first turn wider.",
-  "2964b213637768e3": "A neon racing game where drifting charges a boost.",
   "5413f25ee25f4634": "Welcome to",
   "29f09abdb743d37f": "Your AI crew builds a few versions. Play them and keep your favorite.",
   "cad125f67b16ce23": "Optional. You can edit your idea after setup.",
   "80a6b5802a8de2c4": "Share usage data with Glitchless",
-  "bc3ad6daf561418f": "Take a tour",
-  "be171fb1198252e4": "Skip tour",
   "0bf62ec4a057e34d": "Could not sign in",
   "32597d36fc24d5f2": "Try again, or skip for now.",
   "f3884f4e29e50718": "Sign in with GitHub",
@@ -24931,6 +25100,35 @@
   "a57764994115b134": "Your saved settings could not be loaded.",
   "32077571b5cca3cf": "Glitchless Build could not confirm this workspace.",
   "cc423ba542c74378": "Reload",
+  "a3528a432cb3c151": [
+    [
+      "game"
+    ],
+    " (sample)"
+  ],
+  "49e427355ece7714": "Handling",
+  "67149cd8d2183369": "Tuning the drift boost",
+  "81d63b7b8ab39efd": "Painting the city lights",
+  "77b30d2d4f2ce56a": "Night streets",
+  "27a7319cdd6d6f56": "Collecting photos of neon signs",
+  "d11b0efb9a85a635": "Studio shows every game",
+  "5485025daf60f196": "See what’s cooking, what’s ready to play and which game needs you.",
+  "cc4e796ed875812c": "Leave games cooking",
+  "4917017e65d8e309": "Cooking means Glitchy and its helpers are working. Open another game or start a new one while you wait.",
+  "eafe10bc79846287": "Meet your crew",
+  "98c8616c305898b2": "Glitchy splits big jobs between helpers. See who’s on what here, and choose which AI does the work in Worker models.",
+  "e5aed28f4521b634": "Play and give feedback",
+  "b2157e33098ac6bd": "Play opens the latest version. Press F8 in the game to tell Glitchy what to change. Versions brings back older ones, and Snapshot tries unfinished work.",
+  "c3a97ffee49096e8": "Connect your tools",
+  "a3078c1d24cf4db3": "Add AI agents, art, music and voice tools, your game engine or your own MCP servers.",
+  "b1dd9584dcf50717": "Start with an idea",
+  "6ca5777fad9f0dd2": "Choose Add game and describe what the player does. You can take this tour again from Game tools.",
+  "c3417ce753c15d8c": "A neon racing game where drifting charges a boost.",
+  "296748d8c937d019": "Version 2 is ready to play. Three helpers are working on the next one.",
+  "be171fb1198252e4": "Skip tour",
+  "dcb61b3544b2835a": "Connect tools",
+  "fdc7266eeaaaf170": "Continue setup",
+  "bc3ad6daf561418f": "Take a tour",
   "148cf2b3cf1dc68a": "Clipboard API is unavailable while copying the sign-in code.",
   "462408c0af7ee994": "Failed to copy the sign-in code to the clipboard.",
   "b9c52595a28114dd": "Could not install.",
@@ -32346,7 +32544,6 @@
   ],
   "2ff57f87e8109ebd": "Provider sign-in failed. Try again.",
   "445d87468187ff0e": "This sign-in link is not a web address, so it was not opened.",
-  "fc4d22d805be5987": "Account",
   "50528e41401a698f": "Sign-in method",
   "1327f20ad8a52cb1": "Provider default",
   "21ed11c81a6d836a": "Copy sign-in link",
@@ -32354,7 +32551,6 @@
   "e3149348ae6d1a75": "Cancel sign-in",
   "dee7577532a78229": "Change account",
   "8be9d7f3874364ef": "Retry sign-in",
-  "54696ff0d5fe1b8e": "Connect",
   "71aecae4e088c882": [
     "Sign out of ",
     [
@@ -33825,7 +34021,6 @@
   "cab08d42617e77cc": "Enter the path of the checkout to run in.",
   "e9cb2528597b7ea5": "Could not save scheduled task",
   "9c285087ff3b7120": "Edit task",
-  "0bb229440fb631b5": "New task",
   "54a91ff60df73f67": "Runs on",
   "38a217dd7e45602f": "Unavailable environment",
   "7fb7c49543b38696": "e.g. Check for Sentry issues",

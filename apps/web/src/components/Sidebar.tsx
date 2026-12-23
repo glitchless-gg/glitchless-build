@@ -223,6 +223,8 @@ import {
   threadGroupDestinations,
   planSidebarThreadDrop,
   resolveAdjacentThreadId,
+  isIdleSidebarThread,
+  resolveThreadLastVisitedAt,
   resolveSidebarSweepKeys,
   resolveSidebarDropTarget,
   resolveSidebarDropVerb,
@@ -414,7 +416,10 @@ const REVEAL_ROW_CLASS_NAME =
   "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default";
 const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
-const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
+// Not the old "working-expanded": that choice was made for a shelf at the bottom that began closed.
+const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:cooking-expanded";
+const NO_LOCAL_VISITS: Readonly<Record<string, string>> = {};
+const IDLE_SECTION_EXPANDED_KEY = "t3code:sidebar:idle-expanded";
 
 const inboxReturns = createInboxReturnTracker();
 
@@ -531,8 +536,16 @@ function useSidebarThreads(input: {
   );
   const [workingShelfExpanded, setWorkingShelfExpanded] = useLocalStorage(
     WORKING_SHELF_EXPANDED_KEY,
-    false,
+    true,
     Schema.Boolean,
+  );
+  const [idleSectionExpanded, setIdleSectionExpanded] = useLocalStorage(
+    IDLE_SECTION_EXPANDED_KEY,
+    true,
+    Schema.Boolean,
+  );
+  const localLastVisitedAtById = useUiStateStore((store) =>
+    idleSectionExpanded ? NO_LOCAL_VISITS : store.threadLastVisitedAtById,
   );
   // Shared with the old per-project sidebar, so folders keep their open state.
   const projectExpandedById = useUiStateStore((store) => store.projectExpandedById);
@@ -621,12 +634,31 @@ function useSidebarThreads(input: {
             canShowLess: showAll && hidden.length > 0,
           };
         });
+  // Without the Cooking section, Active also lists running threads. Folders collapse on their own.
+  const hasIdleHeader = workingShelfEnabled && projectFolders === null && activeThreads.length > 0;
+  const visibleActiveThreads =
+    !hasIdleHeader || idleSectionExpanded
+      ? activeThreads
+      : activeThreads.filter((thread) => {
+          const key = threadShellKey(thread);
+          const lastVisitedAt = resolveThreadLastVisitedAt(
+            thread.lastVisitedAt,
+            localLastVisitedAtById[key],
+          );
+          return (
+            key === routeRowThreadKey ||
+            !isIdleSidebarThread(
+              { ...thread, lastVisitedAt },
+              threadWokeAt(thread, { now: partition.snoozeNow }),
+            )
+          );
+        });
   const orderedThreads = [
+    ...visibleWorkingThreads,
     ...pinnedThreads,
     ...(projectFolders === null
-      ? activeThreads
+      ? visibleActiveThreads
       : projectFolders.flatMap((folder) => folder.threads)),
-    ...visibleWorkingThreads,
     ...visibleSnoozedThreads,
     ...renderedSettledThreads,
   ];
@@ -665,6 +697,10 @@ function useSidebarThreads(input: {
     toggleSnoozedShelf: () => setSnoozedShelfExpanded((value) => !value),
     workingShelfExpanded,
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
+    hasIdleHeader,
+    idleSectionExpanded,
+    toggleIdleSection: () => setIdleSectionExpanded((value) => !value),
+    visibleActiveThreads,
     projectFolders,
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
       const keys = sidebarFolderExpansionKeys(group);
@@ -1412,6 +1448,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     toggleSnoozedShelf,
     workingShelfExpanded,
     toggleWorkingShelf,
+    hasIdleHeader,
+    idleSectionExpanded,
+    toggleIdleSection,
+    visibleActiveThreads,
     projectFolders,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
@@ -1452,7 +1492,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     useSidebarOutlines({
       sections: [
         ["pinned", pinnedThreads],
-        ["active", projectFolders === null ? activeThreads : []],
+        [
+          "active",
+          projectFolders === null && (idleSectionExpanded || !hasIdleHeader) ? activeThreads : [],
+        ],
         ["working", workingShelfExpanded ? visibleWorkingThreads : []],
         ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
         ["settled", settledShelfExpanded ? renderedSettledThreads : []],
@@ -2253,7 +2296,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ? {
             viewport,
             top: viewport.scrollTop,
-            labelHeight: labelHeight * (activeSection === "pinned" ? 1 : 2),
+            // The Idle header stands in for the second label and is there before the drag.
+            labelHeight: labelHeight * (activeSection === "pinned" || hasIdleHeader ? 1 : 2),
             outside: false,
           }
         : null;
@@ -2266,10 +2310,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (list && header) {
       const listRect = list.getBoundingClientRect();
       const scale = list.offsetWidth > 0 ? listRect.width / list.offsetWidth : 1;
+      const headerRect = header.getBoundingClientRect();
       dragLabelOffsetRef.current =
-        header.getBoundingClientRect().top -
-        listRect.top +
-        (draggedGroup ? 0 : labelHeight * scale);
+        (draggedGroup ? headerRect.bottom : headerRect.top + labelHeight * scale) - listRect.top;
     } else {
       dragLabelOffsetRef.current = 0;
     }
@@ -2368,17 +2411,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ) {
       return [];
     }
-    const items: SidebarListItem[] = [{ kind: "marker", marker: "pinned-header" }];
-    const pinnedRows = rowsOf(pinnedThreads, "pinned");
-    items.push(...pinnedRows);
-    items.push({ kind: "marker", marker: "pinned-divider" });
-    const activeRows = rowsOf(activeThreads, "active");
-    items.push({ kind: "marker", marker: "active-placeholder" });
-    items.push(...activeRows);
+    const items: SidebarListItem[] = [];
     if (workingThreads.length > 0) {
       items.push({ kind: "marker", marker: "working-header" });
       items.push(...rowsOf(visibleWorkingThreads, "working"));
     }
+    items.push({ kind: "marker", marker: "pinned-header" });
+    const pinnedRows = rowsOf(pinnedThreads, "pinned");
+    items.push(...pinnedRows);
+    items.push({ kind: "marker", marker: "pinned-divider" });
+    const activeRows = rowsOf(visibleActiveThreads, "active");
+    items.push({ kind: "marker", marker: "active-placeholder" });
+    items.push(...activeRows);
     if (snoozedThreads.length > 0) {
       items.push({ kind: "marker", marker: "snoozed-header" });
       items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
@@ -2438,6 +2482,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
   const shelfLayoutKey = [
     workingShelfExpanded,
+    idleSectionExpanded,
     snoozedShelfExpanded,
     settledShelfExpanded,
     showEmptyState,
@@ -3842,7 +3887,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           navigationParent={
                             outline?.id ??
                             folderRow ??
-                            (section === "working" || section === "snoozed" || section === "settled"
+                            (section === "working" ||
+                            section === "snoozed" ||
+                            section === "settled" ||
+                            (section === "active" && hasIdleHeader)
                               ? `shelf:${section}`
                               : undefined)
                           }
@@ -4099,19 +4147,38 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               marker="pinned-header"
                               label={gt({ context: "sidebar section" })`Pinned`}
                               visible={from !== null}
+                              separated={
+                                workingThreads.length > 0 &&
+                                (pinnedThreads.length > 0 || !hasIdleHeader)
+                              }
                               isDropTarget={dragTargetSection === "pinned"}
                             />,
                           );
                           break;
                         case "pinned-divider":
                           items.push(
-                            <SidebarDragBoundary
-                              key="pinned-divider"
-                              marker="pinned-divider"
-                              label={gt({ context: "sidebar section" })`Active`}
-                              visible={from !== null}
-                              isDropTarget={dragTargetSection === "active"}
-                            />,
+                            hasIdleHeader ? (
+                              <SidebarSectionHeader
+                                key="pinned-divider"
+                                marker="pinned-divider"
+                                label={gt`Idle`}
+                                count={activeThreads.length}
+                                dragging={from !== null}
+                                isDropTarget={dragTargetSection === "active"}
+                                toggle={{
+                                  expanded: idleSectionExpanded,
+                                  onToggle: toggleIdleSection,
+                                }}
+                              />
+                            ) : (
+                              <SidebarDragBoundary
+                                key="pinned-divider"
+                                marker="pinned-divider"
+                                label={gt({ context: "sidebar section" })`Active`}
+                                visible={from !== null}
+                                isDropTarget={dragTargetSection === "active"}
+                              />
+                            ),
                           );
                           break;
                         case "active-placeholder":
@@ -4122,9 +4189,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               label={gt({ context: "sidebar section" })`Active`}
                               showHint={
                                 from !== null &&
-                                (activeThreads.length === 0 ||
+                                (visibleActiveThreads.length === 0 ||
                                   (from === "active" &&
-                                    activeThreads.length === 1 &&
+                                    visibleActiveThreads.length === 1 &&
                                     dragTargetSection !== null &&
                                     dragTargetSection !== "active"))
                               }
@@ -4137,7 +4204,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="working-shelf-header"
                               marker="working-header"
-                              className="mt-auto"
                               label={gt`Cooking`}
                               cooking={
                                 workingThreads.filter(
@@ -4157,7 +4223,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="snoozed-shelf-header"
                               marker="snoozed-header"
-                              className={cn(workingThreads.length === 0 && "mt-auto")}
+                              className="mt-auto"
                               label={gt({ context: "sidebar section" })`Snoozed`}
                               count={snoozedThreads.length}
                               toggle={{
@@ -4172,9 +4238,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="settled-shelf-header"
                               marker="settled-header"
-                              className={cn(
-                                workingThreads.length + snoozedThreads.length === 0 && "mt-auto",
-                              )}
+                              className={cn(snoozedThreads.length === 0 && "mt-auto")}
                               label={gt({ context: "sidebar section" })`Archive`}
                               count={settledCount}
                               dragging={from !== null}

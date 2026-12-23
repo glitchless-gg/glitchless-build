@@ -120,7 +120,8 @@ import {
   useWelcomeSetup,
 } from "./WelcomeAgentSetup";
 import { ACPRegistryIcon } from "../Icons";
-import { BuildTour, BuildWelcome } from "./BuildTour";
+import { useUnsent } from "../../unsentDraft";
+import { BuildWelcome } from "./BuildWelcome";
 import { GameToolsWelcome } from "../game-tools/GameToolsWelcome";
 import { BuildBrand } from "../game-tools/BuildBrand";
 import { CrewRoom } from "../games/CrewStudio";
@@ -206,7 +207,7 @@ export function WelcomePage({
       recordBuildUsage({ type: "agent_ready" });
     }
   }, [started, agentReady]);
-  const [idea, setIdea] = useState("");
+  const [idea, setIdea] = useUnsent("welcome-idea", "");
   // An explicit import wins even if the imported project takes too long to appear.
   const importingProjectRef = useRef(false);
   // True from Start until the landing; leaving earlier would drop the import or the landing.
@@ -255,6 +256,7 @@ export function WelcomePage({
         } else {
           await onDone(projectRef);
         }
+        setIdea("");
         if (!keepChoicesRef.current) setImportSelection(null);
         if (importWarning) {
           toastManager.add({
@@ -413,7 +415,6 @@ export function WelcomePage({
               <PhoneSection environmentId={environmentId} />
             ) : null}
             <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
-              {firstRun && agentReady && !isImporting && <BuildTour />}
               {!agentReady && !isImporting ? (
                 <Button variant="outline" onClick={start}>
                   <T>Start without an agent</T>

@@ -198,16 +198,15 @@ export function crewWithWorkers(
   if (!entry || !ready(entry)) return crew;
   const selected = entry.models.find((m) => m.slug === model || m.aliases?.includes(model));
   if (!selected || selected.isCustom) return crew;
-  const isOpus = entry.driverKind === "claudeAgent" && families.Opus.slug.test(selected.slug);
-  const isSonnet = entry.driverKind === "claudeAgent" && families.Sonnet.slug.test(selected.slug);
+  const isFamily = Object.values(families).some(
+    (family) => entry.driverKind === family.driver && family.slug.test(selected.slug),
+  );
   const isNeon =
     entry.driverKind === "antigravity" &&
     !/orchestrator/i.test(selected.slug + " " + selected.name) &&
     (neonAtAnyEffort.test(selected.slug) || neonAtAnyEffort.test(selected.name));
-  if (!isOpus && !isSonnet && !isNeon) return crew;
-  const claude =
-    (isOpus ? latest(entries, "Sonnet") : latest(entries, "Opus")) ??
-    latest(entries, isOpus ? "Opus" : "Sonnet");
+  if (!isFamily && !isNeon) return crew;
+  const claude = latest(entries, "Opus") ?? latest(entries, "Sonnet");
   const workers = [latest(entries, "Astra"), claude].flatMap((pick) => (pick ? [pick.model] : []));
   return workers.length ? { ...crew, workers } : crew;
 }

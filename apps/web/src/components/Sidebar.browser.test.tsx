@@ -1411,6 +1411,77 @@ describe("sidebar thread card layout", () => {
     expect(badge?.textContent).toBe("4");
     expect(withoutBadgeRow.querySelector('[role="img"][aria-label*="subagent"]')).toBeNull();
   });
+
+  it("collapses idle threads but keeps the ones that need the user", async () => {
+    await using _viewport = await useDesktopViewport();
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    localStorage.removeItem("t3code:sidebar:idle-expanded");
+    stack.defer(() => localStorage.removeItem("t3code:sidebar:idle-expanded"));
+    const proj = project("t3code");
+    const row = (id: string, input: Partial<Parameters<typeof makeThreadFixture>[0]> = {}) =>
+      makeThreadFixture({
+        environmentId: proj.environmentId,
+        id: ThreadId.make(id),
+        projectId: proj.id,
+        title: id,
+        runtime: null,
+        ...input,
+      });
+    const finished = (lastVisitedAt: string) => ({
+      lastVisitedAt,
+      latestRun: {
+        runId: RunId.make("run-done"),
+        status: "completed" as const,
+        requestedAt: "2026-06-20T00:00:00.000Z",
+        startedAt: "2026-06-20T00:00:00.000Z",
+        completedAt: "2026-06-20T00:10:00.000Z",
+        assistantMessageId: null,
+      },
+    });
+    const open = row("open one", finished("2026-06-20T00:20:00.000Z"));
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      row("read one", finished("2026-06-20T00:20:00.000Z")),
+      open,
+      row("unread one", finished("2026-06-20T00:05:00.000Z")),
+      row("approval one", {
+        ...finished("2026-06-20T00:20:00.000Z"),
+        hasPendingApprovals: true,
+      }),
+    ]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({
+      kind: "server",
+      threadRef: scopeThreadRef(open.environmentId, open.id),
+    });
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: { environmentId: proj.environmentId, projectId: proj.id },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    const listed = () =>
+      [...screen.container.querySelectorAll<HTMLElement>("[data-thread-item]")]
+        .map((item) => item.dataset.threadItem!.split(":").at(-1))
+        .toSorted();
+    const toggle = screen.getByRole("button", { name: /^Idle\s*4$/ });
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(listed()).toEqual(["approval one", "open one", "read one", "unread one"]);
+    await userEvent.click(toggle);
+    await expect.poll(listed).toEqual(["approval one", "open one", "unread one"]);
+    await userEvent.click(toggle);
+    await expect.poll(listed).toEqual(["approval one", "open one", "read one", "unread one"]);
+  });
 });
 
 describe("sidebar thread group collapse", () => {

@@ -1,7 +1,10 @@
 import { m } from "../i18n/messages";
 import { gameDraftAddition } from "./games/gameRequests";
 import { GameWorkspace } from "./games/GameWorkspace";
+import { hypercookReceipts } from "./games/gameContext";
 import { useCrewStop } from "./games/CrewStop";
+import { StudioCrewPicker } from "./games/CrewPicker";
+import { gameCrewKey } from "./games/crewChoice";
 import { feedbackBuilder } from "./games/feedbackBuilder";
 import { observeGameUsage } from "./games/gameUsage";
 import { recordBuildUsage } from "../buildUsage";
@@ -3865,6 +3868,9 @@ export default function ChatView(props: ChatViewProps) {
     threadPanelPresentation === "inline" &&
     threadPanelOpen;
   const inlineWork = backgroundWork && showRail ? null : workNow;
+  const hypercookTurns = gameProject
+    ? hypercookReceipts(serverProjection?.runs ?? EMPTY_RUNS)
+    : undefined;
   // Completion notifications start runs of their own. They do not change who
   // the creator asked to work or which guides accompanied the last request.
   const gameRun = gameProject
@@ -4373,6 +4379,7 @@ export default function ChatView(props: ChatViewProps) {
                     : {})}
                   {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
                   isPreparingWorktree={isPreparingWorktree}
+                  workStatusShown={showWorkStatus}
                   footer={timelineFooter}
                   footerStatus={
                     shownThreadSyncPhase === null ? null : (
@@ -4381,6 +4388,7 @@ export default function ChatView(props: ChatViewProps) {
                   }
                   listRef={legendListRef}
                   runs={serverProjection?.runs ?? []}
+                  hypercookTurns={hypercookTurns}
                   latestRun={activeActivityRun}
                   announcedRun={announcedRun(activeActivityRun, serverProjection?.runs ?? [])}
                   detailBehindShell={isDetailBehindShell(
@@ -5084,6 +5092,7 @@ export default function ChatView(props: ChatViewProps) {
                 showRail,
                 leadBusy: phase === "running" || phase === "connecting",
                 gameRun,
+                hypercookTurns,
                 sessionTurns: visibleProviderTurns,
                 storyMessages: serverProjection?.messages,
                 activity: serverProjection?.turnItems,
@@ -5107,6 +5116,22 @@ export default function ChatView(props: ChatViewProps) {
                 ),
                 samples,
                 studioOpen: activeRightPanelSurface?.kind === "subagents",
+                crewModels:
+                  canOperateThread &&
+                  activeThread?.glitchlessCrew &&
+                  isServerThread &&
+                  activeThread.lineage.relationshipToParent !== "subagent" &&
+                  !activeThread.delegatedFrom &&
+                  multipleModelSelections === null ? (
+                    <StudioCrewPicker
+                      key={gameCrewKey(environmentId, gameProject.id)}
+                      target={gameCrewKey(environmentId, gameProject.id)}
+                      providers={providerInstanceEntries}
+                      settings={settings}
+                      lead={selectedProviderEntry?.instanceId}
+                      leadModel={activeUsageModel ?? ""}
+                    />
+                  ) : null,
                 suggestion:
                   freshSessionArmed || phase === "running" || isSendBusy ? null : gameSuggestion,
                 request: freshSessionArmed ? undefined : gameRequest,

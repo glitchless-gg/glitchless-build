@@ -35,17 +35,24 @@ export function PlaytestReceipt({
 }) {
   const gt = useGT();
   const name = report.versionName ?? report.versionId;
+  const version = report.version === name ? undefined : report.version;
+  const run = report.sessionId?.slice(0, 8);
   return (
     <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-1 text-xs wrap-anywhere text-muted-foreground">
-      {name && <bdi>{name}</bdi>}
-      {report.version && report.version !== name && (
-        <>
-          {name && <span>·</span>}
-          <span>{report.version}</span>
-        </>
+      {name && (
+        <span>
+          <bdi>{name}</bdi>
+          {(version || run) && " ·"}
+        </span>
       )}
-      {!name && !report.version && <T>Version unknown</T>}
-      {report.sessionId && <span>· {gt`Run ${{ id: report.sessionId.slice(0, 8) }}`}</span>}
+      {version && (
+        <span>
+          <bdi>{version}</bdi>
+          {run && " ·"}
+        </span>
+      )}
+      {!name && !version && <T>Version unknown</T>}
+      {run && <span>{gt`Run ${{ id: run }}`}</span>}
     </span>
   );
 }
@@ -243,7 +250,7 @@ function ReportButton({
             <T>Local</T> ·
           </span>
         )}
-        <span className="truncate">{gt`${{ fps: report.fps }} FPS`}</span>
+        <span className="shrink-0 whitespace-nowrap">{gt`${{ fps: report.fps }} FPS`}</span>
         <ChevronDownIcon className="size-3 shrink-0" />
       </PopoverTrigger>
       <PopoverPopup width="md" align="start" className="max-w-[calc(100vw-2rem)]">

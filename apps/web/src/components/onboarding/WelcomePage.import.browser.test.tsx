@@ -16,7 +16,6 @@ import {
 } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, render, stubGlobal } from "../../../test/render";
@@ -198,6 +197,7 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
 import { welcomeImportSelectionKey } from "../../onboarding/welcomeState";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { initializeBuildUsage } from "../../buildUsage";
+import { resetUnsentForTests } from "../../unsentDraft";
 import { WelcomePage } from "./WelcomePage";
 
 // The app settles this at startup.
@@ -325,17 +325,25 @@ async function click(label: string) {
 
 // Agent history is read only after "Find my projects", so most cases press it right away.
 async function mountWelcome({ findProjects = true, firstRun = false } = {}) {
+  resetUnsentForTests();
   await using stack = new AsyncDisposableStack();
-  const screen = stack.use(
-    await render(
-      <RegistryContext.Provider value={appAtomRegistry}>
-        <WelcomePage firstRun={firstRun} environmentId={primaryId} onDone={state.onDone} />
-      </RegistryContext.Provider>,
-    ),
+  const welcome = (visit = 0) => (
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <WelcomePage
+        key={visit}
+        firstRun={firstRun}
+        environmentId={primaryId}
+        onDone={state.onDone}
+      />
+    </RegistryContext.Provider>
   );
+  const screen = stack.use(await render(welcome()));
   if (findProjects && pageText().includes("Find my projects")) await click("Find my projects");
   const owned = stack.move();
-  return Object.assign(screen, { [Symbol.asyncDispose]: () => owned.disposeAsync() });
+  return Object.assign(screen, {
+    reopen: () => screen.rerender(welcome(1)),
+    [Symbol.asyncDispose]: () => owned.disposeAsync(),
+  });
 }
 
 // The mocked modules read `state`, so every test starts by replacing all of it.
@@ -386,59 +394,6 @@ function setup() {
   return now;
 }
 
-it.each([1320, 375])(
-  "lets a new creator explore or skip the tour without starting anything at %i px",
-  async (width) => {
-    using _now = setup();
-    const { innerWidth, innerHeight } = window;
-    await using _viewport = { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
-    await page.viewport(width, 820);
-    await using screen = await mountWelcome({ firstRun: true, findProjects: false });
-    const start = screen.getByRole("button", { name: "Take a tour" });
-    const tour = page.getByRole("dialog");
-    const press = (name: string) => tour.getByRole("button", { name, exact: true }).click();
-    const check = async (title: string) => {
-      await expect.element(tour.getByRole("heading", { name: title })).toBeVisible();
-      const el = tour.element();
-      expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
-      expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-    };
-    await start.click();
-    await check("Start with an idea");
-    await press("Just prompt");
-    await expect.element(tour.getByText(/your description/)).toBeVisible();
-    await press("Skip tour");
-    await expect.element(tour).not.toBeInTheDocument();
-    await start.click();
-    await expect.element(tour.getByText(/questions/)).toBeVisible();
-    await press("Next");
-    await check("Meet your crew");
-    await press("Quest log");
-    await expect.element(tour.getByText(/current goal/)).toBeVisible();
-    await press("Next");
-    await check("Explore the game panel");
-    await press("Game tools");
-    await expect.element(tour.getByText(/plug/)).toBeVisible();
-    await press("Assets");
-    await expect.element(tour.getByText(/Keep or Redo/)).toBeVisible();
-    await press("Next");
-    await check("Play and give feedback");
-    await userEvent.keyboard("{F8}");
-    await expect.element(tour.getByText("Make the first turn wider.")).toBeVisible();
-    await expect.element(tour.getByText(/In your game, type or dictate a note/)).toBeVisible();
-    await check("Play and give feedback");
-    await press("Back");
-    await check("Explore the game panel");
-    await press("Next");
-    await press("Done");
-    await expect.element(tour).not.toBeInTheDocument();
-    expect(state.completeOnboarding).not.toHaveBeenCalled();
-    expect(state.createProject).not.toHaveBeenCalled();
-    expect(state.scan).not.toHaveBeenCalled();
-    expect(state.onDone).not.toHaveBeenCalled();
-  },
-);
-
 it.each([true, false])(
   "hands off only the latest idea once setup succeeds (agent ready: %s)",
   async (ready) => {
@@ -450,7 +405,10 @@ it.each([true, false])(
     const idea = "An arcade on a comet";
     await field.fill(idea);
     await click("Take a tour");
-    await page.getByRole("button", { name: "Skip tour" }).click();
+    await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/studio"));
+    expect(state.completeOnboarding).not.toHaveBeenCalled();
+    // The tour takes over the page, so setup starts over when the creator comes back.
+    await screen.reopen();
     await expect.element(field).toHaveValue(idea);
     await click("Get started");
     await click("Edit idea");

@@ -310,8 +310,7 @@ function CheckFirstBuild({
           game: projectId,
           reason: reason === "asset" ? "Missing asset" : "Load check",
         });
-      if (!checkpoint || !/^(?:playable-[a-z0-9-]{1,48}-[A-Za-z0-9]{6}\/)?index\.html$/.test(path))
-        return;
+      if (!checkpoint) return;
       void checkpoint({
         environmentId,
         input: { projectId, request: { action: "check", threadId, path, reason } },
@@ -508,7 +507,7 @@ export function FirstBuildCheck({
         context?.playVersions,
         recovery?.path ?? saved?.sourcePath,
         saved?.version ?? result.version,
-      ) ?? (initial ? 1 : undefined);
+      )?.replace(/^v/, "") ?? (initial ? 1 : undefined);
     return (
       <ComposerBanner.Root detached variant="success" className="mx-1 mb-1">
         <ComposerBanner.Row layout="wrap-actions" className="gap-y-1 px-1 py-0.5">

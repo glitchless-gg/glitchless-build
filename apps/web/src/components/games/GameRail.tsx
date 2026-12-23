@@ -43,8 +43,9 @@ import { toastManager } from "../ui/toast";
 
 import { BoxArtEditor } from "./BoxArtEditor";
 import { GameCover } from "./GameCover";
-import { GameLinks, useGameLinks } from "./GameLinks";
-import { BuildTour } from "../onboarding/BuildTour";
+import { GameLinks, railRow, railSection, useGameLinks } from "./GameLinks";
+import { DevinCloudButton } from "./DevinCloud";
+import { TourButton } from "../onboarding/TourButton";
 import { GameContext } from "./gameContext";
 import { useAssetBoard, useGameLibrary } from "./useGameLibrary";
 import { GameTasks } from "./GameTasks";
@@ -94,7 +95,7 @@ function RailTools({ game, close }: { game: EnvironmentProject; close: () => voi
         <DialogTitle>
           <T>Game tools</T>
         </DialogTitle>
-        <BuildTour />
+        <TourButton onStart={close} />
       </DialogHeader>
       <DialogPanel>
         <GameTools
@@ -313,7 +314,7 @@ export function GameRail({ compact = false }: { compact?: boolean }) {
   const spectator = context?.spectator;
   const { game, direct, tools, edit, dialog, kit, engine } = actions;
   return (
-    <section className={compact ? "p-3" : "pb-3"} aria-label={gt`Game overview`}>
+    <section className={compact ? "p-3 pb-0" : undefined} aria-label={gt`Game overview`}>
       {game ? (
         <div
           className={cn("mb-2 flex items-center gap-1", !compact && "rounded-lg bg-muted/50 pe-1")}
@@ -348,25 +349,32 @@ export function GameRail({ compact = false }: { compact?: boolean }) {
       )}
       {game && (
         <>
-          <GamePlayButton rail />
+          <div data-tour="play" className="empty:hidden">
+            <GamePlayButton rail />
+          </div>
           <NativePlaytestPanel />
           <GameLinks items={actions.media} />
         </>
       )}
       <GameLinks items={direct} />
       {game && spectator ? <SpectatorReactions view={spectator} /> : null}
-      {game && <LiveCrew rail />}
+      {game && (
+        <div data-tour="crew" className="scroll-my-3 empty:hidden">
+          <LiveCrew rail models />
+        </div>
+      )}
       {game ? <QuestTracker /> : null}
       <CrewSamples rail />
       <GameTasks compact={compact} />
+      {game && <DevinCloudButton placement="rail" source={{ game, quest: context?.quest }} />}
       {game && (
-        <details className="group/connections mt-2 border-t">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-4 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-            <PlugIcon aria-hidden className="size-3.5" />
+        <details data-tour="tools" className={cn("group/connections", railSection)}>
+          <summary className={railRow}>
+            <PlugIcon aria-hidden />
             <T>AI Tools</T>
             <ChevronRightIcon
               aria-hidden
-              className="ms-auto size-3.5 group-open/connections:rotate-90"
+              className="ms-auto size-3.5 text-muted-foreground group-open/connections:rotate-90"
             />
           </summary>
           <GameLinks
@@ -403,29 +411,27 @@ export function DeveloperTools({
   const context = use(GameContext);
   const play = useGamePlay();
   return (
-    <details className="group/dev border-t" onToggle={(e) => onOpenChange?.(e.currentTarget.open)}>
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-4 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-        <WrenchIcon aria-hidden className="size-3.5" />
+    <details
+      className={cn("group/dev", railSection, drawer && "mx-3 mb-3")}
+      onToggle={(e) => onOpenChange?.(e.currentTarget.open)}
+    >
+      <summary className={railRow}>
+        <WrenchIcon aria-hidden />
         <T>Developer tools</T>
-        <ChevronRightIcon aria-hidden className="ml-auto size-3.5 group-open/dev:rotate-90" />
+        <ChevronRightIcon
+          aria-hidden
+          className="ms-auto size-3.5 text-muted-foreground group-open/dev:rotate-90"
+        />
       </summary>
       {play && (
-        <button
-          type="button"
-          onClick={play.options}
-          className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-4 py-2.5 text-sm hover:bg-muted"
-        >
-          <Settings2Icon aria-hidden className="size-4" />
+        <button type="button" onClick={play.options} className={railRow}>
+          <Settings2Icon aria-hidden />
           <T>Play options</T>
         </button>
       )}
       {drawer && context?.onTerminal && (
-        <button
-          type="button"
-          onClick={context.onTerminal}
-          className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-xs hover:bg-muted"
-        >
-          <SquareTerminalIcon aria-hidden className="size-3.5" />
+        <button type="button" onClick={context.onTerminal} className={railRow}>
+          <SquareTerminalIcon aria-hidden />
           <T>Toggle terminal drawer</T>
         </button>
       )}

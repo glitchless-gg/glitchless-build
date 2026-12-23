@@ -10,11 +10,23 @@ const validPreload = `
     getClientPlatform: () => process.platform,
     getLocalEnvironmentBootstraps: () => [],
     getPathForFile: () => "",
+    devinCloud: () => Promise.resolve(),
+    onDevinCloudEvent: () => () => {},
     pickFolder: (options) => electron.ipcRenderer.invoke(PICK_FOLDER_CHANNEL, options),
   });
 `;
 
 describe("desktop preload bundle verifier", () => {
+  it("checks the Devin request and live event bridge in the sandbox", () => {
+    assert.doesNotThrow(() => verifyPreloadBundle(validPreload));
+    for (const api of ["devinCloud", "onDevinCloudEvent"]) {
+      assert.throws(
+        () => verifyPreloadBundle(validPreload.replace(api + ":", "absent:")),
+        new RegExp("missing executable APIs: " + api),
+      );
+    }
+  });
+
   it("rejects a required API whose exposed value is not callable", () => {
     assert.throws(
       () =>

@@ -1,5 +1,7 @@
 import { GameToolsPrompt } from "../game-tools/GameToolsPrompt";
 import { GameContext } from "../games/gameContext";
+import { sendDevinApproval } from "../games/devinChatApproval";
+import { approvesDevinFive } from "@t3tools/shared/devinApproval";
 import { recordBuildUsage } from "../../buildUsage";
 import { gameCrewKey } from "../games/crewChoice";
 import { CrewPicker } from "../games/CrewPicker";
@@ -2966,6 +2968,40 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       onResume();
       return true;
     }
+    if (
+      (event || options?.fromShortcut) &&
+      !options?.afterDictation &&
+      !hiddenThread &&
+      !backgroundThread &&
+      !isEditingQueuedMessage &&
+      !activePendingProgress &&
+      !pendingApprovals.length &&
+      !pendingUserInputs.length &&
+      !isSendBusy &&
+      !isSendDisabled &&
+      multipleModelSelections === null &&
+      phase !== "running" &&
+      phase !== "connecting" &&
+      gameContext?.threadRef?.threadId === activeThreadId &&
+      gameContext?.threadRef?.environmentId === environmentId &&
+      gameContext.game.id === activeProjectId &&
+      !activeThread?.delegatedFrom &&
+      !activeThread?.lineage.sideChat &&
+      activeThread?.lineage.relationshipToParent !== "subagent" &&
+      approvesDevinFive(promptRef.current)
+    ) {
+      const draft = getComposerDraft(composerDraftTarget);
+      if (
+        draft &&
+        !composerDraftHasUserContent({ ...draft, prompt: "" }) &&
+        sendDevinApproval(gameContext, promptRef.current)
+      ) {
+        event?.preventDefault();
+        editPromptFromTraitsStable(() => "");
+        onTypingGuardSend();
+        return true;
+      }
+    }
     const submission = submitComposerDraft({
       prompt: promptRef.current,
       submissionTarget,
@@ -4615,6 +4651,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       });
   const composerForm = (
     <form
+      data-glitchless-chat=""
       ref={composerFormRef}
       onSubmit={submitComposerStable}
       onKeyDown={(event) => {

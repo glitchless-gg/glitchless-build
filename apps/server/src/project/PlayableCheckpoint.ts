@@ -16,7 +16,8 @@ import { inspectStarter, starterPage } from "./NewGame.ts";
 const ref = "refs/glitchless/playables";
 const maxFile = 64 * 1024 * 1024;
 const maxTotal = 512 * 1024 * 1024;
-const limit = 512;
+const limit = 4096;
+const copyConcurrency = 8;
 
 // Studio can list a whole library without spawning Git, opening previews or walking game trees.
 // This is a hint only. The play action must still validate the commit and its files.
@@ -100,6 +101,22 @@ const mediaFolders = [
   "textures",
 ];
 const isCode = /\.(?:m?js|css|html)$/i;
+// Build makes a playable folder for one version, so everything in it is that game. Any other folder
+// may hold the creator's own files, so take only what the page links to.
+const ownsFolder = (base: string) => /^playable-[^/\\]+$/.test(base);
+// Screenshots from playtests aren't part of the game.
+const isCapture = (name: string) => name.startsWith("captures/");
+
+function localLinks(path: Path.Path, name: string, text: string) {
+  const parent = path.dirname(name);
+  return Array.from(
+    text.matchAll(
+      /["'`(=]([\p{L}\p{N}_. -][\p{L}\p{N}_. /-]{0,239}\.[a-z0-9]{2,5})(?=["'`)#?\s>])/giu,
+    ),
+    (match) => path.join(parent, match[1]!).split(path.sep).join("/"),
+  ).filter(safeName);
+}
+
 const emptyEntry = (text: string) =>
   !text.trim() || text.replaceAll("\r\n", "\n").trim() === starterPage.trim();
 
@@ -123,7 +140,7 @@ const snapshotWorkingTree = Effect.fn("PlayableCheckpoint.snapshotWorkingTree")(
   if (!lease) return null;
   const pending = new Set(["index.html"]);
   const seen = new Set<string>();
-  const directories = [...mediaFolders];
+  const directories = ownsFolder(base) ? [""] : [...mediaFolders];
   let scanned = 0;
   for (const folder of directories) {
     const directory = path.join(root, folder);
@@ -136,9 +153,9 @@ const snapshotWorkingTree = Effect.fn("PlayableCheckpoint.snapshotWorkingTree")(
       continue;
     for (const file of yield* fs.readDirectory(directory)) {
       if (++scanned > limit * 8) return null;
-      const name = folder + "/" + file;
-      if (!safePart(file) || name.length > 240) continue;
-      if (safeName(name) && !isCode.test(name)) pending.add(name);
+      const name = folder ? folder + "/" + file : file;
+      if (!safePart(file) || name.length > 240 || (!folder && file === "captures")) continue;
+      if (safeName(name) && (ownsFolder(base) || !isCode.test(name))) pending.add(name);
       else if (!file.includes(".") && folder.split("/").length < 8) directories.push(name);
     }
   }
@@ -171,12 +188,8 @@ const snapshotWorkingTree = Effect.fn("PlayableCheckpoint.snapshotWorkingTree")(
           if (isCode.test(name)) {
             const text = new TextDecoder().decode(data);
             if (name === "index.html" && emptyEntry(text)) return "starter";
-            const parent = path.dirname(name);
-            for (const match of text.matchAll(
-              /["'`(=]([\p{L}\p{N}_. -][\p{L}\p{N}_. /-]{0,239}\.[a-z0-9]{2,5})(?=["'`)#?\s>])/giu,
-            )) {
-              const link = path.join(parent, match[1]!).split(path.sep).join("/");
-              if (safeName(link) && !seen.has(link)) pending.add(link);
+            for (const link of localLinks(path, name, text)) {
+              if (!seen.has(link)) pending.add(link);
               if (pending.size > limit) return "limit";
             }
           }
@@ -338,9 +351,7 @@ export const playableCheckpoint = Effect.fn("PlayableCheckpoint.apply")(
           prefix: "playable-recovery-",
         }));
       // Workspace discovery considers a recovery playable only once index.html exists.
-      for (const file of files.toSorted(
-        (a, b) => Number(a.name === "index.html") - Number(b.name === "index.html"),
-      )) {
+      const copyFile = Effect.fnUntraced(function* (file: (typeof files)[number]) {
         const chunks: Uint8Array[] = [];
         let length = 0;
         yield* run(["cat-file", "blob", file.id], {
@@ -350,11 +361,11 @@ export const playableCheckpoint = Effect.fn("PlayableCheckpoint.apply")(
             if (length <= file.size) chunks.push(chunk);
           },
         });
-        if (length !== file.size) return null;
+        if (length !== file.size) return false;
         const destination = path.join(directory, file.name);
         const parent = path.dirname(destination);
         yield* fs.makeDirectory(parent, { recursive: true });
-        if ((yield* fs.realPath(parent)) !== parent) return null;
+        if ((yield* fs.realPath(parent)) !== parent) return false;
         const staged =
           !lease && file.name === "index.html" ? path.join(directory, ".index.tmp") : destination;
         yield* fs.writeFile(staged, Buffer.concat(chunks), {
@@ -365,10 +376,20 @@ export const playableCheckpoint = Effect.fn("PlayableCheckpoint.apply")(
           yield* fs.link(staged, destination);
           yield* fs.remove(staged).pipe(Effect.ignore);
         }
+        return true;
+      });
+      const [entry, rest] = [true, false].map((first) =>
+        files.filter((file) => (file.name === "index.html") === first),
+      );
+      for (const batch of [rest!, entry!]) {
+        const copied = yield* Effect.forEach(batch, copyFile, { concurrency: copyConcurrency });
+        if (copied.includes(false)) return null;
       }
       if (lease) return { history, snapshot: yield* lease.publish } satisfies Result;
       return { history, restored: path.basename(directory) + "/index.html" } satisfies Result;
     }
+    // One unreadable entry hides every older copy, so never save a path history would refuse.
+    if (!safeEntry(request.path)) return null;
     const document = { workspaceRoot: cwd, entryRelativePath: path.normalize(request.path) };
     const observed = yield* preview.filesAt(document, request.revision);
     const stale = { history, stale: true } satisfies Result;
@@ -384,7 +405,7 @@ export const playableCheckpoint = Effect.fn("PlayableCheckpoint.apply")(
       if (!safeName(name)) return null;
       paths.add(name);
     }
-    // A later level can load media only after the first screen. Under our
+    // A later level can load its code and media only after the first screen. Under our
     // empty private index --others includes files tracked in the real index.
     // Reading either the real index or HEAD would sweep in deleted assets.
     const media = yield* run([
@@ -393,16 +414,38 @@ export const playableCheckpoint = Effect.fn("PlayableCheckpoint.apply")(
       "--exclude-standard",
       "-z",
       "--",
-      ...["assets", "art", "audio"].map((folder) => path.join(base, folder)),
+      ...(ownsFolder(base)
+        ? [base]
+        : ["assets", "art", "audio"].map((folder) => path.join(base, folder))),
     ]);
     for (const relative of media.split("\0").filter(Boolean)) {
       const name = path.relative(directory, path.join(cwd, relative)).split(path.sep).join("/");
-      if (safeName(name) && !isCode.test(name)) paths.add(name);
+      if (safeName(name) && !isCapture(name) && (ownsFolder(base) || !isCode.test(name)))
+        paths.add(name);
+    }
+    const toRelative = (name: string) => path.join(base, name).split(path.sep).join("/");
+    let unread = ownsFolder(base) ? [] : [...paths].filter((name) => isCode.test(name));
+    while (unread.length && paths.size <= limit) {
+      const links = new Map<string, string>();
+      for (const name of unread) {
+        const text = yield* fs.readFileString(path.join(directory, name));
+        for (const link of localLinks(path, name, text))
+          if (!paths.has(link) && (yield* fs.exists(path.join(directory, link))))
+            links.set(toRelative(link), link);
+      }
+      if (!links.size) break;
+      const skipped = yield* run(["check-ignore", "--no-index", "--stdin", "-z"], {
+        stdin: [...links.keys()].join("\0") + "\0",
+        allowNonZeroExit: true,
+      });
+      for (const relative of skipped.split("\0")) links.delete(relative);
+      unread = [...links.values()].filter((name) => isCode.test(name));
+      for (const link of links.values()) paths.add(link);
     }
     if (paths.size > limit) return null;
     const selected = [...paths].map((name) => ({
       name,
-      relative: path.join(base, name).split(path.sep).join("/"),
+      relative: toRelative(name),
     }));
     const ignored = yield* run(["check-ignore", "--no-index", "--stdin", "-z"], {
       stdin: selected.map((f) => f.relative + "\0").join(""),
@@ -412,9 +455,9 @@ export const playableCheckpoint = Effect.fn("PlayableCheckpoint.apply")(
     const index: string[] = [];
     const dependencies = new Map<string, string>();
     let bytes = 0;
-    for (const { name, relative } of selected) {
+    const save = ({ name, relative }: (typeof selected)[number]) => {
       const file = path.join(cwd, relative);
-      const blob = yield* Effect.scoped(
+      return Effect.scoped(
         Effect.gen(function* () {
           const opened = yield* openMediaFile(file);
           if (!opened || opened.info.nlink !== 1n || opened.info.size > BigInt(maxFile))
@@ -437,8 +480,11 @@ export const playableCheckpoint = Effect.fn("PlayableCheckpoint.apply")(
           })).trim();
         }),
       );
+    };
+    const blobs = yield* Effect.forEach(selected, save, { concurrency: copyConcurrency });
+    for (const [i, blob] of blobs.entries()) {
       if (!blob) return null;
-      index.push("100644 " + blob + "\t" + name + "\0");
+      index.push("100644 " + blob + "\t" + selected[i]!.name + "\0");
     }
     yield* run(["update-index", "-z", "--index-info"], { stdin: index.join("") });
     const tree = (yield* run(["write-tree"])).trim();

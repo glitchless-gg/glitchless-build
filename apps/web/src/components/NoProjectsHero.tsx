@@ -8,7 +8,7 @@ import { isElectron } from "../env";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { Button } from "./ui/button";
 
-import { BuildTour } from "./onboarding/BuildTour";
+import { TourButton } from "./onboarding/TourButton";
 import { SidebarInset } from "./ui/sidebar";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
 
@@ -75,7 +75,7 @@ export function NoProjectsHero() {
               aria-label={gt`Studio setup`}
               className="mt-4 flex flex-wrap items-center justify-center gap-2"
             >
-              <BuildTour />
+              <TourButton />
               <Link
                 to="/settings/tools"
                 className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"

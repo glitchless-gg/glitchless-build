@@ -20,6 +20,11 @@ export function useGameLinks() {
   };
 }
 
+/** Every row of the side panel, so their icons and labels line up with the links above. */
+export const railRow =
+  "flex min-h-11 w-full cursor-pointer list-none items-center gap-1.5 rounded-lg px-2.5 text-start text-sm font-medium hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9 pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden [&>svg:first-child]:-mx-0.5 [&>svg:first-child]:size-4 [&>svg:first-child]:shrink-0 [&>svg:first-child]:text-muted-foreground";
+export const railSection = "mt-1 border-t pt-1";
+
 type GameLink = {
   label: string;
   icon: LucideIcon;

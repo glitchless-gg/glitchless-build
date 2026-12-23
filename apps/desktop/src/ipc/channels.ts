@@ -1,3 +1,5 @@
+export const DEVIN_CLOUD = "desktop:devin-cloud";
+export const DEVIN_CLOUD_EVENT = "desktop:devin-cloud-event";
 export const GET_BUILD_USAGE = "desktop:get-build-usage";
 export const SET_BUILD_USAGE = "desktop:set-build-usage";
 export const RECORD_BUILD_USAGE = "desktop:record-build-usage";

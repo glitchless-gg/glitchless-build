@@ -28,7 +28,7 @@ import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useMcpSignInDialog } from "../chat/McpSignInDialog";
 import { GameTools } from "../game-tools/GameTools";
-import { BuildTour } from "../onboarding/BuildTour";
+import { TourButton } from "../onboarding/TourButton";
 import { gameEditorEngine } from "../game-tools/connections";
 import { useProjectEntriesQuery } from "../files/projectFilesQueryState";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -175,7 +175,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
           <h2 className="font-semibold">
             <T>Game tools</T>
           </h2>
-          <BuildTour />
+          <TourButton />
         </div>
         {canManage && game ? (
           <ProjectGameTools

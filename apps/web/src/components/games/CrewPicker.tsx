@@ -1,4 +1,5 @@
 import type { GlitchlessCrew, ModelSelection, ProviderInstanceId } from "@t3tools/contracts";
+import type { UnifiedSettings } from "@t3tools/contracts/settings";
 
 import { T, useGT } from "gt-react";
 import {
@@ -10,6 +11,7 @@ import {
   UsersRoundIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { getAppModelOptionsForInstance } from "../../modelSelection";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -43,11 +45,25 @@ type Props = {
   leadModel: string;
 };
 
-export function CrewPicker({ target, ...props }: Props & { target: string }) {
+export function CrewPicker({ target, ...props }: Props & { target: string; multiline?: boolean }) {
   const stored = useSavedCrew(target);
   return (
     <CrewSelection {...props} stored={stored} onChange={(value) => saveCrewChoice(target, value)} />
   );
+}
+
+/** The same saved choice as the composer, for the places that show the crew. */
+export function StudioCrewPicker({
+  settings,
+  ...props
+}: Omit<Props, "modelOptionsByInstance"> & { target: string; settings: UnifiedSettings }) {
+  const modelOptionsByInstance = new Map(
+    props.providers.map((entry) => [
+      entry.instanceId,
+      getAppModelOptionsForInstance(settings, entry),
+    ]),
+  );
+  return <CrewPicker {...props} multiline modelOptionsByInstance={modelOptionsByInstance} />;
 }
 
 type SelectionProps = Props & {
@@ -78,14 +94,13 @@ export function CrewSelection({
     )
     .join(" + ");
   const unavailable = crewAtLaunch(choice, providers, lead) === null;
-  const story = choice.storyWriter;
   const title = gt`Worker models`;
   return (
     <>
       <Button
         variant="ghost"
         type="button"
-        title={title}
+        title={roster || gt`Same as lead`}
         size={multiline ? "sm-multiline" : "sm"}
         className="max-w-full"
         aria-haspopup="dialog"
@@ -95,14 +110,7 @@ export function CrewSelection({
         <UsersRoundIcon aria-hidden className="text-primary" />
         <span className={multiline ? "min-w-0 wrap-anywhere text-start" : "min-w-0 truncate"}>
           {title}
-          {unavailable
-            ? " · " + gt`Crew unavailable`
-            : roster
-              ? " · " + roster
-              : story
-                ? " · " +
-                  gt`Story · ${{ model: modelOptionsByInstance.get(story.instanceId)?.find((m) => m.slug === story.model)?.name ?? story.model }}`
-                : " · " + gt`Same as lead`}
+          {unavailable && " · " + gt`Crew unavailable`}
         </span>
         <ChevronDownIcon aria-hidden className="size-3 opacity-60" />
       </Button>

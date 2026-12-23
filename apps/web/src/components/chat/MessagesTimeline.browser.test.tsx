@@ -6,7 +6,9 @@ import {
   CheckpointRef,
   CheckpointScopeId,
   ComposerContextId,
+  type DevinCloudRequest,
   EnvironmentId,
+  GuestMessageId,
   MessageId,
   NodeId,
   ProjectId,
@@ -38,7 +40,10 @@ import { environmentThreadDetails } from "../../state/threads";
 import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
 import { RevertConfirmHost, openRevertConfirm } from "./ChatOverlayHosts";
 import { MessagesTimeline } from "./MessagesTimeline";
-import { GameContext } from "../games/gameContext";
+import { GameContext, hypercookReceipts } from "../games/gameContext";
+import { devinGame } from "../games/devinGame";
+import { sendDevinApproval } from "../games/devinChatApproval";
+import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { playtestKey } from "../games/playtestContext";
 import { ScrollToEndButton } from "./TimelineOverlays";
 import { useTimelineFollow } from "./useTimelineFollow";
@@ -956,6 +961,58 @@ describe("MessagesTimeline messages", () => {
   });
 
   it.each([1320, 375])(
+    "shows one Hypercook receipt per confirmed turn, including after a steer at %i px",
+    async (width) => {
+      const original = [innerWidth, innerHeight] as const;
+      await using _size = { [Symbol.asyncDispose]: () => page.viewport(...original) };
+      await page.viewport(width, 860);
+      const props = baseProps();
+      const run = {
+        id: RunId.make("craft"),
+        userMessageId: MessageId.make("opening"),
+      };
+      const entries = [
+        message("Build the twins' game", { runId: run.id }, "opening"),
+        message("Remember to hypercook this!", { runId: run.id, inputIntent: "steer" }, "steer"),
+      ];
+      const container = document.createElement("div");
+      container.style.cssText =
+        "height: 100dvh; width: 100%; max-width: 900px; display: flex; flex-direction: column;";
+      const view = (runs: Parameters<typeof hypercookReceipts>[0], items = entries) => (
+        <MessagesTimeline
+          {...props}
+          hypercookTurns={hypercookReceipts(runs)}
+          timelineEntries={items}
+        />
+      );
+      await using screen = await render(view([{ ...run, status: "running" }]), { container });
+      const receipt = screen.getByText("Hypercook attached", { exact: true });
+      await expect.element(screen.getByText("Remember to hypercook this!")).toBeVisible();
+      await expect.element(receipt).not.toBeInTheDocument();
+      const craft = { ...run, gameSkills: ["hypercook", "first-playable"] };
+      await screen.rerender(view([{ ...craft, status: "running" }]));
+      await expect.element(receipt).toBeVisible();
+      const next = {
+        ...run,
+        id: RunId.make("next"),
+        status: "running" as const,
+        userMessageId: MessageId.make("next"),
+      };
+      await screen.rerender(
+        view(
+          [{ ...craft, status: "completed" }, next],
+          [...entries, message("Adjust the colors", { runId: next.id }, "next")],
+        ),
+      );
+      await expect.element(receipt).toBeVisible();
+      expect(container.textContent?.split("Hypercook attached")).toHaveLength(2);
+      expect(container.scrollWidth).toBeLessThanOrEqual(container.clientWidth);
+      await screen.rerender(view([{ ...craft, status: "rolled_back" }]));
+      await expect.element(receipt).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([1320, 375])(
     "offers interactive game replies in the matching thread at %i px",
     async (width) => {
       const original = [innerWidth, innerHeight] as const;
@@ -1068,23 +1125,34 @@ describe("MessagesTimeline messages", () => {
       text: "You can still jump just after walking off a platform.",
     } as const;
     const renderQuestion = (
-      sender: "agent" | "user",
+      sender: "agent" | "user" | "guest",
       text: string = ask.text,
       answer: string = reply.text,
       localPlaytest?: import("@t3tools/contracts").LocalPlaytestReport,
+      playableBuilds?: { name: string; path: string }[],
     ) => (
       <GameContext
         value={{
           game,
           threadRef: { threadId, environmentId: ENVIRONMENT_ID },
+          playableBuilds,
+          chosenVersion: playableBuilds?.[0]?.path,
           storyMessages: [
             {
               ...ask,
-              createdBy: sender,
+              createdBy: sender === "guest" ? "user" : sender,
               text,
-              ...(localPlaytest
-                ? { context: { version: 1 as const, records: [], localPlaytest } }
-                : {}),
+              ...(sender === "guest"
+                ? {
+                    context: {
+                      version: 1 as const,
+                      records: [],
+                      guest: { guestMessageId: GuestMessageId.make("guest"), name: "Guest", text },
+                    },
+                  }
+                : localPlaytest
+                  ? { context: { version: 1 as const, records: [], localPlaytest } }
+                  : {}),
             },
             { ...reply, text: answer },
           ],
@@ -1101,6 +1169,201 @@ describe("MessagesTimeline messages", () => {
     );
     return { game, renderQuestion, reply };
   }
+
+  it.each([1120, 375])(
+    "opens one versioned Devin task from chat without including the approval notes at %i px",
+    async (width) => {
+      const original = [innerWidth, innerHeight] as const;
+      await using _size = { [Symbol.asyncDispose]: () => page.viewport(...original) };
+      await page.viewport(width, 860);
+      const { game, renderQuestion } = gameReplyFixture();
+      const { projectKey } = devinGame({ game });
+      const release = { name: "Release 1.1.3", path: "playable-release/index.html" };
+      const older = { name: "Round 3", path: "playable-round-3/index.html" };
+      const calls: DevinCloudRequest[] = [];
+      let receipt: string | undefined;
+      using _desktop = stubGlobal("desktopBridge", {
+        getClientSettings: async () => null,
+        getLocalEnvironmentBootstraps: () => [],
+        getLocalEnvironmentEnabled: () => false,
+        devinCloud: async (request: DevinCloudRequest) => {
+          calls.push(request);
+          if (request.type === "start") receipt = request.proposal;
+          return {
+            ok: true,
+            state: {
+              connected: true,
+              orgId: "org-demo",
+              persistent: true,
+              sessions: [
+                ...(receipt
+                  ? [
+                      {
+                        game: projectKey,
+                        proposal: receipt,
+                        sessionId: "devin-test",
+                        status: "running",
+                        url: "https://app.devin.ai/sessions/devin-test",
+                        maxAcu: 5,
+                        updatedAt: Date.parse(CREATED_AT),
+                      },
+                    ]
+                  : []),
+                {
+                  game: projectKey,
+                  sessionId: "devin-previous",
+                  status: "finished",
+                  maxAcu: 5,
+                  updatedAt: Date.parse(CREATED_AT),
+                },
+              ],
+            },
+            ...(request.type === "preview" && {
+              preview: {
+                game: projectKey,
+                folder: "playable-release",
+                files: ["index.html"],
+                skipped: 0,
+                bytes: 1024,
+                selection: "2eedaf94-b065-40de-a7f0-c1ad4b692f20",
+              },
+            }),
+          };
+        },
+      });
+      using stack = new DisposableStack();
+      const registry = AtomRegistry.make({
+        initialValues: [
+          Atom.initialValue(localEnvironmentIdAtom, ENVIRONMENT_ID, { skipInitialRun: true }),
+        ],
+      });
+      stack.defer(() => registry.dispose());
+      stack.defer(registry.mount(localEnvironmentIdAtom));
+      const task =
+        "Playtest the 1.1.3 release on one machine. " +
+        "Check the boss fight. ".repeat(54) +
+        "Report only.";
+      const question =
+        "Have Devin playtest HellBowl 1.1.3 with a 5 ACU limit. " +
+        "Try another route. ".repeat(24);
+      const note = "Check the limit before starting.";
+      const answer =
+        "Found the release.\n\n- " +
+        task +
+        "\n\n[Review in Devin](glitchy:devin)\n\n**Before you approve**\n- " +
+        note +
+        "\n- Review the file list.";
+      const chat = renderQuestion("user", question, answer, undefined, [older, release]);
+      await using screen = await render(<RegistryContext value={registry}>{chat}</RegistryContext>);
+      const control = screen.getByRole("button", { name: "Review in Devin", exact: true });
+      await expect.element(control).toBeVisible();
+      expect(screen.container.textContent).toContain(note);
+      expect(screen.container.querySelector('a[href^="glitchy:"]')).toBeNull();
+      const approve = screen.getByRole("button", { name: "Approve 5 ACUs and start" });
+      await expect.element(approve).toBeEnabled();
+      expect(screen.container.textContent).toContain("I approve 5 ACUs");
+      expect(sendDevinApproval(chat.props.value, "go ahead i approve")).toBe(false);
+      expect(sendDevinApproval({ ...chat.props.value }, "I approve 5 ACUs")).toBe(false);
+      await control.click();
+      const dialog = page.getByRole("dialog");
+      const button = (name: string) => dialog.getByRole("button", { name, exact: true });
+      await expect.element(button("Machine 1")).not.toBeInTheDocument();
+      await expect.element(dialog.getByLabelText("Task for Devin")).toHaveValue(task);
+      await expect.element(button("Choose game version")).toHaveTextContent(release.name);
+      await expect.element(dialog.getByLabelText("ACU limit")).toHaveValue(5);
+      await expect.element(button("Start on Devin Cloud")).toBeEnabled();
+      expect(calls.filter(({ type }) => type !== "state")).toEqual([
+        {
+          type: "preview",
+          managedOnly: true,
+          game: projectKey,
+          version: {
+            entry: release.path,
+            environmentId: ENVIRONMENT_ID,
+            workspaceRoot: game.workspaceRoot,
+          },
+        },
+      ]);
+      expect(dialog.element().scrollWidth).toBeLessThanOrEqual(dialog.element().clientWidth);
+      await button("Close").click();
+      await expect.element(dialog).not.toBeInTheDocument();
+      approve.element().scrollIntoView({ block: "center" });
+      expect(approve.element().parentElement!.scrollWidth).toBeLessThanOrEqual(
+        approve.element().parentElement!.clientWidth,
+      );
+      if (width === 375) await approve.click();
+      else {
+        await act(async () => {
+          expect(sendDevinApproval(chat.props.value, "I approve the 5 ACUs")).toBe(true);
+          expect(sendDevinApproval(chat.props.value, "I approve 5 ACUs")).toBe(false);
+        });
+      }
+      await expect
+        .element(screen.getByRole("button", { name: /View session.*Running/ }))
+        .toBeVisible();
+      expect(sendDevinApproval(chat.props.value, "I approve 5 ACUs")).toBe(false);
+      expect(calls.filter((request) => request.type === "start")).toEqual([
+        {
+          type: "start",
+          game: projectKey,
+          orgId: "org-demo",
+          maxAcu: 5,
+          prompt: task,
+          fromChat: true,
+          alongside: ["devin-previous"],
+          proposal: expect.stringMatching(/^[0-9a-f]{64}$/),
+          selection: "2eedaf94-b065-40de-a7f0-c1ad4b692f20",
+        },
+      ]);
+    },
+  );
+
+  it("only lets the creator review cloud work from their own question, without dispatching it", async () => {
+    const { renderQuestion } = gameReplyFixture();
+    const devinCloud = vi.fn(async () => ({
+      ok: true,
+      state: { connected: true, orgId: "org-demo", persistent: true, sessions: [] },
+    }));
+    using _desktop = stubGlobal("desktopBridge", {
+      devinCloud,
+      getClientSettings: async () => null,
+      getLocalEnvironmentBootstraps: () => [],
+      getLocalEnvironmentEnabled: () => false,
+    });
+    const question = "Spin up two cloud machines and playtest.";
+    const task = "Run the race twice and compare the times.";
+    const second = "Test the shortcuts and report clipping.";
+    const answer = "Ready for review.\n- " + task + "\n- " + second + "\n[Review](glitchy:devin)";
+    await using screen = await render(renderQuestion("user", question, answer));
+    const control = screen.getByRole("button", { name: "Review in Devin", exact: true });
+    await expect.element(control).toBeVisible();
+    await control.click();
+    await expect.element(page.getByLabelText("Machine 1")).toHaveValue(task);
+    await expect.element(page.getByLabelText("Machine 2")).toHaveValue(second);
+    await expect
+      .element(page.getByRole("button", { name: "Local folder" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await screen.rerender(
+      renderQuestion(
+        "user",
+        "Tell Devin to test the jump.",
+        "- Test the jump.\n[Message](glitchy:devin-follow-up)",
+      ),
+    );
+    await control.click();
+    await expect.element(page.getByText(/No linked machine/)).toBeVisible();
+    await expect.element(page.getByLabelText("Task for Devin")).not.toBeInTheDocument();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    expect(devinCloud).toHaveBeenCalled();
+    for (const call of devinCloud.mock.calls) expect(call).toEqual([{ type: "state" }]);
+    await screen.rerender(renderQuestion("agent", question, answer));
+    await expect.element(control).not.toBeInTheDocument();
+    await screen.rerender(renderQuestion("guest", question, answer));
+    await expect.element(control).not.toBeInTheDocument();
+    await screen.rerender(renderQuestion("user", "Keep it local only.", answer));
+    await expect.element(control).not.toBeInTheDocument();
+  });
 
   it.each(["[Tune](glitchy:tune)", "[Timeline](glitchy:playtest) [Tune](glitchy:tune)"])(
     "shows one timing experiment for a wave question with %s",

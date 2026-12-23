@@ -7535,7 +7535,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         providerInstanceId: targetRun.providerInstanceId,
       });
       // Active steering bypasses ProviderTurnStartService. Add these workflows
-      // once per run, only for a direct user request on the lead.
+      // once per run. Only a direct user request on the lead can opt in.
       const { thread } = input.projection;
       const active = targetRun.gameSkills ?? [];
       const added: string[] = [];
@@ -7553,6 +7553,31 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               disabled: [],
             }).filter((id) => (id === "hypercook" || id === "game-media") && !active.includes(id))
           : [];
+      // A creator can opt in after delegation. On the next lead-to-builder
+      // steer, pass along the guide without parsing the agent's own words.
+      if (
+        steerCarriesSelection &&
+        input.createdBy === "agent" &&
+        input.senderThreadId &&
+        input.senderThreadId === thread.lineage.parentThreadId &&
+        thread.lineage.relationshipToParent === "subagent" &&
+        thread.glitchlessCrew &&
+        thread.interactionMode === "default" &&
+        !crewRole(thread) &&
+        !active.includes("hypercook") &&
+        active.length < GAME_SKILLS_PER_RUN
+      ) {
+        const lead = yield* projectionStore
+          .getThreadRecords(input.senderThreadId, ["runs"], {
+            runStatuses: ["running", "waiting"],
+          })
+          .pipe(mapDispatchError(input.command));
+        if (
+          !isDelegatedAppThread(lead.thread) &&
+          followUpOwnerRun(lead.runs)?.gameSkills?.includes("hypercook")
+        )
+          requested.push("hypercook");
+      }
       if (requested.length) {
         const config = yield* serverSettings.getSettings.pipe(
           Effect.orElseSucceed(() => undefined),
@@ -11560,6 +11585,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: `Delegated child thread ${childThreadId} did not create a run.`,
         });
       }
+      // Carry the creator's opt-in on this builder run only. A worker's own
+      // brief, saved thread or later assignment cannot turn on Hypercook.
+      if (
+        activeCrew &&
+        !isDelegatedAppThread(parentProjection.thread) &&
+        parentRun.gameSkills?.includes("hypercook") &&
+        command.interactionMode === "default" &&
+        !command.glitchlessReview &&
+        !command.glitchlessRole
+      ) {
+        yield* emitEvent({
+          type: "run.updated",
+          threadId: childThreadId,
+          runId: childRun.id,
+          occurredAt: now,
+          payload: { ...childRun, gameSkills: ["hypercook"] },
+        });
+      }
       const spawnTransferId = yield* mapDispatchError(command)(
         idAllocator.allocate.contextTransfer({
           sourceThreadId: command.parentThreadId,
@@ -11876,7 +11919,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       threadId: child.id,
       runId: run.id,
       occurredAt: now,
-      payload: { ...run, delegatedTaskId: taskId },
+      payload: {
+        ...run,
+        delegatedTaskId: taskId,
+        ...(crew &&
+        command.createdBy === "agent" &&
+        command.senderThreadId === parentThreadId &&
+        !isDelegatedAppThread(parent.thread) &&
+        owner.gameSkills?.includes("hypercook") &&
+        child.interactionMode === "default" &&
+        !crewRole(child)
+          ? { gameSkills: ["hypercook"] }
+          : {}),
+      },
     });
     yield* emitEvent({
       type: "node.updated",

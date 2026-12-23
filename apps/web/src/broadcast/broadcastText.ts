@@ -28,7 +28,7 @@ const patterns = [
   /(?:\/Users|\/home|\b[a-z]:\\Users)[/\\][^/\\\r\n"'\x60]{1,128}[/\\][^\s"'\x60<>\])},]+/gi,
   /(?:\bfile:\/\/|~[/\\]|\b[a-z]:[/\\]|\\\\[\w.-]+\\|(?<![\w/:])\/(?=[^/\s]+\/))(?:\\ |[^\s"'\x60<>\])},])+/gi,
   // Common provider and source control tokens, even without a label.
-  /\b(?:sk[-_]|pk_(?:live|test)_|rk_(?:live|test)_|gl_sk_|gh[pousr]_|github_pat_|xox[baprs]-|glpat-|npm_|hf_)[\w+/-]+/gi,
+  /\b(?:sk[-_]|pk_(?:live|test)_|rk_(?:live|test)_|gl_sk_|gh[pousr]_|github_pat_|xox[baprs]-|glpat-|npm_|hf_|cog_)[\w+/-]+/gi,
   /\b(?:(?:AKIA|ASIA)[A-Z\d]{4,}|AIza[\w-]{4,})/g,
   /\b(?:READ|SUPERVISED|EDITS|AUTO|FULL)-[A-Z2-9]{8,}\b/g,
   /\beyJ[\w-]{4,}\.[\w.-]+/g,

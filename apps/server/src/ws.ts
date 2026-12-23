@@ -4108,9 +4108,10 @@ export const layerWsRpc = (
             if (thread.projectId !== input.projectId || thread.archivedAt || thread.deletedAt)
               return "changed" as const;
             const root = thread.worktreePath ?? project.value.workspaceRoot;
+            const { godotFolder } = yield* serverSettings.getSettings;
             if (openingGames.has(root)) return "busy" as const;
             openingGames.add(root);
-            return yield* launchGame(root, input).pipe(
+            return yield* launchGame(root, input, godotFolder).pipe(
               Effect.ensuring(Effect.sync(() => openingGames.delete(root))),
             );
           },

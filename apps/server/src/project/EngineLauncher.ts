@@ -25,6 +25,38 @@ const decodeStatus = Schema.decodeUnknownOption(
   ),
 );
 
+const decodeHubFolder = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.String));
+const decodeHubEditors = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      data: Schema.Array(
+        Schema.Struct({
+          version: Schema.String,
+          location: Schema.Union([Schema.String, Schema.Array(Schema.String)]),
+        }),
+      ),
+    }),
+  ),
+);
+const EpicInstall = Schema.Struct({
+  InstallLocation: Schema.String,
+  AppName: Schema.String,
+  bIsIncompleteInstall: Schema.optional(Schema.Boolean),
+});
+const decodeEpicInstall = Schema.decodeUnknownOption(Schema.fromJsonString(EpicInstall));
+const decodeEpicInstalls = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ InstallationList: Schema.Array(EpicInstall) })),
+);
+const record = async (folder: string, name: string) => {
+  const file = NodePath.join(folder, name);
+  if (!(await regular(file)) || (await NodeFSP.stat(file)).size > 1024 * 1024) return "";
+  const bytes = await NodeFSP.readFile(file).catch(() => Buffer.alloc(0));
+  // Epic switches to UTF-16 when a path has a character outside ASCII.
+  return new TextDecoder(bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : "utf-8").decode(
+    bytes,
+  );
+};
+
 function unityStatus(command: string) {
   const { HOME, USERPROFILE, LOCALAPPDATA, APPDATA, SystemRoot } =
     HostProcess.Environment.defaultValue();
@@ -69,6 +101,23 @@ function installedPaths() {
         ? "/Users/Shared/Epic Games"
         : NodePath.join(applications, "Epic Games"),
     localData: env.LOCALAPPDATA || NodePath.join(home, "AppData/Local"),
+    x86: env["ProgramFiles(x86)"] || "C:\\Program Files (x86)",
+    // Unity Hub and the Epic launcher record editors installed on another drive.
+    unityHub: NodePath.join(
+      platform === "darwin"
+        ? NodePath.join(home, "Library/Application Support")
+        : platform === "win32"
+          ? env.APPDATA || NodePath.join(home, "AppData/Roaming")
+          : env.XDG_CONFIG_HOME || NodePath.join(home, ".config"),
+      "UnityHub",
+    ),
+    epicData: NodePath.join(
+      platform === "darwin"
+        ? NodePath.join(home, "Library/Application Support")
+        : env.ProgramData || "C:\\ProgramData",
+      "Epic",
+    ),
+    arm: HostProcess.Architecture.defaultValue() === "arm64",
   };
 }
 
@@ -94,6 +143,48 @@ function compatible(installed: string, requested: string) {
   );
 }
 
+const godotApp = {
+  darwin: /^Godot(?:_mono)?(?:[_-]v?(\d+\.\d+)(?:\.\d+)?)?\.app$/,
+  win32:
+    /^Godot[_-]v?(\d+\.\d+)(?:\.\d+)?(?:-stable)?(?:_mono)?(?:_win(?:32|64)|_windows_arm64)?\.exe$/i,
+  linux:
+    /^Godot[_-]v?(\d+\.\d+)(?:\.\d+)?(?:-stable)?(?:_mono)?(?:_linux)?[._](?:x86_64|x86_32|arm64|arm32)$/i,
+};
+const unversionedGodot = {
+  darwin: /(?!)/,
+  win32: /^(?:godot4?|godot\.windows\.opt\.tools\.(?:64|32|arm64))\.exe$/i,
+  linux: /^godot4?$/,
+};
+
+// Extract All puts each Windows download in a folder of the same name, and the
+// .NET download adds one more inside it.
+async function godotsIn(
+  root: string,
+  platform: keyof typeof godotApp,
+  depth: number,
+  loose = true,
+): Promise<{ name: string; path: string; version: string | undefined }[]> {
+  if (!local(root)) return [];
+  const pattern = godotApp[platform];
+  const entries = await NodeFSP.readdir(root, { withFileTypes: true }).catch(() => []);
+  const found = [];
+  for (const entry of entries) {
+    const path = NodePath.join(root, entry.name);
+    const app = pattern.exec(entry.name);
+    // WinGet links Godot into its PATH folder. The launcher checks where a link leads.
+    if (platform === "darwin" ? entry.isDirectory() && app : !entry.isDirectory()) {
+      if (loose && (app || unversionedGodot[platform].test(entry.name)))
+        found.push({
+          name: entry.name,
+          path: platform === "darwin" ? NodePath.join(path, "Contents/MacOS/Godot") : path,
+          version: app?.[1],
+        });
+    } else if (depth > 0 && entry.isDirectory() && /^godot/i.test(entry.name))
+      found.push(...(await godotsIn(path, platform, depth - 1)));
+  }
+  return found;
+}
+
 async function regular(file: string) {
   if (!local(file) || (await NodeFSP.realpath(file).catch(() => null)) !== file) return false;
   const stat = await NodeFSP.lstat(file).catch(() => null);
@@ -105,10 +196,12 @@ async function regular(file: string) {
 export async function resolveEngineLauncher(
   engine: Engine,
   entry: string,
+  godotFolder = "",
   host = installedPaths(),
 ): Promise<Launcher | null> {
   if (!local(entry)) return null;
-  const { platform, home, applications, bins, epic, localData } = host;
+  const { platform, home, applications, bins, epic, localData, x86, unityHub, epicData, arm } =
+    host;
   const mac = platform === "darwin";
   const win = platform === "win32";
   if (!mac && !win && platform !== "linux") return null;
@@ -125,14 +218,17 @@ export async function resolveEngineLauncher(
       (engine !== "custom" && isSameOrInsideProjectPath(cwd, command))
     )
       return null;
-    if (command !== candidate) {
+    // Windows paths ignore case, and an installer can record a folder in either.
+    if (win ? command.toLowerCase() !== candidate.toLowerCase() : command !== candidate) {
       // Package managers symlink Godot into bin. Never follow a link to a
       // differently named program or a known incompatible editor.
       if (
         engine !== "godot" ||
-        !/^godot(?:4|(?:[_-]v?)?\d+(?:\.\d+){1,2}(?:-stable)?(?:_win64)?)?(?:\.exe)?$/i.test(
+        (!/^godot(?:4|(?:[_-]v?)?\d+(?:\.\d+){1,2}(?:-stable)?)?(?:\.exe)?$/i.test(
           NodePath.basename(command),
-        )
+        ) &&
+          !godotApp[platform].test(NodePath.basename(command)) &&
+          !unversionedGodot[platform].test(NodePath.basename(command)))
       )
         return null;
       const linked = /Godot[_-]v?(\d+\.\d+)(?:[.-]|$)/i.exec(command)?.[1];
@@ -164,39 +260,59 @@ export async function resolveEngineLauncher(
     godotVersion = /^config\/features\s*=\s*PackedStringArray\(\s*"(\d+\.\d+)"/m.exec(
       config ?? "",
     )?.[1];
-    const roots = mac
-      ? apps
-      : win
-        ? [NodePath.join(applications, "Godot"), NodePath.join(localData, "Programs/Godot")]
-        : [NodePath.join(applications, "godot")];
-    const pattern = mac
-      ? /^Godot(?:[_-]v?(\d+\.\d+)(?:\.\d+)?)?\.app$/
-      : /^Godot[_-]v?(\d+\.\d+)(?:\.\d+)?(?:-stable)?(?:_win64)?\.exe$/i;
-    const versions = [];
-    for (const root of mac || win ? roots : []) {
-      for (const name of await names(root, pattern)) {
-        const installed = pattern.exec(name)?.[1];
-        if (godotVersion && installed && !compatible(installed, godotVersion)) continue;
-        const priority = installed ? (installed === godotVersion ? 2 : 1) : 0;
-        versions.push({ name, root, priority });
-      }
-    }
-    for (const { root, name } of versions.sort(
-      (a, b) => b.priority - a.priority || b.name.localeCompare(a.name, "en", { numeric: true }),
-    ))
-      candidates.push(
-        mac ? NodePath.join(root, name, "Contents/MacOS/Godot") : NodePath.join(root, name),
-      );
+    const csharp = /^config\/features\s*=.*"C#"/m.test(config ?? "");
+    const mono = (path: string) => /_mono/i.test(path);
+    // A project's own version first, then the newest. Only the .NET build runs C#.
+    const rank = (found: Awaited<ReturnType<typeof godotsIn>>) =>
+      found
+        .filter((g) => !godotVersion || !g.version || compatible(g.version, godotVersion))
+        .map((g) => ({
+          ...g,
+          scores: [
+            csharp && mono(g.path) ? 1 : 0,
+            !g.version ? 0 : g.version === godotVersion ? 2 : 1,
+            mono(g.path) ? 0 : 1,
+            /arm64/i.test(g.path) === arm ? 1 : 0,
+          ],
+        }))
+        .sort((a, b) => {
+          const at = a.scores.findIndex((score, i) => score !== b.scores[i]);
+          return at < 0
+            ? b.name.localeCompare(a.name, "en", { numeric: true })
+            : b.scores[at]! - a.scores[at]!;
+        })
+        .map((g) => g.path);
     const here = HostProcess.WorkingDirectory.defaultValue();
-    for (const dir of new Set([...(mac ? [] : roots), ...bins])) {
-      if (!local(dir) || NodePath.normalize(dir) === here || isSameOrInsideProjectPath(cwd, dir))
-        continue;
-      candidates.push(
-        ...(win ? ["godot.exe", "godot4.exe"] : ["godot4", "godot"]).map((name) =>
-          NodePath.join(dir, name),
-        ),
+    const outside = bins.filter(
+      (dir) =>
+        local(dir) && NodePath.normalize(dir) !== here && !isSameOrInsideProjectPath(cwd, dir),
+    );
+    const installed = [];
+    if (mac) for (const root of apps) installed.push(...(await godotsIn(root, platform, 0)));
+    if (win) {
+      for (const root of [
+        applications,
+        NodePath.join(localData, "Programs"),
+        NodePath.join(home, "Desktop"),
+        NodePath.join(home, "OneDrive/Desktop"),
+      ])
+        installed.push(...(await godotsIn(root, platform, 3)));
+      installed.push(
+        ...(await godotsIn(NodePath.join(x86, "Steam/steamapps/common/Godot Engine"), platform, 0)),
+        // A web page can drop a lone file into Downloads, but not an extracted folder.
+        ...(await godotsIn(NodePath.join(home, "Downloads"), platform, 3, false)),
       );
+      for (const dir of new Set(outside)) installed.push(...(await godotsIn(dir, platform, 0)));
     }
+    candidates.push(...rank(installed));
+    if (!win)
+      for (const dir of new Set([
+        ...(mac ? [] : [NodePath.join(applications, "godot")]),
+        ...outside,
+      ]))
+        candidates.push(...["godot4", "godot"].map((name) => NodePath.join(dir, name)));
+    if (godotFolder)
+      candidates.push(...rank(await godotsIn(NodePath.normalize(godotFolder), platform, 3)));
     args = ["--path", cwd];
   } else if (engine === "unity") {
     if (
@@ -224,8 +340,17 @@ export async function resolveEngineLauncher(
         cwd,
       };
     }
-    for (const root of mac ? apps : win ? [applications] : [home, applications]) {
-      const hub = NodePath.join(root, "Unity/Hub/Editor", version);
+    const chosen = Option.getOrElse(
+      decodeHubFolder(await record(unityHub, "secondaryInstallPath.json")),
+      () => "",
+    );
+    for (const root of [
+      ...(mac ? apps : win ? [applications] : [home, applications]).map((folder) =>
+        NodePath.join(folder, "Unity/Hub/Editor"),
+      ),
+      ...(chosen ? [chosen] : []),
+    ]) {
+      const hub = NodePath.join(root, version);
       candidates.push(
         NodePath.join(
           hub,
@@ -233,6 +358,13 @@ export async function resolveEngineLauncher(
         ),
       );
       if (!mac && !win) candidates.push(NodePath.join(hub, "Unity"));
+    }
+    const located = decodeHubEditors(await record(unityHub, "editors-v2.json"));
+    for (const editor of Option.isSome(located) ? located.value.data : []) {
+      const [path] = [editor.location].flat();
+      if (editor.version !== version || !path) continue;
+      if (NodePath.basename(path) !== (mac ? "Unity.app" : win ? "Unity.exe" : "Unity")) continue;
+      candidates.push(mac ? NodePath.join(path, "Contents/MacOS/Unity") : NodePath.normalize(path));
     }
     args = ["-projectPath", cwd];
     if (await regular(NodePath.join(cwd, "Assets/Editor/GlitchlessBuildPlay.cs")))
@@ -244,18 +376,35 @@ export async function resolveEngineLauncher(
     const version = /"EngineAssociation"\s*:\s*"([^"]*)"/.exec(file ?? "")?.[1];
     if (version && !/^[45]\.\d+(?:\.\d+)?$/.test(version)) return null;
     const roots = mac || win ? [epic] : [epic, applications, home];
-    for (const root of roots) {
-      for (const name of await names(root, /^UE_[45]\.\d+(?:\.\d+)?(?:_SI)?$/)) {
-        const installed = name.slice(3).replace(/_SI$/, "");
-        if (version && installed !== version && !installed.startsWith(version + ".")) continue;
-        const editor = installed.startsWith("4.") ? "UE4Editor" : "UnrealEditor";
-        const binary = mac
-          ? "Mac/" + editor + ".app/Contents/MacOS/" + editor
-          : win
-            ? "Win64/" + editor + ".exe"
-            : "Linux/" + editor;
-        candidates.push(NodePath.join(root, name, "Engine/Binaries", binary));
+    const release = /^UE_[45]\.\d+(?:\.\d+)?(?:_SI)?$/;
+    const installs: { name: string; folder: string }[] = [];
+    for (const root of roots)
+      for (const name of await names(root, release))
+        installs.push({ name, folder: NodePath.join(root, name) });
+    if (mac || win) {
+      const list = NodePath.join(epicData, "UnrealEngineLauncher");
+      const listed = decodeEpicInstalls(await record(list, "LauncherInstalled.dat"));
+      const items = Option.isSome(listed) ? [...listed.value.InstallationList] : [];
+      // Newer Windows launchers leave that list empty and keep one file per install.
+      const manifests = NodePath.join(epicData, "EpicGamesLauncher/Data/Manifests");
+      for (const name of await names(manifests, /^[a-z0-9-]+\.item$/i)) {
+        const item = decodeEpicInstall(await record(manifests, name));
+        if (Option.isSome(item)) items.push(item.value);
       }
+      for (const { AppName, InstallLocation, bIsIncompleteInstall } of items)
+        if (release.test(AppName) && !bIsIncompleteInstall)
+          installs.push({ name: AppName, folder: NodePath.normalize(InstallLocation) });
+    }
+    for (const { name, folder } of installs) {
+      const installed = name.slice(3).replace(/_SI$/, "");
+      if (version && installed !== version && !installed.startsWith(version + ".")) continue;
+      const editor = installed.startsWith("4.") ? "UE4Editor" : "UnrealEditor";
+      const binary = mac
+        ? "Mac/" + editor + ".app/Contents/MacOS/" + editor
+        : win
+          ? "Win64/" + editor + ".exe"
+          : "Linux/" + editor;
+      candidates.push(NodePath.join(folder, "Engine/Binaries", binary));
     }
     if (platform === "linux") {
       for (const root of [home, applications]) {
@@ -278,9 +427,11 @@ export async function resolveEngineLauncher(
         ...apps.map((root) => NodePath.join(root, "RobloxStudio.app/Contents/MacOS/RobloxStudio")),
       );
     if (win) {
-      const versions = NodePath.join(localData, "Roblox/Versions");
-      for (const name of await names(versions, /^version-[a-z0-9]+$/i))
-        candidates.push(NodePath.join(versions, name, "RobloxStudioBeta.exe"));
+      for (const root of [localData, x86]) {
+        const versions = NodePath.join(root, "Roblox/Versions");
+        for (const name of await names(versions, /^version-[a-z0-9]+$/i))
+          candidates.push(NodePath.join(versions, name, "RobloxStudioBeta.exe"));
+      }
     }
     args = ["--task", "EditFile", "--localPlaceFile", entry];
     opensEditor = true;

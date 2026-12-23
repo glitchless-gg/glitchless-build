@@ -11,7 +11,9 @@ import {
 } from "@t3tools/client-runtime/state/thread-list";
 import {
   hasUnseenCompletion,
+  resolveThreadListRowStatus,
   resolveThreadListStatus,
+  type ThreadListRowStatusInput,
   type ThreadListStatusInput,
   waitsOnlyOnUserAction,
 } from "@t3tools/client-runtime/state/thread-status";
@@ -213,11 +215,11 @@ export type SidebarSection = ThreadListSection;
 const SIDEBAR_MARKER_PREFIX = "sidebar-marker-";
 
 export type SidebarListMarker =
+  | "working-header"
   | "pinned-header"
   | "active-placeholder"
   | "settled-placeholder"
   | "pinned-divider"
-  | "working-header"
   | "snoozed-header"
   | "settled-header";
 
@@ -249,13 +251,12 @@ export function sidebarListItemId(item: SidebarListItem): string {
   return item.kind === "marker" ? sidebarMarkerId(item.marker) : item.key;
 }
 
-function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number): SidebarSection {
-  let section: SidebarSection = "pinned";
+function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number) {
+  let section: Exclude<SidebarSection, "working"> = "pinned";
   for (let i = 0; i < index && i < items.length; i += 1) {
     const item = items[i]!;
     if (item.kind !== "marker") continue;
     if (item.marker === "pinned-divider") section = "active";
-    else if (item.marker === "working-header") section = "working";
     else if (item.marker === "snoozed-header") section = "snoozed";
     else if (item.marker === "settled-header") section = "settled";
   }
@@ -296,10 +297,14 @@ const hiddenIn = (item: SidebarListItem | undefined, group: string) =>
  * In Active, groups list above ungrouped threads, so a drop across that line returns null.
  */
 export function resolveSidebarDropTarget(
-  items: readonly SidebarListItem[],
+  listed: readonly SidebarListItem[],
   activeKey: string,
   overId: string,
 ): SidebarDropTarget | null {
+  // Working lists above the inbox and takes no drops, so it bounds no slot.
+  const items = listed.filter((item) =>
+    item.kind === "marker" ? item.marker !== "working-header" : item.section !== "working",
+  );
   const activeIndex = items.findIndex((item) => sidebarListItemId(item) === activeKey);
   const overIndex = items.findIndex((item) => sidebarListItemId(item) === overId);
   const active = items[activeIndex];
@@ -330,7 +335,7 @@ export function resolveSidebarDropTarget(
   }
   const moved = [...rest.slice(0, at), ...block, ...rest.slice(at)];
   const section = sectionAtSidebarSlot(moved, at);
-  if (section === "working" || section === "snoozed") return null;
+  if (section === "snoozed") return null;
   if (active.kind === "group" && (section !== active.section || section === "settled")) return null;
   const pinnedOrder: string[] = [];
   const activeOrder: string[] = [];
@@ -341,12 +346,7 @@ export function resolveSidebarDropTarget(
   for (const item of moved) {
     if (item.kind === "marker") {
       if (item.marker === "pinned-divider") currentSection = "active";
-      else if (
-        item.marker === "working-header" ||
-        item.marker === "snoozed-header" ||
-        item.marker === "settled-header"
-      )
-        break;
+      else if (item.marker === "snoozed-header" || item.marker === "settled-header") break;
       continue;
     }
     (currentSection === "pinned" ? pinnedRows : activeRows).push(item.key);
@@ -1014,6 +1014,23 @@ export function resolveThreadLastVisitedAt(
   // servers.
   if (serverLastVisitedAt === undefined) return localLastVisitedAt;
   return serverLastVisitedAt ?? undefined;
+}
+
+/** Finished, read and waiting on nobody, so a collapsed Idle section can hide its row. */
+export function isIdleSidebarThread(
+  thread: ThreadListRowStatusInput,
+  wokeAt: string | null,
+): boolean {
+  const status = resolveThreadListRowStatus(thread);
+  return (
+    (status === "ready" ||
+      status === "connecting" ||
+      status === "reconnecting" ||
+      status === "offline") &&
+    !hasUnseenCompletion(thread) &&
+    (wokeAt === null ||
+      (thread.lastVisitedAt != null && Date.parse(thread.lastVisitedAt) >= Date.parse(wokeAt)))
+  );
 }
 
 // Suppress trailing double-click navigation; keyboard and synthetic clicks use detail 0.

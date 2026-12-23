@@ -1529,9 +1529,11 @@ describe("v2 run and attempt history", () => {
       timelineEntries: ReadonlyArray<TimelineEntry>,
       toolCallVisibility: "hideSuccessful" | "hideAll" | "zen",
       latestRun?: typeof ended | typeof running,
+      workStatusShown = false,
     ) =>
       deriveMessagesTimelineRows({
         timelineEntries,
+        workStatusShown,
         expandedRunIds: new Set([runId]),
         isWorking: latestRun !== undefined,
         ...(latestRun ? { latestRun } : {}),
@@ -1568,6 +1570,7 @@ describe("v2 run and attempt history", () => {
       "working-indicator-row",
       "live-activity-row",
     ]);
+    expect(rows([user, step, passed], "zen", running, true)).toEqual(["user", "live-activity-row"]);
     expect(liveAnswerPreview([user, step, passed])).toBe("step");
     expect(rows(turn, "zen", ended)).toEqual(["user", "final"]);
     const followUp = message("follow-up", "user", 30);

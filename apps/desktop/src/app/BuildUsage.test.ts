@@ -43,6 +43,41 @@ function harness(status = 202, start = 0) {
   };
 }
 describe("Build usage", () => {
+  it("counts observed connections once and each confirmed Devin start separately without account data", async () => {
+    const { reporter, bodies, advance } = harness();
+    const connected = decodeSignal({
+      type: "integration_connected",
+      integration: "Devin",
+      orgId: "private",
+    });
+    expect(() =>
+      decodeSignal({ type: "integration_connected", integration: "private-server" }),
+    ).toThrow();
+    reporter.record({ type: "devin_session_started" });
+    reporter.enable();
+    reporter.record(connected);
+    reporter.record(connected);
+    reporter.record({ type: "devin_session_started" });
+    reporter.record({ type: "devin_session_started" });
+    reporter.health("Started");
+    await reporter.flush();
+    await reporter.flush();
+    expect(bodies[0]?.events).toEqual([
+      { name: "integration_connected", attrs: { integration: "Devin" }, age_s: 0 },
+      { name: "devin_session_started", attrs: {}, age_s: 0 },
+      { name: "devin_session_started", attrs: {}, age_s: 0 },
+    ]);
+    expect(bodies[1]?.events.map((e) => e.name)).toEqual(["release_health"]);
+    advance(3600001);
+    reporter.record(connected);
+    await reporter.flush();
+    expect(bodies).toHaveLength(2);
+    reporter.record({ type: "integration_connected", integration: "Meshy" });
+    reporter.stop();
+    await reporter.flush();
+    expect(bodies).toHaveLength(2);
+  });
+
   it("excludes dev, test, managed homes, redirects to arbitrary hosts and Do Not Track", () => {
     expect(usageTarget(host, {})?.url).toBe("https://api.glitchless.gg/v1/build-usage");
     expect(usageTarget({ ...host, isPackaged: false }, {})).toBeUndefined();
@@ -124,7 +159,8 @@ describe("Build usage", () => {
     reporter.record({ type: "idea_sent", game, engine: "web" });
     reporter.record({ type: "build_verified", game });
     reporter.record({ type: "play_requested", game });
-    reporter.record({ type: "launch_result", game, result: "Wrong version" });
+    reporter.record({ type: "launch_result", game, result: "Opened" });
+    reporter.record({ type: "launch_result", game, result: "Engine missing" });
     reporter.record({ type: "launch_result", game: "parallel", result: "Confirmed" });
     advance(300001);
     reporter.record({ type: "launch_result", game, result: "Confirmed" });
@@ -134,6 +170,9 @@ describe("Build usage", () => {
     expect(bodies[0]?.events.filter((e) => e.name === "first_play").map((e) => e.attrs)).toEqual([
       { engine: "godot", wait_s: 600, within_10m: "no" },
     ]);
+    expect(bodies[0]?.events.filter((e) => e.name === "first_blocker").map((e) => e.attrs)).toEqual(
+      [{ reason: "Launch failed" }],
+    );
     expect(bodies[0]?.events[0]?.name).toBe("setup_started");
     expect(bodies[0]?.session_id).not.toBe(bodies[1]?.session_id);
     expect(bodies[1]?.events.map((e) => e.name)).toEqual(["launch_result"]);

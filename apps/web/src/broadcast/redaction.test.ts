@@ -51,7 +51,7 @@ it("merges overlapping credential matches and masks secrets without assuming a s
     '{"clientSecret":"test secret","count":12,"api_key":"fixture"}',
     'password: "quoted \\"value\\" inside" tail',
     "Authorization: Bearer eyJfake.payload.signature",
-    "Bearer example.fixture / github_pat_demo / sk-ant-demo / gl_sk_demo",
+    "Bearer example.fixture / github_pat_demo / sk-ant-demo / gl_sk_demo / cog_devin_demo",
     "npm_fixture / hf_draft / AKIAEXAMPLE / AIzaExample / AUTO-Q8RZ3NWD5KTC",
     'buildApiKey="demo" / refreshToken=sample / device code: 23AA-A3T2',
     ["-----BEGIN " + pemLabel + "-----", "fixture only", "-----END " + pemLabel + "-----"].join(
@@ -65,7 +65,7 @@ it("merges overlapping credential matches and masks secrets without assuming a s
       '{"clientSecret":••••,"count":12,"api_key":••••}',
       "password: •••• tail",
       "Authorization: ••••",
-      "Bearer •••• / •••• / •••• / ••••",
+      "Bearer •••• / •••• / •••• / •••• / ••••",
       "•••• / •••• / •••• / •••• / ••••",
       "buildApiKey=•••• / refreshToken=•••• / device code: ••••",
       "••••",

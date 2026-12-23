@@ -10,6 +10,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { McpServerIcon } from "../McpServerIcon";
 import { Button } from "../ui/button";
 import { useMcpSignInDialog } from "./McpSignInDialog";
+import { McpSignInAction } from "./McpSignInAction";
 import { WorkLogRow } from "./WorkLog";
 
 /**
@@ -22,6 +23,7 @@ export function McpSignInCard({
   providerThreadId,
   server,
   noticeAt,
+  warning,
 }: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -29,6 +31,7 @@ export function McpSignInCard({
   readonly server: string;
   /** When the environment raised the notice, in epoch milliseconds. */
   readonly noticeAt: number;
+  readonly warning: { readonly id: string; readonly message: string } | null;
 }) {
   const gt = useGT();
   const allowed = useAtomValue(threadEnvironment.mcpSignInStart.permissionAtom(environmentId));
@@ -61,6 +64,24 @@ export function McpSignInCard({
         : { ok: true, value: result.value };
     },
   });
+  // Automatic warnings have no useful history once resolved. An explicitly requested
+  // connection still gets its confirmation card below.
+  if (warning) {
+    if (signedIn) return null;
+    return (
+      <McpSignInAction
+        environmentId={environmentId}
+        threadId={threadId}
+        server={server}
+        warning={warning}
+        allowed={allowed}
+        begin={begin}
+      >
+        {dialog}
+      </McpSignInAction>
+    );
+  }
+
   const icon = <McpServerIcon icon={listed?.icon} />;
 
   if (signedIn || !allowed) {

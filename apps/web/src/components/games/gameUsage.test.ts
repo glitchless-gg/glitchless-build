@@ -297,7 +297,7 @@ it("requires a fresh kit report from the selected native version and rejects amb
   nativeGameOpened(game, thread, play(), route, [route, { ...route, id: "other" }]);
   expect(usage.signals.filter((s) => s.type === "launch_result").map((s) => s.result)).toEqual([
     "Confirmed",
-    "Unconfirmed",
+    "Opened",
   ]);
   reset();
 });

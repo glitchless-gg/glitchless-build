@@ -13,7 +13,7 @@ Open the game's saved References first. Fill gaps with real reference images and
 
 ## Draft 1
 
-Get the whole game loop or shot working end to end with quick previews. Preserve a runnable checkpoint. Give each helper a specific quality goal and capture to return. The lead owns the full loop. Treat the first version that feels done as Draft 1.
+Get the whole loop or shot working with quick previews. Save a runnable checkpoint. Treat the first version that feels done as Draft 1. Each builder owns both passes on its assigned work. Send captures to the lead for review and apply the findings. Builders do not spawn more helpers or reviewers.
 
 ## Look, play, fix, repeat
 
@@ -25,7 +25,7 @@ Fix the worst visible or playable defect each pass. Capture the same view or act
 
 ## Fresh eyes and a full second pass
 
-Spawn a fresh read-only subagent with zero prior thread history. In Build use delegate_task with role "review". Prefer a second connected, approved provider when available. Give it only the references, captured frames or clips and build path. Ask for a picky expert critique ranked by impact, with specific frames or reproducible moments. Keep your rationale and earlier notes out of the review. If a fresh reviewer is unavailable, disclose it and do a separate critical inspection yourself.
+The lead coordinates review. Spawn a fresh read-only subagent with zero prior thread history. In Build use delegate_task with role "review". Prefer another connected, approved provider. Give it only references, captures and the build path. Ask for expert critique ranked by impact with frames or reproducible moments. Send the findings to each builder. If no fresh reviewer is available, disclose it and inspect independently.
 
 Run a full second polish pass. Address the findings, repeat the route and inspect new captures against the references. Check that local fixes still work together across the whole game or shot.
 

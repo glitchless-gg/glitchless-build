@@ -3,7 +3,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import type { DatabaseMigrationProgress, BuildUsageWorker } from "@t3tools/contracts";
+import type { BuildUsageReporter } from "./BuildUsage.ts";
+import type { DatabaseMigrationProgress } from "@t3tools/contracts";
 
 import type { BackendStartupFailure } from "../backend/DesktopBackendManager.ts";
 
@@ -15,9 +16,7 @@ export type PrimaryBackendStartup =
 
 interface BuildUsageReceiver {
   since: SubscriptionRef.SubscriptionRef<number | null>;
-  receiver:
-    | { record(signal: BuildUsageWorker): void; health(result: "Crash" | "Renderer stopped"): void }
-    | undefined;
+  receiver: Pick<BuildUsageReporter, "record" | "health"> | undefined;
 }
 
 export class DesktopState extends Context.Service<

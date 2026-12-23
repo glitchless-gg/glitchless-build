@@ -80,7 +80,13 @@ function matches(a: Revision, b: Revision) {
   return undefined;
 }
 
-type Outcome = "Unconfirmed" | "Failed" | "Confirmed" | "Wrong version";
+type Outcome =
+  | "Unconfirmed"
+  | "Opened"
+  | "Engine missing"
+  | "Failed"
+  | "Confirmed"
+  | "Wrong version";
 type LaunchTarget = Revision & { direct?: boolean };
 
 export function livePageTarget(path: string, checked?: Revision): LaunchTarget {
@@ -336,6 +342,8 @@ export function createGameUsage(
       finish: (result) => {
         if (state.launch !== launch) return;
         const nativeOrigin = launch.native?.origin;
+        // The engine started, but the game never reported back.
+        if (nativeOrigin && result === "Unconfirmed") result = "Opened";
         launch.cancel();
         if (!enabled()) return;
         record({ type: "launch_result", game, result });
@@ -382,7 +390,7 @@ export function createGameUsage(
   ) {
     if (!launch || attempts.get(game)?.launch !== launch) return;
     if (route.action || route.engine === "custom" || route.engine === "web")
-      return launch.finish("Unconfirmed");
+      return launch.finish("Opened");
     verifiedGameUsage(game, thread, { path: route.path, fileRevision: route.stamp });
     record({ type: "play_requested", game });
     const kit = (target: PlayVersion) =>
@@ -391,7 +399,7 @@ export function createGameUsage(
     // The kit supplies a folder, not a process ID. Multiple launch targets
     // sharing a project root cannot be distinguished by this signal.
     if (routes.some((other) => other.id !== route.id && kit(other) === folder))
-      return launch.finish("Unconfirmed");
+      return launch.finish("Opened");
     launch.native = { folder, origin: folder || route.engine, at: performance.now() };
   }
 

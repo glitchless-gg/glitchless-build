@@ -36,6 +36,8 @@ import { T, useGT, useMessages, useLocale } from "gt-react";
 import { Gamepad2Icon, PlugIcon } from "lucide-react";
 import { use, useRef, useState, type ReactNode } from "react";
 import { GameContext } from "../games/gameContext";
+import { crewAtLaunch, gameCrewKey, useSavedCrew } from "../games/crewChoice";
+import { crewForMessage } from "../games/gameCoordinator";
 import { GameWalkthrough } from "../games/GameWalkthrough";
 import { nativeImageTool } from "../games/gameBrief";
 import { getFirstIdea, isNewGame } from "../games/newGameStart";
@@ -115,13 +117,25 @@ export function GameToolsPrompt({
     isOrchestrationV2WorkActive(job.status),
   ).length;
   const studio =
-    game?.onStudio && team && (!fresh || !!activeHelpers) ? (
+    game?.onStudio && !game.showRail && team && (!fresh || !!activeHelpers) ? (
       <Button variant="ghost" size="xs" type="button" onClick={game.onStudio}>
         <UsersRoundIcon aria-hidden className="text-primary" />
         <T>Crew studio</T>
         {activeHelpers ? " · " + activeHelpers : null}
       </Button>
     ) : null;
+  const design = game?.showRail ? undefined : game?.onStoryboard;
+  const stored = useSavedCrew(projectId ? gameCrewKey(environmentId, projectId) : "");
+  // A lost worker blocks sending, so its fix stays beside the message box.
+  const blocked =
+    !!providers &&
+    crewAtLaunch(
+      crewForMessage(stored, providers, selectedInstanceId, selectedModel ?? ""),
+      providers,
+      selectedInstanceId,
+    ) === null;
+  const inStudio = !!game?.crewModels && (game.showRail || game.onStudio || game.studioOpen);
+  const picker = game && (blocked || !inStudio) ? crew : null;
   const effective =
     settings && canManage
       ? applyThreadToolOverrides(resolveProjectSettings(settings, projectId).settings, overrides)
@@ -211,7 +225,12 @@ export function GameToolsPrompt({
     !fresh && !prompt.trim() && canManage
       ? (game?.gameRun?.gameSkills?.filter(isGameSkill) ?? [])
       : [];
-  const shown = receipt.length ? receipt : selected;
+  // Keep the compact composer quiet, but preview this high-cost opt-in.
+  const shown = simple
+    ? selected.filter((skill) => skill === "hypercook")
+    : receipt.length
+      ? receipt
+      : selected;
   const empty = fresh && !prompt.trim();
   const firstGame =
     empty &&
@@ -223,6 +242,7 @@ export function GameToolsPrompt({
     simple &&
     !open &&
     !firstGame &&
+    !shown.length &&
     !review &&
     !receivesReports &&
     (!canManage || (!requested.length && !editors.length))
@@ -233,8 +253,8 @@ export function GameToolsPrompt({
     !review &&
     !receivesReports &&
     !empty &&
-    !game?.onStoryboard &&
-    !(game && crew) &&
+    !design &&
+    !picker &&
     !studio &&
     (!canManage || (!requested.length && !editors.length && !shown.length))
   )
@@ -305,13 +325,13 @@ export function GameToolsPrompt({
             starter={game?.starter}
           />
         ) : null}
-        {!simple && game?.onStoryboard && (
-          <Button size="sm" type="button" onClick={game.onStoryboard}>
-            <Gamepad2Icon aria-hidden />
+        {!simple && design && (
+          <Button size="xs" variant="ghost" type="button" onClick={design}>
+            <Gamepad2Icon aria-hidden className="text-primary" />
             <T>Game design</T>
           </Button>
         )}
-        {!simple && game && crew}
+        {!simple && picker}
         {!simple && studio}
         {!simple && empty ? (
           <>
@@ -363,7 +383,7 @@ export function GameToolsPrompt({
             }}
           />
         ) : null}
-        {!simple && shown.length > 0 && (
+        {shown.length > 0 && (
           <button
             className="flex cursor-pointer flex-wrap items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
             type="button"

@@ -23,13 +23,21 @@ const fixture = Effect.gen(function* () {
     epic,
     localData,
     bins: ["", ".", "relative", cwd, bin],
+    x86: path.join(root, "x86"),
+    unityHub: path.join(root, "UnityHub"),
+    epicData: path.join(root, "Epic"),
+    arm: false,
     unityStatus: async (_command: string) => "",
   };
   const launch = (
     engine: Parameters<typeof resolveEngineLauncher>[0],
     entry: string,
     overrides: Partial<typeof host> = {},
-  ) => Effect.promise(() => resolveEngineLauncher(engine, entry, { ...host, ...overrides }));
+    godotFolder?: string,
+  ) =>
+    Effect.promise(() =>
+      resolveEngineLauncher(engine, entry, godotFolder, { ...host, ...overrides }),
+    );
   const write = (base: string, name: string, text = "fixture") =>
     Effect.gen(function* () {
       const file = path.join(base, name);
@@ -58,6 +66,9 @@ it.effect(
         yield* fs.symlink(old, path.join(bin, "godot"));
         expect(yield* launch("godot", entry)).toBeNull();
         yield* write(applications, "Godot_4.9.app/Contents/MacOS/Godot");
+        const newest = yield* write(applications, "Godot_4.10.app/Contents/MacOS/Godot");
+        yield* write(home, "Applications/Godot_4.9.app/Contents/MacOS/Godot");
+        expect((yield* launch("godot", entry))?.command).toBe(newest);
         const command = yield* write(home, "Applications/Godot_4.8.app/Contents/MacOS/Godot");
         expect(yield* launch("godot", entry)).toEqual({ command, args: ["--path", cwd], cwd });
         const linux = yield* write(bin, "godot4");
@@ -72,12 +83,73 @@ it.effect(
     ).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect.each([
+  ["Program Files after Extract All", "Applications", "Godot/Godot_v4.8-stable_win64.exe/", ""],
+  ["Desktop", "home/Desktop", "", ""],
+  ["OneDrive Desktop", "home/OneDrive/Desktop", "Godot/", ""],
+  ["Downloads after Extract All", "home/Downloads", "Godot_v4.8-stable_win64.exe/", ""],
+  [
+    ".NET",
+    "home/Downloads",
+    "Godot_v4.8-stable_mono_win64/Godot_v4.8-stable_mono_win64/",
+    "Godot_v4.8-stable_mono_win64.exe",
+  ],
+  ["ARM", "Applications", "Godot/", "Godot_v4.8-stable_windows_arm64.exe"],
+  ["PATH", "bin", "", ""],
+  ["Steam", "x86/Steam/steamapps/common/Godot Engine", "", "godot.windows.opt.tools.64.exe"],
+  ["a chosen folder", "Tools", "Godot/", ""],
+] as const)("finds a Windows Godot in %s", ([, base, folder, name]) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { path, launch, write, cwd, bin } = yield* fixture;
+      const root = path.dirname(bin);
+      const entry = yield* write(
+        cwd,
+        "project.godot",
+        'config/features=PackedStringArray("4.8", "Forward Plus")',
+      );
+      const from = path.join(root, base, folder);
+      const run = (chosen?: string) => launch("godot", entry, { platform: "win32" }, chosen);
+      yield* write(from, "Godot_v4.7.2-stable_win64.exe");
+      yield* write(from, "Godot_v4.8-stable_win64_console.exe");
+      yield* write(root, "home/Downloads/Godot_v4.9-stable_win64.exe");
+      const chosen = base === "Tools" ? path.join(root, base) : undefined;
+      expect(yield* run(chosen)).toBeNull();
+      const command = yield* write(from, name || "Godot_v4.8-stable_win64.exe");
+      expect(yield* run(chosen)).toEqual({ command, args: ["--path", cwd], cwd });
+      if (chosen) expect(yield* run()).toBeNull();
+    }),
+  ).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("runs C# games with the .NET build and follows a WinGet link", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { fs, path, launch, write, cwd, localData, applications, bin } = yield* fixture;
+      const features = (list: string) =>
+        write(cwd, "project.godot", "config/features=PackedStringArray(" + list + ")");
+      const entry = yield* features('"4.8", "Forward Plus"');
+      const run = () => launch("godot", entry, { platform: "win32" });
+      const real = yield* write(localData, "Microsoft/WinGet/Godot_v4.8-stable_win64.exe");
+      yield* fs.makeDirectory(bin);
+      yield* fs.symlink(real, path.join(bin, "godot.exe"));
+      expect((yield* run())?.command).toBe(real);
+      const standard = yield* write(applications, "Godot/Godot_v4.8-stable_win64.exe");
+      const net = yield* write(applications, "Godot/Godot_v4.8-stable_mono_win64.exe");
+      expect((yield* run())?.command).toBe(standard);
+      yield* features('"4.8", "C#", "Forward Plus"');
+      expect((yield* run())?.command).toBe(net);
+    }),
+  ).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect(
   "uses only the pinned Unity editor and a regular Play helper, or the exact ready Pipeline session for a locked project",
   () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const { fs, path, launch, write, cwd, home, applications } = yield* fixture;
+        const { fs, path, launch, write, cwd, home, applications, bin } = yield* fixture;
+        const root = path.dirname(bin);
         const entry = yield* write(
           cwd,
           "ProjectSettings/ProjectVersion.txt",
@@ -85,6 +157,30 @@ it.effect(
         );
         yield* write(applications, "Unity/Hub/Editor/6000.6.12f1/Unity.app/Contents/MacOS/Unity");
         expect(yield* launch("unity", entry)).toBeNull();
+        for (const [platform, app, binary] of [
+          ["darwin", "Unity.app", "Unity.app/Contents/MacOS/Unity"],
+          ["win32", "Editor/Unity.exe", "Editor/Unity.exe"],
+        ] as const) {
+          const found = () => launch("unity", entry, { platform });
+          const located = yield* write(root, "Located/" + binary);
+          const editor = { version: "6000.6.12f1", location: [path.join(root, "Located", app)] };
+          const list = (version: string) =>
+            write(
+              root,
+              "UnityHub/editors-v2.json",
+              JSON.stringify({ data: [{ ...editor, version }] }),
+            );
+          yield* list(editor.version);
+          expect(yield* found()).toBeNull();
+          yield* list("6000.0.85f2");
+          expect((yield* found())?.command).toBe(located);
+          const chosen = yield* write(root, "Drive/6000.0.85f2/" + binary);
+          const folder = JSON.stringify(path.join(root, "Drive"));
+          const setting = yield* write(root, "UnityHub/secondaryInstallPath.json", folder);
+          expect((yield* found())?.command).toBe(chosen);
+          yield* fs.remove(setting);
+          yield* list(editor.version);
+        }
         const command = yield* write(
           applications,
           "Unity/Hub/Editor/6000.0.85f2/Unity.app/Contents/MacOS/Unity",
@@ -128,12 +224,51 @@ it.effect(
   () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const { launch, write, cwd, epic, home } = yield* fixture;
+        const { fs, path, launch, write, cwd, epic, home, bin } = yield* fixture;
+        const root = path.dirname(bin);
         const entry = yield* write(cwd, "Race.uproject", '{"EngineAssociation":"5.9"}');
         yield* write(
           epic,
           "UE_5.10/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor",
         );
+        const elsewhere = path.join(root, "Jeux vidéo/Unreal");
+        for (const [platform, binary] of [
+          ["darwin", "Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"],
+          ["win32", "Win64/UnrealEditor.exe"],
+        ] as const) {
+          const found = () => launch("unreal", entry, { platform });
+          const editor = yield* write(elsewhere, "Engine/Binaries/" + binary);
+          const list = (AppName: string) =>
+            write(
+              root,
+              "Epic/UnrealEngineLauncher/LauncherInstalled.dat",
+              JSON.stringify({ InstallationList: [{ InstallLocation: elsewhere, AppName }] }),
+            );
+          yield* list("QuixelBridge_5.9");
+          expect(yield* found()).toBeNull();
+          yield* list("UE_5.9");
+          expect((yield* found())?.command).toBe(editor);
+          yield* list("UE_5.8");
+          const manifest = (bIsIncompleteInstall: boolean) =>
+            write(
+              root,
+              "Epic/EpicGamesLauncher/Data/Manifests/A1B2.item",
+              "\uFEFF" +
+                JSON.stringify({
+                  InstallLocation: elsewhere,
+                  AppName: "UE_5.9",
+                  bIsIncompleteInstall,
+                }),
+            );
+          yield* manifest(true);
+          expect(yield* found()).toBeNull();
+          const item = yield* manifest(false);
+          expect((yield* found())?.command).toBe(editor);
+          const text = yield* fs.readFileString(item);
+          yield* fs.writeFile(item, Buffer.from("\uFEFF" + text.replace("\uFEFF", ""), "utf16le"));
+          expect((yield* found())?.command).toBe(editor);
+          yield* manifest(true);
+        }
         const command = yield* write(
           epic,
           "UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor",
@@ -159,7 +294,7 @@ it.effect(
   () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const { fs, path, launch, write, cwd, applications, localData } = yield* fixture;
+        const { fs, path, launch, write, cwd, applications, localData, bin } = yield* fixture;
         const place = yield* write(cwd, "Game version 1.rbxlx");
         yield* write(cwd, "GlitchlessBuildPlay.luau");
         const command = yield* write(applications, "RobloxStudio.app/Contents/MacOS/RobloxStudio");
@@ -167,6 +302,11 @@ it.effect(
         expect(script).toBeTruthy();
         const args = ["--task", "RunScript", "--localPlaceFile", place, "--runScriptFile", script];
         expect(yield* launch("roblox", place)).toEqual({ command, args, cwd });
+        const shared = yield* write(
+          path.join(path.dirname(bin), "x86"),
+          "Roblox/Versions/version-def456/RobloxStudioBeta.exe",
+        );
+        expect((yield* launch("roblox", place, { platform: "win32" }))?.command).toBe(shared);
         const win = yield* write(localData, "Roblox/Versions/version-abc123/RobloxStudioBeta.exe");
         expect(yield* launch("roblox", place, { platform: "win32" })).toEqual({
           command: win,

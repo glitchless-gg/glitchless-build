@@ -1,4 +1,8 @@
-import type { GlitchlessCrew, OrchestrationV2Subagent } from "@t3tools/contracts";
+import {
+  isOrchestrationV2WorkActive,
+  type GlitchlessCrew,
+  type OrchestrationV2Subagent,
+} from "@t3tools/contracts";
 import { isGameSkill } from "@t3tools/shared/gameSkills";
 import { useAssistantMessageText, useQuietThreadVisibleTurnItems } from "~/state/entities";
 import { useBroadcastMode } from "~/broadcast/broadcastMode";
@@ -7,7 +11,17 @@ import { T, useGT } from "gt-react";
 import { use, useState, useEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { usePortalContainer } from "../ui/portal-container";
-import { CrewBanner, CrewRoom, type Seat, useCrewRoleLabels } from "./CrewScene";
+import { RelativeTime } from "../RelativeTime";
+import { AgentElapsed } from "../chat/AgentElapsed";
+import { cn } from "~/lib/utils";
+import {
+  CrewBanner,
+  CrewLogo,
+  CrewRoom,
+  type Seat,
+  type SeatModel,
+  useCrewRoleLabels,
+} from "./CrewScene";
 import { GameContext } from "./gameContext";
 import { useGamePlay } from "./GamePlay";
 import { CrewSamples } from "./CrewSamples";
@@ -17,6 +31,7 @@ import { Button } from "../ui/button";
 import {
   ArrowUpRightIcon,
   BookOpenIcon,
+  FlameIcon,
   FlagIcon,
   PlayIcon,
   GalleryHorizontalEndIcon,
@@ -160,7 +175,7 @@ export function availableCrew<
   );
 }
 
-function workPriority(row: Seat) {
+export function workPriority(row: Seat) {
   if (row.attention) return 1;
   if (row.status === "waiting") return 2;
   if (row.status === "failed") return 3;
@@ -172,7 +187,7 @@ function workPriority(row: Seat) {
 
 // Thread shells intentionally omit text. Subscribe only to the current run
 // of a visible desk. Never render tool arguments, reasoning or user messages.
-function useDeskProgress(row: Seat, broadcast: boolean) {
+function useDeskProgress(row: Seat) {
   const gt = useGT();
   const live = row.active && row.status === "running" && !row.attention;
   const child = live ? row.child : undefined;
@@ -192,7 +207,7 @@ function useDeskProgress(row: Seat, broadcast: boolean) {
         item.type === "command_execution"),
   )?.item;
   const last =
-    !broadcast && child && !current
+    child && !current
       ? items.findLast(
           ({ item }) => item.runId === child.runId && item.type === "assistant_message",
         )?.item
@@ -211,7 +226,7 @@ function useDeskProgress(row: Seat, broadcast: boolean) {
   const count = steps.length
     ? steps.filter((s) => s.status === "completed").length + "/" + steps.length
     : undefined;
-  if (!live || broadcast) return { activity, count };
+  if (!live) return { activity, count };
   for (const value of [current?.text, assistant, row.progress]) {
     const line = value?.trim().split("\n", 1)[0]?.replace(/[*#`]/g, "").trim();
     if (line && !/^(working|running|in progress)[.…! ]*$/i.test(line))
@@ -219,12 +234,12 @@ function useDeskProgress(row: Seat, broadcast: boolean) {
   }
   return { activity, count };
 }
-function CrewTask({ row, compact }: { row: Seat; compact: boolean }) {
+
+/** Role, live state and model, then the current step or latest report. */
+export function CrewStatus({ row, brief = false }: { row: Seat; brief?: boolean }) {
   const gt = useGT();
-  const broadcast = useBroadcastMode();
   const roles = useCrewRoleLabels();
-  const role = roles[row.role ?? "builder"];
-  const { progress, activity: liveAction, count } = useDeskProgress(row, broadcast);
+  const { progress, activity: liveAction, count } = useDeskProgress(row);
   const activity =
     progress && /\b(testing|verifying|playtesting|checking|verified|tested)\b/i.test(progress)
       ? gt`Checking the build`
@@ -250,66 +265,110 @@ function CrewTask({ row, compact }: { row: Seat; compact: boolean }) {
               ? gt`Queued`
               : row.available
                 ? gt`Available for feedback`
-                : (liveAction ?? activity);
-  const assignment = broadcast ? null : row.assignment?.trim().slice(0, 120);
-  const detail = (
-    <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start">
+                : row.status === "running"
+                  ? (liveAction ?? activity)
+                  : null;
+  const line = progress === row.assignment?.trim() ? undefined : progress;
+  const hypercook = row.active && row.role === "builder" && row.gameSkills?.includes("hypercook");
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start text-xs text-muted-foreground">
       <span
-        className={
-          row.status === "failed"
-            ? "text-destructive"
-            : row.attention
-              ? "text-warning-foreground"
-              : "text-muted-foreground"
-        }
+        className={cn(
+          "wrap-anywhere",
+          row.status === "failed" ? "text-destructive" : row.attention && "text-warning-foreground",
+        )}
       >
-        <strong className="font-semibold">{role}</strong> · {state}
-        {count && " · " + count}
+        <strong className="font-semibold">{roles[row.role ?? "builder"]}</strong>
+        {[state, count, row.model?.label].map((part) => part && " · " + part)}
+        {hypercook && (
+          <span className="ms-1 inline-flex items-center gap-0.5 rounded-md bg-primary/10 px-1.5 py-0.5 align-middle font-semibold text-primary">
+            <FlameIcon aria-hidden className="size-3" />
+            <T>Hypercook</T>
+          </span>
+        )}
       </span>
-      {assignment && assignment !== role && (
-        <span className="line-clamp-2 text-sm font-medium wrap-anywhere">{assignment}</span>
+      {line ? (
+        <span className="line-clamp-2 wrap-anywhere">{line}</span>
+      ) : !brief && row.update ? (
+        <span
+          className={cn(
+            "line-clamp-2 wrap-anywhere",
+            row.status === "failed" && "text-destructive",
+          )}
+        >
+          <T>Worker update</T> · {row.update}
+        </span>
+      ) : null}
+      {(!brief || row.attention) && (
+        <AttachedGuides
+          ids={hypercook ? row.gameSkills?.filter((id) => id !== "hypercook") : row.gameSkills}
+        />
       )}
-      {!broadcast && progress && progress !== assignment && (
-        <span className="line-clamp-2 text-xs text-muted-foreground wrap-anywhere">{progress}</span>
-      )}
-      {(!compact || row.attention) && <AttachedGuides ids={row.gameSkills} />}
     </span>
   );
-  return row.open ? (
-    <button
-      type="button"
-      onClick={row.open}
-      className="flex w-full cursor-pointer items-start gap-1 px-2 py-1.5 hover:bg-primary/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-    >
-      {detail}
-      <ArrowUpRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-    </button>
-  ) : (
-    <span className="flex px-2 py-1.5">{detail}</span>
+}
+
+function CrewTask({ row, brief }: { row: Seat; brief: boolean }) {
+  const assignment = row.assignment?.trim().slice(0, 120);
+  return (
+    <span className="flex items-start gap-2 px-2 py-1.5">
+      {row.model && <CrewLogo model={row.model} className="mt-0.5 size-6" />}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="line-clamp-2 text-sm font-medium wrap-anywhere">{assignment}</span>
+          {!brief && row.timing && (
+            <span className="shrink-0 text-2xs text-muted-foreground">
+              {row.active || !row.updatedAt ? (
+                <AgentElapsed agent={row.timing} compact />
+              ) : (
+                <RelativeTime timestamp={row.updatedAt} />
+              )}
+            </span>
+          )}
+        </span>
+        <CrewStatus row={row} brief={brief} />
+      </span>
+    </span>
   );
 }
 
 const collapsedDesks = 15;
 const collapsedTasks = 5;
 
+// Follow the original assignment even when the lead has moved on to another turn.
+function LeadHypercook() {
+  const game = use(GameContext);
+  const turns = game?.hypercookTurns;
+  if (!turns) return null;
+  const lead = game.gameRun;
+  const current =
+    lead && (lead.status === "running" || lead.status === "waiting") && turns.has(lead.id);
+  const continuing = game.helpers?.some(
+    (task) =>
+      task.runId !== null && isOrchestrationV2WorkActive(task.status) && turns.has(task.runId),
+  );
+  if (!current && !continuing) return null;
+  return (
+    <span className="mt-1.5 flex items-center gap-1 text-xs font-medium text-primary">
+      <BookOpenIcon aria-hidden className="size-3.5 shrink-0" />
+      <T>Lead · Hypercook attached</T>
+    </span>
+  );
+}
+
+/** The crew at a glance. Crew studio lists the same tasks with their controls. */
 export function CrewWork({
   rows,
   leadBusy,
-  studio,
+  brief = false,
 }: {
   rows: readonly Seat[];
   leadBusy: boolean;
-  studio?: { desks: number; expanded: boolean; toggle: () => void };
+  brief?: boolean;
 }) {
   const gt = useGT();
   const tasks = rows.filter(workPriority).toSorted((a, b) => workPriority(a) - workPriority(b));
-  const hidden = Math.max(tasks.length - collapsedTasks, (studio?.desks ?? 0) - collapsedDesks);
-  const show = studio?.expanded ? tasks : tasks.slice(0, collapsedTasks);
-  const more = (
-    <>
-      <T>Show all</T> (+{hidden})
-    </>
-  );
+  const hidden = tasks.length - collapsedTasks;
   return (
     <>
       {leadBusy && (
@@ -317,29 +376,19 @@ export function CrewWork({
           <T>Glitchy working</T>
         </span>
       )}
-      {show.length > 0 && (
+      <LeadHypercook />
+      {tasks.length > 0 && (
         <span className="mt-1.5 block w-full divide-y divide-border rounded-lg bg-primary/5 text-xs">
-          {show.map((row) => (
-            <CrewTask key={row.key} row={row} compact={tasks.length > 1} />
+          {tasks.slice(0, collapsedTasks).map((row) => (
+            <CrewTask key={row.key} row={row} brief={brief} />
           ))}
         </span>
       )}
-      {hidden > 0 &&
-        (studio ? (
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            aria-expanded={studio.expanded}
-            onClick={studio.toggle}
-          >
-            {studio.expanded ? <T>Show less</T> : more}
-          </Button>
-        ) : (
-          <span className="text-xs text-primary">
-            {gt`View crew studio`} (+{hidden})
-          </span>
-        ))}
+      {hidden > 0 && (
+        <span className="text-xs text-primary">
+          {gt`View crew studio`} (+{hidden})
+        </span>
+      )}
     </>
   );
 }
@@ -350,11 +399,13 @@ export function CrewStudio({
   starts,
   rows,
   leadBusy,
+  leadModel,
 }: {
   mode: Mode;
   helpers?: number | undefined;
   rows: readonly Seat[];
   leadBusy: boolean;
+  leadModel?: SeatModel | undefined;
   starts: number | undefined;
 }) {
   const gt = useGT();
@@ -395,6 +446,7 @@ export function CrewStudio({
           </Button>
         )}
       </div>
+      {game?.crewModels && <div className="mb-2 flex">{game.crewModels}</div>}
       {quest && !quest.done && game?.onQuestLog && (
         <button
           type="button"
@@ -415,13 +467,32 @@ export function CrewStudio({
         maxDesks={fullRoom ? undefined : collapsedDesks}
         rows={rows}
         leadBusy={leadBusy}
+        leadModel={leadModel}
         effect={effect}
       />
-      <CrewWork
-        rows={rows}
-        leadBusy={leadBusy}
-        studio={{ desks, expanded: fullRoom, toggle: () => setFullRoom(!fullRoom) }}
-      />
+      {leadBusy && (
+        <span className="mt-1.5 block text-xs text-muted-foreground">
+          <T>Glitchy working</T>
+        </span>
+      )}
+      <LeadHypercook />
+      {desks > collapsedDesks && (
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          aria-expanded={fullRoom}
+          onClick={() => setFullRoom(!fullRoom)}
+        >
+          {fullRoom ? (
+            <T>Show less</T>
+          ) : (
+            <>
+              <T>Show all</T> (+{desks - collapsedDesks})
+            </>
+          )}
+        </Button>
+      )}
       <CrewSamples studio />
       {rows.length === 0 ? (
         <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground">

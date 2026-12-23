@@ -261,7 +261,7 @@ export function GameWorkStatus({
           {gt`View crew`}
         </Button>
       )}
-      {play?.playLast && (
+      {play?.playLast && !context?.showRail && (
         <Button
           variant="ghost"
           size="compact"

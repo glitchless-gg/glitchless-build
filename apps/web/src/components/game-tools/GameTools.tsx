@@ -1,3 +1,4 @@
+import { useConnectedTools } from "../game-tools/useConnectedTools";
 import { StreamSetup } from "./StreamSetup";
 import { GameSkills } from "./GameSkills";
 import { useAtomValue } from "@effect/atom-react";
@@ -33,6 +34,7 @@ import {
 import { use, useState } from "react";
 import { useEnvironment } from "~/state/environments";
 import { GameContext } from "../games/gameContext";
+import { DevinCloudButton } from "../games/DevinCloud";
 import { EditorTools } from "./EditorTools";
 
 import { cn } from "../../lib/utils";
@@ -138,6 +140,7 @@ function ToolList({
     serverEnvironment.mcpGatewayServers({ environmentId, input: {} }),
     messages,
   );
+  useConnectedTools(environmentId, settings?.mcpServers, query.data);
   const policy = useManagedPolicy(environmentId);
   const save = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   const [active, setActive] = useState<"gateway" | "local" | null>(null);
@@ -285,6 +288,7 @@ function ToolList({
           )}
         </div>
       </div>
+      {!readOnly && <DevinCloudButton placement="settings" />}
       {(showEditors || showSkills) && (
         <GameSkills
           environmentId={environmentId}

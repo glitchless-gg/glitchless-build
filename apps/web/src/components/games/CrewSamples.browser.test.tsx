@@ -13,13 +13,14 @@ import {
   ProjectId,
   ThreadId,
   RunId,
+  RuntimeRequestId,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import "~/index.css";
-import { act, render } from "../../../test/render";
+import { act, render, stubGlobal } from "../../../test/render";
 import { environmentThreadShells, environmentThreadStateAtom } from "~/state/threads";
 import {
   makeStreamingTimelineFixture,
@@ -30,7 +31,7 @@ import { GameContext } from "./gameContext";
 import { CrewSamples, CrewReviewProvider } from "./CrewSamples";
 import { GameRail } from "./GameRail";
 import { LiveCrew } from "./LiveCrew";
-import { CrewStudio } from "./CrewStudio";
+import { CrewStatus, CrewStudio } from "./CrewStudio";
 import { useCrewStop } from "./CrewStop";
 import { feedbackBuilder } from "./feedbackBuilder";
 import { storyboardConcepts } from "./storyboard";
@@ -196,6 +197,12 @@ it.each([
     const { innerWidth, innerHeight } = window;
     await using _viewport = { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
     await page.viewport(width, 780);
+    using _desktop = stubGlobal("desktopBridge", {
+      devinCloud: async () => ({
+        ok: true,
+        state: { connected: true, persistent: true, sessions: [] },
+      }),
+    });
     const onStoryboard = vi.fn();
     const onCompare = vi.fn();
     const onSettings = vi.fn();
@@ -224,6 +231,16 @@ it.each([
     }
     await expect.element(screen.getByLabelText("Crew studio")).toBeVisible();
     await expect.element(screen.getByText(game.title, { exact: true })).toBeVisible();
+    const cloud = screen.getByText("Cloud", { exact: true });
+    await expect.element(cloud).toBeVisible();
+    expect(cloud.element().getBoundingClientRect().top).toBeGreaterThan(
+      screen.getByLabelText("Crew studio").element().getBoundingClientRect().top,
+    );
+    const offload = screen.getByRole("button", { name: /Devin Cloud/ });
+    expect(cloud.element().closest("details")?.open).toBe(false);
+    await cloud.click();
+    await expect.element(offload).toBeVisible();
+    await cloud.click();
     await screen.getByText("AI Tools").click();
     for (const item of ["AI agents", "MCP servers", "Game tools"])
       await expect.element(button(item)).toBeVisible();
@@ -247,7 +264,7 @@ it.each([
   },
 );
 
-it("follows the active child run and keeps only safe activity and counts on broadcast", async () => {
+it("follows the active child run, on broadcast too, and never shows commands or other runs", async () => {
   const wasBroadcast = readBroadcastMode();
   using _restore = { [Symbol.dispose]: () => setBroadcastMode(wasBroadcast) };
   setBroadcastMode(false);
@@ -356,7 +373,8 @@ it("follows the active child run and keeps only safe activity and counts on broa
   await expect.element(screen.getByText("Drafting a secret room")).toBeVisible();
   await act(() => setBroadcastMode(true));
   await expect.element(screen.getByText(/Running a command/)).toBeVisible();
-  expect(screen.container.innerHTML).not.toMatch(/secret|private-build|Continue|Placing platforms/);
+  await expect.element(screen.getByText("Drafting a secret room")).toBeVisible();
+  expect(screen.container.innerHTML).not.toMatch(/private-build|Continue/);
   await act(() => setBroadcastMode(false));
   await update(assistant, command, plan(runId, false));
   await expect.element(screen.getByText("Tune jump height")).toBeVisible();
@@ -365,11 +383,28 @@ it("follows the active child run and keeps only safe activity and counts on broa
   await act(() => setBroadcastMode(true));
   await update(assistant, command, plan(runId, true));
   await expect.element(screen.getByText(/Running a command · 1\/2/)).toBeVisible();
-  expect(screen.container.innerHTML).not.toMatch(
-    /secret|private-build|Continue|Verify landing|Tune jump height|Placing platforms/,
-  );
-  await act(() => setBroadcastMode(false));
   await expect.element(screen.getByText("Verify landing")).toBeVisible();
+  expect(screen.container.innerHTML).not.toMatch(/private-build|Drafting a secret room|Continue/);
+  const card = screen.getByRole("button", { name: /^Crew studio/ });
+  await card.click();
+  await expect.element(screen.getByText(helper.title)).not.toBeInTheDocument();
+  await act(() =>
+    registry.ensureNode(environmentThreadShells.descendantSubagentsAtom(parent)).setInitialValue([
+      {
+        ...shell,
+        activeRunId: runId,
+        status: "running",
+        pendingRuntimeRequest: {
+          id: RuntimeRequestId.make("approve"),
+          kind: "command",
+          createdAt: shell.createdAt,
+        },
+      },
+    ]),
+  );
+  await expect.element(screen.getByText(helper.title)).toBeVisible();
+  await expect.element(screen.getByText(/Needs approval/)).toBeVisible();
+  await card.click();
 });
 
 it.each([1320, 375])(
@@ -425,6 +460,7 @@ it.each([1320, 375])(
         title: "Builder",
         assignment: "Open the back stairway",
         progress: "Setting up new jumps",
+        gameSkills: ["hypercook", "first-playable"],
         status: "running",
         active: true,
         sortTimeMs: 1,
@@ -451,16 +487,18 @@ it.each([1320, 375])(
         sortTimeMs: 3,
       },
     ] as const;
-    const panel = (studioOpen: boolean, failure?: string) => (
+    const panel = (studioOpen: boolean, failure?: string, craftRun = runId) => (
       <GameContext
         value={{
           game,
           threadRef,
+          hypercookTurns: new Map([[craftRun, MessageId.make("twins")]]),
           helpers: [
             ...rows.map((row) => ({
               ...active,
               id: NodeId.make(row.key),
               title: row.assignment,
+              gameSkills: "gameSkills" in row ? row.gameSkills : undefined,
               glitchlessRole: row.role === "builder" ? undefined : row.role,
               status: row.status,
             })),
@@ -511,13 +549,21 @@ it.each([1320, 375])(
           studioOpen,
           onStudio,
           onDraft,
-          gameRun: { id: runId, status: "running", glitchlessCrew: { mode: "auto" } },
+          gameRun: { id: runId, status: "completed", glitchlessCrew: { mode: "auto" } },
         }}
       >
         <CrewReviewProvider concepts={concepts}>
           <div className="mx-auto bg-background p-3 text-foreground" style={{ maxWidth: 410 }}>
             {studioOpen ? (
-              <CrewStudio mode="swarm" rows={rows} leadBusy starts={3} />
+              <>
+                <CrewStudio mode="swarm" rows={rows} leadBusy starts={3} />
+                {rows.map((row) => (
+                  <CrewStatus
+                    key={row.key}
+                    row={{ ...row, update: "Report on " + row.assignment }}
+                  />
+                ))}
+              </>
             ) : (
               <LiveCrew rail />
             )}
@@ -527,6 +573,14 @@ it.each([1320, 375])(
       </GameContext>
     );
     await using screen = await render(panel(false));
+    const craft = screen.getByText("Lead · Hypercook attached", { exact: true });
+    await expect.element(craft).toBeVisible();
+    const builderGuide = screen.getByText("Hypercook", { exact: true });
+    await expect.element(builderGuide).toBeVisible();
+    expect(screen.container.textContent).toContain("First playable");
+    await screen.rerender(panel(false, undefined, RunId.make("old")));
+    await expect.element(craft).not.toBeInTheDocument();
+    await screen.rerender(panel(false));
     await expect.element(screen.getByText("Drawing the flame icons")).toBeVisible();
     for (const row of rows) {
       await expect.element(screen.getByText(row.assignment)).toBeVisible();
@@ -538,7 +592,13 @@ it.each([1320, 375])(
     expect(screen.container.textContent).not.toContain("Earlier pass");
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
     expect(screen.container.textContent).not.toContain("untrusted-skill");
-    await screen.getByRole("button", { name: "View crew studio" }).click();
+    const studio = screen.getByRole("button", { name: "View crew studio" });
+    const fold = screen.getByRole("button", { name: /^Swarm/ });
+    await fold.click();
+    await expect.element(studio).not.toBeInTheDocument();
+    expect(screen.container.textContent).toContain("1 running · 1 waiting · 1 queued");
+    await fold.click();
+    await studio.click();
     expect(onStudio).toHaveBeenCalledOnce();
     const results = screen.getByRole("button", { name: "Check helper results" });
     await expect.element(results).not.toBeInTheDocument();
@@ -556,25 +616,22 @@ it.each([1320, 375])(
     await expect.element(results).toBeVisible();
     setBroadcastMode(true);
     await screen.rerender(panel(true));
-    await expect.element(screen.getByText("Drawing the flame icons")).not.toBeInTheDocument();
-    for (const row of rows) {
-      expect(screen.container.innerHTML).not.toContain(row.assignment);
-    }
+    await expect.element(craft).toBeVisible();
+    await expect.element(builderGuide).toBeVisible();
+    await expect.element(screen.getByText("Setting up new jumps")).toBeVisible();
+    await expect.element(screen.getByText(/Report on Check the route/)).toBeVisible();
     expect(screen.container.textContent).toContain("Artist · Needs approval");
     expect(screen.container.textContent).not.toContain("Let players find the stairs");
-    expect(screen.container.textContent).not.toContain("Setting up new jumps");
     setBroadcastMode(false);
     await screen.rerender(panel(true));
     await expect.element(screen.getByText("Setting up new jumps")).toBeVisible();
-    for (const row of rows) {
-      await expect.element(screen.getByText(row.assignment)).toBeVisible();
-    }
+    await expect.element(screen.getByText(/Report on Check the route/)).toBeVisible();
     expect(screen.container.textContent).toContain("Builder · Building the game");
     expect(screen.container.textContent).toContain("Gameplay · Queued");
+    expect(screen.container.textContent).toContain("Photorealistic scenes");
     const focus = screen.getByRole("button", {
-      name: /Artist · Needs approval.*Dim the kitchen lights/,
+      name: "Open helper for Dim the kitchen lights · Needs approval",
     });
-    expect(focus.element().textContent).toContain("Photorealistic scenes");
     await screen.getByRole("button", { name: /Exploration.*Let players find the stairs/ }).click();
     expect(onQuestLog).toHaveBeenCalledOnce();
     await focus.click();

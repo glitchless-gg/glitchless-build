@@ -88,6 +88,8 @@ import { phaseElapsed } from "./ThreadLineageWorkflowRow";
 import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
 import { EnvironmentSubagentAvatar } from "./V2LifecycleRow";
 import {
+  formatCompactPreview,
+  orderCrewRows,
   workingCrewRows,
   resolvePanelSubagentStopTarget,
   toSubagentElapsedInput,
@@ -103,7 +105,7 @@ const TRIGGER_CLASS =
 
 interface PanelCtxValue {
   readonly gameCrew: boolean;
-  readonly broadcast: boolean;
+  readonly seats: ReadonlyMap<string, Seat>;
   readonly threadRef: ScopedThreadRef;
   readonly currentThread: Pick<
     OrchestrationV2ThreadShell,
@@ -131,16 +133,6 @@ const PanelCtx = createContext<PanelCtxValue | null>(null);
 function nonEmptyTitle(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed && trimmed.length > 0 ? trimmed : null;
-}
-
-function formatCompactPreview(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  const cleaned = raw
-    .replace(/^Requested model [^;\n]+;\s*the provider reported running [^.\n]+\.\s*/i, "")
-    .replace(/\[([^\]]+)\]\([^)\s]*(?:\)|$)/g, "$1")
-    .replace(/[*`#]+/g, "")
-    .trim();
-  return subagentCardDetail(cleaned.length > 0 ? cleaned : raw);
 }
 
 function focusOpenedPanelThread(parentRef: ScopedThreadRef, childThreadId: ThreadId) {
@@ -191,12 +183,15 @@ function SubagentRowTrailing(props: {
   readonly status: ThreadSubagentOverviewRow["status"];
   readonly active: boolean;
   readonly attention?: string | null;
+  /** The row already names its state, so only the time is left to show. */
+  readonly timeOnly?: boolean;
   readonly timing: ReturnType<typeof toSubagentElapsedInput>;
 }) {
   const m = useMessages();
   const failed = props.status === "failed";
   const hasElapsed = deriveSubagentElapsedMs(props.timing, 0) !== null;
-  const showLabel = props.active || failed || Boolean(props.attention) || !hasElapsed;
+  const showLabel =
+    !props.timeOnly && (props.active || failed || Boolean(props.attention) || !hasElapsed);
   return (
     <span
       className={cn(
@@ -215,7 +210,7 @@ function SubagentRowTrailing(props: {
       ) : null}
       {hasElapsed ? (
         <>
-          {props.active || failed || props.attention ? <span aria-hidden>·</span> : null}
+          {showLabel ? <span aria-hidden>·</span> : null}
           <span className="text-muted-foreground">
             <AgentElapsed agent={props.timing} compact />
           </span>
@@ -491,15 +486,13 @@ function SubagentRowItem(props: {
       : attentionKind === "user_input"
         ? gt`Needs input`
         : null;
-  const preview =
-    ctx.gameCrew && ctx.broadcast
-      ? null
-      : formatCompactPreview(
-          (subagent ? subagentDetailPreview(subagent) : null) ??
-            (childShell?.latestVisibleMessage?.role === "assistant"
-              ? childShell.latestVisibleMessage.text
-              : null),
-        );
+  const preview = formatCompactPreview(
+    (subagent ? subagentDetailPreview(subagent) : null) ??
+      (childShell?.latestVisibleMessage?.role === "assistant"
+        ? childShell.latestVisibleMessage.text
+        : null),
+  );
+  const seat = ctx.seats.get(row.key);
   const timing = toSubagentElapsedInput(row);
   const hasElapsed = deriveSubagentElapsedMs(timing, 0) !== null;
   const stopTarget = resolvePanelSubagentStopTarget({
@@ -651,11 +644,14 @@ function SubagentRowItem(props: {
             status={status}
             active={active}
             attention={attention}
+            timeOnly={!!seat && workPriority(seat) > 0}
             timing={timing}
           />
         }
         meta={
-          ctx.gameCrew && (preview || subagent?.gameSkills?.length) ? (
+          seat ? (
+            <CrewStatus row={seat} />
+          ) : ctx.gameCrew && (preview || subagent?.gameSkills?.length) ? (
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               {preview && (
                 <span
@@ -696,6 +692,7 @@ function SubagentRowItem(props: {
               <SubagentTooltipContent
                 title={title}
                 model={subagent.model ?? null}
+                modelName={seat?.model?.label}
                 providerInstanceId={providerInstanceId}
                 origin={subagent.origin}
                 modelSelection={childSelection}
@@ -824,7 +821,16 @@ function SubagentRowItem(props: {
 }
 
 import { useBroadcastMode } from "~/broadcast/broadcastMode";
-import { AttachedGuides, availableCrew, CrewStudio, IdleCrewToggle } from "../games/CrewStudio";
+import {
+  AttachedGuides,
+  availableCrew,
+  CrewStatus,
+  CrewStudio,
+  IdleCrewToggle,
+  workPriority,
+} from "../games/CrewStudio";
+import type { Seat } from "../games/CrewScene";
+import { crewSeatModel } from "../games/crewSeat";
 import { GameContext } from "../games/gameContext";
 
 export function ThreadSubagentsPanel({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
@@ -938,7 +944,87 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
         )
       : overview.rows;
   const idleCount = overview.rows.length - seats.length;
-  const visibleRows = showIdle ? overview.rows : seats;
+  const currentProject = projects.find((project) => project.id === currentThread?.projectId);
+  const providers = providersByEnvironment.get(environmentId);
+  const crewSeats = new Map<string, Seat>(
+    crew || game
+      ? overview.rows.map((row) => {
+          const { subagent, childShell } = row;
+          const child = row.childThreadId;
+          const local = child && child !== threadId && !subagent?.remoteChild ? child : null;
+          const role = (subagent && crewRole(subagent)) ?? "builder";
+          const title = formatSubagentDisplayTitle(
+            nonEmptyTitle(childShell?.title) ??
+              nonEmptyTitle(subagent?.title) ??
+              (subagent?.prompt ? promptTitle(subagent.prompt) : gt`Subagent`),
+          );
+          const model = crewSeatModel({
+            task: subagent,
+            threadSelection: childShell?.modelSelection,
+            providers: subagent?.remoteChild
+              ? providersByEnvironment.get(subagent.remoteChild.environmentId)
+              : providers,
+            resolve: m,
+          });
+          const timing = toSubagentElapsedInput(row);
+          const seat: Seat = {
+            key: row.key,
+            status: row.status,
+            assignment: subagent?.title,
+            progress: subagent?.progress,
+            update: formatCompactPreview(
+              (subagent ? subagentDetailPreview(subagent) : null) ??
+                (childShell?.latestVisibleMessage?.role === "assistant"
+                  ? childShell.latestVisibleMessage.text
+                  : null),
+            ),
+            child:
+              local && childShell?.activeRunId
+                ? { ref: scopeThreadRef(environmentId, local), runId: childShell.activeRunId }
+                : undefined,
+            gameSkills: subagent?.gameSkills,
+            role,
+            active: row.active,
+            available: !row.active && !!subagent && retained.has(subagent.id),
+            attention: childShell ? subagentRequest(childShell) : null,
+            sortTimeMs: row.sortTimeMs,
+            title,
+            model,
+            card:
+              subagent && model ? (
+                <SubagentTooltipContent
+                  title={title}
+                  model={subagent.model}
+                  modelName={model.label}
+                  providerInstanceId={model.instanceId}
+                  origin={subagent.origin}
+                  modelSelection={
+                    subagent.origin === "app_owned"
+                      ? childShell?.modelSelection
+                      : subagent.modelSelection
+                  }
+                  provider={providers?.find((entry) => entry.instanceId === model.instanceId)}
+                  providers={broadcast ? undefined : providers}
+                  driver={model.driver}
+                  elapsed={<AgentElapsed agent={timing} />}
+                  status={row.status}
+                  result={subagent.result}
+                  progress={subagent.progress}
+                />
+              ) : undefined,
+            ...(local ? { open: () => showThread(local, "primary") } : {}),
+          };
+          return [row.key, seat] as const;
+        })
+      : [],
+  );
+  const shownRows = showIdle ? overview.rows : seats;
+  const visibleRows = crewSeats.size
+    ? orderCrewRows(shownRows, (row) => {
+        const seat = crewSeats.get(row.key);
+        return (seat && workPriority(seat)) || Infinity;
+      })
+    : shownRows;
   // The overview counts workflow descendants after its primary rows.
   const statuses =
     idleCount && !showIdle
@@ -959,33 +1045,11 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
             row.subagent?.origin === "app_owned" && (!crewRun || row.subagent.runId === crewRun.id),
         ).length
       }
-      rows={seats.map((row) => {
-        const child = row.childThreadId;
-        const title = formatSubagentDisplayTitle(
-          nonEmptyTitle(row.childShell?.title) ??
-            nonEmptyTitle(row.subagent?.title) ??
-            (row.subagent?.prompt ? promptTitle(row.subagent.prompt) : gt`Subagent`),
-        );
-        return {
-          key: row.key,
-          status: row.status,
-          assignment: row.subagent?.title,
-          progress: row.subagent?.progress,
-          child:
-            child && child !== threadId && !row.subagent?.remoteChild && row.childShell?.activeRunId
-              ? { ref: scopeThreadRef(environmentId, child), runId: row.childShell.activeRunId }
-              : undefined,
-          gameSkills: row.subagent?.gameSkills,
-          role: (row.subagent && crewRole(row.subagent)) ?? "builder",
-          active: row.active,
-          available: !row.active && !!row.subagent && retained.has(row.subagent.id),
-          attention: row.childShell ? subagentRequest(row.childShell) : null,
-          sortTimeMs: row.sortTimeMs,
-          title,
-          ...(child && child !== threadId && !row.subagent?.remoteChild
-            ? { open: () => showThread(child, "primary") }
-            : {}),
-        };
+      rows={seats.flatMap((row) => crewSeats.get(row.key) ?? [])}
+      leadModel={crewSeatModel({
+        threadSelection: currentShell?.modelSelection,
+        providers,
+        resolve: m,
       })}
       leadBusy={currentShell?.runtime?.status === "running"}
     />
@@ -1037,12 +1101,12 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
       <PanelCtx
         value={{
           gameCrew: !!crew || !!game,
-          broadcast,
           threadRef,
           currentThread,
-          currentProject: projects.find((project) => project.id === currentThread?.projectId),
+          currentProject,
           projects,
-          providers: providersByEnvironment.get(environmentId),
+          providers,
+          seats: crewSeats,
           providersByEnvironment,
           openSurfaceIds: new Set(openSurfaces.map((surface) => surface.id)),
           workflowMemberDescendants: overview.workflowMemberDescendants,

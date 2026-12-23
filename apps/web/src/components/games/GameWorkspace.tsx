@@ -1,3 +1,4 @@
+import { useConnectedTools } from "../game-tools/useConnectedTools";
 import type { DirectionProposal } from "@t3tools/shared/gameDirection";
 import { fetchCover } from "./GameLookProposal";
 import { designCoverPaths, saveLook } from "./coverStore";
@@ -83,6 +84,7 @@ function GameBindings({
     serverEnvironment.mcpGatewayServers({ environmentId, input: {} }),
     useMessages(),
   );
+  useConnectedTools(environmentId, settings?.mcpServers, gateway.data);
   const cloud =
     !!settings &&
     connectionFor(gameProviders[0], settings.mcpServers, gateway.data).state === "signed-in";
@@ -345,6 +347,7 @@ function GameBindings({
         ...value,
         helpers,
         playVersions: labels,
+        playableBuilds: cwd === gameRoot ? [...versions, ...routes] : [],
         pendingVersion: pending,
         chosenVersion,
         building,

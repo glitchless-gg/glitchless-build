@@ -22,11 +22,12 @@ export function gameEnvironment(environment: NodeJS.ProcessEnv) {
 export const launchGame = Effect.fn("launchGame")(function* (
   root: string,
   choice: Pick<LaunchGameRequest, "id" | "stamp">,
+  godotFolder?: string,
 ): Effect.fn.Return<LaunchGameResult, never, ChildProcessSpawner.ChildProcessSpawner | Path.Path> {
   const selection = yield* Effect.promise(() => nativeGameEntry(root, choice).catch(() => null));
   if (!selection) return "changed";
   const launch = yield* Effect.promise(() =>
-    resolveEngineLauncher(selection.engine, selection.entry).catch(() => null),
+    resolveEngineLauncher(selection.engine, selection.entry, godotFolder).catch(() => null),
   );
   if (!launch) return "missing-engine";
   if (selection.engine === "roblox") yield* prepareRobloxFeedback(root, selection.entry);

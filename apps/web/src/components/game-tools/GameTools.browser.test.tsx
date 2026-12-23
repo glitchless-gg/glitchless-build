@@ -8,6 +8,7 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  ProviderThreadId,
   type ServerProvider,
   ThreadId,
   type AuthSessionState,
@@ -30,8 +31,16 @@ import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSetti
 import { chooseAudioDestination } from "~/speech/voiceConsent";
 import { setBroadcastMode } from "~/broadcast/broadcastMode";
 import { serverEnvironment } from "~/state/server";
+import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
+import { initializeBuildUsage, useBuildUsage } from "../../buildUsage";
+import { threadEnvironment } from "~/state/threads";
 import { environmentSession } from "~/state/session";
 import { GameContext } from "../games/gameContext";
+import { CrewPicker, StudioCrewPicker } from "../games/CrewPicker";
+import { gameCrewKey, readSavedCrew } from "../games/crewChoice";
+import { LiveCrew } from "../games/LiveCrew";
+import { deriveProviderInstanceEntries } from "../../providerInstances";
+import { McpSignInCard } from "../chat/McpSignInCard";
 import { GameTools } from "./GameTools";
 import { GameToolsPrompt } from "./GameToolsPrompt";
 import { GameToolsWelcome } from "./GameToolsWelcome";
@@ -74,6 +83,7 @@ function tools(
   extra: McpServers = {},
   projectServers: McpServers = {},
   servers: McpGatewayServers["servers"] = [],
+  local = environmentId,
 ) {
   const initial = initialBuildSettings();
   const fixed = { skipInitialRun: true };
@@ -81,6 +91,7 @@ function tools(
     // Keep the seeded session through the async catalog load. Dispose after every test.
     defaultIdleTTL: 60_000,
     initialValues: [
+      Atom.initialValue(localEnvironmentIdAtom, local, fixed),
       Atom.initialValue(
         serverEnvironment.settingsValueAtom(environmentId),
         {
@@ -114,6 +125,7 @@ function tools(
   });
   const release = registry.mount(environmentSession.sessionStateAtom(environmentId));
   return {
+    registry,
     [Symbol.dispose]: () => {
       release();
       registry.dispose();
@@ -134,6 +146,94 @@ function tools(
     ),
   };
 }
+
+it("reports only signed-in local presets once after consent, without custom names", async () => {
+  const record = vi.fn(async () => {});
+  using _bridge = stubGlobal("desktopBridge", {
+    getBuildUsage: async () => "disabled",
+    setBuildUsage: async (share: boolean) => (share ? "enabled" : "disabled"),
+    recordBuildUsage: record,
+  });
+  await act(async () => initializeBuildUsage());
+  function Panel() {
+    const usage = useBuildUsage();
+    return (
+      <>
+        <button onClick={() => void usage.setSharing(usage.state !== "enabled")}>
+          Toggle usage
+        </button>
+        <GameTools environmentId={environmentId} />
+      </>
+    );
+  }
+  const configs = {
+    privateAlias: gameServer(gameProviders[5]),
+    tripo: gameServer(gameProviders[1]),
+    fal: gameServer(gameProviders[3]),
+  };
+  const servers = [
+    { name: "privateAlias", summary: gameProviders[5].url, signIn: "signed-in" },
+    { name: "tripo", summary: gameProviders[4].url, signIn: "signed-in" },
+    { name: "fal", summary: gameProviders[3].url, signIn: "signed-out" },
+  ] as const;
+  using remote = tools(configs, {}, servers, EnvironmentId.make("another-host"));
+  using local = tools(configs, {}, servers);
+  await using screen = await render(local.panel(<Panel />));
+  expect(record).not.toHaveBeenCalled();
+  await screen.rerender(remote.panel(<Panel />));
+  await button("Toggle usage").click();
+  expect(record).not.toHaveBeenCalled();
+  await screen.rerender(local.panel(<Panel />));
+  await screen.rerender(local.panel(<div />));
+  await screen.rerender(local.panel(<Panel />));
+  expect(record).toHaveBeenCalledExactlyOnceWith({
+    type: "integration_connected",
+    integration: "Meshy",
+  });
+  await button("Toggle usage").click();
+});
+
+it.each([1320, 375])(
+  "clears resolved Meshy warnings and dismisses only one notice at %i px",
+  async (width) => {
+    await using _viewport = await viewport(width);
+    using _clear = {
+      [Symbol.dispose]: () => localStorage.removeItem("glitchless-build:hidden-sign-in-warnings"),
+    };
+    const signedInHere = Atom.make(false);
+    using _signIn = vi.spyOn(threadEnvironment, "mcpSignedInAtom").mockReturnValue(signedInHere);
+    const message = "The meshy MCP server needs a sign-in before Claude can use it.";
+    const notice = (id: string | null) => (
+      <McpSignInCard
+        environmentId={environmentId}
+        threadId={ThreadId.make("game")}
+        providerThreadId={ProviderThreadId.make("claude")}
+        server="meshy"
+        noticeAt={1}
+        warning={id ? { id, message } : null}
+      />
+    );
+    using host = tools();
+    using connected = tools({}, {}, [{ name: "meshy", summary: "Meshy", signIn: "signed-in" }]);
+    await using screen = await render(host.panel(notice("first")));
+    await expect.element(button("Sign in to meshy")).toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    await button("Dismiss warning").click();
+    expect(screen.container.textContent).not.toContain(message);
+    await screen.rerender(host.panel(<div />));
+    await screen.rerender(host.panel(notice("first")));
+    expect(screen.container.textContent).not.toContain(message);
+    await screen.rerender(host.panel(notice("second")));
+    await expect.element(screen.getByText(message)).toBeVisible();
+    await act(() => host.registry.set(signedInHere, true));
+    expect(screen.container.textContent).not.toContain(message);
+    expect(screen.container.textContent).not.toContain("Signed in");
+    await screen.rerender(connected.panel(notice("second")));
+    expect(screen.container.textContent).not.toContain(message);
+    await screen.rerender(connected.panel(notice(null)));
+    await expect.element(screen.getByText("Signed in to meshy")).toBeVisible();
+  },
+);
 
 it.each([1320, 375])(
   "offers Free + Build before sign-in without guessing a connected workspace's plan at %i px",
@@ -351,9 +451,10 @@ it.each([1280, 375])(
     const hints = "glitchless.suggestions." + JSON.stringify([environmentId, game.id]);
     using _clear = { [Symbol.dispose]: () => localStorage.removeItem(hints) };
     using host = tools();
-    const prompt = (text: string, engine: string) =>
+    const prompt = (text: string, engine: string, simple = false) =>
       host.panel(
         <GameToolsPrompt
+          simple={simple}
           environmentId={environmentId}
           projectId={game.id}
           driver="codex"
@@ -368,6 +469,13 @@ it.each([1280, 375])(
     expect(screen.container.textContent).not.toContain(" MCP");
     await screen.rerender(prompt("$hypercook this scene", "Three.js"));
     await expect.element(screen.getByText("Hypercook", { exact: true })).toBeVisible();
+    await screen.rerender(
+      prompt("Want you to hypercook our Tamari and Kamari game", "Three.js", true),
+    );
+    await expect.element(screen.getByText("Hypercook", { exact: true })).toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    await screen.rerender(prompt("Make a 3D platformer", "Three.js", true));
+    expect(screen.container.textContent).not.toContain("Hypercook");
     await screen.rerender(prompt("Make a 3D platformer", "Three.js"));
     expect(screen.container.textContent).not.toContain("Hypercook");
     await expect.element(button("Try Tripo")).toBeVisible();
@@ -587,15 +695,15 @@ it.each([1320, 375])(
     await screen.getByText("Options", { exact: true }).click();
     await screen.getByRole("combobox", { name: "Lead model" }).click();
     await page.getByRole("option", { name: /claude-opus-5-6/ }).click();
-    await button(/Worker models.*Astra 6.3.*Sonnet 5.6/).click();
-    await expect.element(button("Sonnet 5.6")).toHaveAttribute("aria-pressed", "true");
+    await button("Worker models").click();
+    await expect.element(button("Opus 5.6")).toHaveAttribute("aria-pressed", "true");
     await expect.element(button("Astra 6.3")).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("combobox", { name: "Story and dialogue" }).click();
     await page.getByRole("option", { name: /Sonnet 5.6/ }).click();
     await page.getByRole("combobox", { name: "Game Historian" }).click();
     await page.getByRole("option", { name: /Astra 6.3/ }).click();
     await button("Save").click();
-    await expect.element(button(/Worker models.*Astra 6.3.*Sonnet 5.6/)).toBeVisible();
+    await expect.element(button("Worker models")).toHaveAttribute("title", "Astra 6.3 + Opus 5.6");
     await expect.element(button("Browser")).toHaveAttribute("aria-pressed", "true");
     await expect
       .element(screen.getByRole("textbox", { name: "Game name" }))
@@ -625,7 +733,7 @@ it.each([1320, 375])(
           storyWriter: { instanceId: claude.instanceId, model: "claude-sonnet-5-6" },
           workers: [
             { instanceId: codex.instanceId, model: "gpt-6.3-astra" },
-            { instanceId: claude.instanceId, model: "claude-sonnet-5-6" },
+            { instanceId: claude.instanceId, model: "claude-opus-5-6" },
           ],
         },
       },
@@ -692,3 +800,100 @@ it.each([1320, 375])(
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
   },
 );
+
+it("keeps the crew's controls out of the chat bar while a panel shows them", async () => {
+  using host = tools();
+  const target = gameCrewKey(environmentId, game.id);
+  using _clear = { [Symbol.dispose]: () => localStorage.removeItem(target) };
+  const providers = deriveProviderInstanceEntries(
+    [
+      ["codex", "gpt-6.3-astra"],
+      ["claudeAgent", "claude-opus-5-6"],
+    ].map(([id, slug]) => ({
+      instanceId: ProviderInstanceId.make(id!),
+      driver: ProviderDriverKind.make(id!),
+      displayName: id!,
+      enabled: true,
+      installed: true,
+      status: "ready" as const,
+      version: null,
+      auth: { status: "authenticated" as const },
+      checkedAt: "2026-12-21T00:00:00.000Z",
+      models: [{ slug: slug!, name: slug!, isCustom: false, capabilities: null }],
+      slashCommands: [],
+      skills: [],
+    })),
+  );
+  const view = (panel: "rail" | "closed", accounts = providers, onStudio?: () => void) => {
+    const shared = {
+      target,
+      providers: accounts,
+      lead: providers[0]!.instanceId,
+      leadModel: "gpt-6.3-astra",
+    };
+    return host.panel(
+      <GameContext
+        value={{
+          game,
+          threadRef: null,
+          showRail: panel === "rail",
+          onStoryboard: vi.fn(),
+          onStudio,
+          crewModels: (
+            <StudioCrewPicker
+              {...shared}
+              settings={{ ...DEFAULT_SERVER_SETTINGS, ...DEFAULT_CLIENT_SETTINGS }}
+            />
+          ),
+        }}
+      >
+        {panel === "rail" && (
+          <aside aria-label="Panel">
+            <LiveCrew rail models />
+          </aside>
+        )}
+        <section aria-label="Chat bar">
+          <GameToolsPrompt
+            environmentId={environmentId}
+            projectId={game.id}
+            driver="codex"
+            providers={accounts}
+            selectedInstanceId={shared.lead}
+            selectedModel={shared.leadModel}
+            prompt=""
+            fresh={false}
+            team={{ mode: "swarm" }}
+            crew={<CrewPicker {...shared} modelOptionsByInstance={new Map()} />}
+            insert={vi.fn()}
+            focusComposer={vi.fn()}
+          />
+        </section>
+      </GameContext>,
+    );
+  };
+  await using screen = await render(view("rail"));
+  const chat = screen.getByRole("region", { name: "Chat bar" });
+  const panel = screen.getByRole("complementary", { name: "Panel" });
+  expect(chat.element().childElementCount).toBe(0);
+  await panel.getByRole("button", { name: /^Worker models/ }).click();
+  await button("Astra 6.3").click();
+  await button("Save").click();
+  expect(readSavedCrew(target)?.workers).toEqual([
+    { instanceId: "claudeAgent", model: "claude-opus-5-6" },
+  ]);
+  await expect
+    .element(panel.getByRole("button", { name: "Worker models" }))
+    .toHaveAttribute("title", expect.stringContaining("Opus"));
+  // A lost worker blocks sending, even with the panel's crew section collapsed.
+  await panel.getByRole("button", { name: /^Crew studio Glitchy/ }).click();
+  await expect.element(panel.getByRole("button", { name: /^Worker/ })).not.toBeInTheDocument();
+  await screen.rerender(view("rail", providers.slice(0, 1)));
+  await expect.element(chat.getByRole("button", { name: /Crew unavailable/ })).toBeVisible();
+  await panel.getByRole("button", { name: /^Crew studio Glitchy/ }).click();
+  await screen.rerender(view("closed"));
+  await expect.element(chat.getByRole("button", { name: /^Worker models/ })).toBeVisible();
+  await screen.rerender(view("closed", providers, vi.fn()));
+  await expect.element(chat.getByRole("button", { name: "Crew studio" })).toBeVisible();
+  await expect.element(chat.getByRole("button", { name: "Game design" })).toBeVisible();
+  await expect.element(chat.getByRole("button", { name: /^Worker/ })).not.toBeInTheDocument();
+});

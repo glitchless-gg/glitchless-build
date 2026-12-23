@@ -5,6 +5,7 @@ import {
   AuthFilesystemReadScope,
   AuthFilesystemWriteScope,
   AuthSourceControlWriteScope,
+  PlayableRequest,
   VcsProcessExitError,
   clientRpcRequiredScopes,
   WS_METHODS,
@@ -13,12 +14,14 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as Revisions from "../assets/WorkspacePreviewRevisions.ts";
 import * as ServerConfig from "../config.ts";
 import * as Processes from "../vcs/VcsProcess.ts";
 import { retireArtistFolder, starterPage } from "./NewGame.ts";
 import { playableCheckpoint, playableHead } from "./PlayableCheckpoint.ts";
 
+const acceptsRequest = Schema.is(PlayableRequest);
 const layer = Layer.mergeAll(
   Processes.layer,
   Revisions.layer,
@@ -66,7 +69,9 @@ it.effect(
       );
       const head = yield* git("rev-parse", "HEAD");
       yield* write("index.html", "play one");
-      yield* write("game.js", "load()");
+      yield* write("game.js", 'load(); const next = () => import("./level2.js")');
+      yield* write("level2.js", 'import "./built.js"');
+      yield* write("built.js", "ignored");
       yield* write("creator.js", "my pending work");
       yield* git("add", "creator.js");
       yield* write(".env", "test only");
@@ -80,7 +85,7 @@ it.effect(
       yield* fs.remove(path.join(cwd, "audio/gone.ogg"));
       yield* write("art/private.png", "private");
       yield* write("art/excluded.png", "ignored");
-      yield* write(".gitignore", "art/excluded.png");
+      yield* write(".gitignore", "art/excluded.png\nbuilt.js");
       const index = yield* git("ls-files", "--stage");
       const preview = yield* Revisions.WorkspacePreviewRevisions;
       const document = { workspaceRoot: cwd, entryRelativePath: "index.html" };
@@ -132,7 +137,7 @@ it.effect(
       expect(yield* git("rev-parse", "HEAD")).toBe(head);
       expect(yield* git("ls-files", "--stage")).toBe(index);
       expect(yield* git("ls-tree", "-r", "--name-only", first!.history[0]!.commit)).toBe(
-        "art/tree.glb\naudio/later.ogg\ngame.js\nindex.html",
+        "art/tree.glb\naudio/later.ogg\ngame.js\nindex.html\nlevel2.js",
       );
       expect(yield* playableCheckpoint(root, cwd, { action: "restore", commit: head })).toBeNull();
       expect(yield* playableCheckpoint(root, cwd, { action: "play", commit: head })).toBeNull();
@@ -159,11 +164,12 @@ it.effect(
         "audio",
         "game.js",
         "index.html",
+        "level2.js",
       ]);
       expect(yield* fs.readDirectory(path.join(current.cwd, "art"))).toEqual(["tree.glb"]);
       yield* write("game.js", "edited()");
-      expect(yield* fs.readFileString(path.join(current.cwd, "game.js"))).toBe("load()");
-      expect(yield* fs.readFileString(path.join(prior.cwd, "game.js"))).toBe("load()");
+      expect(yield* fs.readFileString(path.join(current.cwd, "game.js"))).toContain("load()");
+      expect(yield* fs.readFileString(path.join(prior.cwd, "game.js"))).toContain("load()");
       yield* playableCheckpoint(root, root, { action: "release", id: current.id });
       expect(yield* fs.exists(current.cwd)).toBe(true);
       yield* playableCheckpoint(root, cwd, { action: "release", id: current.id });
@@ -211,7 +217,7 @@ it.effect(
       const path = yield* Path.Path;
       const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
       const cwd = path.join(root, "game");
-      const folder = "playable-test-abc123";
+      const folder = "playable-version-9-workshop";
       const entryRelativePath = folder + "/index.html";
       yield* fs.makeDirectory(path.join(cwd, folder), { recursive: true });
       yield* (yield* Processes.VcsProcess).run({
@@ -229,16 +235,36 @@ it.effect(
         yield* playableCheckpoint(root, cwd, { action: "snapshot", path: "index.html" }),
       ).toBeNull();
       yield* fs.writeFileString(path.join(cwd, entryRelativePath), "playable");
+      // Files the first screen never asks for: a level's code, its art, and enough to pass 512.
+      const inFolder = (name: string) => path.join(cwd, folder, name);
+      for (const name of ["boss", "assets", "captures"]) yield* fs.makeDirectory(inFolder(name));
+      yield* fs.writeFileString(inFolder("boss/stage.js"), "level()");
+      yield* fs.writeFileString(inFolder("captures/shot.png"), "playtest");
+      yield* fs.writeFileString(inFolder(".env"), "private");
+      yield* Effect.forEach(Array.from({ length: 520 }), (_, i) =>
+        fs.writeFileString(inFolder("assets/" + i + ".png"), "art " + i),
+      );
+      const wip = yield* playableCheckpoint(root, cwd, {
+        action: "snapshot",
+        path: entryRelativePath,
+      });
+      expect(wip).toMatchObject({ snapshot: { kind: "wip" } });
+      if (!wip || !("snapshot" in wip)) return;
       const preview = yield* Revisions.WorkspacePreviewRevisions;
       const revision = (yield* preview.revision({
         workspaceRoot: cwd,
         entryRelativePath: path.normalize(entryRelativePath),
       }))!;
-      const save = yield* playableCheckpoint(root, cwd, {
-        action: "save",
-        revision,
-        path: entryRelativePath,
-      });
+      const request = { action: "save" as const, revision, path: entryRelativePath };
+      expect(acceptsRequest(request)).toBe(true);
+      const save = yield* playableCheckpoint(root, cwd, request);
+      expect(
+        yield* playableCheckpoint(root, cwd, {
+          action: "save",
+          revision,
+          path: "private/index.html",
+        }),
+      ).toBeNull();
       expect(save?.history.length).toBe(1);
       expect(save?.history[0]?.sourcePath).toBe(entryRelativePath);
       yield* fs.remove(path.join(cwd, folder), { recursive: true });
@@ -251,6 +277,15 @@ it.effect(
       });
       if (!copy || !("snapshot" in copy)) return;
       expect(yield* fs.readFileString(path.join(copy.snapshot.cwd, "index.html"))).toBe("playable");
+      for (const { cwd: copied } of [copy.snapshot, wip.snapshot]) {
+        expect((yield* fs.readDirectory(copied)).toSorted()).toEqual([
+          "assets",
+          "boss",
+          "index.html",
+        ]);
+        expect(yield* fs.readFileString(path.join(copied, "boss/stage.js"))).toBe("level()");
+        expect(yield* fs.readDirectory(path.join(copied, "assets"))).toHaveLength(520);
+      }
       expect(yield* fs.readFileString(path.join(cwd, "index.html"))).toBe(starterPage);
       const saveRoot = Effect.fn("Fixture.saveRoot")(function* () {
         const path = "index.html";

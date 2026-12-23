@@ -16,7 +16,7 @@ type Health =
   | "Update ready"
   | "Update installed"
   | "Update failed";
-type Signal = BuildUsageSignal | BuildUsageWorker;
+type Signal = BuildUsageSignal | BuildUsageWorker | { readonly type: "devin_session_started" };
 type EventName =
   | Signal["type"]
   | "first_play"
@@ -123,6 +123,8 @@ export class BuildUsageReporter {
   private saved = "";
   private setup: Attempt | undefined;
   private app: Attempt | undefined;
+  private integrations: Attempt | undefined;
+  private readonly observed = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private active: AbortController | undefined;
   private retry: { items: Item[]; id: string } | undefined;
@@ -183,6 +185,8 @@ export class BuildUsageReporter {
     this.saved = "";
     this.setup = undefined;
     this.app = undefined;
+    this.integrations = undefined;
+    this.observed.clear();
   }
   private canSend() {
     if (this.enabled && !this.allowed()) this.stop();
@@ -227,6 +231,19 @@ export class BuildUsageReporter {
   record(signal: Signal) {
     if (!this.canSend()) return;
     const now = this.now();
+    // Isolate new events from the strict intake's other batches during rollout.
+    // Count an observed connection once per app launch, even across windows and games.
+    if (signal.type === "integration_connected" || signal.type === "devin_session_started") {
+      if (!this.integrations || now - this.integrations.started >= hour)
+        this.integrations = attempt(now);
+      if (signal.type === "devin_session_started") {
+        this.add(this.integrations, signal.type, {}, null);
+      } else if (!this.observed.has(signal.integration)) {
+        this.observed.add(signal.integration);
+        this.add(this.integrations, signal.type, { integration: signal.integration }, null);
+      }
+      return;
+    }
     if (this.setup && now - this.setup.started >= hour) this.setup = undefined;
     if (!("game" in signal)) {
       if (signal.type === "setup_started") this.setup ??= attempt(now);
@@ -278,9 +295,15 @@ export class BuildUsageReporter {
         break;
       case "launch_result":
         add("launch_result", { result: signal.result }, null);
-        if (signal.result !== "Confirmed") {
-          blocker(signal.result === "Failed" ? "Launch failed" : signal.result);
-        } else if (session.idea && session.seen.has("play_requested")) {
+        if (signal.result === "Failed" || signal.result === "Engine missing") {
+          blocker("Launch failed");
+        } else if (signal.result === "Unconfirmed" || signal.result === "Wrong version") {
+          blocker(signal.result);
+        } else if (
+          signal.result === "Confirmed" &&
+          session.idea &&
+          session.seen.has("play_requested")
+        ) {
           add("first_play", {
             engine: session.idea.engine,
             wait_s: wait(session.idea.at),

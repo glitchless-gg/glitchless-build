@@ -10,7 +10,7 @@ import {
   NodeId,
   ProjectId,
   ProviderInstanceId,
-  type RunId,
+  RunId,
   ScheduledTaskId,
   ThreadId,
   type OrchestrationV2DomainEvent,
@@ -124,6 +124,7 @@ const deliveries = [
   "scheduled message",
   "user steering",
   "media steer",
+  "builder steer",
 ] as const;
 const audioRequest = "Hypercook the game. Add music via Suno and jump SFX with 11labs.";
 
@@ -305,6 +306,67 @@ it.effect.each(deliveries)(
           yield* orchestrator.dispatch(command);
           yield* orchestrator.dispatch(command);
           yield* orchestrator.recoverDelegatedTasks;
+        } else if (delivery === "builder steer") {
+          // A builder is already working when its lead receives the opt-in.
+          const lead = ThreadId.make("thread:lead");
+          const now = yield* DateTime.now;
+          const sink = yield* EventSink.EventSinkV2;
+          yield* sink.write({
+            events: [
+              {
+                id: EventId.make("lead-thread"),
+                threadId: lead,
+                type: "thread.created",
+                occurredAt: now,
+                payload: {
+                  ...before.thread,
+                  id: lead,
+                  activeProviderThreadId: null,
+                  lineage: { ...before.thread.lineage, rootThreadId: lead },
+                  glitchlessCrew: { mode: "auto" },
+                },
+              },
+              {
+                id: EventId.make("lead-run"),
+                threadId: lead,
+                type: "run.created",
+                occurredAt: now,
+                payload: {
+                  ...parent,
+                  id: RunId.make("lead-run"),
+                  threadId: lead,
+                  gameSkills: ["hypercook", "game-media"],
+                },
+              },
+              {
+                id: EventId.make("builder"),
+                threadId,
+                type: "thread.model-selection-updated",
+                occurredAt: now,
+                payload: {
+                  ...before.thread,
+                  glitchlessCrew: { mode: "solo" },
+                  lineage: {
+                    rootThreadId: lead,
+                    parentThreadId: lead,
+                    relationshipToParent: "subagent",
+                  },
+                },
+              },
+            ],
+          });
+          yield* orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make("lead-steer"),
+            threadId,
+            messageId,
+            senderThreadId: lead,
+            text: "Take another pass on the warp room.",
+            attachments: [],
+            dispatchMode: { type: "steer_active", targetRunId: parent.id },
+            createdBy: "agent",
+            creationSource: "mcp",
+          });
         } else if (delivery === "scheduled message") {
           const threads = yield* ThreadManagementService.ThreadManagementService;
           yield* threads.sendToThread({
@@ -368,6 +430,14 @@ it.effect.each(deliveries)(
         assert.equal(batchAbort.signal.aborted, false);
         assert.lengthOf(offers, queuesBehindActiveTurn ? 1 : 2);
         if (!queuesBehindActiveTurn) assert.equal(offers[1]?.priority, "next");
+        if (delivery === "builder steer") {
+          const during = yield* orchestrator.getThreadProjection(threadId);
+          assert.deepEqual(during.runs[0]?.gameSkills, [...(parent.gameSkills ?? []), "hypercook"]);
+          const sent = JSON.stringify(offers[1]?.message.content);
+          assert.include(sent, "<external_build_guide_hypercook>");
+          assert.include(sent, "Each builder owns both passes");
+          assert.notInclude(sent, "<external_build_guide_game_media>");
+        }
         if (delivery === "media steer") {
           const during = yield* orchestrator.getThreadProjection(threadId);
           assert.deepEqual(parent.gameSkills, ["glitchless-playtest"]);

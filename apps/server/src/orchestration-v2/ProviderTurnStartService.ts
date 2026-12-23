@@ -2857,6 +2857,8 @@ export const layer: Layer.Layer<
           : undefined;
       const gameSkills = selectGameSkills({
         driver: runningProviderThread.driver,
+        delegated: isDelegatedAppThread(projection.thread),
+        inheritedHypercook: run.gameSkills?.includes("hypercook") === true,
         previousSkills:
           attempt.reason === "steering_restart" && run.gameSkills
             ? run.gameSkills

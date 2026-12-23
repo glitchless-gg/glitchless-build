@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./buildErrorMessage": "./src/buildErrorMessage.ts",
+    "./devinApproval": "./src/devinApproval.ts",
     "./read-aloud": "./src/readAloud.ts",
     "./formatBytes": {
       "types": "./src/formatBytes.ts",

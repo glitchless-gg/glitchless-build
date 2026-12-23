@@ -282,6 +282,7 @@ interface MessagesTimelineProps {
   onWorktreeSetupWorkLocally?: () => void;
   onOpenWorktreeSetupTerminal?: (terminalId: string) => void;
   isPreparingWorktree?: boolean;
+  workStatusShown?: boolean;
   isCompacting?: boolean;
   awaitingUser?: "approval" | "input" | null;
   /** Which request is waiting, so a second one of the same kind is announced too. */
@@ -349,6 +350,7 @@ interface MessagesTimelineProps {
   workspaceRoot: string | undefined;
   skills?: ReadonlyArray<ServerProviderSkill>;
   runs: ReadonlyArray<HandoffTimelineRun>;
+  hypercookTurns?: ReadonlyMap<RunId, MessageId> | undefined;
   anchorMessageId: MessageId | null;
   onAnchorReady: (messageId: MessageId, anchorIndex: number) => void;
   onAnchorSizeChanged: (messageId: MessageId, size: number) => void;
@@ -421,6 +423,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onWorktreeSetupWorkLocally,
   onOpenWorktreeSetupTerminal,
   isPreparingWorktree = false,
+  workStatusShown = false,
   isCompacting = false,
   awaitingUser = null,
   awaitingRequestId = null,
@@ -464,6 +467,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   workspaceRoot,
   skills = EMPTY_TIMELINE_SKILLS,
   runs: runsProp,
+  hypercookTurns,
   anchorMessageId,
   onAnchorReady,
   onAnchorSizeChanged,
@@ -746,6 +750,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     expandedWorkGroupIds: paintedExpandedWorkGroupIds,
     isWorking,
     runlessWorkActive,
+    workStatusShown: workStatusShown && !isPreparingWorktree && !isCompacting,
     activeTurnStartedAt,
     turnDiffSummaries,
     supportsConversationRollback,
@@ -1344,6 +1349,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     windowsHost,
     skills,
     runs,
+    hypercookTurns,
     activeThreadEnvironmentId,
     onRevertToTurnCount,
     onRunShellCommand,

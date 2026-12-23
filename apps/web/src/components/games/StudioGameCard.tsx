@@ -1,6 +1,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useAtomValue } from "@effect/atom-react";
+import type { GameDirection } from "@t3tools/contracts";
 import { part, plural, useGT, T } from "gt-react";
 import {
   ArrowDownIcon,
@@ -23,7 +24,9 @@ import { cn } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
 import { useThreadPopout } from "../../threadPopoutStore";
 import { Button } from "../ui/button";
+import { sampleWorkspace } from "./coverStore";
 import { GameCover, CoverArt } from "./GameCover";
+import { DevinCloudButton } from "./DevinCloud";
 import type { StudioGame } from "./gameActivity";
 import { StudioNotice } from "./StudioAttention";
 import type { StudioPlayTarget as Target } from "./studioPlay";
@@ -31,16 +34,13 @@ import type { StudioPlayTarget as Target } from "./studioPlay";
 function GameObjective({
   entry,
   broadcast,
+  direction,
 }: {
   readonly entry: StudioGame;
   readonly broadcast: boolean;
+  readonly direction: GameDirection | undefined;
 }) {
   const gt = useGT();
-  const { game, thread } = entry;
-  const environmentId = thread?.environmentId ?? game.environmentId;
-  const projectId = thread?.projectId ?? game.id;
-  const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  const direction = settings?.projectSettingsOverrides[projectId]?.gameDirection;
   const quest = direction?.quest;
   const objective = quest && !quest.done ? quest.objective : undefined;
   // A parked idea is a suggestion, and shouldn't displace a live request or a finished run.
@@ -115,6 +115,10 @@ export function StudioGameCard({
 }) {
   const gt = useGT();
   const { game, thread, status, helpers } = entry;
+  const settings = useAtomValue(
+    serverEnvironment.settingsValueAtom(thread?.environmentId ?? game.environmentId),
+  );
+  const direction = settings?.projectSettingsOverrides[thread?.projectId ?? game.id]?.gameDirection;
   const popped = useThreadPopout(target?.ref ?? null);
   const play = !popped && status !== "offline" && target;
   const { listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
@@ -124,6 +128,7 @@ export function StudioGameCard({
   return (
     <li
       ref={setNodeRef}
+      data-tour={game.workspaceRoot === sampleWorkspace ? "cooking" : undefined}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
         "@container/card relative flex min-w-0 flex-col rounded-xl border bg-card hover:border-primary/50 focus-within:border-primary motion-reduce:transition-none!",
@@ -163,9 +168,9 @@ export function StudioGameCard({
               {name}
             </span>
             {!masked && status !== "offline" && (
-              <GameObjective entry={entry} broadcast={broadcast} />
+              <GameObjective entry={entry} broadcast={broadcast} direction={direction} />
             )}
-            {status !== "offline" && !thread && (
+            {status === "idle" && !thread && (
               <span className="text-xs font-medium text-primary">{gt`New thread`}</span>
             )}
             {helpers > 0 && (
@@ -183,18 +188,26 @@ export function StudioGameCard({
               </span>
             )}
           </button>
-          {play && !controls && (
-            <Button
-              size="sm"
-              className="relative max-w-full min-w-0 self-start"
-              aria-label={gt`Play ${{ name }}`}
-              onClick={() => onPlay(play)}
-            >
-              <PlayIcon aria-hidden />
-              <span className="truncate">
-                {!broadcast && "label" in play ? gt`Play ${{ version: play.label }}` : gt`Play`}
-              </span>
-            </Button>
+          {!controls && (
+            <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
+              {play && (
+                <Button
+                  size="sm"
+                  className="relative max-w-full min-w-0 self-start"
+                  aria-label={gt`Play ${{ name }}`}
+                  onClick={() => onPlay(play)}
+                >
+                  <PlayIcon aria-hidden />
+                  <span className="truncate">
+                    {!broadcast && "label" in play ? gt`Play ${{ version: play.label }}` : gt`Play`}
+                  </span>
+                </Button>
+              )}
+              <DevinCloudButton
+                placement="card"
+                source={{ game, thread, name, quest: direction?.quest }}
+              />
+            </div>
           )}
         </div>
       </div>

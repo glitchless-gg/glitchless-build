@@ -7,8 +7,10 @@ import type {
   DesktopPreviewRecordingInputEvent,
   DesktopPreviewTabState,
   DesktopSnapShotEvent,
+  DevinCloudEvent,
 } from "@t3tools/contracts";
 import { exposeClerkBridge } from "@clerk/electron/preload";
+import { approvesDevinFive } from "@t3tools/shared/devinApproval";
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 
 import * as IpcChannels from "./ipc/channels.ts";
@@ -105,22 +107,40 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
   return result as Awaited<ReturnType<DesktopBridge["ensureSshEnvironment"]>>;
 }
 
-// Only an actual review-button click in the host can expose pixels. User activation
-// alone can also come from the game or a board in a nested frame.
+// User activation alone can also come from the game or a board in a nested frame.
 let reviewClick: WeakRef<MouseEvent> | undefined;
+let devinGesture: { action: string; event: WeakRef<Event> } | undefined;
+const chatEditor = '[data-testid="composer-editor"]';
+
+// Observe the actual top-frame editor during the trusted send gesture. Reading
+// a saved message, a voice auto-send or a programmatic submission cannot pay.
+function captureDevinSend(form: HTMLFormElement | null, event: Event) {
+  if (!form?.hasAttribute("data-glitchless-chat")) return;
+  const editors = form.querySelectorAll<HTMLElement>(chatEditor);
+  if (editors.length === 1 && approvesDevinFive(editors[0]!.innerText)) {
+    devinGesture = { action: "approve", event: new WeakRef(event) };
+  }
+}
+window.addEventListener(
+  "keydown",
+  (event) => {
+    if (!event.isTrusted || event.key !== "Enter" || event.repeat || event.isComposing) return;
+    if (event.target instanceof Element && event.target.closest(chatEditor))
+      captureDevinSend(event.target.closest("form"), event);
+  },
+  true,
+);
 window.addEventListener(
   "click",
   (event) => {
-    if (
-      event.isTrusted &&
-      event
-        .composedPath()
-        .some(
-          (item) =>
-            item instanceof HTMLButtonElement && item.hasAttribute("data-glitchless-capture"),
-        )
-    ) {
-      reviewClick = new WeakRef(event);
+    if (!event.isTrusted) return;
+    for (const item of event.composedPath()) {
+      if (!(item instanceof HTMLButtonElement)) continue;
+      if (item.hasAttribute("data-glitchless-capture")) reviewClick = new WeakRef(event);
+      const action = item.getAttribute("data-glitchless-devin");
+      if (item.disabled) continue;
+      if (action) devinGesture = { action, event: new WeakRef(event) };
+      else if (item.type === "submit") captureDevinSend(item.form, event);
     }
   },
   true,
@@ -193,6 +213,31 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   getBuildUsage: () => ipcRenderer.invoke(IpcChannels.GET_BUILD_USAGE),
   setBuildUsage: (share) => ipcRenderer.invoke(IpcChannels.SET_BUILD_USAGE, share),
   recordBuildUsage: (signal) => ipcRenderer.invoke(IpcChannels.RECORD_BUILD_USAGE, signal),
+  devinCloud: async (request) => {
+    const localPreview =
+      request.type === "preview" &&
+      request.managedOnly === true &&
+      request.version &&
+      !request.initialPath;
+    if (!localPreview && !["state", "refresh", "watch", "unwatch"].includes(request.type)) {
+      const gesture = devinGesture;
+      devinGesture = undefined;
+      const action = request.type === "start" && request.fromChat ? "approve" : request.type;
+      if (
+        window !== window.top ||
+        !document.hasFocus() ||
+        gesture?.action !== action ||
+        !gesture.event.deref()?.eventPhase
+      )
+        return { ok: false, error: "denied" };
+    }
+    return ipcRenderer.invoke(IpcChannels.DEVIN_CLOUD, request);
+  },
+  onDevinCloudEvent: (listener) => {
+    const receive = (_event: Electron.IpcRendererEvent, event: DevinCloudEvent) => listener(event);
+    ipcRenderer.on(IpcChannels.DEVIN_CLOUD_EVENT, receive);
+    return () => ipcRenderer.removeListener(IpcChannels.DEVIN_CLOUD_EVENT, receive);
+  },
   getRelayTelemetryEnabled: () => {
     const enabled = ipcRenderer.sendSync(IpcChannels.GET_RELAY_TELEMETRY_ENABLED_CHANNEL);
     return enabled === null ? null : enabled === true;

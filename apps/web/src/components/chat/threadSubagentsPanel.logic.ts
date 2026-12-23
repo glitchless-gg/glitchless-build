@@ -1,5 +1,6 @@
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
 import type { RuntimeSubagent } from "@t3tools/client-runtime/state/subagentRuntime";
+import { subagentCardDetail } from "@t3tools/client-runtime/state/subagent-display";
 import {
   isSubagentShellActive,
   resolveOverviewSubagentStopTarget,
@@ -34,6 +35,34 @@ export function workingCrewRows<Row extends { readonly depth: number }>(
     ancestorDepth = row.depth - 1;
   }
   return visible.reverse();
+}
+
+/** Sort top-level tasks by priority, lowest first, keeping each one's nested tasks under it. */
+export function orderCrewRows<Row extends { readonly depth: number }>(
+  rows: readonly Row[],
+  priority: (row: Row) => number,
+) {
+  const groups: { rows: Row[]; priority: number }[] = [];
+  for (const row of rows) {
+    const group = groups.at(-1);
+    if (row.depth === 0 || !group) {
+      groups.push({ rows: [row], priority: priority(row) });
+    } else {
+      group.rows.push(row);
+      group.priority = Math.min(group.priority, priority(row));
+    }
+  }
+  return groups.toSorted((a, b) => a.priority - b.priority).flatMap((group) => group.rows);
+}
+
+export function formatCompactPreview(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .replace(/^Requested model [^;\n]+;\s*the provider reported running [^.\n]+\.\s*/i, "")
+    .replace(/\[([^\]]+)\]\([^)\s]*(?:\)|$)/g, "$1")
+    .replace(/[*`#]+/g, "")
+    .trim();
+  return subagentCardDetail(cleaned.length > 0 ? cleaned : raw);
 }
 
 export type PanelSubagentStopTarget = OverviewSubagentStopTarget;

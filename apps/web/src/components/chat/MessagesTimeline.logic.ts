@@ -1918,6 +1918,8 @@ export function deriveMessagesTimelineRows(
     isWorking: boolean;
     /** Native subagent work has no app run; runless entries form the live response. */
     runlessWorkActive?: boolean;
+    /** The composer already shows that work is running and for how long. */
+    workStatusShown?: boolean;
     activeTurnStartedAt?: string | null;
     turnDiffSummaries: ReadonlyArray<TurnDiffSummary>;
     supportsConversationRollback: boolean;
@@ -2214,6 +2216,10 @@ export function deriveMessagesTimelineRows(
   const workingRowSuppressed =
     compactionOnlyRunFinished ||
     zenAnswerLanded ||
+    // A compaction or worktree setup reports its own progress in this row.
+    (input.workStatusShown === true &&
+      activeCompactionRunId === null &&
+      (input.worktreeSetup === null || input.worktreeSetup === undefined)) ||
     (runningCompactionRunId !== null && activeCompactionRunId === null);
   const appendWorkingRow = () => {
     if (workingRowSuppressed) return;

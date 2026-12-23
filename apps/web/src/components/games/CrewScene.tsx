@@ -5,10 +5,14 @@ import type {
   SpectatorDesk,
   ScopedThreadRef,
   RunId,
+  ProviderDriverKind,
+  ProviderInstanceId,
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { useBroadcastMode } from "~/broadcast/broadcastMode";
-import { memo, useEffect, useState, type CSSProperties } from "react";
+import { memo, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { cn } from "~/lib/utils";
+import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { useCrewTheme, type StudioEffect } from "./crewThemes";
 import "./crewStudio.css";
@@ -79,6 +83,39 @@ function DeskSpeech({
   );
 }
 
+export type SeatModel = {
+  readonly label: string;
+  readonly instanceId: ProviderInstanceId;
+  readonly driver: ProviderDriverKind | undefined;
+  readonly iconUrl: string | undefined;
+};
+
+/** The provider's logo in a small disc, sized by the caller. */
+export function CrewLogo({ model, className }: { model: SeatModel; className: string }) {
+  if (!model.driver) return null;
+  return (
+    <span
+      aria-hidden
+      data-crew="logo"
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-full border border-border bg-muted",
+        className,
+      )}
+    >
+      <ProviderInstanceIcon
+        driverKind={model.driver}
+        displayName={model.label}
+        acpRegistryIconUrl={model.iconUrl}
+        className="z-auto size-[62%]"
+        iconClassName="size-full"
+      />
+    </span>
+  );
+}
+
+const DESK_LOGO =
+  "pointer-events-none absolute bottom-[3%] left-1/2 size-[clamp(0.875rem,4.6cqw,1.5rem)] -translate-x-1/2 @max-[240px]:hidden";
+
 export type Seat = {
   readonly role?: SpectatorDesk["role"];
   readonly key: string;
@@ -94,6 +131,19 @@ export type Seat = {
   readonly assignment?: string | null | undefined;
   readonly gameSkills?: readonly string[] | undefined;
   readonly open?: () => void;
+  readonly model?: SeatModel | undefined;
+  /** The worker's latest report, shown once it has no live step. */
+  readonly update?: string | null | undefined;
+  readonly timing?:
+    | {
+        status: OrchestrationV2TurnItemStatus;
+        startedAt: string | null;
+        completedAt: string | null;
+      }
+    | undefined;
+  readonly updatedAt?: string | null | undefined;
+  /** Details for the desk's hover card. Without it, the desk shows its label. */
+  readonly card?: ReactNode;
 };
 type Mode = GlitchlessCrew["mode"];
 
@@ -115,6 +165,7 @@ export function CrewRoom({
   rows,
   maxDesks,
   leadBusy = false,
+  leadModel,
   preview = false,
   effect,
   theme,
@@ -126,6 +177,7 @@ export function CrewRoom({
   maxDesks?: number | undefined;
   rows: readonly Seat[];
   leadBusy?: boolean;
+  leadModel?: SeatModel | undefined;
   preview?: boolean;
   effect: StudioEffect;
   theme?: CrewTheme | null;
@@ -142,7 +194,6 @@ export function CrewRoom({
   const center = Math.floor(columns / 2);
   const gt = useGT();
   const roles = useCrewRoleLabels();
-  const broadcast = useBroadcastMode();
   const order = rows
     .toSorted(
       (a, b) =>
@@ -188,9 +239,11 @@ export function CrewRoom({
                       : seat?.status === "failed"
                         ? gt`Failed`
                         : null;
-              const task = broadcast ? roles[seat?.role ?? "builder"] : (seat?.title ?? "");
+              const task = seat?.title ?? "";
               const label = seat
-                ? [gt`Open helper for ${{ task }}`, signal].filter(Boolean).join(" · ")
+                ? [gt`Open helper for ${{ task }}`, seat.model?.label, signal]
+                    .filter(Boolean)
+                    .join(" · ")
                 : undefined;
               const status = preview
                 ? pose === "done"
@@ -252,9 +305,29 @@ export function CrewRoom({
                       {seat?.attention ? "!" : status === "failed" ? "×" : "…"}
                     </span>
                   )}
+                  {seat?.model && <CrewLogo model={seat.model} className={DESK_LOGO} />}
+                  {lead && leadModel && (
+                    <Tooltip>
+                      <CrewLogo model={leadModel} className={DESK_LOGO} />
+                      <TooltipTrigger
+                        delay={150}
+                        render={
+                          <span
+                            role="img"
+                            aria-label={`${roles.lead} · ${leadModel.label}`}
+                            className="absolute inset-0 rounded-md hover:bg-white/10"
+                          />
+                        }
+                      />
+                      <TooltipPopup>
+                        {roles.lead} · {leadModel.label}
+                      </TooltipPopup>
+                    </Tooltip>
+                  )}
                   {seat?.open && (
                     <Tooltip>
                       <TooltipTrigger
+                        delay={150}
                         aria-label={label}
                         onClick={seat.open}
                         render={
@@ -264,7 +337,11 @@ export function CrewRoom({
                           />
                         }
                       />
-                      <TooltipPopup>{label}</TooltipPopup>
+                      {seat.card ? (
+                        <ThreadHoverCardPopup>{seat.card}</ThreadHoverCardPopup>
+                      ) : (
+                        <TooltipPopup>{label}</TooltipPopup>
+                      )}
                     </Tooltip>
                   )}
                 </div>

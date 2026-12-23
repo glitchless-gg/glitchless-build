@@ -8,7 +8,7 @@ import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { GameContext } from "./gameContext";
 import { prefersPlainGameReply } from "@t3tools/shared/glitchlessCrew";
-import { inferGameReply, parseGameReply, type ReplyPanel } from "./gameReply";
+import { declinesDevin, inferGameReply, parseGameReply, type ReplyPanel } from "./gameReply";
 import { waveTiming } from "./waveTiming";
 
 const GameChoicesReply = lazy(async () => ({
@@ -16,6 +16,9 @@ const GameChoicesReply = lazy(async () => ({
 }));
 const GameConceptReply = lazy(async () => ({
   default: (await import("./GameConceptReply")).GameConceptReply,
+}));
+const DevinCloudButton = lazy(async () => ({
+  default: (await import("./DevinCloud")).DevinCloudButton,
 }));
 const PlaytestReply = lazy(async () => ({
   default: (await import("./PlaytestReply")).PlaytestReply,
@@ -101,6 +104,19 @@ export function useGameReply(
     // visible even if the provider suggested two other controls.
     panels = [hint, panels.find((panel) => panel.kind === "progression") ?? panels[0]!];
   }
+  // Never turn a forwarded, stale or automated message into a cloud draft.
+  if (
+    panels.some((panel) => panel.kind === "devin") &&
+    (typeof window === "undefined" ||
+      !window.desktopBridge?.devinCloud ||
+      !latest ||
+      !question ||
+      question.context?.guest ||
+      declinesDevin(question.text) ||
+      (parsed && fallback))
+  ) {
+    panels = panels.filter((panel) => panel.kind !== "devin");
+  }
   if (!panels.length) return parsed?.plain ? { text: parsed.plain } : undefined;
   // A recorded wave chart already has the timing slider. Give the same
   // experiment to providers that ask for tuning, a timeline or both.
@@ -125,6 +141,21 @@ export function useGameReply(
             if (panel.kind === "progression") return <UpgradePaths key={key} paths={panel.paths} />;
             if (panel.kind === "explain")
               return <GameConceptReply key={key} concept={panel.concept} />;
+            if (panel.kind === "devin")
+              return (
+                <DevinCloudButton
+                  key={key}
+                  placement="rail"
+                  source={{ game: context.game, quest: context.quest }}
+                  tasks={panel.tasks}
+                  followUp={panel.followUp}
+                  draft={
+                    parsed && !fallback && message && question && !panel.followUp
+                      ? { thread, id: message.id, question: question.text }
+                      : undefined
+                  }
+                />
+              );
             return (
               <LiveReply
                 key={key}
@@ -145,7 +176,7 @@ function LiveReply({
   latest,
   question,
 }: {
-  kind: Exclude<ReplyPanel["kind"], "explain" | "progression">;
+  kind: Exclude<ReplyPanel["kind"], "explain" | "progression" | "devin">;
   latest: boolean;
   question: OrchestrationV2ConversationMessage | undefined;
 }) {

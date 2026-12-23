@@ -140,7 +140,22 @@ export const BuildUsageWorker = Schema.Union([
 ]);
 export type BuildUsageWorker = typeof BuildUsageWorker.Type;
 
+const BUILD_USAGE_INTEGRATIONS = [
+  "Glitchless Cloud",
+  "Suno",
+  "ElevenLabs",
+  "fal",
+  "Tripo",
+  "Meshy",
+  "Uthana",
+  "Devin",
+] as const;
+
 export const BuildUsageSignalSchema = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("integration_connected"),
+    integration: Schema.Literals(BUILD_USAGE_INTEGRATIONS),
+  }),
   Schema.Struct({ type: Schema.Literals(["setup_started", "agent_ready"]) }),
   Schema.Struct({ type: Schema.Literal("idea_sent"), game, engine: GameEngine }),
   Schema.Struct({
@@ -155,7 +170,14 @@ export const BuildUsageSignalSchema = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("launch_result"),
     game,
-    result: Schema.Literals(["Confirmed", "Wrong version", "Unconfirmed", "Failed"]),
+    result: Schema.Literals([
+      "Confirmed",
+      "Wrong version",
+      "Unconfirmed",
+      "Opened",
+      "Engine missing",
+      "Failed",
+    ]),
   }),
   Schema.Struct({
     type: Schema.Literal("first_blocker"),

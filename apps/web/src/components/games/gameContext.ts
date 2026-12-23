@@ -6,6 +6,7 @@ import type { GameProfile } from "@t3tools/shared/gameSkills";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type {
   ScopedThreadRef,
+  RunId,
   MessageId,
   UploadChatAttachment,
   LocalPlaytestReport,
@@ -19,7 +20,7 @@ import type {
   ModelSelection,
   OrchestrationV2Subagent,
 } from "@t3tools/contracts";
-import { createContext, use } from "react";
+import { createContext, use, type ReactNode } from "react";
 import { takeName } from "./storyboard";
 import type { ThreadNowItem } from "../chat/ThreadNow";
 import type { ActionContext } from "./nextActions";
@@ -30,12 +31,30 @@ export type SendFeedback = (
   messageId?: MessageId,
 ) => Promise<void | "queued">;
 
+// A steer can attach Hypercook mid-turn. Anchor the receipt to the opening
+// message and keep the run ID so continuing helpers can identify their lead.
+export function hypercookReceipts(
+  runs: readonly Pick<OrchestrationV2Run, "id" | "userMessageId" | "gameSkills" | "status">[],
+): ReadonlyMap<RunId, MessageId> | undefined {
+  let receipts: Map<RunId, MessageId> | undefined;
+  for (const run of runs) {
+    if (!run.gameSkills?.includes("hypercook")) continue;
+    if (run.status === "queued" || run.status === "cancelled" || run.status === "rolled_back")
+      continue;
+    receipts ??= new Map();
+    receipts.set(run.id, run.userMessageId);
+  }
+  return receipts;
+}
+
 export const GameContext = createContext<{
+  readonly hypercookTurns?: ReadonlyMap<RunId, MessageId> | undefined;
   readonly project?: GameProfile | undefined;
   readonly nativeReview?: PlaytestReview | undefined;
   readonly playVersions?:
     | readonly (Pick<PlayVersion, "id" | "name" | "path"> & Partial<Pick<PlayVersion, "stamp">>)[]
     | undefined;
+  readonly playableBuilds?: readonly Pick<PlayVersion, "name" | "path">[] | undefined;
   readonly preferredEngine?: string | undefined;
   readonly designTitle?: string | undefined;
   readonly starter?: GameStarter | undefined;
@@ -70,6 +89,7 @@ export const GameContext = createContext<{
         Partial<Pick<OrchestrationV2Subagent, "childThreadId" | "remoteChild">>)[]
     | undefined;
   readonly studioOpen?: boolean;
+  readonly crewModels?: ReactNode;
   readonly samples?: readonly Pick<
     OrchestrationV2Subagent,
     "id" | "title" | "model" | "executedModel" | "result" | "childThreadId" | "glitchlessFolder"

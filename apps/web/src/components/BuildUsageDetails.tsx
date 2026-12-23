@@ -22,6 +22,12 @@ export function BuildUsageDetails() {
           </T>
         </p>
         <p>
+          <T>
+            Build also reports which built-in services are connected and how many Devin sessions
+            start. Account details and session links stay private.
+          </T>
+        </p>
+        <p>
           <T>A report might show that someone played a Godot game on macOS after four minutes.</T>
         </p>
         <p>

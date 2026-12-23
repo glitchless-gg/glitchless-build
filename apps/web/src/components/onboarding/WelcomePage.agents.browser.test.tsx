@@ -136,6 +136,7 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
 
 import { createLocalApi } from "../../localApi";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { resetUnsentForTests } from "../../unsentDraft";
 import { WelcomePage } from "./WelcomePage";
 
 const primaryId = EnvironmentId.make("primary");
@@ -374,9 +375,6 @@ it.each([1320, 375])("welcomes creators before asking for an agent at %i px", as
     expect(box.bottom).toBeLessThanOrEqual(innerHeight);
   }
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-  await tour.click();
-  await page.getByRole("button", { name: "Skip tour" }).click();
-  await expect.element(intro).toBeVisible();
   await next.click();
   await expect.element(intro).not.toBeInTheDocument();
   await expect.element(screen.getByText("Connect one AI agent")).toBeVisible();
@@ -404,7 +402,6 @@ it.each([1320, 375])(
     const next = screen.getByRole("button", { name: "Start and share" });
     expect(next.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
     await screen.getByRole("button", { name: "Take a tour" }).click();
-    await page.getByRole("button", { name: "Skip tour" }).click();
     await screen.getByText("What gets shared?").click();
     await expect.element(screen.getByText(/Each attempt gets a random ID/)).toBeVisible();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
@@ -423,6 +420,23 @@ it.each([1320, 375])(
     ]);
   },
 );
+
+it("keeps usage sharing off after a look at the tour", async () => {
+  setup([agent("codex", "Codex", signedOut)]);
+  state.usage = "undecided";
+  using stack = new DisposableStack();
+  stack.defer(resetUnsentForTests);
+  const share = { name: "Share usage data with Glitchless" };
+  await using before = await mountWelcome(true);
+  await before.getByRole("checkbox", share).click();
+  await before.getByRole("button", { name: "Take a tour" }).click();
+  await before.unmount();
+  await using after = await mountWelcome(true);
+  await expect.element(after.getByRole("checkbox", share)).not.toBeChecked();
+  await expect
+    .element(after.getByRole("button", { name: "Get started", exact: true }))
+    .toBeVisible();
+});
 
 it.each(["undecided", "loading"] as const)(
   "never turns Get started into sharing under a click when the preference is slow (%s)",

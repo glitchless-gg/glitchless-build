@@ -1499,7 +1499,7 @@ it.each([1320, 375])("only a checked first build can enter Play at %i px", async
   expect(save).not.toHaveBeenCalled();
   await screen.rerender(followUp("verified-later-build"));
   probe(true);
-  await expect.element(screen.getByText("Play version v0.3.2 · loaded")).toBeVisible();
+  await expect.element(screen.getByText("Play version 0.3.2 · loaded")).toBeVisible();
   expect(report).toHaveBeenLastCalledWith(null);
   await screen.rerender(followUp("offline-build", false, true));
   probe(true, "0.3.2", "", true);

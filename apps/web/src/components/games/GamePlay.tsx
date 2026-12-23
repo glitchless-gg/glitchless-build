@@ -1,10 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { projectEnvironment } from "~/state/projects";
+import { serverEnvironment } from "~/state/server";
 import { gameEngineName } from "@t3tools/shared/gameSkills";
 import { toastManager } from "../ui/toast";
 import type {
+  EnvironmentId,
   LocalPlaytestReport,
   ProjectScript,
   PlayableCheckpoint,
@@ -111,7 +114,7 @@ type LoadCheck = {
 
 const versionName = (value: string) => "v" + value.replace(/^v/, "");
 
-const PlayContext = createContext<{
+export const PlayContext = createContext<{
   trial: PlayTrial | undefined;
   playing: boolean;
   isolated: boolean;
@@ -153,7 +156,7 @@ export function GamePlayButton({ rail = false }: { rail?: boolean }) {
   const controls = use(PlayContext);
   const context = use(GameContext);
   const gt = useGT();
-  if (!controls) return null;
+  if (!controls || (!rail && context?.showRail)) return null;
   const label = controls.opening ? gt`Opening…` : controls.playLabel;
   const pick = rail ? gt`Versions` : gt`Play a version`;
   const title =
@@ -501,6 +504,17 @@ export function GamePlayProvider({
     game ? projectEnvironment.launchGame.permissionAtom(game.environmentId) : noHost,
   );
   const canLaunch = !!game && !!ref && isServerThread && actions.canOperateTerminal && permitted;
+  const thisComputer = useAtomValue(primaryEnvironmentIdAtom);
+  const saveSettings = useAtomCommand(serverEnvironment.updateSettings);
+  const canSaveSettings = useAtomValue(
+    game ? serverEnvironment.updateSettings.permissionAtom(game.environmentId) : noHost,
+  );
+  const findGodot = async (route: PlayVersion, environmentId: EnvironmentId) => {
+    const godotFolder = await window.desktopBridge?.pickFolder().catch(() => null);
+    if (!godotFolder) return;
+    const saved = await saveSettings({ environmentId, input: { patch: { godotFolder } } });
+    if (saved._tag === "Success") await runVersion(route);
+  };
   const runVersion = async (route: PlayVersion) => {
     if (busy || !canLaunch || !game || !ref) return;
     if (route.action) {
@@ -528,7 +542,13 @@ export function GamePlayProvider({
       if (view?.kind === "page") setRequest((shown) => (shown === request ? null : shown));
     } else
       usage?.finish(
-        status === "changed" ? "Wrong version" : status === "busy" ? "Unconfirmed" : "Failed",
+        status === "changed"
+          ? "Wrong version"
+          : status === "busy"
+            ? "Unconfirmed"
+            : status === "missing-engine"
+              ? "Engine missing"
+              : "Failed",
       );
     if (status === "opened") return;
     if (status === "changed") onLaunchChanged?.();
@@ -541,38 +561,52 @@ export function GamePlayProvider({
             ? gt`This game is already opening.`
             : status === "missing-engine" && route.engine === "unity"
               ? gt`Unity couldn’t open this version. Check the editor version and whether the project is already open.`
-              : status === "missing-engine"
-                ? gt`Build couldn’t find a compatible player for this version.`
+              : status === "missing-engine" && route.engine !== "custom"
+                ? gt`Build couldn’t find a matching version of ${{ engine: gameEngineName(route.engine) }}.`
                 : gt`This version couldn’t start.`;
     const failed = status === "failed" || status === "missing-engine";
     const send = context?.onSendFeedback;
+    const choose =
+      status === "missing-engine" &&
+      route.engine === "godot" &&
+      canSaveSettings &&
+      thisComputer === ref.environmentId &&
+      !!window.desktopBridge;
     toastManager.add({
       type: failed ? "error" : "info",
       title,
-      ...(failed && send
+      ...(choose
         ? {
+            description: gt`If Godot is on this computer, choose the folder it’s in.`,
             actionProps: {
-              children: gt`Fix with Glitchy`,
-              onClick: () =>
-                void send(
-                  "Fix Play for " +
-                    gameEngineName(route.engine) +
-                    " version " +
-                    JSON.stringify(route.id) +
-                    ". " +
-                    (status === "missing-engine"
-                      ? "Build could not locate a compatible launcher."
-                      : "The game failed to start.") +
-                    " Check the engine and version mapping, repair it and test the first action. Keep the other versions.",
-                ).catch(() =>
-                  toastManager.add({
-                    type: "error",
-                    title: gt`Couldn’t send feedback. Try again.`,
-                  }),
-                ),
+              children: gt`Choose folder`,
+              onClick: () => void findGodot(route, ref.environmentId),
             },
           }
-        : {}),
+        : failed && send
+          ? {
+              actionProps: {
+                children: gt`Fix with Glitchy`,
+                onClick: () =>
+                  void send(
+                    "Fix Play for " +
+                      gameEngineName(route.engine) +
+                      " version " +
+                      JSON.stringify(route.id) +
+                      ". " +
+                      (status === "missing-engine"
+                        ? "Build could not locate a compatible launcher."
+                        : "The game failed to start.") +
+                      " Check the engine and version mapping, repair it and test the first action. Keep the other versions.",
+                  ).catch(() =>
+                    toastManager.add({
+                      type: "error",
+                      title: gt`Couldn’t send feedback. Try again.`,
+                    }),
+                  ),
+              },
+            }
+          : {}),
     });
   };
   const last = copies.available ? copies.latest : undefined;
@@ -596,6 +630,14 @@ export function GamePlayProvider({
   const needsCheck = !native && !target && !!check && !checked;
   const primaryLast =
     !native && !!last && !target && !checked && (!!context?.building || !selected || !!check);
+  const newerPath =
+    context?.pendingVersion?.path ??
+    (primaryLast && context?.building && selected?.kind === "page" ? selected.path : undefined);
+  const newer =
+    newerPath && newerPath !== last?.sourcePath
+      ? (playEdition(context?.playVersions, newerPath) ??
+        playVersion(context?.playVersions, newerPath))
+      : undefined;
   // A checkpoint may belong to an older take. Only label the revision Play
   // will actually open. A manual path or script bypasses the checked page.
   const primaryChecked = !native && !target && !primaryLast ? checked : undefined;
@@ -844,7 +886,10 @@ export function GamePlayProvider({
               playLabel,
               lastLabel,
               checked: !!checked,
-              testing: !view && !context?.firstBuild ? testing : undefined,
+              testing:
+                !view && !context?.firstBuild
+                  ? (testing ?? (newer && gt`${{ version: newer }} is still in progress`))
+                  : undefined,
               beginCheck: (path, revision, fileRevision) => {
                 const active = { scope, path, revision, fileRevision };
                 setProbe(active);

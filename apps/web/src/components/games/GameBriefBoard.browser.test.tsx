@@ -499,7 +499,7 @@ it.each([1280, 375])(
     await expect
       .element(
         button(
-          /Crew themes|Crew studio|Game browser|Glitchless UI|Asset board|Find and save references/,
+          /Crew themes|Crew studio$|Game browser|Glitchless UI|Asset board|Find and save references/,
         ),
       )
       .not.toBeInTheDocument();

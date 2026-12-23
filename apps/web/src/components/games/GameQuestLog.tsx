@@ -12,6 +12,7 @@ import { ideaKey, milestone, sameQuest } from "@t3tools/shared/gameDirection";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
+import { cn } from "~/lib/utils";
 import {
   ArrowRightIcon,
   LightbulbIcon,
@@ -35,6 +36,7 @@ import { use, useState, type ReactNode } from "react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { Button } from "../ui/button";
 import { GameContext } from "./gameContext";
+import { railRow, railSection } from "./GameLinks";
 import { GameMessageProblem } from "./GameMessageProblem";
 import { useGamePlay } from "./GamePlay";
 import { useAssetBoard, useGameLibrary } from "./useGameLibrary";
@@ -208,14 +210,10 @@ export function QuestTracker() {
   if (!context?.onQuestLog) return null;
   const { quest, onQuestLog } = context;
   return (
-    <div className="mt-1 mb-1 min-w-0 border-t sm:mt-2 sm:pt-1">
+    <div className={cn("min-w-0", railSection)}>
       <div className="flex items-center gap-1">
-        <button
-          type="button"
-          onClick={onQuestLog}
-          className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-left text-sm sm:min-h-9 font-semibold hover:bg-primary/10 focus-visible:outline-ring"
-        >
-          <ScrollTextIcon className="size-4 shrink-0 text-primary" />
+        <button type="button" onClick={onQuestLog} className={cn(railRow, "min-w-0 flex-1")}>
+          <ScrollTextIcon aria-hidden />
           <T>Quest log</T>
         </button>
         {quest && (

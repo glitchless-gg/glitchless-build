@@ -514,6 +514,7 @@ const replyGuide = {
     "Playable builds → [Compare versions](glitchy:versions)",
     "Art review → [Review assets](glitchy:assets)",
     "Worker status → [Crew activity](glitchy:crew)",
+    "For requested Devin or cloud work, draft 1–4 plain bullets (one task per machine, include the version if known, no paths, URLs or secrets). Next line [Review in Devin](glitchy:devin). Existing session → one bullet then [Message Devin](glitchy:devin-follow-up). GitHub optional. The desktop card handles approval. When offered, the creator can send “I approve 5 ACUs” in chat for one machine. Never claim it started without a receipt.",
     "For upgrades write 2–4 consecutive original paths as plain bullets, each with 2–4 short names like “- Spark → Arc → Storm”. Next line [Explore upgrades](glitchy:progression)",
     "For a visual explanation use the example below with the matching target. Other targets are glitchy:explain/ambient-occlusion, glitchy:explain/bloom, glitchy:explain/hitstop, glitchy:explain/screen-shake.",
     "Coyote time lets you jump for a moment after stepping off a ledge.",

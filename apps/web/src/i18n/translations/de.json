@@ -11967,6 +11967,7 @@
   "be0b9f34b5532fca": "Welche Daten werden geteilt?",
   "6e34667874d59468": "Glitchless erhält Angaben zu App-Version, Betriebssystem, Spiel-Engine, KI-Anbieter, genutzten Funktionen, Eingabeart (Sprache oder Text), Wartezeiten, Ergebnissen von Spielstarts und Feedback sowie Fehler- und Absturzarten.",
   "a4cdae6aee17a9fe": "Die Berichte zeigen, welche integrierten Skills angehängt oder gelesen wurden und ob unterstützte Tools erfolgreich waren. Eigene Namen sowie Ein- und Ausgaben der Tools bleiben privat.",
+  "9a28ab45f10c25a6": "Build meldet auch, welche integrierten Dienste verbunden sind und wie viele Devin-Sitzungen gestartet werden. Kontodaten und Sitzungslinks bleiben privat.",
   "f6d091e4bd2cafac": "Ein Bericht könnte zum Beispiel zeigen, dass jemand nach vier Minuten ein Godot-Spiel auf macOS gespielt hat.",
   "30c738a7e7f5ece2": "Jeder Versuch erhält eine zufällige ID. Nutzungsberichte enthalten weder Konto- oder Geräte-IDs noch Spielnamen, Nachrichten, Dateien, Aufnahmen, Screenshots oder Protokolle.",
   "9ab1ea15fe7ea27b": "Deaktiviere die Freigabe unter Einstellungen → Info, um die Berichte zu stoppen und nicht gesendete Daten zu löschen.",
@@ -18140,7 +18141,6 @@
     ],
     " fragen"
   ],
-  "f43fa890850a3e27": "Deaktiviert",
   "34866ffe6c166212": "Deaktivieren",
   "7833bb766b06f6d4": "Nicht mehr fragen",
   "03266c0790a8be16": [
@@ -20042,6 +20042,7 @@
     },
     " herunterladen"
   ],
+  "96a133a94e7bb5e9": "Hypercook angehängt",
   "31c5a7eb89641aba": "Ab hier bearbeiten",
   "918cd5477d0c0e9b": "Vollständige Nachricht anzeigen",
   "b11d48e47593e6a3": [
@@ -22984,12 +22985,6 @@
   "4091ae0987229343": "Das quadratische Cover wird nur auf diesem Gerät gespeichert. Wähle ein PNG-, JPEG- oder WebP-Bild mit bis zu 12 MB.",
   "391dace978fc4877": "Entwurf öffnen",
   "6b29b4a746766c96": "Modelle der Helfer",
-  "fd941c76206ac9fb": [
-    "Geschichte · ",
-    [
-      "model"
-    ]
-  ],
   "98c670af7c48b541": "Wie die Leitung",
   "cb488f11efc75351": "Neon High",
   "e0c9ea9885ac855d": "Geschichte und Dialoge",
@@ -23102,9 +23097,11 @@
   ],
   "bad8d825cfbc6c4c": "Auto",
   "2d16d82400e06669": "Skills angehängt",
-  "6bc7d41e095831d3": "Alle anzeigen",
+  "c1a7fb78b689ac66": "Hypercook",
+  "895189fe9712e28a": "Teamleitung · Hypercook angehängt",
   "7d56fa7caeae378e": "Glitchy arbeitet",
   "fb140a574e7e249a": "Assets",
+  "6bc7d41e095831d3": "Alle anzeigen",
   "b279f3558e8e53b6": "Glitchy sitzt am mittleren Tisch. Helfer erscheinen hier, sobald sie eine Aufgabe beginnen.",
   "879e4616c9c496c7": "Schwarm",
   "eef559e1fd1b2b7a": "Teamleitung",
@@ -23138,6 +23135,189 @@
   "31c7cd9bec0263f0": "Design entfernen",
   "e30b840393c5dc4c": "Importieren",
   "60de9b3fc5578132": "Design verwenden",
+  "06dcc735fbbb5729": "Prüfe dein Devin-Token und verbinde dich erneut.",
+  "ec695e6e8152653c": "Zugriff verweigert. Prüfe die Sitzungsberechtigungen deiner Organisation.",
+  "4a8419b1fd97caa0": "Prüfe die Organisation oder öffne die Sitzung in Devin.",
+  "a0e1d937bf9af734": "Prüfe deine Angaben und versuche es erneut.",
+  "b7e16f966e6d5323": "Die Verbindung hat sich geändert. Prüfe dein Devin-Konto.",
+  "fbf2e908190ebd98": "Prüfe dein Devin-Guthaben und deine Nutzungslimits.",
+  "c5cefbec2c57c63d": "Eine andere Devin-Anfrage oder -Sitzung läuft bereits.",
+  "d50a12b776558730": "Devin ist nicht erreichbar. Prüfe die Verbindung und den Sitzungsstatus.",
+  "55e04da662ddaf43": "Devin hat diese Aufgabe möglicherweise schon gestartet. Prüfe vor einem erneuten Versuch deine Sitzungen.",
+  "810afae88d4ebabf": "Schau vor dem erneuten Senden in Devin nach. Die Nachricht könnte schon angekommen sein.",
+  "04a8be1512aaf8fb": "Wähle einen lesbaren Spielordner mit Dateien zum Teilen.",
+  "a38fd7ed84e8885f": "Die Auswahl hat sich geändert. Prüfe den Ordner erneut.",
+  "00415d715b2170ad": "Wähle einen kleineren Ordner mit höchstens 100 MiB und 5.000 Dateien.",
+  "7e0f1e10ab06535b": "Kein Zugriff auf den sicheren Speicher. Entsperre ihn und starte Build neu oder trenne die Verbindung.",
+  "624bb65e2d8fa2c2": "Beim Trennen werden die gespeicherte Verbindung und alle Sitzungslinks auf diesem Computer gelöscht. Laufende Sitzungen verbrauchen weiterhin Devin-Guthaben.",
+  "e2c5ea27abcb6906": "Öffne ein Spiel und wähle Cloud → Devin Cloud, um eine Aufgabe zu senden.",
+  "f9247b168fd14151": "Trennen bestätigen",
+  "c692c133fd042255": "Trennen",
+  "52975a2cb2949d1c": "Anleitung zur Einrichtung",
+  "f93690fc3b338c77": "Organisations-ID",
+  "93feeede8aa09e82": "Persönliches Zugriffstoken",
+  "5d03f1f13d57992c": "Devin verbinden",
+  "02c8d067b71e3bb0": "Führe mit deinem Konto Aufgaben auf den Rechnern von Devin aus. Verbinde dich mit einem persönlichen Zugriffstoken, das für Devin-Sitzungen berechtigt ist.",
+  "b086adf2369321b0": "Build legt das Token im sicheren Speicher ab, sofern dieser verfügbar ist. Beim Verbinden wird der Zugriff geprüft, ohne eine kostenpflichtige Sitzung zu starten.",
+  "37826cbf9477c728": "Spieltest",
+  "77c87fb026108945": "Prototyp",
+  "34d5256371db555f": "Eigene Aufgabe",
+  "bf77c96433f16396": "Aufgabe für Devin",
+  "f562d1de73444038": [
+    "Rechner ",
+    [
+      "number"
+    ]
+  ],
+  "eb58add3d0a153db": "Beschreibe das Spiel und das gewünschte Ergebnis.",
+  "aefe3575b503db24": "Aktuelle Quest hinzufügen",
+  "1e6e014fe40f71b9": "Branch hinzufügen",
+  "8e64db450d54430a": "Kopieren fehlgeschlagen",
+  "03d8ccb4748b255c": "Aufgabe kopieren",
+  "24a53ee93ee98032": "Aufgabe entfernen",
+  "ec45da2868462cf4": "Weiteren Rechner hinzufügen",
+  "96ee0632894337ba": "Spielversion",
+  "466a81cb8ffc4a7a": "Nur Aufgabe",
+  "41df9356769f0076": "Spielversion auswählen",
+  "c3b761adcfd31bae": "Standard für Spielen",
+  "21d75ca0252f0ef5": "Diese Version ist nicht mehr verfügbar. Wähle eine andere Version oder einen Ordner.",
+  "8a1642d4321c4add": [
+    [
+      "name"
+    ],
+    " verwenden"
+  ],
+  "567d035ad1712666": "Dateien werden geprüft…",
+  "23fa8bca3385c2e9": "Dateien vorbereiten",
+  "cb58766272413fa7": "Ordner wechseln",
+  "a32193057b4f4bb5": "Spielordner wählen",
+  "9f5195c601e84c1d": [
+    "Dateien prüfen (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "c370c26b5fc2d308": [
+    [
+      "size"
+    ],
+    " MiB · ",
+    [
+      "skipped"
+    ],
+    " übersprungen"
+  ],
+  "46ed3829fb7c8ec5": "Prüfe, ob private Dateien dabei sind. Beim Start werden nur die aufgelisteten Dateien an Devin gesendet.",
+  "7a0918f0362c33a1": "GitHub-Repository",
+  "e07897daa1cb3f63": "Gib ein Repository im Format owner/repo an, auf das Devin zugreifen kann.",
+  "c83e44beda8b5b2e": "Devin verwendet den zu GitHub gepushten Code. Lokale Änderungen bleiben auf diesem Computer.",
+  "968dd4e6a767a045": "Ohne Repository legt Devin nur anhand deiner Aufgabenbeschreibung los.",
+  "7e2eae4bd6e18ecd": "Rechnerlabel",
+  "702dd0c9b362f3af": "Devin-Standard",
+  "319fa5aadb7e3956": "ACU-Limit",
+  "48c25d986b063f53": [
+    [
+      "count"
+    ],
+    " Rechner × je ",
+    [
+      "limit"
+    ],
+    " ACUs · insgesamt ",
+    [
+      "total"
+    ],
+    " ACUs"
+  ],
+  "f9eb336c5a5feabc": "Gib eine ganze Zahl von mindestens 1 ACU ein.",
+  "1324d470941c3e08": "Prüfe für jede Maschine die Aufgabe und die Einstellungen.",
+  "cf0659dd48913788": "Auf Devin Cloud starten",
+  "56d19cef6a02c1cb": "Devin öffnen",
+  "decdcaa51cf30d5e": "Verwende für den GPU-Zugriff das Plattformlabel deiner Devin-Organisation.",
+  "8ee150bf1089dba9": "Devin hat möglicherweise schon eine Aufgabe für dieses Spiel gestartet. Verknüpfe diese Sitzung oder sieh bei Devin nach, bevor du eine weitere startest.",
+  "3982d83070df9d72": "Build sendet diese Aufgabe und die Einstellungen an Devin. Es gelten die Nutzungs- und Abrechnungsbedingungen deines Tarifs. Wenn du Build schließt, läuft die Sitzung weiter.",
+  "195a8f736618882b": "Verbinde dein Konto, um Dateien auszuwählen und ein Nutzungslimit festzulegen, oder füge die Aufgabe selbst in Devin ein.",
+  "5e51aaed04c4b229": "Aufgabe und Spieldateien an eine Devin-Maschine senden. Das Limit beträgt 5 ACUs.",
+  "b67f95226b33fae0": "5 ACUs genehmigen und starten",
+  "a9eacd5390f1ea9e": [
+    "Oder sende „",
+    [
+      "phrase"
+    ],
+    "“ im Chat."
+  ],
+  "fc4d22d805be5987": "Konto",
+  "26539205e64b5afa": "Verbindung verwalten",
+  "845aebb6db2c3b6d": "Im Stream zeigen",
+  "a2bfdeceb2a5a688": "Kein Rechner verknüpft. Starte einen neuen für diese Aufgabe.",
+  "b11e1284fee7d4c5": "Neuer Rechner",
+  "8926cd2b89fd6a50": "Status prüfen",
+  "54696ff0d5fe1b8e": "Verbinden",
+  "dc2a6d999d0f1c18": "Cloud",
+  "0bb229440fb631b5": "Neue Aufgabe",
+  "22500687ed6e0cab": "Sitzung ansehen",
+  "b070ac40f2b6b8dd": "In Devin prüfen",
+  "8a9b35e83bf54aea": "Deaktiviere den Streaming-Modus, um private Angaben zur Aufgabe und zum Konto anzuzeigen.",
+  "d05d6b3b9582f42c": "Dein Publikum kann Aufgaben, Dateinamen, das Repository und deine Organisations-ID sehen.",
+  "e98c1b44869ea41c": "Beim Beenden von Build gehen diese Verbindung und die Sitzungslinks verloren.",
+  "a8fa28f838d036a9": "Starte über den Cloud-Bereich eines Spiels einen Spieltest oder einen Prototyp auf einem Remotecomputer.",
+  "8cf734ae98a20618": "Zum Entwurf hinzugefügt",
+  "d2e3f6e12cfb4df4": "Entwurf für Glitchy",
+  "46a0cfe4778c6f6d": "Antwort kopieren",
+  "37d2aea96ddff398": "Live-Updates nicht verfügbar",
+  "e2290236d5b208a0": "Weitere Nachricht an diesen Rechner",
+  "a8f51e2b0078fdf3": "An Devin gesendet",
+  "c09091ec0c72573e": "Das Senden kann diesen Rechner aufwecken und Devin-Guthaben verbrauchen.",
+  "539e308d230d4268": "An Devin senden",
+  "0c85646fb7ed0eb7": "In Build öffnen",
+  "fcd6950191fce98a": "Die Sitzung konnte hier nicht geöffnet werden. Wähle „Devin öffnen“.",
+  "0be84e5b4d2f0a85": "Bericht ausblenden",
+  "0c8cdc4aa13fb985": "Bericht anzeigen",
+  "beaf75e3fddc7b17": "Pull Request prüfen",
+  "79c783717a2d702d": "Der Bericht konnte nicht geladen werden. Wähle „Devin öffnen“.",
+  "e678cf93baebc2bd": "Letzte Antwort",
+  "2e228b01cd98151c": "Noch keine Antwort.",
+  "24c61c41afd9d3a8": "Öffne die Sitzung, um den gesamten Verlauf und die Dateien anzusehen.",
+  "60eab1d916808e0a": "Aufgabe erledigt",
+  "c586db72f5ff82e4": "Sitzung nicht gefunden",
+  "b8000a7d9fccbc13": "Link zur früheren Sitzung",
+  "3f3aecd89cb6679f": "Sitzung verknüpfen",
+  "9c6b14a42cba2dc4": "Geprüft. Keine Sitzung gestartet.",
+  "6906222db4dac2ad": [
+    "Zuletzt geprüft um ",
+    [
+      "time"
+    ]
+  ],
+  "3fb2b146eb2e54f9": [
+    [
+      "used"
+    ],
+    " ACUs"
+  ],
+  "850fc067f6af85f7": [
+    "Limit von ",
+    [
+      "maxAcu"
+    ],
+    " ACUs"
+  ],
+  "239573579610cccc": [
+    [
+      "used"
+    ],
+    " von ",
+    [
+      "maxAcu"
+    ],
+    " ACUs"
+  ],
+  "371d3f3bb8c43db8": "Diese Devin-Sitzung endgültig beenden? Du kannst sie danach nicht fortsetzen.",
+  "f4c52712d46fcb46": "Diesen Link aus Build entfernen? Der Rechner bei Devin läuft weiter.",
+  "17b34e9685bfc460": "Endgültig beenden",
+  "b4ad44e0fd81b5b8": "Link entfernen",
+  "d98a41c47d07d4fc": "Sitzung beenden",
   "2c01f019d88c89a0": "Eine Spieldatei konnte nicht geladen werden",
   "2787ed01d3f948b9": "Die Vorschau hat eine Ressource blockiert",
   "6118db2cf7de8910": "Keine spielbare Szene erschienen",
@@ -23542,8 +23722,16 @@
   "3ae5f8afd279009f": "Das Projekt ist im Editor geöffnet. Drücke dort auf „Spielen“.",
   "2e4ecf5bedfea5ee": "Dieses Spiel wird bereits geöffnet.",
   "6687b107372afc3c": "Unity konnte diese Version nicht öffnen. Prüfe die Editorversion und ob das Projekt bereits geöffnet ist.",
-  "3e372c78982b7563": "Build hat keine passende Laufzeit für diese Version gefunden.",
+  "b454fdd3a7a5a57a": [
+    "Build hat keine passende Version von ",
+    [
+      "engine"
+    ],
+    " gefunden."
+  ],
   "cf3305ef5cf381ea": "Diese Version konnte nicht gestartet werden.",
+  "31856bc14b85c3d6": "Wenn Godot auf diesem Computer ist, wähle den Ordner, in dem es liegt.",
+  "16b4c53c12aac779": "Ordner auswählen",
   "9ac1425e6727e8af": "Mit Glitchy beheben",
   "e50bb2832b8fbaf9": "Spiel starten",
   "51f4787092d69236": "Letzten Build spielen",
@@ -23563,6 +23751,12 @@
       "engine"
     ],
     " · Standard"
+  ],
+  "f80b176e48b37080": [
+    [
+      "version"
+    ],
+    " ist noch in Arbeit"
   ],
   "0700eecaabdb9a29": "Diese Aktion konnte nicht gestartet werden.",
   "574fa3f29e3c252b": "Für dieses Spiel konnte kein Entwurf geöffnet werden.",
@@ -23803,7 +23997,6 @@
   "1b2f8d3a2f992d34": "Ton",
   "106e3b2f72152ead": "Physik",
   "4d25baa041a2873e": "Spieldaten",
-  "96ee0632894337ba": "Spielversion",
   "39da1f1b0428e828": "Projektdateien werden geprüft…",
   "9b2afe127df5385a": "In diesen Dateien wurden noch keine Tools erkannt.",
   "57417d8386bf23e2": "Verwendete Technologien",
@@ -24894,34 +25087,10 @@
   "32e8a8f154768130": "Die Einstellung für die Datenfreigabe konnte nicht gespeichert werden",
   "972d604968512b3b": "Starten und teilen",
   "984e030769dc4bbc": "Loslegen",
-  "b1dd9584dcf50717": "Mit einer Idee starten",
-  "212ab43bf3e97d5f": "Wähle „Ein Spiel hinzufügen“ und dann „Neues Spiel“. Tippe oder sag, was man im Spiel macht.",
-  "057efbae29fbaf21": "Glitchy stellt ein paar Fragen, um die erste spielbare Version zu gestalten.",
-  "8429fe887169b570": "Du weißt schon, was du willst? Glitchy kann direkt mit deiner Beschreibung loslegen.",
-  "eafe10bc79846287": "Lerne deine Crew kennen",
-  "8d08207c044a3914": "Bitte Glitchy, drei Rennstrecken gleichzeitig auszuprobieren. Die Helfer können parallel daran arbeiten.",
-  "67095d6aaf4fd6a8": "Sieh nach, woran die Helfer arbeiten und wer deine Rückmeldung braucht.",
-  "cbe46dcaaacfdef4": "Prüfe das aktuelle Ziel, schau dir frühere Entscheidungen an oder merke dir eine Idee für später.",
-  "434fc8a4a313c84e": "Entdecke das Spielpanel",
-  "6a0e301d406989f9": "Das Gamepad im Chat öffnet dieses Panel. Probiere die Buttons hier aus.",
-  "62183f8a39390a16": "Sammle Beispiele aus anderen Spielen, um Glitchy deinen Wunschstil zu zeigen.",
-  "d08e17479bca0756": "Prüfe Bilder und Sound deiner Crew. Wähle „Keep“ zum Behalten oder „Redo“ für einen neuen Versuch.",
-  "6ce97499a143f61e": "Hier hält der Historiker Konzept, Regeln und Entscheidungen aktuell.",
-  "ade9552f2cd33dc3": "Der Stecker öffnet optionale Werkzeuge für Grafik, Musik, Stimmen und deine Spiel-Engine.",
-  "e5aed28f4521b634": "Spielen und Feedback geben",
-  "2f674342eaf1d8a3": "Probiere die Steuerung am Beispiel aus. Drücke F8 oder wähle „Prüfen“, um zu sehen, wie Feedback funktioniert.",
-  "957b40384b1a35ef": "Spielen öffnet den neuesten Build. Unter „Versionen“ kannst du Varianten ausprobieren, vergleichen oder einen gespeicherten Build erneut spielen.",
-  "797a9ff1236fe580": "Wähle „Versionen“, um einen älteren Build zu öffnen, ohne den aktuellen zu ändern.",
-  "768b89bb3699e4fe": "Teste eine separate Kopie des Zwischenstands. Manches kann noch unfertig sein.",
-  "1abbdb55c6be0d4a": "Tippe oder diktiere im Spiel eine Notiz. Wähle vor dem Verlassen „An Glitchy senden“.",
-  "d23bbda18ad81e2c": "Mach die erste Kurve breiter.",
-  "2964b213637768e3": "Ein Neon-Rennspiel, in dem Driften einen Turbo auflädt.",
   "5413f25ee25f4634": "Willkommen bei",
   "29f09abdb743d37f": "Dein KI-Team entwickelt mehrere Versionen. Spiel sie und behalte deinen Favoriten.",
   "cad125f67b16ce23": "Optional. Du kannst deine Idee nach der Einrichtung bearbeiten.",
   "80a6b5802a8de2c4": "Nutzungsdaten mit Glitchless teilen",
-  "bc3ad6daf561418f": "Tour starten",
-  "be171fb1198252e4": "Tour überspringen",
   "0bf62ec4a057e34d": "Anmeldung fehlgeschlagen",
   "32597d36fc24d5f2": "Versuche es erneut oder überspringe es vorerst.",
   "f3884f4e29e50718": "Mit GitHub anmelden",
@@ -24937,6 +25106,35 @@
   "a57764994115b134": "Deine gespeicherten Einstellungen konnten nicht geladen werden.",
   "32077571b5cca3cf": "Glitchless Build konnte diesen Arbeitsbereich nicht bestätigen.",
   "cc423ba542c74378": "Neu laden",
+  "a3528a432cb3c151": [
+    [
+      "game"
+    ],
+    " (Beispiel)"
+  ],
+  "49e427355ece7714": "Fahrverhalten",
+  "67149cd8d2183369": "Stimmt den Drift-Boost ab",
+  "81d63b7b8ab39efd": "Malt die Lichter der Stadt",
+  "77b30d2d4f2ce56a": "Straßen bei Nacht",
+  "27a7319cdd6d6f56": "Sammelt Fotos von Neonschildern",
+  "d11b0efb9a85a635": "Das Studio zeigt alle Spiele",
+  "5485025daf60f196": "Sieh, woran gearbeitet wird, was spielbereit ist und welches Spiel dich braucht.",
+  "cc4e796ed875812c": "Lass Spiele weiter entstehen",
+  "4917017e65d8e309": "„In Arbeit“ heißt, dass Glitchy und die Helfer arbeiten. Öffne solange ein anderes Spiel oder starte ein neues.",
+  "eafe10bc79846287": "Lerne deine Crew kennen",
+  "98c8616c305898b2": "Glitchy teilt große Aufgaben auf Helfer auf. Hier siehst du, wer woran arbeitet. Unter „Modelle für Helfer“ wählst du, welche KI die Arbeit macht.",
+  "e5aed28f4521b634": "Spielen und Feedback geben",
+  "b2157e33098ac6bd": "„Spielen“ öffnet die neueste Version. Drücke im Spiel F8, um Glitchy zu sagen, was sich ändern soll. „Versionen“ holt ältere zurück, und „Snapshot“ probiert unfertige Arbeit aus.",
+  "c3a97ffee49096e8": "Verbinde deine Tools",
+  "a3078c1d24cf4db3": "Füge KI-Agenten, Tools für Grafik, Musik und Stimmen, deine Spiel-Engine oder eigene MCP-Server hinzu.",
+  "b1dd9584dcf50717": "Mit einer Idee starten",
+  "6ca5777fad9f0dd2": "Wähle „Spiel hinzufügen“ und beschreibe, was der Spieler macht. Du kannst die Tour unter „Spieltools“ erneut starten.",
+  "c3417ce753c15d8c": "Ein Neon-Rennspiel, in dem Driften einen Boost auflädt.",
+  "296748d8c937d019": "Version 2 ist spielbereit. Drei Helfer arbeiten an der nächsten.",
+  "be171fb1198252e4": "Tour überspringen",
+  "dcb61b3544b2835a": "Tools verbinden",
+  "fdc7266eeaaaf170": "Einrichtung fortsetzen",
+  "bc3ad6daf561418f": "Tour starten",
   "148cf2b3cf1dc68a": "Die Zwischenablage-API ist beim Kopieren des Anmeldecodes nicht verfügbar.",
   "462408c0af7ee994": "Der Anmeldecode konnte nicht in die Zwischenablage kopiert werden.",
   "b9c52595a28114dd": "Installation fehlgeschlagen.",
@@ -32348,7 +32546,6 @@
   ],
   "2ff57f87e8109ebd": "Anmeldung beim Anbieter fehlgeschlagen. Versuch es erneut.",
   "445d87468187ff0e": "Dieser Anmeldelink ist keine Webadresse und wurde daher nicht geöffnet.",
-  "fc4d22d805be5987": "Konto",
   "50528e41401a698f": "Anmeldemethode",
   "1327f20ad8a52cb1": "Anbieterstandard",
   "21ed11c81a6d836a": "Anmeldelink kopieren",
@@ -32356,7 +32553,6 @@
   "e3149348ae6d1a75": "Anmeldung abbrechen",
   "dee7577532a78229": "Konto wechseln",
   "8be9d7f3874364ef": "Anmeldung wiederholen",
-  "54696ff0d5fe1b8e": "Verbinden",
   "71aecae4e088c882": [
     "Von ",
     [
@@ -33796,7 +33992,6 @@
   "cab08d42617e77cc": "Gib den Pfad des Checkouts ein, in dem die Aufgabe laufen soll.",
   "e9cb2528597b7ea5": "Geplante Aufgabe konnte nicht gespeichert werden",
   "9c285087ff3b7120": "Aufgabe bearbeiten",
-  "0bb229440fb631b5": "Neue Aufgabe",
   "54a91ff60df73f67": "Läuft auf",
   "38a217dd7e45602f": "Umgebung nicht verfügbar",
   "7fb7c49543b38696": "z. B. Nach Sentry-Issues suchen",

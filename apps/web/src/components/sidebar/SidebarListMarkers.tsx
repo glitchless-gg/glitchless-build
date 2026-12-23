@@ -80,6 +80,8 @@ export function SidebarDragBoundary(props: {
   marker: "pinned-header" | "pinned-divider";
   label: string;
   visible: boolean;
+  /** Draws a line above the section. It takes no height, so drags measure the same. */
+  separated?: boolean;
   isDropTarget: boolean;
 }) {
   return (
@@ -106,13 +108,15 @@ export function SidebarDragBoundary(props: {
             )}
           />
         </div>
+      ) : props.separated ? (
+        <span aria-hidden className="absolute inset-x-1.5 top-0 h-px bg-sidebar-foreground/15" />
       ) : null}
     </SortableSidebarMarker>
   );
 }
 
 export function SidebarSectionHeader(props: {
-  marker: "working-header" | "snoozed-header" | "settled-header";
+  marker: "working-header" | "pinned-divider" | "snoozed-header" | "settled-header";
   label: string;
   /** Threads waiting on another turn stay on the shelf but are not cooking. */
   cooking?: number;
@@ -125,14 +129,21 @@ export function SidebarSectionHeader(props: {
   const shelf =
     props.marker === "working-header"
       ? "working"
-      : props.marker === "snoozed-header"
-        ? "snoozed"
-        : "settled";
+      : props.marker === "pinned-divider"
+        ? "active"
+        : props.marker === "snoozed-header"
+          ? "snoozed"
+          : "settled";
   return (
     <SortableSidebarMarker
       marker={props.marker}
       data-testid={`sidebar-${props.marker}`}
-      className={cn("relative mx-0.5 h-8", props.className)}
+      className={cn(
+        "relative mx-0.5 h-8",
+        // Takes no list gap, like the drag boundary it stands in for.
+        shelf === "active" && "-mb-px",
+        props.className,
+      )}
     >
       <CollapsibleSectionHeader
         data-sidebar-row={`shelf:${shelf}`}

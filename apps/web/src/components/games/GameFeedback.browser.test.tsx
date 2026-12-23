@@ -477,6 +477,7 @@ it.each([
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       await userEvent.keyboard("{Escape}");
       await expect.element(button("Play v3").first()).toBeVisible();
+      await expect.element(screen.getByText("v4 is still in progress")).toBeVisible();
       awaitingDelivery = false;
       await screen.rerender(workspace(false));
     }
@@ -486,6 +487,9 @@ it.each([
       await expect.element(button("Play v4").first()).toBeVisible();
     } else {
       await expect.element(button(primaryName)).toBeVisible();
+    }
+    if (broken) {
+      await expect.element(screen.getByText(/is still in progress/)).not.toBeInTheDocument();
     }
     if (mapped) {
       await expect.element(probe).not.toBeInTheDocument();
@@ -532,7 +536,7 @@ it.each([
     if (fourth) {
       // The third checkpoint belongs to the fourth version. Verify both Play
       // buttons and the chat card before and after reopening the saved copy.
-      const card = screen.getByText("Play version v4 · loaded");
+      const card = screen.getByText("Play version 4 · loaded");
       await expect.element(card).toBeVisible();
       await expect.element(button("Play v3")).not.toBeInTheDocument();
       expect(button("Play v4").elements()).toHaveLength(2);
@@ -604,7 +608,7 @@ it.each([
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       return;
     }
-    const card = screen.getByText("Play version v0.3.1 · loaded");
+    const card = screen.getByText("Play version 0.3.1 · loaded");
     await expect.element(card).toBeVisible();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
     const launch = button("Play v0.3.1").element().getBoundingClientRect();

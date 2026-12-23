@@ -1138,6 +1138,12 @@ export interface DesktopBridge {
   getBuildUsage?: () => Promise<import("./buildUsage.ts").BuildUsagePreference>;
   setBuildUsage?: (share: boolean) => Promise<import("./buildUsage.ts").BuildUsagePreference>;
   recordBuildUsage?: (signal: import("./buildUsage.ts").BuildUsageSignal) => Promise<void>;
+  devinCloud?: (
+    request: import("./devinCloud.ts").DevinCloudRequest,
+  ) => Promise<import("./devinCloud.ts").DevinCloudResult>;
+  onDevinCloudEvent?: (
+    listener: (event: import("./devinCloud.ts").DevinCloudEvent) => void,
+  ) => () => void;
   getRelayTelemetryEnabled: () => boolean | null;
   getPathForFile: (file: File) => string;
   getClientPlatform: () => string;

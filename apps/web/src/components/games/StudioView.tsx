@@ -43,7 +43,7 @@ function StudioSummary({ games }: { readonly games: readonly StudioGame[] }) {
   const needs = games.filter((entry) => entry.status === "attention").length;
   return (
     <div className="flex items-center justify-between gap-2">
-      <div className="min-w-0">
+      <div className="min-w-0" data-tour="studio">
         <h1 className="font-build text-3xl font-semibold tracking-tight">
           <T>Studio</T>
         </h1>
@@ -168,7 +168,11 @@ export function StudioView({
               </span>
             </span>
           ) : (
-            <Button size="sm" onClick={() => openCommandPalette({ open: "add-project" })}>
+            <Button
+              size="sm"
+              data-tour="add"
+              onClick={() => openCommandPalette({ open: "add-project" })}
+            >
               <PlusIcon aria-hidden />
               <T>Add game</T>
             </Button>

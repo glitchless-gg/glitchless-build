@@ -187,7 +187,15 @@ it("prefers Neon High for coordination and the latest Opus for the Historian and
   ]);
   const launch = crewForMessage(undefined, future, opus.instanceId, "claude-opus-5-6");
   expect(launch.writer?.model).toBe("claude-opus-5-10");
-  expect(launch.workers?.map((w) => w.model)).toEqual(["gpt-6.10-astra", "claude-sonnet-5-6"]);
+  for (const [id, model] of [
+    [opus.instanceId, "claude-opus-5-6"],
+    [opus.instanceId, "claude-sonnet-5-6"],
+    [astra.instanceId, "gpt-6.10-astra"],
+  ] as const)
+    expect(crewForMessage(undefined, future, id, model).workers?.map((w) => w.model)).toEqual([
+      "gpt-6.10-astra",
+      "claude-opus-5-10",
+    ]);
   expect(
     crewForMessage(
       { mode: "swarm", workers: [historian] },

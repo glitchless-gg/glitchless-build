@@ -118,9 +118,13 @@ function useStored(key: string | null) {
     () => null,
   );
 }
+/** The tour's made-up game. No real folder can have this name. */
+export const sampleWorkspace = "glitchless:tour";
+
 export function useSavedCover(game: Game | null | undefined) {
   const saved = useStored(game ? coverKey(game) : null);
   const automatic = useStored(game ? "historian:" + coverKey(game) : null);
+  if (game?.workspaceRoot === sampleWorkspace) return "rush";
   return typeof saved === "string" ? saved : typeof automatic === "string" ? automatic : null;
 }
 const storySlots = ["move", "view", "mood", "cover"] as const;

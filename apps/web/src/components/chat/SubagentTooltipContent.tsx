@@ -14,6 +14,8 @@ import {
 import { readSelectedEffortValue } from "@t3tools/client-runtime/state/thread-execution";
 import { resolveSelectableModel } from "@t3tools/shared/model";
 import { getTraitsSpeedDisplay, TraitsSpeedIcon } from "./TraitsSpeed";
+import { redactBroadcastText } from "~/broadcast/broadcastText";
+import { useBroadcastMode } from "~/broadcast/broadcastMode";
 import { useGT, useMessages } from "gt-react";
 import type { ReactNode } from "react";
 import {
@@ -34,6 +36,8 @@ import { deriveProviderInstanceEntries, shouldShowInstanceBadge } from "../../pr
 export function SubagentTooltipContent(props: {
   title: string;
   model: string | null;
+  /** Replaces the short model name. */
+  modelName?: string | undefined;
   providerInstanceId: ProviderInstanceId;
   origin: OrchestrationV2Subagent["origin"];
   modelSelection?: OrchestrationV2Subagent["modelSelection"];
@@ -57,15 +61,19 @@ export function SubagentTooltipContent(props: {
     props.modelSelection ??
     (props.origin === "app_owned" ? props.childThread?.modelSelection : undefined);
   const {
-    modelLabel,
+    modelLabel: shortLabel,
     modelSlug,
     workspace: metadata,
   } = resolveSubagentMetadata({ ...props, modelSelection: childSelection }, messages);
+  const modelLabel = props.modelName ?? shortLabel;
   const hasProjectRow =
     props.parentThread !== undefined &&
     props.childProject !== undefined &&
     props.childProject.id !== props.parentThread.projectId;
-  const preview = subagentDetailPreview(props);
+  const broadcast = useBroadcastMode();
+  const detail = subagentDetailPreview(props);
+  // The preview is cut in the middle, which would leave the end of a secret unrecognizable to the page mask.
+  const preview = detail && broadcast ? redactBroadcastText(detail) : detail;
   const providerModel = props.provider?.models.find((candidate) => candidate.slug === modelSlug);
   const childModel = props.provider
     ? (resolveSelectableModel(

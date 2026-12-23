@@ -2,13 +2,14 @@ import { RegistryContext } from "@effect/atom-react";
 import { DEFAULT_SERVER_SETTINGS, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
 import { setBroadcastMode } from "../../broadcast/broadcastMode";
 import appCss from "../../index.css?inline";
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
 import { serverEnvironment } from "../../state/server";
 import { makeThreadFixture } from "../../test-fixtures";
+import { StudioTour } from "../onboarding/StudioTour";
 import { SidebarProvider } from "../ui/sidebar";
 import { saveLook } from "./coverStore";
 import { StudioView } from "./StudioView";
@@ -230,4 +231,47 @@ it.each([1320, 375])("keeps the creator's Studio layout on reopen at %i px", asy
   const main = screen.getByRole("main").element();
   expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
   expect(screen.router!.state.location.pathname).toBe("/studio");
+});
+
+it.each([1320, 375])("tours the live Studio and game panel at %i px", async (width) => {
+  using stack = new DisposableStack();
+  const { games, queue } = sampleStudio(stack);
+  const { innerWidth, innerHeight } = window;
+  await using _reset = { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
+  await page.viewport(width, 820);
+  await using screen = await render(
+    <SidebarProvider>
+      <StudioTour from="app" games={games} queue={queue} />
+    </SidebarProvider>,
+    { router: "/settings/tools" },
+  );
+  await screen.router!.navigate({ to: "/studio" });
+  const card = page.getByRole("dialog");
+  for (const [title, target] of [
+    ["Studio shows every game", "Studio"],
+    ["Leave games cooking", "Neon Rush (sample)"],
+    ["Meet your crew", "Worker models"],
+    ["Play and give feedback", "Play v2"],
+    ["Connect your tools", "MCP servers"],
+    ["Start with an idea", "Add game"],
+  ] as const) {
+    await expect.element(card.getByRole("heading", { name: title })).toBeVisible();
+    const ring = document.querySelector("[data-tour-spotlight]")!.getBoundingClientRect();
+    await vi.waitFor(() => {
+      const box = card.element().getBoundingClientRect();
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+      expect(box.bottom).toBeLessThanOrEqual(820);
+    });
+    const [shown] = [...screen.container.querySelectorAll("[data-tour] *, [data-tour]")]
+      .filter((el) => el.textContent?.trim() === target)
+      .map((el) => el.getBoundingClientRect());
+    expect(shown!.top).toBeGreaterThanOrEqual(ring.top);
+    expect(shown!.bottom).toBeLessThanOrEqual(ring.bottom);
+    if (title !== "Start with an idea") await card.getByRole("button", { name: "Next" }).click();
+  }
+  await card.getByRole("button", { name: "Back" }).click();
+  await expect.element(card.getByRole("heading", { name: "Connect your tools" })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/settings/tools"));
 });

@@ -42,6 +42,7 @@ import {
 import ChatMarkdown from "../ChatMarkdown";
 import {
   ArrowRightIcon,
+  BookOpenIcon,
   CalendarClockIcon,
   ChevronDownIcon,
   DownloadIcon,
@@ -1285,6 +1286,12 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
           </div>
         ) : null}
       </div>
+      {row.message.runId && ctx.hypercookTurns?.get(row.message.runId) === row.message.id && (
+        <div className="me-1 flex max-w-[80%] items-center gap-1 text-xs font-medium text-primary">
+          <BookOpenIcon aria-hidden className="size-3.5 shrink-0" />
+          <T>Hypercook attached</T>
+        </div>
+      )}
       <UserMessageProjectedStatus row={row} />
       {!folded || expanded ? (
         <div

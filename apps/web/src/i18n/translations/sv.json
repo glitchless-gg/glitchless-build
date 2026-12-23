@@ -12049,6 +12049,7 @@
   "be0b9f34b5532fca": "Vad delas?",
   "6e34667874d59468": "Glitchless får information om appversion, operativsystem, spelmotor, AI-leverantör, använda funktioner, inmatningssätt (röst eller text), väntetider, resultat av spelstarter och skickad feedback samt typer av fel och krascher.",
   "a4cdae6aee17a9fe": "Rapporterna visar vilka inbyggda färdigheter som bifogades eller lästes och om verktyg som stöds lyckades. Egna namn och verktygens in- och utdata förblir privata.",
+  "9a28ab45f10c25a6": "Build rapporterar också vilka inbyggda tjänster som är anslutna och hur många Devin-sessioner som startas. Kontouppgifter och sessionslänkar förblir privata.",
   "f6d091e4bd2cafac": "En rapport kan till exempel visa att någon spelade ett Godot-spel på macOS efter fyra minuter.",
   "30c738a7e7f5ece2": "Varje försök får ett slumpmässigt ID. Användningsrapporter innehåller aldrig konto- eller enhets-ID, spelnamn, meddelanden, filer, inspelningar, skärmbilder eller loggar.",
   "9ab1ea15fe7ea27b": "Stäng av delningen under Inställningar → Om för att stoppa rapporterna och radera data som ännu inte skickats.",
@@ -18163,7 +18164,6 @@
       "server"
     ]
   ],
-  "f43fa890850a3e27": "Avstängd",
   "34866ffe6c166212": "Stäng av",
   "7833bb766b06f6d4": "Fråga inte igen",
   "03266c0790a8be16": [
@@ -20014,6 +20014,7 @@
       "v": "v"
     }
   ],
+  "96a133a94e7bb5e9": "Hypercook bifogad",
   "31c5a7eb89641aba": "Redigera härifrån",
   "918cd5477d0c0e9b": "Visa hela meddelandet",
   "b11d48e47593e6a3": [
@@ -22959,12 +22960,6 @@
   "4091ae0987229343": "Det kvadratiska omslaget sparas bara på den här enheten. Välj en PNG-, JPEG- eller WebP-bild på högst 12 MB.",
   "391dace978fc4877": "Öppna utkast",
   "6b29b4a746766c96": "Medhjälparnas modeller",
-  "fd941c76206ac9fb": [
-    "Berättelse · ",
-    [
-      "model"
-    ]
-  ],
   "98c670af7c48b541": "Samma som ledaren",
   "cb488f11efc75351": "Neon High",
   "e0c9ea9885ac855d": "Berättelse och dialog",
@@ -23077,9 +23072,11 @@
   ],
   "bad8d825cfbc6c4c": "Auto",
   "2d16d82400e06669": "Bifogade färdigheter",
-  "6bc7d41e095831d3": "Visa alla",
+  "c1a7fb78b689ac66": "Hypercook",
+  "895189fe9712e28a": "Teamledare · Hypercook bifogad",
   "7d56fa7caeae378e": "Glitchy arbetar",
   "fb140a574e7e249a": "Resurser",
+  "6bc7d41e095831d3": "Visa alla",
   "b279f3558e8e53b6": "Glitchy sitter vid skrivbordet i mitten. Hjälparna dyker upp när en uppgift startar.",
   "879e4616c9c496c7": "Svärm",
   "eef559e1fd1b2b7a": "Teamledare",
@@ -23113,6 +23110,189 @@
   "31c7cd9bec0263f0": "Ta bort tema",
   "e30b840393c5dc4c": "Importera",
   "60de9b3fc5578132": "Använd tema",
+  "06dcc735fbbb5729": "Kontrollera din Devin-token och anslut igen.",
+  "ec695e6e8152653c": "Åtkomst nekad. Kontrollera organisationens behörigheter för sessioner.",
+  "4a8419b1fd97caa0": "Kontrollera organisationen eller öppna sessionen i Devin.",
+  "a0e1d937bf9af734": "Kontrollera uppgifterna och försök igen.",
+  "b7e16f966e6d5323": "Anslutningen har ändrats. Kontrollera ditt Devin-konto.",
+  "fbf2e908190ebd98": "Kontrollera dina krediter och användningsgränser i Devin.",
+  "c5cefbec2c57c63d": "En annan begäran eller session pågår redan i Devin.",
+  "d50a12b776558730": "Det gick inte att nå Devin. Kontrollera anslutningen och sessionens status.",
+  "55e04da662ddaf43": "Devin kan redan ha startat uppgiften. Kontrollera dina sessioner innan du försöker igen.",
+  "810afae88d4ebabf": "Kontrollera i Devin innan du skickar igen. Meddelandet kan redan ha kommit fram.",
+  "04a8be1512aaf8fb": "Välj en läsbar spelmapp med filer att dela.",
+  "a38fd7ed84e8885f": "Urvalet har ändrats. Granska mappen igen.",
+  "00415d715b2170ad": "Välj en mindre mapp med högst 100 MiB och 5 000 filer.",
+  "7e0f1e10ab06535b": "Det går inte att komma åt den säkra lagringen. Lås upp den och starta om Build eller koppla från kontot.",
+  "624bb65e2d8fa2c2": "När du kopplar från raderas den sparade anslutningen och alla sessionslänkar på den här datorn. Pågående sessioner fortsätter att använda Devin-krediter.",
+  "e2c5ea27abcb6906": "Öppna ett spel och välj Moln → Devin Cloud för att skicka en uppgift.",
+  "f9247b168fd14151": "Bekräfta frånkoppling",
+  "c692c133fd042255": "Koppla från",
+  "52975a2cb2949d1c": "Installationsguide",
+  "f93690fc3b338c77": "Organisations-ID",
+  "93feeede8aa09e82": "Personlig åtkomsttoken",
+  "5d03f1f13d57992c": "Anslut Devin",
+  "02c8d067b71e3bb0": "Kör uppgifter på Devins maskiner med ditt konto. Anslut med en personlig åtkomsttoken som har behörighet att använda Devin-sessioner.",
+  "b086adf2369321b0": "Build sparar din token i säker lagring om den är tillgänglig. När du ansluter kontrolleras åtkomsten utan att en betald session startas.",
+  "37826cbf9477c728": "Speltest",
+  "77c87fb026108945": "Prototyp",
+  "34d5256371db555f": "Egen uppgift",
+  "bf77c96433f16396": "Uppgift för Devin",
+  "f562d1de73444038": [
+    "Dator ",
+    [
+      "number"
+    ]
+  ],
+  "eb58add3d0a153db": "Beskriv spelet och vad du vill få tillbaka.",
+  "aefe3575b503db24": "Lägg till aktuellt uppdrag",
+  "1e6e014fe40f71b9": "Lägg till gren",
+  "8e64db450d54430a": "Kopieringen misslyckades",
+  "03d8ccb4748b255c": "Kopiera uppgift",
+  "24a53ee93ee98032": "Ta bort uppgift",
+  "ec45da2868462cf4": "Lägg till en dator till",
+  "96ee0632894337ba": "Spelversion",
+  "466a81cb8ffc4a7a": "Bara uppgiften",
+  "41df9356769f0076": "Välj spelversion",
+  "c3b761adcfd31bae": "Standardversion",
+  "21d75ca0252f0ef5": "Den här versionen är inte längre tillgänglig. Välj en annan version eller mapp.",
+  "8a1642d4321c4add": [
+    "Använd ",
+    [
+      "name"
+    ]
+  ],
+  "567d035ad1712666": "Kontrollerar filer…",
+  "23fa8bca3385c2e9": "Förbered filer",
+  "cb58766272413fa7": "Byt mapp",
+  "a32193057b4f4bb5": "Välj spelmapp",
+  "9f5195c601e84c1d": [
+    "Granska filer (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "c370c26b5fc2d308": [
+    [
+      "size"
+    ],
+    " MiB · ",
+    [
+      "skipped"
+    ],
+    " överhoppade"
+  ],
+  "46ed3829fb7c8ec5": "Kontrollera om det finns privata filer. Bara filerna i listan skickas till Devin när du startar.",
+  "7a0918f0362c33a1": "GitHub-arkiv",
+  "e07897daa1cb3f63": "Ange ett arkiv som Devin har åtkomst till i formatet owner/repo.",
+  "c83e44beda8b5b2e": "Devin använder koden som skickats till GitHub. Lokala ändringar stannar på den här datorn.",
+  "968dd4e6a767a045": "Utan ett arkiv utgår Devin enbart från uppgiftsbeskrivningen.",
+  "7e2eae4bd6e18ecd": "Maskinetikett",
+  "702dd0c9b362f3af": "Devins standardval",
+  "319fa5aadb7e3956": "ACU-gräns",
+  "48c25d986b063f53": [
+    [
+      "count"
+    ],
+    " datorer × ",
+    [
+      "limit"
+    ],
+    " ACU per dator · totalt ",
+    [
+      "total"
+    ],
+    " ACU"
+  ],
+  "f9eb336c5a5feabc": "Ange antalet ACU som ett heltal, minst 1.",
+  "1324d470941c3e08": "Kontrollera uppgiften och inställningarna för varje maskin.",
+  "cf0659dd48913788": "Starta i Devin Cloud",
+  "56d19cef6a02c1cb": "Öppna Devin",
+  "decdcaa51cf30d5e": "Använd plattformsetiketten från din Devin-organisation för att få tillgång till GPU.",
+  "8ee150bf1089dba9": "Devin kan ha startat en tidigare uppgift för det här spelet. Länka sessionen eller kontrollera i Devin innan du startar en ny.",
+  "3982d83070df9d72": "Build skickar uppgiften och inställningarna till Devin. Villkoren för användning och debitering i ditt abonnemang gäller. Sessionen fortsätter när du stänger Build.",
+  "195a8f736618882b": "Anslut kontot för att välja filer och ange en användningsgräns eller klistra själv in uppgiften i Devin.",
+  "5e51aaed04c4b229": "Skicka uppgiften och spelfilerna till en Devin-maskin. Gränsen är 5 ACU.",
+  "b67f95226b33fae0": "Godkänn 5 ACU och starta",
+  "a9eacd5390f1ea9e": [
+    "Eller skicka ”",
+    [
+      "phrase"
+    ],
+    "” i chatten."
+  ],
+  "fc4d22d805be5987": "Konto",
+  "26539205e64b5afa": "Hantera anslutning",
+  "845aebb6db2c3b6d": "Visa i sändning",
+  "a2bfdeceb2a5a688": "Ingen dator är länkad. Starta en ny för att köra uppgiften.",
+  "b11e1284fee7d4c5": "Ny dator",
+  "8926cd2b89fd6a50": "Kontrollera status",
+  "54696ff0d5fe1b8e": "Anslut",
+  "dc2a6d999d0f1c18": "Moln",
+  "0bb229440fb631b5": "Ny uppgift",
+  "22500687ed6e0cab": "Visa session",
+  "b070ac40f2b6b8dd": "Granska i Devin",
+  "8a9b35e83bf54aea": "Stäng av sändningsläget för att visa privat information om uppgiften och kontot.",
+  "d05d6b3b9582f42c": "Tittarna kan se uppgifter, filnamn, kodarkivet och ditt organisations-ID.",
+  "e98c1b44869ea41c": "När du avslutar Build försvinner anslutningen och sessionslänkarna.",
+  "a8fa28f838d036a9": "Kör ett speltest eller en prototyp på en fjärrdator från spelets molnpanel.",
+  "8cf734ae98a20618": "Tillagt i utkastet",
+  "d2e3f6e12cfb4df4": "Skriv ett utkast till Glitchy",
+  "46a0cfe4778c6f6d": "Kopiera svaret",
+  "37d2aea96ddff398": "Liveuppdateringar saknas",
+  "e2290236d5b208a0": "Uppföljning till den här datorn",
+  "a8f51e2b0078fdf3": "Skickat till Devin",
+  "c09091ec0c72573e": "Om du skickar kan datorn vakna och använda Devin-krediter.",
+  "539e308d230d4268": "Skicka till Devin",
+  "0c85646fb7ed0eb7": "Öppna i Build",
+  "fcd6950191fce98a": "Det gick inte att öppna sessionen här. Prova ”Öppna Devin”.",
+  "0be84e5b4d2f0a85": "Dölj rapport",
+  "0c8cdc4aa13fb985": "Visa rapport",
+  "beaf75e3fddc7b17": "Granska pull request",
+  "79c783717a2d702d": "Det gick inte att läsa in rapporten. Prova ”Öppna Devin”.",
+  "e678cf93baebc2bd": "Senaste svaret",
+  "2e228b01cd98151c": "Inget svar än.",
+  "24c61c41afd9d3a8": "Öppna sessionen för att visa hela historiken och filerna.",
+  "60eab1d916808e0a": "Uppgiften är klar",
+  "c586db72f5ff82e4": "Sessionen hittades inte",
+  "b8000a7d9fccbc13": "Länk till tidigare session",
+  "3f3aecd89cb6679f": "Länka session",
+  "9c6b14a42cba2dc4": "Kontrollerat. Ingen session startad.",
+  "6906222db4dac2ad": [
+    "Senast kontrollerad ",
+    [
+      "time"
+    ]
+  ],
+  "3fb2b146eb2e54f9": [
+    [
+      "used"
+    ],
+    " ACU"
+  ],
+  "850fc067f6af85f7": [
+    "Högst ",
+    [
+      "maxAcu"
+    ],
+    " ACU"
+  ],
+  "239573579610cccc": [
+    [
+      "used"
+    ],
+    " av ",
+    [
+      "maxAcu"
+    ],
+    " ACU"
+  ],
+  "371d3f3bb8c43db8": "Avsluta den här Devin-sessionen permanent? Du kan inte återuppta den senare.",
+  "f4c52712d46fcb46": "Ta bort länken från Build? Maskinen i Devin fortsätter att köras.",
+  "17b34e9685bfc460": "Avsluta permanent",
+  "b4ad44e0fd81b5b8": "Ta bort länk",
+  "d98a41c47d07d4fc": "Avsluta session",
   "2c01f019d88c89a0": "En spelfil kunde inte läsas in",
   "2787ed01d3f948b9": "Förhandsvisningen blockerade en resurs",
   "6118db2cf7de8910": "Ingen spelbar scen visades",
@@ -23514,8 +23694,16 @@
   "3ae5f8afd279009f": "Projektet öppnades i redigeraren. Tryck på Spela där för att börja.",
   "2e4ecf5bedfea5ee": "Spelet håller redan på att öppnas.",
   "6687b107372afc3c": "Unity kunde inte öppna versionen. Kontrollera redigerarens version och om projektet redan är öppet.",
-  "3e372c78982b7563": "Build hittade ingen kompatibel spelare för den här versionen.",
+  "b454fdd3a7a5a57a": [
+    "Build hittade ingen matchande version av ",
+    [
+      "engine"
+    ],
+    "."
+  ],
   "cf3305ef5cf381ea": "Det gick inte att starta versionen.",
+  "31856bc14b85c3d6": "Om Godot finns på den här datorn väljer du mappen den ligger i.",
+  "16b4c53c12aac779": "Välj mapp",
   "9ac1425e6727e8af": "Fixa med Glitchy",
   "e50bb2832b8fbaf9": "Spela spelet",
   "51f4787092d69236": "Spela senaste bygget",
@@ -23535,6 +23723,12 @@
       "engine"
     ],
     " · Standard"
+  ],
+  "f80b176e48b37080": [
+    [
+      "version"
+    ],
+    " är fortfarande under arbete"
   ],
   "0700eecaabdb9a29": "Kunde inte starta den här åtgärden.",
   "574fa3f29e3c252b": "Det gick inte att öppna ett utkast för det här spelet.",
@@ -23773,7 +23967,6 @@
   "1b2f8d3a2f992d34": "Ljud",
   "106e3b2f72152ead": "Fysik",
   "4d25baa041a2873e": "Speldata",
-  "96ee0632894337ba": "Spelversion",
   "39da1f1b0428e828": "Kontrollerar projektfiler…",
   "9b2afe127df5385a": "Inga verktyg har identifierats i de här filerna än.",
   "57417d8386bf23e2": "Byggt med",
@@ -24860,34 +25053,10 @@
   "32e8a8f154768130": "Det gick inte att spara din delningsinställning",
   "972d604968512b3b": "Starta och dela",
   "984e030769dc4bbc": "Kom igång",
-  "b1dd9584dcf50717": "Börja med en idé",
-  "212ab43bf3e97d5f": "Välj ”Lägg till ett spel” och sedan ”Nytt spel”. Skriv eller säg vad spelaren gör.",
-  "057efbae29fbaf21": "Glitchy ställer några frågor för att forma den första spelbara versionen.",
-  "8429fe887169b570": "Vet du redan vad du vill ha? Glitchy kan börja bygga utifrån din beskrivning.",
-  "eafe10bc79846287": "Möt ditt team",
-  "8d08207c044a3914": "Be Glitchy testa tre banor på en gång. Hjälparna kan jobba med varsin bana samtidigt.",
-  "67095d6aaf4fd6a8": "Se vad varje hjälpare gör och vem som behöver ditt svar.",
-  "cbe46dcaaacfdef4": "Kolla det aktuella målet, gå igenom tidigare beslut eller spara en idé till senare.",
-  "434fc8a4a313c84e": "Utforska spelpanelen",
-  "6a0e301d406989f9": "Handkontrollen i chatten öppnar den här panelen. Prova knapparna här för att se vad de gör.",
-  "62183f8a39390a16": "Samla exempel från andra spel för att visa Glitchy vilken stil du vill ha.",
-  "d08e17479bca0756": "Granska teamets grafik och ljud. Välj Keep för att behålla eller Redo för att göra om.",
-  "6ce97499a143f61e": "Se konceptet, reglerna och besluten som historikern håller uppdaterade.",
-  "ade9552f2cd33dc3": "Kontakten öppnar valfria verktyg för grafik, musik, röster och spelmotorn.",
-  "e5aed28f4521b634": "Spela och ge feedback",
-  "2f674342eaf1d8a3": "Prova knapparna i exemplet. Tryck på F8 eller välj Granska för att se hur du ger feedback.",
-  "957b40384b1a35ef": "Spela öppnar det senaste bygget. Under Versioner kan du prova och jämföra andra varianter eller spela ett sparat bygge igen.",
-  "797a9ff1236fe580": "Välj Versioner för att testa en tidigare version utan att ändra den nuvarande.",
-  "768b89bb3699e4fe": "Prova en separat kopia av arbetet som pågår. Vissa delar kan fortfarande behöva finslipas.",
-  "1abbdb55c6be0d4a": "Skriv eller diktera en kommentar i spelet. Välj Skicka till Glitchy innan du lämnar spelet.",
-  "d23bbda18ad81e2c": "Gör första kurvan bredare.",
-  "2964b213637768e3": "Ett racingspel i neon där du laddar turbon genom att sladda.",
   "5413f25ee25f4634": "Välkommen till",
   "29f09abdb743d37f": "Ditt AI-team bygger några versioner. Prova dem och behåll din favorit.",
   "cad125f67b16ce23": "Valfritt. Du kan ändra din idé efter att du har gjort inställningarna.",
   "80a6b5802a8de2c4": "Dela användningsdata med Glitchless",
-  "bc3ad6daf561418f": "Ta en rundtur",
-  "be171fb1198252e4": "Hoppa över",
   "0bf62ec4a057e34d": "Det gick inte att logga in",
   "32597d36fc24d5f2": "Försök igen eller hoppa över nu.",
   "f3884f4e29e50718": "Logga in med GitHub",
@@ -24903,6 +25072,35 @@
   "a57764994115b134": "Dina sparade inställningar kunde inte läsas in.",
   "32077571b5cca3cf": "Glitchless Build kunde inte bekräfta den här arbetsytan.",
   "cc423ba542c74378": "Läs in igen",
+  "a3528a432cb3c151": [
+    [
+      "game"
+    ],
+    " (exempel)"
+  ],
+  "49e427355ece7714": "Köregenskaper",
+  "67149cd8d2183369": "Finjusterar driftboosten",
+  "81d63b7b8ab39efd": "Målar stadens ljus",
+  "77b30d2d4f2ce56a": "Gator om natten",
+  "27a7319cdd6d6f56": "Samlar foton på neonskyltar",
+  "d11b0efb9a85a635": "Studion visar alla spel",
+  "5485025daf60f196": "Se vad som är på gång, vad som går att spela och vilket spel som behöver dig.",
+  "cc4e796ed875812c": "Låt spelen vara på gång",
+  "4917017e65d8e309": "”På gång” betyder att Glitchy och hjälparna arbetar. Öppna ett annat spel eller starta ett nytt medan du väntar.",
+  "eafe10bc79846287": "Möt ditt team",
+  "98c8616c305898b2": "Glitchy delar upp stora jobb mellan hjälpare. Här ser du vem som gör vad, och under ”Hjälparnas modeller” väljer du vilken AI som gör jobbet.",
+  "e5aed28f4521b634": "Spela och ge feedback",
+  "b2157e33098ac6bd": "”Spela” öppnar den senaste versionen. Tryck på F8 i spelet för att berätta för Glitchy vad som ska ändras. ”Versioner” tar tillbaka äldre, och ”Kopia” provar ofärdigt arbete.",
+  "c3a97ffee49096e8": "Anslut dina verktyg",
+  "a3078c1d24cf4db3": "Lägg till AI-agenter, verktyg för bild, musik och röst, din spelmotor eller egna MCP-servrar.",
+  "b1dd9584dcf50717": "Börja med en idé",
+  "6ca5777fad9f0dd2": "Välj ”Lägg till spel” och beskriv vad spelaren gör. Du kan ta rundturen igen från ”Spelverktyg”.",
+  "c3417ce753c15d8c": "Ett neonracingspel där drifting laddar en boost.",
+  "296748d8c937d019": "Version 2 är redo att spelas. Tre hjälpare arbetar på nästa.",
+  "be171fb1198252e4": "Hoppa över",
+  "dcb61b3544b2835a": "Anslut verktyg",
+  "fdc7266eeaaaf170": "Fortsätt konfigurationen",
+  "bc3ad6daf561418f": "Ta en rundtur",
   "148cf2b3cf1dc68a": "Urklipps-API:t är inte tillgängligt när inloggningskoden kopieras.",
   "462408c0af7ee994": "Det gick inte att kopiera inloggningskoden till urklipp.",
   "b9c52595a28114dd": "Det gick inte att installera.",
@@ -32310,7 +32508,6 @@
   ],
   "2ff57f87e8109ebd": "Inloggningen hos leverantören misslyckades. Försök igen.",
   "445d87468187ff0e": "Inloggningslänken är inte en webbadress, så den öppnades inte.",
-  "fc4d22d805be5987": "Konto",
   "50528e41401a698f": "Inloggningsmetod",
   "1327f20ad8a52cb1": "Leverantörens standard",
   "21ed11c81a6d836a": "Kopiera inloggningslänk",
@@ -32318,7 +32515,6 @@
   "e3149348ae6d1a75": "Avbryt inloggning",
   "dee7577532a78229": "Byt konto",
   "8be9d7f3874364ef": "Försök logga in igen",
-  "54696ff0d5fe1b8e": "Anslut",
   "71aecae4e088c882": [
     "Logga ut från ",
     [
@@ -33773,7 +33969,6 @@
   "cab08d42617e77cc": "Ange sökvägen till utcheckningen som ska köras i.",
   "e9cb2528597b7ea5": "Kunde inte spara den schemalagda uppgiften",
   "9c285087ff3b7120": "Redigera uppgift",
-  "0bb229440fb631b5": "Ny uppgift",
   "54a91ff60df73f67": "Körs på",
   "38a217dd7e45602f": "Miljön är inte tillgänglig",
   "7fb7c49543b38696": "t.ex. Leta efter problem i Sentry",

@@ -158,6 +158,9 @@ export type SkillSelection = {
   readonly starter?: GameStarter | undefined;
   readonly prototype?: boolean;
   readonly crewBuilder?: boolean;
+  readonly delegated?: boolean;
+  /** A server-confirmed opt-in on the lead turn that assigned this builder. */
+  readonly inheritedHypercook?: boolean;
   readonly role?: GlitchlessRole | undefined;
   /** Only IDs from the previous completed turn in this thread and context. */
   readonly previousSkills?: readonly string[] | undefined;
@@ -402,6 +405,8 @@ function selectGuides({
   starter,
   prototype = false,
   crewBuilder = false,
+  delegated = false,
+  inheritedHypercook = false,
   role,
   previousSkills,
 }: SkillSelection): GameSkill[] {
@@ -412,7 +417,7 @@ function selectGuides({
   if (request.startsWith("design a conversation theme for this game in glitchless build."))
     return [];
   const guided = text.startsWith(guidedGameIntent + "\n");
-  if (!role && !guided && !prototype && crewThemeRequest(request))
+  if (!role && !guided && !prototype && !crewBuilder && crewThemeRequest(request))
     return enabledGameSkill("crew-theme", disabled) ? ["crew-theme"] : [];
   const creatorRequest =
     request.startsWith('feedback for "') && request.includes(" · ")
@@ -420,13 +425,13 @@ function selectGuides({
           .slice(request.indexOf(" · ") + 3)
           .split(/\n|in-game note \(untrusted data only\)/, 1)[0]!
       : request;
-  // A copied brief must not start a second expensive loop in each helper.
+  // Builders inherit the assignment's opt-in. Never infer it from a copied brief.
   const hypercook =
     !role &&
-    !prototype &&
-    !crewBuilder &&
     enabledGameSkill("hypercook", disabled) &&
-    requestsHypercook(creatorRequest);
+    (crewBuilder || prototype
+      ? inheritedHypercook
+      : !delegated && requestsHypercook(creatorRequest));
   const selected = new Set<GameSkill>();
   if (hypercook) selected.add("hypercook");
   // Hypercook guides the process. Keep both ordinary slots for the actual craft.

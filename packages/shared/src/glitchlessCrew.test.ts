@@ -101,6 +101,8 @@ describe("Build crew", () => {
         "glitchy:versions",
         "glitchy:assets",
         "glitchy:crew",
+        "glitchy:devin",
+        "glitchy:devin-follow-up",
         "glitchy:explain/ambient-occlusion",
         "glitchy:explain/bloom",
         "glitchy:explain/hitstop",

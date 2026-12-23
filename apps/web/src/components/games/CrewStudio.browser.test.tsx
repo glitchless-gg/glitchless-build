@@ -115,15 +115,11 @@ it("keeps a big swarm compact without hiding approvals or limiting the roster", 
   const desks = () => screen.container.querySelectorAll('[data-crew="station"]').length;
   expect(desks()).toBe(15);
   expect(screen.container.textContent).not.toMatch(/Full swarm|Chill/);
-  await expect.element(screen.getByText("Paint character 0", { exact: true })).toBeVisible();
-  expect(screen.container.textContent).not.toContain("Paint character 49");
   await screen.getByRole("button", { name: "Open helper for Worker 0 · Needs approval" }).click();
   expect(open).toHaveBeenCalledOnce();
   await screen.getByRole("button", { name: /Show all/ }).click();
   expect(desks()).toBe(51);
-  await screen
-    .getByRole("button", { name: /Builder · Building the game.*Paint character 49/ })
-    .click();
+  await screen.getByRole("button", { name: "Open helper for Worker 49" }).click();
   expect(open).toHaveBeenCalledTimes(2);
   await screen.getByRole("button", { name: "Show less" }).click();
   expect(desks()).toBe(15);

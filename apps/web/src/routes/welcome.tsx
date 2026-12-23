@@ -6,6 +6,7 @@ import * as Option from "effect/Option";
 
 import { NoProjectsHero } from "../components/NoProjectsHero";
 import { DesktopSignInStep } from "../components/onboarding/DesktopSignInStep";
+import { useStartTour } from "../components/onboarding/TourButton";
 import { StageWelcomeGame } from "../components/onboarding/WelcomeGameHandoff";
 import { WelcomePage } from "../components/onboarding/WelcomePage";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
@@ -58,6 +59,8 @@ function WelcomeRouteView() {
   const isWelcomeRoute = useLocation({ select: ({ pathname }) => /^\/welcome\/?$/.test(pathname) });
   const [dismissed, setDismissed] = useState(false);
   const openNewThread = useNewThreadHandler();
+  const tour = useStartTour();
+  const firstRun = !reviewProjects && !resumeAgents && setupInstanceId === undefined;
   if (waitingForCatalog) return null;
   if (environmentId === null || !isWelcomeRoute || dismissed) return <NoProjectsHero />;
   return (
@@ -71,7 +74,7 @@ function WelcomeRouteView() {
       }
     >
       <WelcomePage
-        firstRun={!reviewProjects && !resumeAgents && setupInstanceId === undefined}
+        firstRun={firstRun}
         key={environmentId}
         environmentId={environmentId}
         reviewProjects={reviewProjects}
@@ -86,6 +89,8 @@ function WelcomeRouteView() {
           }
           await navigate({ to: "/", replace: true });
           if (idea) stageGame?.({ environmentId, idea });
+          else if (firstRun && import.meta.env.VITE_GLITCHLESS_BUILD === "1" && !tour.taken())
+            await tour.start();
         }}
       />
     </DesktopSignInStep>

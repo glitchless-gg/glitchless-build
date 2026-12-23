@@ -1862,9 +1862,6 @@ const LocalViewerPort = Schema.NullOr(
 const PlayableVersion = Schema.String.check(Schema.isPattern(/^v?\d{1,5}(?:\.\d{1,5}){1,3}$/));
 const PlayableCommit = Schema.String.check(Schema.isPattern(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/));
 const PlayableSnapshotId = Schema.String.check(Schema.isUUID());
-const ManagedPlayablePath = Schema.String.check(
-  Schema.isPattern(/^(?:playable-[a-z0-9-]{1,48}-[a-zA-Z0-9]{6}\/)?index\.html$/),
-);
 const PlayableSourcePath = Schema.String.check(
   Schema.isMaxLength(240),
   Schema.isPattern(/^(?:[\p{L}\p{N}_-][\p{L}\p{N}_. -]*\/){0,8}index\.html$/u),
@@ -1882,7 +1879,7 @@ export const PlayableRequest = Schema.Union([
   Schema.Struct({
     action: Schema.Literal("check"),
     threadId: ThreadId,
-    path: ManagedPlayablePath,
+    path: PlayableSourcePath,
     reason: Schema.NullOr(
       Schema.Literals(["asset", "blocked", "runtime", "scene", "timeout", "open", "unknown"]),
     ),
@@ -1893,7 +1890,7 @@ export const PlayableRequest = Schema.Union([
   Schema.Struct({ action: Schema.Literal("release"), id: PlayableSnapshotId }),
   Schema.Struct({
     action: Schema.Literal("save"),
-    path: ManagedPlayablePath,
+    path: PlayableSourcePath,
     revision: Schema.String.check(Schema.isMaxLength(90)),
     version: Schema.optionalKey(PlayableVersion),
   }),
