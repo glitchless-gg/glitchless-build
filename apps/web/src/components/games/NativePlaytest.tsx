@@ -421,7 +421,7 @@ export function NativePlaytestPanel() {
         <span className="flex-1">
           <T>Playtest feedback</T>
         </span>
-        {nativeReview?.connected && engine !== "custom" && (
+        {nativeReview?.connected && engine !== "custom" && engine !== "godot" && (
           <kbd className="text-xs text-primary">{engine === "unreal" ? "Shift + F8" : "F8"}</kbd>
         )}
         {pending && <span className="size-2 rounded-full bg-primary" />}

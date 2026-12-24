@@ -14,8 +14,15 @@ const dataRequest =
 const offline =
   /\b(?:no (?:players?|data|reports?|telemetry|analytics|cloud)|(?:zero|0) (?:real |live )?players?|offline only|skip (?:glitchless|telemetry)|keep (?:it|this|this pass) local|without (?:players|cloud|glitchless))\b/i;
 
-// Only use an explicit report from the creator as a reason to recommend live
-// analysis. An account connection or a tester run says nothing about players.
+export function playerDataActions({ cloud, project, starter }: ActionContext) {
+  return cloud && project !== "new" && starter?.status !== "off"
+    ? (["players", "performance", "feedback"] as const)
+    : [];
+}
+
+// A signed-in account always offers the player insights for an existing game.
+// Their drafts confirm the Cloud game first, so the message never decides.
+// Only an explicit report of real players lets a suggestion ask about them.
 export function nextActions({ project, starter, cloud, request = "", suggestion }: ActionContext) {
   const message = request.slice(0, 4000);
   const local = offline.test(message);
@@ -62,9 +69,7 @@ export function nextActions({ project, starter, cloud, request = "", suggestion 
     [/\b(?:playtest|playbot)\b/i, "debug"],
   ] as const;
   const topic = topics.find(([match]) => match.test(message))?.[1];
-  const tasks: Array<
-    (typeof topics)[number][1] | "first" | "playtest" | "setup" | "players" | "feedback" | "repair"
-  > = [];
+  const tasks: Array<(typeof topics)[number][1] | "first" | "playtest" | "setup" | "repair"> = [];
   if (
     starter?.status === "missing" &&
     !/\b(?:skip|no|without|remove) (?:glitchless|telemetry)\b/i.test(message)
@@ -73,10 +78,6 @@ export function nextActions({ project, starter, cloud, request = "", suggestion 
   if (topic && (!fresh || topic === "mockup" || topic === "compare")) tasks.push(topic);
   if (fresh) tasks.push("first");
   else {
-    if (players) {
-      tasks.push("players");
-      if (/\b(?:reports?|feedback|complaints?)\b/i.test(message)) tasks.push("feedback");
-    }
     tasks.push(
       "playtest",
       !local &&
@@ -90,6 +91,7 @@ export function nextActions({ project, starter, cloud, request = "", suggestion 
   }
   return {
     next,
+    insights: playerDataActions({ cloud, project, starter }),
     creation: ["swarm", "audio", "juice"] as const,
     tasks: [...new Set(tasks)].slice(0, next ? 3 : 4),
   };

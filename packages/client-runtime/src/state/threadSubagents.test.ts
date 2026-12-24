@@ -6,10 +6,12 @@ import {
   RunId,
   ThreadId,
   type OrchestrationV2Subagent,
+  type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
 import {
+  deriveThreadSubagentsOverview,
   deriveThreadTurnSubagents,
   resolveSubagentPillSegment,
   resolveSubagentStopTarget,
@@ -300,5 +302,37 @@ describe("resolveSubagentStopTarget", () => {
         nativeTaskRef: { ...native.nativeTaskRef, nativeId: "" },
       }),
     ).toBeNull();
+  });
+});
+
+describe("deriveThreadSubagentsOverview", () => {
+  it("hides a fired agent whose old task is not loaded until it runs again", () => {
+    const lead = ThreadId.make("lead");
+    const overview = (firedAt: DateTime.Utc | null) =>
+      deriveThreadSubagentsOverview({
+        currentThreadId: lead,
+        projection: { runs: [], subagents: [] },
+        shells: [
+          {
+            id: ThreadId.make("worker"),
+            lineage: {
+              parentThreadId: lead,
+              relationshipToParent: "subagent",
+              rootThreadId: lead,
+            },
+            status: "failed",
+            latestRunRequestedAt: at("2026-12-24T00:10:00.000Z"),
+            createdAt: at("2026-12-24T00:01:00.000Z"),
+            updatedAt: at("2026-12-24T00:12:00.000Z"),
+            firedAt,
+          } as OrchestrationV2ThreadShell,
+        ],
+      });
+    expect(overview(null).rows).toHaveLength(1);
+    expect(overview(at("2026-12-24T00:20:00.000Z"))).toMatchObject({
+      rows: [],
+      firedRows: [{ rawSubagent: null }],
+    });
+    expect(overview(at("2026-12-24T00:05:00.000Z")).rows).toHaveLength(1);
   });
 });

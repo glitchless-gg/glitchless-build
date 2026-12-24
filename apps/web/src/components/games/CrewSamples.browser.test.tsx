@@ -29,7 +29,7 @@ import {
 } from "~/test-fixtures";
 import { GameContext } from "./gameContext";
 import { CrewSamples, CrewReviewProvider } from "./CrewSamples";
-import { GameRail } from "./GameRail";
+import { GameRail, RailTools } from "./GameRail";
 import { LiveCrew } from "./LiveCrew";
 import { CrewStatus, CrewStudio } from "./CrewStudio";
 import { useCrewStop } from "./CrewStop";
@@ -222,6 +222,7 @@ it.each([
       >
         <div style={{ width: panelWidth }}>
           <GameRail compact={width !== 375} />
+          <RailTools>{null}</RailTools>
         </div>
       </GameContext>,
     );
@@ -231,17 +232,16 @@ it.each([
     }
     await expect.element(screen.getByLabelText("Crew studio")).toBeVisible();
     await expect.element(screen.getByText(game.title, { exact: true })).toBeVisible();
-    const cloud = screen.getByText("Cloud", { exact: true });
-    await expect.element(cloud).toBeVisible();
-    expect(cloud.element().getBoundingClientRect().top).toBeGreaterThan(
+    const computers = button("Computers Add a computer");
+    expect(computers.element().getBoundingClientRect().top).toBeGreaterThan(
       screen.getByLabelText("Crew studio").element().getBoundingClientRect().top,
     );
-    const offload = screen.getByRole("button", { name: /Devin Cloud/ });
-    expect(cloud.element().closest("details")?.open).toBe(false);
-    await cloud.click();
-    await expect.element(offload).toBeVisible();
-    await cloud.click();
-    await screen.getByText("AI Tools").click();
+    await computers.click();
+    await expect.element(page.getByRole("menuitem", { name: "Add a computer" })).toBeVisible();
+    await page.getByRole("menuitem", { name: /Devin Cloud/ }).click();
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("button", { name: "Close" }).click();
+    await screen.getByText("Tools", { exact: true }).click();
     for (const item of ["AI agents", "MCP servers", "Game tools"])
       await expect.element(button(item)).toBeVisible();
     await button("AI agents").click();

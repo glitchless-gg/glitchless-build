@@ -13,6 +13,7 @@ import { T, part, plural, useGT } from "gt-react";
 import {
   CheckCircle2Icon,
   CircleAlertIcon,
+  CloudIcon,
   DownloadIcon,
   EllipsisIcon,
   HammerIcon,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useBroadcastMode } from "../../broadcast/broadcastMode";
+import { recordPanelUse } from "../../buildUsage";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { formatBytes } from "../../lib/formatBytes";
 import { waitForProject } from "../../state/entities";
@@ -54,7 +56,8 @@ import { toastManager } from "../ui/toast";
 import { AddComputerDialog } from "./AddComputer";
 import { ComputerName } from "./ComputerName";
 import { useComputers, useThisComputer, type Computer } from "./computers";
-import { railRow, railSection } from "./GameLinks";
+import type { CloudRow } from "./DevinCloud";
+import { RailTip, railRow } from "./GameLinks";
 import { useHeavyWork } from "./useHeavyWork";
 
 type Direction = GameSyncInput["direction"];
@@ -93,7 +96,9 @@ export function GameSync({
   environmentId,
   projectId,
   name,
+  cloud,
 }: {
+  readonly cloud?: CloudRow | undefined;
   readonly placement: "card" | "rail";
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
@@ -199,7 +204,9 @@ export function GameSync({
           others={computers.filter(({ id }) => id !== environmentId)}
           open={menu}
           onOpenChange={setMenu}
+          onUse={() => recordPanelUse({ id: projectId }, "Computers")}
           onAdd={() => setAdding(true)}
+          cloud={cloud}
         >
           {available && items}
         </RailComputers>
@@ -240,7 +247,7 @@ export function GameSync({
   );
   return (
     <>
-      {placement === "rail" ? <div className={railSection}>{control}</div> : control}
+      {control}
       {job && (
         <SyncDialog
           open={open}
@@ -267,41 +274,118 @@ function RailComputers({
   owner,
   others,
   open,
-  onOpenChange,
+  onOpenChange: setOpen,
+  onUse,
   onAdd,
+  cloud,
   children,
 }: {
+  readonly cloud: CloudRow | undefined;
   readonly owner: Computer | undefined;
   readonly others: readonly Computer[];
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  readonly onUse: () => void;
   readonly onAdd: () => void;
   readonly children: ReactNode;
 }) {
+  const gt = useGT();
+  const onOpenChange = (next: boolean) => {
+    if (next) onUse();
+    setOpen(next);
+  };
   const heavy = owner?.settings?.heavyWorkEnvironmentId ?? null;
-  if (!owner || (others.length === 0 && heavy === null))
+  const tip = cloud
+    ? gt`Add a computer, choose where heavy work runs or use Devin Cloud.`
+    : gt`Add a computer or choose where heavy work runs.`;
+  if (owner && (others.length > 0 || heavy !== null))
     return (
-      <button type="button" className={railRow} onClick={onAdd}>
-        <MonitorIcon aria-hidden />
-        <span className="me-auto">
-          <T>Computers</T>
-        </span>
+      <RailComputersMenu
+        owner={owner}
+        others={others}
+        heavy={heavy}
+        open={open}
+        onOpenChange={onOpenChange}
+        onAdd={onAdd}
+        cloud={cloud}
+        tip={tip}
+      >
+        {children}
+      </RailComputersMenu>
+    );
+  const label = (
+    <>
+      <MonitorIcon aria-hidden />
+      <span className="me-auto">
+        <T>Computers</T>
+      </span>
+      {cloud?.status ? (
+        <CloudStatus cloud={cloud} />
+      ) : (
         <span className="text-xs text-muted-foreground">
           <T>Add a computer</T>
         </span>
-      </button>
+      )}
+    </>
+  );
+  if (!cloud)
+    return (
+      <RailTip
+        tip={tip}
+        render={
+          <button
+            type="button"
+            className={railRow}
+            onClick={() => {
+              onUse();
+              onAdd();
+            }}
+          />
+        }
+      >
+        {label}
+      </RailTip>
     );
   return (
-    <RailComputersMenu
-      owner={owner}
-      others={others}
-      heavy={heavy}
-      open={open}
-      onOpenChange={onOpenChange}
-      onAdd={onAdd}
-    >
-      {children}
-    </RailComputersMenu>
+    <Menu open={open} onOpenChange={onOpenChange}>
+      <RailTip
+        tip={tip}
+        render={<MenuTrigger render={<button type="button" className={railRow} />} />}
+      >
+        {label}
+      </RailTip>
+      <MenuPopup align="end" className="max-w-72">
+        <AddComputerItem onAdd={onAdd} />
+        <CloudItem cloud={cloud} />
+      </MenuPopup>
+    </Menu>
+  );
+}
+
+function CloudStatus({ cloud }: { readonly cloud: CloudRow }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <T>Cloud</T> {cloud.status}
+    </span>
+  );
+}
+
+function CloudItem({ cloud }: { readonly cloud: CloudRow }) {
+  return (
+    <MenuItem density="touch" onClick={cloud.open}>
+      <CloudIcon aria-hidden />
+      <span className="me-auto">{cloud.name}</span>{" "}
+      <span className="min-w-0 truncate text-xs text-muted-foreground">{cloud.action}</span>
+    </MenuItem>
+  );
+}
+
+function AddComputerItem({ onAdd }: { readonly onAdd: () => void }) {
+  return (
+    <MenuItem density="touch" onClick={onAdd}>
+      <PlusIcon aria-hidden />
+      <T>Add a computer</T>
+    </MenuItem>
   );
 }
 
@@ -312,8 +396,12 @@ function RailComputersMenu({
   open,
   onOpenChange,
   onAdd,
+  cloud,
+  tip,
   children,
 }: {
+  readonly cloud: CloudRow | undefined;
+  readonly tip: string;
   readonly owner: Computer;
   readonly others: readonly Computer[];
   readonly heavy: EnvironmentId | null;
@@ -329,31 +417,33 @@ function RailComputersMenu({
   const unknown = heavy !== null && heavy !== owner.id && !worker;
   return (
     <Menu open={open} onOpenChange={onOpenChange}>
-      <MenuTrigger
-        render={
-          <button type="button" className={railRow}>
-            <MonitorIcon aria-hidden />
-            <span className="me-auto">
-              <T>Computers</T>
-            </span>
-            <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-              {work.busy ? (
-                gt`Checking…`
-              ) : worker ? (
-                <>
-                  <HammerIcon aria-hidden className="size-3.5 shrink-0" />
-                  <ComputerName name={worker.name} className="truncate" />{" "}
-                  {worker.offline && <span className="shrink-0">{gt`Offline`}</span>}
-                </>
-              ) : unknown ? (
-                gt`Not connected`
-              ) : (
-                gt`Heavy work off`
-              )}
-            </span>
-          </button>
-        }
-      />
+      <RailTip
+        tip={tip}
+        render={<MenuTrigger render={<button type="button" className={railRow} />} />}
+      >
+        <MonitorIcon aria-hidden />
+        <span className="me-auto">
+          <T>Computers</T>
+        </span>
+        <span className="flex min-w-0 flex-col items-end gap-0.5 py-1">
+          <span className="flex max-w-full min-w-0 items-center gap-1 text-xs text-muted-foreground">
+            {work.busy ? (
+              gt`Checking…`
+            ) : worker ? (
+              <>
+                <HammerIcon aria-hidden className="size-3.5 shrink-0" />
+                <ComputerName name={worker.name} className="truncate" />{" "}
+                {worker.offline && <span className="shrink-0">{gt`Offline`}</span>}
+              </>
+            ) : unknown ? (
+              gt`Not connected`
+            ) : cloud?.status ? null : (
+              gt`Heavy work off`
+            )}
+          </span>
+          {cloud?.status && <CloudStatus cloud={cloud} />}
+        </span>
+      </RailTip>
       <MenuPopup align="end" className="max-w-72">
         <MenuGroup>
           <MenuGroupLabel>
@@ -400,10 +490,8 @@ function RailComputersMenu({
         </MenuGroup>
         <MenuSeparator />
         {children}
-        <MenuItem density="touch" onClick={onAdd}>
-          <PlusIcon aria-hidden />
-          <T>Add a computer</T>
-        </MenuItem>
+        <AddComputerItem onAdd={onAdd} />
+        {cloud && <CloudItem cloud={cloud} />}
       </MenuPopup>
     </Menu>
   );

@@ -658,7 +658,7 @@ it.each(["codex", "claudeAgent", "antigravity"])(
         "model_version",
         "family: hd",
         "Smart Mesh",
-        "AI Tools → Game tools → Tripo",
+        "Tools → Game tools → Tripo",
         "face_limit",
         "quad support",
         "idempotency key",

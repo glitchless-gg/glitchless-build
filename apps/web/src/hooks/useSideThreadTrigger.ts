@@ -15,6 +15,12 @@ import { readLocalApi } from "../localApi";
  */
 export const SideThreadsOpenContext = createContext(true);
 
+interface SideThreadTriggerOptions {
+  readonly panel?: boolean;
+  /** One more choice in the context menu, below where to open the thread. */
+  readonly action?: { readonly label: string; readonly run: () => void } | undefined;
+}
+
 /**
  * The handlers every row, card and chip that opens a subagent, a side chat or a linked thread
  * shares: click and Enter open it where the setting says, the modifier or a middle click in the
@@ -24,7 +30,7 @@ export const SideThreadsOpenContext = createContext(true);
 export function useSideThreadTrigger() {
   const gt = useGT();
   const canOpen = use(SideThreadsOpenContext);
-  return (open: (intent: SideThreadOpenIntent) => void, options?: { readonly panel?: boolean }) => {
+  return (open: (intent: SideThreadOpenIntent) => void, options?: SideThreadTriggerOptions) => {
     if (!canOpen) return {};
     const mac = isMacPlatform(navigator.platform);
     return {
@@ -53,12 +59,14 @@ export function useSideThreadTrigger() {
             ? []
             : ([{ id: "panel", label: gt`Open in side panel` }] as const)),
           { id: "main", label: gt`Open in main view` },
+          ...(options?.action ? ([{ id: "action", label: options.action.label }] as const) : []),
         ] as const;
         void api.contextMenu
           .show(items, { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event))
           .then(
             (clicked) => {
               if (clicked === "panel" || clicked === "main") open(clicked);
+              else if (clicked === "action") options?.action?.run();
             },
             () => undefined,
           );

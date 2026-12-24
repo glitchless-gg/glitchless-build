@@ -13,6 +13,7 @@
     "studio:preview": "node scripts/glitchless-preview.mjs",
     "skills:check": "node scripts/build-game-skills.mjs && node scripts/build-playtest-kits.mjs",
     "skills:generate": "node scripts/build-game-skills.mjs --write && node scripts/build-playtest-kits.mjs --write",
+    "sdks:check": "node scripts/check-game-sdks.mjs",
     "profile:startup": "node scripts/profile-startup.mjs",
     "dev:share": "node scripts/dev-runner.ts dev --share",
     "dev:server": "node scripts/dev-runner.ts dev:server",

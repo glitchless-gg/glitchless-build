@@ -142,6 +142,8 @@ export type Seat = {
   readonly assignment?: string | null | undefined;
   readonly gameSkills?: readonly string[] | undefined;
   readonly open?: () => void;
+  /** Takes a failed worker off the crew. Without it, the desk only shows that it failed. */
+  readonly fire?: (() => void) | undefined;
   readonly model?: SeatModel | undefined;
   /** The worker's latest report, shown once it has no live step. */
   readonly update?: string | null | undefined;
@@ -323,7 +325,7 @@ export function CrewRoom({
                       )}
                     </div>
                   )}
-                  {signal && (
+                  {signal && !(seat?.fire && status === "failed") && (
                     <span
                       aria-hidden
                       className="absolute left-1/2 top-0 z-10 flex size-4 -translate-x-1/2 items-center justify-center rounded-full bg-build-night text-xs font-bold text-white ring-1 ring-inset ring-white/60 pointer-events-none"
@@ -390,6 +392,26 @@ export function CrewRoom({
                           )}
                         </TooltipPopup>
                       )}
+                    </Tooltip>
+                  )}
+                  {seat?.fire && status === "failed" && (
+                    <Tooltip>
+                      <TooltipTrigger
+                        delay={150}
+                        aria-label={gt`Fire ${{ agent: task }}`}
+                        onClick={seat.fire}
+                        render={
+                          <button
+                            type="button"
+                            className="absolute left-1/2 top-0 z-10 flex size-4 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full bg-build-night text-xs font-bold text-white ring-1 ring-inset ring-white/60 before:absolute before:-inset-1 hover:bg-destructive focus-visible:outline-2 focus-visible:outline-ring"
+                          />
+                        }
+                      >
+                        ×
+                      </TooltipTrigger>
+                      <TooltipPopup>
+                        <T>Fire this agent</T>
+                      </TooltipPopup>
                     </Tooltip>
                   )}
                 </div>

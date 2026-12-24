@@ -92,7 +92,9 @@ describe("Ask Glitchy", () => {
     for (const text of ["/plan", "one\ntwo", "https://example.com", "<script>", "x".repeat(210)])
       expect(nextActions({ suggestion: text }).next).toBeNull();
   });
-  it("does not infer an audience from connecting an account, a target or a playtest", () => {
+  it("offers player insights for signed-in existing games whatever the message says", () => {
+    const signedIn = { project: "web", cloud: true } as const;
+    const insights = ["players", "performance", "feedback"];
     for (const request of [
       "",
       "no players",
@@ -100,24 +102,28 @@ describe("Ask Glitchy", () => {
       "support 300 players",
       "test with 30 players",
       "100 testers",
+      "Keep this pass local",
     ]) {
-      const advice = nextActions({
-        project: "web",
-        cloud: true,
-        request,
-        suggestion: "check player feedback",
-      });
+      const advice = nextActions({ ...signedIn, request, suggestion: "check player feedback" });
       expect(advice.next).toBeNull();
-      expect(advice.tasks).not.toContain("players");
-      expect(advice.tasks).not.toContain("feedback");
+      expect(advice.insights).toEqual(insights);
     }
-    expect(
-      nextActions({
-        project: "web",
-        cloud: true,
-        request: "We have 500 live players and bug reports",
-      }).tasks,
-    ).toContain("feedback");
+    const suggested = nextActions({ ...signedIn, suggestion: "Try steering again" });
+    expect(suggested.next).toBe("Try steering again");
+    expect(suggested.insights).toEqual(insights);
+    expect(suggested.tasks).toContain("setup");
+    const reported = nextActions({
+      ...signedIn,
+      request: "We have 500 live players and bug reports",
+    });
+    expect(reported.insights).toEqual(insights);
+    expect(reported.tasks).not.toContain("setup");
+    for (const hidden of [
+      { cloud: false },
+      { project: "new" },
+      { starter: { engine: "web", status: "off" } },
+    ] as const)
+      expect(nextActions({ ...signedIn, ...hidden }).insights).toEqual([]);
     expect(nextActions({ project: "web", request: "Keep this pass local" }).tasks).not.toContain(
       "setup",
     );

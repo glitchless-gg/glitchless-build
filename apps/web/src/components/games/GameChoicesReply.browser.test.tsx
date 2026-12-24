@@ -194,7 +194,10 @@ it.each([
     );
     const button = (name: string) => screen.getByRole("button", { name, exact: true });
     await expect.element(button("Review assets here")).toBeVisible();
-    await expect.element(screen.getByText(/press F8 to adjust live controls/)).toBeVisible();
+    await expect
+      .element(screen.getByText(/use the Feedback button or the key shown on it/))
+      .toBeVisible();
+    expect(screen.container.textContent).not.toContain("F8");
     expect(screen.container.querySelector('input[type="range"]')).toBeNull();
     expect(commands.mock.calls.map(([, arg]) => arg.input.review)).toEqual([{ action: "list" }]);
     expect(open).not.toHaveBeenCalled();

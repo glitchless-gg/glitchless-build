@@ -19694,6 +19694,7 @@
       "threadTitle"
     ]
   ],
+  "ee4d104c54e60bd3": "Agents",
   "010274c4de338057": [
     "Lignée · ",
     [
@@ -19808,6 +19809,20 @@
   ],
   "92347683e33e9f02": "Rediriger vers cette machine, pour toute app ici",
   "3c7763243445b28d": "Arrêter le serveur",
+  "16e41bd788b8c4be": "Rehire this agent",
+  "882fd9fd58f90f08": "Fire this agent",
+  "c6bb25f6381f8e84": [
+    "Réembaucher ",
+    [
+      "agent"
+    ]
+  ],
+  "4d3846ef0f057539": [
+    "Renvoyer ",
+    [
+      "agent"
+    ]
+  ],
   "ab3eb29c2afd79f9": "Réponse requise",
   "b921674b1b786b45": [
     "Envoi du jeu vers ",
@@ -19815,10 +19830,53 @@
       "label"
     ]
   ],
+  "c86b15ae48e5992c": "Impossible de renvoyer l’agent",
+  "8defac67e09a9190": "Impossible de réembaucher l’agent",
+  "ce6dd8bbc9751198": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Agent renvoyé",
+        "other": [
+          [
+            "count"
+          ],
+          " agents renvoyés"
+        ]
+      }
+    ]
+  ],
+  "3bea5bd500161123": "Leur travail et leurs discussions sont conservés.",
+  "4cdae35d0336602e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " agent en échec"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " agents en échec"
+        ]
+      }
+    ]
+  ],
   "9a471246c0b75e69": "Sous-agents",
+  "f96d19c2c4352702": "Agents renvoyés",
+  "2824fb470dfb11f9": "Réembaucher cet agent",
+  "c076a4a82110255b": "Renvoyer cet agent",
   "92c8a109ed3c88cf": "Point de l’agent",
   "bb587c71ad619254": "Impossible de charger les sous-agents",
   "56a3cb02e961194c": "Aucun sous-agent pour le moment",
+  "bf691dd980c174b0": "Renvoyer",
+  "336c6fc3bd9691f4": "Renvoyer tous ceux en échec",
   "98221e86b713e652": "Vérification…",
   "82bae19370780d87": "Vérifier à nouveau",
   "16a8dea865f34121": "Projet de destination",
@@ -23127,6 +23185,8 @@
     ],
     " en file"
   ],
+  "e892404602e57885": "Masquer les agents renvoyés",
+  "46829feec5d29a26": "Afficher les agents renvoyés",
   "427baeb13aba17e4": "Masquer les agents inactifs",
   "db00003610bd0c92": "Afficher les agents inactifs",
   "e22183d8ec5178aa": "Modification des fichiers",
@@ -23324,7 +23384,6 @@
   "a2bfdeceb2a5a688": "Aucune machine associée. Démarrez-en une pour exécuter cette tâche.",
   "b11e1284fee7d4c5": "Nouvelle machine",
   "8926cd2b89fd6a50": "Vérifier l’état",
-  "dc2a6d999d0f1c18": "Cloud",
   "0bb229440fb631b5": "Nouvelle tâche",
   "22500687ed6e0cab": "Voir la session",
   "b070ac40f2b6b8dd": "Vérifier dans Devin",
@@ -23745,6 +23804,10 @@
   "36065b30fc75d503": "Bibliothèque de jeux",
   "3738ff072ce609f6": "Choisissez un jeu pour examiner une demande, reprendre le travail ou ouvrir un nouveau fil.",
   "926e7b91c75f13d4": "Références",
+  "aa601253562e318d": "Des captures et des clips qui montrent le style voulu.",
+  "c8c26023d4b90ce2": "Graphismes, sons et modèles 3D créés pour ce jeu.",
+  "7bd8e0ec33918c98": "Le plan de votre jeu. Il évolue au fil de la création.",
+  "a85f8c2761b64c17": "Votre objectif actuel, les dernières décisions et les quêtes passées.",
   "852a60574e796073": "Outils de jeu",
   "c1e14f3b04e56a74": "Impossible d’ouvrir cette jaquette. Vérifiez qu’elle se trouve dans le dossier du jeu, que son format est pris en charge et qu’elle ne dépasse pas 12 Mo.",
   "0957e49b87ae6d34": [
@@ -23786,6 +23849,7 @@
       "name"
     ]
   ],
+  "01fad3fd4740e4cd": "Jouez aux versions précédentes ou comparez-les.",
   "f7f007a281361400": "Jouer à la copie",
   "945e3cef01470796": "Copie",
   "6a6b85bd0fbc1a28": "Comparer en jeu",
@@ -23912,6 +23976,8 @@
   "69869fe84912c925": "Ouvrir Références",
   "df62be0ceee6402d": "Voir la conception du jeu",
   "e5a95949221971a5": "Comparer les versions",
+  "b0e4930ea9c5ec14": "Afficher toute la quête",
+  "ffbed1a21ec6d70b": "Réduire la quête à une ligne",
   "16995488ff193c16": "Objectif actuel",
   "771129628f3ad646": "Prototypage",
   "f87e7c2f4ba4da1c": "Fixer la direction artistique",
@@ -23966,6 +24032,10 @@
   "8f650cf3f06c571b": "Préparer les réponses",
   "6bea406ef79578af": "Laisser Glitchy décider",
   "5faa5776ef150126": "Afficher les détails",
+  "5701a3dbd4ecc48f": "Changez les couleurs et le décor de ce jeu.",
+  "aab6ab085a3c3428": "Performances chez les joueurs",
+  "2831db62f21315c9": "Retours des joueurs",
+  "7424d527fc4ca7a9": "Demandez comment s’en sortent les vrais joueurs, des blocages aux commentaires.",
   "086ab073b0f11261": "Créer 3 variantes",
   "349d5a92291e3525": "Sons et musique",
   "955918b961d7f0cc": "Plus de punch",
@@ -23973,7 +24043,6 @@
   "2ed1fa4b8a47f5c5": "Vérifier les fichiers manquants du SDK",
   "7f586fe1452b7548": "Créer une scène jouable",
   "3b199cd4eb788708": "Lancer un test de jeu",
-  "2831db62f21315c9": "Retours des joueurs",
   "122f3ad36701137a": "Reproduire un bug",
   "12d4eb6a9c649b91": "Vérifier les ralentissements",
   "f82b51e21b25fdc3": "Examiner les graphismes",
@@ -23983,15 +24052,21 @@
   "dd52583f56ffa86d": "Tester la première vague",
   "4f4fe2ebc81ae8bc": "Vérifier les commandes sur téléphone",
   "bb6f9491cd63417e": "Examiner la maquette",
-  "2a94f115a8925e20": "Jaquette et thème",
+  "f801085f9464ac6b": "Changez la jaquette et le thème.",
+  "1b731b994b441e9a": "Connectez des agents IA et des outils créatifs, ou ouvrez les outils de développement.",
   "4c9da16f8d9fad51": "Agents IA",
+  "4fac5e84f64b9a06": "Connectez-vous aux agents qui créent votre jeu.",
+  "438c82e2deab1839": "Connectez des outils de graphisme, de musique, de voix et de moteur.",
   "66029954dc3532cb": "Serveurs MCP",
+  "8ee5399b445ef51f": "Connectez tout autre outil doté d’un serveur MCP.",
+  "f157efbf686addea": "Options de jeu, terminal et modifications du code de ce jeu.",
+  "11fa73a8b584bd5c": "Choisissez ce que Jouer ouvre, testez sur un téléphone ou voyez votre dernier test.",
   "76d4f98971de1e37": "Ce jeu n’est plus disponible.",
+  "fa0afe08038e29b7": "Données des joueurs",
   "bbc46cac42d15978": "Demander à Glitchy",
   "6ce1d16ba6992441": "Outils de développement",
   "4a411fb4c92405e7": "Jaquette et thème",
   "9378f024ff71413b": "Ajoutez un jeu pour le tester et consulter les retours des joueurs.",
-  "068774681628f870": "Outils IA",
   "10089cfd0cf3b722": "Afficher/masquer le tiroir du terminal",
   "a332eed697ed08c1": [
     "Votre brouillon est intact. Raccourcissez-le ou divisez-le avant l’envoi (",
@@ -24101,6 +24176,8 @@
       "name"
     ]
   ],
+  "47ab2a065ed557e0": "Ajoutez un ordinateur, choisissez où s’exécutent les tâches lourdes ou utilisez Devin Cloud.",
+  "9c585edeebb595e3": "Ajoutez un ordinateur ou choisissez où s’exécutent les tâches lourdes.",
   "d48119e9d0e34864": "Tâches lourdes désactivées",
   "06bac017b2d9122b": [
     "La copie vers ",
@@ -24353,6 +24430,7 @@
   ],
   "95144acf42ef307e": "La copie n’est pas terminée.",
   "bec5248765691978": "Ordinateurs",
+  "914d0a2b0cfc73e9": "Cloud",
   "0f5f91eeee6cc8d7": "Les tâches lourdes de tous les jeux s’exécutent sur",
   "2be83c704095d235": "Cet ordinateur",
   "a9bc416083778683": "Un ordinateur auquel cette app n’est pas connectée",
@@ -24533,6 +24611,7 @@
   "9a1599c738758bcd": "Brouillon du parcours",
   "aac28a6b36c19dec": "Glitchy travaille",
   "d30c951fbdc85065": "Glitchy est en attente",
+  "781f2df683b1146d": "Voyez qui travaille sur quoi. Cliquez pour afficher ou masquer l’équipe.",
   "ffc4fbbce2f8e4fa": [
     " · ",
     [
@@ -24573,6 +24652,26 @@
       "ms"
     ],
     " ms ou moins."
+  ],
+  "c23df3a1129fbfe7": [
+    [
+      "errors",
+      "plural",
+      {
+        "one": [
+          [
+            "errors"
+          ],
+          " erreur lors de votre dernier test"
+        ],
+        "other": [
+          [
+            "errors"
+          ],
+          " erreurs lors de votre dernier test"
+        ]
+      }
+    ]
   ],
   "c936ae2e494bdf52": "Jouer pour mesurer les FPS",
   "48daefe1543f360b": [
@@ -24615,6 +24714,7 @@
   "6624c5ce73d2272c": "Secondes",
   "98068bbcd3a5d20a": "Erreurs",
   "a2614c92aa604aee": "Effacer le test",
+  "70acd8181f8dfa8b": "Corriger",
   "5482bbbb8ac1558b": "Glitchless · ",
   "6e35f9ef9bf19209": "Référence",
   "76849f77dcd74b79": "Avant",
@@ -24658,6 +24758,7 @@
   "a9c4a02c09012725": "Pointez l’appareil photo de votre téléphone vers le code pour regarder, approuver et jouer depuis votre téléphone.",
   "4f1b8212c5f4c0af": "La voix et les notifications nécessitent Tailscale. Le Wi-Fi seul suffit pour regarder, approuver et jouer.",
   "47adf797a29dd2a9": "Astuce iPhone : pour une app en plein écran, scannez le code, ajoutez la page à votre écran d’accueil et ouvrez-la depuis celui-ci. Si elle demande un code, créez un nouveau lien ici et saisissez son code, car l’app de l’écran d’accueil ne partage pas toujours la connexion de Safari.",
+  "49bc8b2d6d57b853": "Dans un jeu connecté, utilisez le bouton « Feedback » ou la touche qu’il affiche pour ajuster les réglages en direct.",
   "e0806bcc8d0a4378": [
     "Dans un jeu connecté, appuyez sur ",
     [
@@ -25953,7 +26054,6 @@
   "c3d8d2c3bec5635f": "Configurer",
   "5efc72c86adec3f5": "Cette connexion ne peut pas contrôler les terminaux.",
   "441292fac46ad155": "Cette connexion ne peut pas gérer les agents.",
-  "ee4d104c54e60bd3": "Agents",
   "179565d65b7426ab": "Ajouter d’autres agents",
   "df94c015517e1027": "Configurer un agent",
   "1f8486f9b5a75976": "Impossible d'enregistrer l'accès à l'utilisation",

@@ -254,6 +254,13 @@ export interface InterruptThreadTurnInput extends ThreadCommandInput {
   readonly turnId?: string;
 }
 
+export interface FireSubagentsInput extends ThreadCommandInput {
+  readonly childThreadIds: ReadonlyArray<ThreadId>;
+  readonly subagentIds: ReadonlyArray<NodeId>;
+  /** `false` rehires them. */
+  readonly fired: boolean;
+}
+
 export interface RespondToThreadApprovalInput extends ThreadCommandInput {
   readonly requestId: RuntimeRequestId;
   readonly decision: ProviderApprovalDecision;
@@ -1141,6 +1148,19 @@ export const respondToThreadApproval = Effect.fn("EnvironmentCommands.respondToT
     });
   },
 );
+
+export const fireSubagents = Effect.fn("EnvironmentCommands.fireSubagents")(function* (
+  input: FireSubagentsInput,
+) {
+  return yield* dispatch({
+    type: "subagent.fire",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    childThreadIds: input.childThreadIds,
+    subagentIds: input.subagentIds,
+    fired: input.fired,
+  });
+});
 
 export const respondToThreadUserInput = Effect.fn("EnvironmentCommands.respondToThreadUserInput")(
   function* (input: RespondToThreadUserInputInput) {

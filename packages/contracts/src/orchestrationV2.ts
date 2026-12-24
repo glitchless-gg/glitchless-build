@@ -666,6 +666,11 @@ export const OrchestrationV2AppThread = Schema.Struct({
   guestShare: Schema.optional(Schema.NullOr(ThreadGuestShare)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   autoSettleDisabledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
+  /**
+   * When this subagent was fired from its parent's crew. The parent loads only recent tasks, so the
+   * crew view reads this from the thread. A later run puts the agent back in view.
+   */
+  firedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   pinOrderKey: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   activeOrderKey: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   activeOrderAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -1217,6 +1222,11 @@ export const OrchestrationV2Subagent = Schema.Struct({
   glitchlessRole: Schema.optional(GlitchlessRole),
   /** Keep this worker available between turns. Completion and delivery still settle normally. */
   glitchlessKeepAwake: Schema.optional(Schema.Boolean),
+  /**
+   * When the creator or lead fired this worker: it leaves the crew view and takes no more feedback.
+   * Its thread and files stay, and rehiring drops the field.
+   */
+  firedAt: Schema.optional(Schema.DateTimeUtc),
   glitchlessTargeted: Schema.optional(Schema.Boolean),
   glitchlessSharedWriter: Schema.optional(Schema.Boolean),
   glitchlessWriterBase: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
@@ -2793,6 +2803,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   limitRecovery: Schema.optional(Schema.NullOr(OrchestrationV2LimitRecovery)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   autoSettleDisabledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
+  firedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   pinOrderKey: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   activeOrderKey: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   activeOrderAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -2884,6 +2895,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   limitRecovery: OrchestrationV2ThreadShell.fields.limitRecovery,
   pinnedAt: OrchestrationV2ThreadShell.fields.pinnedAt,
   autoSettleDisabledAt: OrchestrationV2ThreadShell.fields.autoSettleDisabledAt,
+  firedAt: OrchestrationV2ThreadShell.fields.firedAt,
   pinOrderKey: OrchestrationV2ThreadShell.fields.pinOrderKey,
   activeOrderKey: OrchestrationV2ThreadShell.fields.activeOrderKey,
   activeOrderAt: OrchestrationV2ThreadShell.fields.activeOrderAt,
@@ -3113,6 +3125,7 @@ export const OrchestrationV2AppThreadJson = OrchestrationV2AppThread.mapFields((
   lastSnoozeWakeAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   autoSettleDisabledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
+  firedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   activeOrderAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   lastVisitedAt: Schema.NullOr(Schema.DateTimeUtcFromString).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -3171,6 +3184,7 @@ export const OrchestrationV2SubagentJson = OrchestrationV2Subagent.mapFields((fi
   ...fields,
   startedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   completedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
+  firedAt: Schema.optional(Schema.DateTimeUtcFromString),
   updatedAt: Schema.DateTimeUtcFromString,
 }));
 export type OrchestrationV2SubagentJson = typeof OrchestrationV2SubagentJson.Type;
@@ -3582,6 +3596,7 @@ export const OrchestrationV2ThreadShellJson = OrchestrationV2ThreadShell.mapFiel
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   autoSettleDisabledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
+  firedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   activeOrderAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   titleRegeneration: Schema.optional(
@@ -4191,6 +4206,17 @@ export const OrchestrationV2Command = Schema.Union([
     threadId: ThreadId,
     runId: RunId,
     subagentId: NodeId,
+  }),
+  /** Fires workers from this thread's crew, or rehires them. Stops nothing and deletes nothing. */
+  Schema.Struct({
+    type: Schema.Literal("subagent.fire"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    /** Workers by their thread, which a client knows even when it has not loaded the task. */
+    childThreadIds: Schema.Array(ThreadId).check(Schema.isMaxLength(500)),
+    /** Workers without a thread here, such as ones on another computer. */
+    subagentIds: Schema.Array(NodeId).check(Schema.isMaxLength(500)),
+    fired: Schema.Boolean,
   }),
   Schema.Struct({
     type: Schema.Literal("run.interrupt"),

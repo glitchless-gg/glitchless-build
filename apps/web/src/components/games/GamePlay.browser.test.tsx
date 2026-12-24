@@ -26,7 +26,7 @@ import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { DeveloperTools } from "./GameRail";
+import { RailTools } from "./GameRail";
 import { assetEnvironment } from "~/state/assets";
 import { environmentProjects, projectEnvironment } from "~/state/projects";
 import { environmentSession } from "~/state/session";
@@ -111,7 +111,7 @@ function setup() {
       >
         <GamePlayButton />
         {routes.some((r) => r.engine === "custom") && <NativePlaytestPanel />}
-        <DeveloperTools>{null}</DeveloperTools>
+        <RailTools>{null}</RailTools>
         {first && <FirstBuildGuide question />}
         {historian && (
           <HistorianBanner
@@ -884,7 +884,8 @@ it("lets the user override a web game's entry point with a local page only", asy
   await expect
     .element(screen.getByRole("button", { name: "Play options" }))
     .not.toBeInTheDocument();
-  await screen.getByText("Developer tools").click();
+  await screen.getByText("Tools", { exact: true }).click();
+  await screen.getByText("Developer tools", { exact: true }).click();
   await screen.getByRole("button", { name: "Play options" }).click();
   const path = page.getByRole("textbox", { name: "Game page" });
   const play = page.getByRole("button", { name: "Play page" });
@@ -1080,7 +1081,8 @@ it("reviews commands on every launch and blocks actions changed during review", 
   const play = screen.getByRole("button", { name: "Play game" });
   const launch = page.getByRole("button", { name: "Run action" });
   await expect.element(play).toBeDisabled();
-  await screen.getByText("Developer tools").click();
+  await screen.getByText("Tools", { exact: true }).click();
+  await screen.getByText("Developer tools", { exact: true }).click();
   await screen.getByRole("button", { name: "Play options" }).click();
   await page.getByRole("button", { name: action.name }).click();
   await expect.element(page.getByText(action.command)).toBeVisible();
@@ -1277,7 +1279,8 @@ it.each([
     await vi.waitFor(() => expect(leave).toHaveBeenCalledOnce());
     using test = setup();
     await screen.rerender(test.view([], "web"));
-    await page.getByText("Developer tools").click();
+    await page.getByText("Tools", { exact: true }).click();
+    await page.getByText("Developer tools", { exact: true }).click();
     await page.getByRole("button", { name: "Play options" }).click();
     await page.getByRole("button", { name: "Last local playtest" }).click();
     await expect.element(page.getByText("card played")).toBeVisible();
@@ -1350,7 +1353,8 @@ it.each([
     await include.click();
     expect(playtestForQuestion(game, question)).toEqual(report);
     await screen.rerender(test.view([], "web"));
-    await page.getByText("Developer tools").click();
+    await page.getByText("Tools", { exact: true }).click();
+    await page.getByText("Developer tools", { exact: true }).click();
     await page.getByRole("button", { name: "Play options" }).click();
     await page.getByRole("button", { name: "Last local playtest" }).click();
     await page.getByRole("button", { name: "Clear playtest" }).click();

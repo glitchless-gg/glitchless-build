@@ -19820,6 +19820,7 @@
       "threadTitle"
     ]
   ],
+  "ee4d104c54e60bd3": "Agenter",
   "010274c4de338057": [
     "Härkomst · ",
     [
@@ -19934,6 +19935,20 @@
   ],
   "92347683e33e9f02": "Vidarebefordra till den här datorn, för alla appar här",
   "3c7763243445b28d": "Stoppa server",
+  "16e41bd788b8c4be": "Rehire this agent",
+  "882fd9fd58f90f08": "Fire this agent",
+  "c6bb25f6381f8e84": [
+    "Återanställ ",
+    [
+      "agent"
+    ]
+  ],
+  "4d3846ef0f057539": [
+    "Avskeda ",
+    [
+      "agent"
+    ]
+  ],
   "ab3eb29c2afd79f9": "Behöver svar",
   "b921674b1b786b45": [
     "Skickar spelet till ",
@@ -19941,10 +19956,53 @@
       "label"
     ]
   ],
+  "c86b15ae48e5992c": "Det gick inte att avskeda agenten",
+  "8defac67e09a9190": "Det gick inte att återanställa agenten",
+  "ce6dd8bbc9751198": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Agenten avskedades",
+        "other": [
+          [
+            "count"
+          ],
+          " agenter avskedades"
+        ]
+      }
+    ]
+  ],
+  "3bea5bd500161123": "Deras arbete och chattar finns kvar.",
+  "4cdae35d0336602e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " agent misslyckades"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " agenter misslyckades"
+        ]
+      }
+    ]
+  ],
   "9a471246c0b75e69": "Subagenter",
+  "f96d19c2c4352702": "Avskedade agenter",
+  "2824fb470dfb11f9": "Återanställ den här agenten",
+  "c076a4a82110255b": "Avskeda den här agenten",
   "92c8a109ed3c88cf": "Rapport från hjälparen",
   "bb587c71ad619254": "Kunde inte läsa in subagenter",
   "56a3cb02e961194c": "Inga subagenter ännu",
+  "bf691dd980c174b0": "Avskeda",
+  "336c6fc3bd9691f4": "Avskeda alla misslyckade",
   "98221e86b713e652": "Kontrollerar…",
   "82bae19370780d87": "Kontrollera igen",
   "16a8dea865f34121": "Målprojekt",
@@ -23258,6 +23316,8 @@
     ],
     " i kö"
   ],
+  "e892404602e57885": "Dölj avskedade agenter",
+  "46829feec5d29a26": "Visa avskedade agenter",
   "427baeb13aba17e4": "Dölj inaktiva agenter",
   "db00003610bd0c92": "Visa inaktiva agenter",
   "e22183d8ec5178aa": "Redigerar filer",
@@ -23455,7 +23515,6 @@
   "a2bfdeceb2a5a688": "Ingen dator är länkad. Starta en ny för att köra uppgiften.",
   "b11e1284fee7d4c5": "Ny dator",
   "8926cd2b89fd6a50": "Kontrollera status",
-  "dc2a6d999d0f1c18": "Moln",
   "0bb229440fb631b5": "Ny uppgift",
   "22500687ed6e0cab": "Visa session",
   "b070ac40f2b6b8dd": "Granska i Devin",
@@ -23876,6 +23935,10 @@
   "36065b30fc75d503": "Spelbibliotek",
   "3738ff072ce609f6": "Välj ett spel för att granska en begäran, fortsätta arbetet eller starta en ny tråd.",
   "926e7b91c75f13d4": "Referenser",
+  "aa601253562e318d": "Skärmbilder och klipp som visar stilen du vill ha.",
+  "c8c26023d4b90ce2": "Grafik, ljud och 3D-modeller gjorda för spelet.",
+  "7bd8e0ec33918c98": "Planen för ditt spel. Den uppdateras medan du bygger.",
+  "a85f8c2761b64c17": "Ditt aktuella mål, senaste besluten och tidigare uppdrag.",
   "852a60574e796073": "Spelverktyg",
   "c1e14f3b04e56a74": "Det gick inte att öppna omslaget. Kontrollera att det finns i spelmappen, att formatet stöds och att bilden är högst 12 MB.",
   "0957e49b87ae6d34": [
@@ -23917,6 +23980,7 @@
       "name"
     ]
   ],
+  "01fad3fd4740e4cd": "Spela eller jämför tidigare versioner.",
   "f7f007a281361400": "Spela kopian",
   "945e3cef01470796": "Kopia",
   "6a6b85bd0fbc1a28": "Jämför i spelet",
@@ -24043,6 +24107,8 @@
   "69869fe84912c925": "Öppna Referenser",
   "df62be0ceee6402d": "Visa speldesign",
   "e5a95949221971a5": "Jämför versioner",
+  "b0e4930ea9c5ec14": "Visa hela uppdraget",
+  "ffbed1a21ec6d70b": "Fäll ihop uppdraget till en rad",
   "16995488ff193c16": "Aktuellt mål",
   "771129628f3ad646": "Prototyp",
   "f87e7c2f4ba4da1c": "Bestäm den visuella stilen",
@@ -24097,6 +24163,10 @@
   "8f650cf3f06c571b": "Förbered svar",
   "6bea406ef79578af": "Låt Glitchy bestämma",
   "5faa5776ef150126": "Visa detaljer",
+  "5701a3dbd4ecc48f": "Ändra spelets färger och bakgrund.",
+  "aab6ab085a3c3428": "Prestanda hos spelare",
+  "2831db62f21315c9": "Spelarrespons",
+  "7424d527fc4ca7a9": "Fråga hur det går för riktiga spelare, från var de fastnar till deras feedback.",
   "086ab073b0f11261": "Skapa 3 varianter",
   "349d5a92291e3525": "Ljud och musik",
   "955918b961d7f0cc": "Mer spelkänsla",
@@ -24104,7 +24174,6 @@
   "2ed1fa4b8a47f5c5": "Kontrollera saknade SDK-filer",
   "7f586fe1452b7548": "Bygg en spelbar scen",
   "3b199cd4eb788708": "Kör ett speltest",
-  "2831db62f21315c9": "Spelarrespons",
   "122f3ad36701137a": "Återskapa ett fel",
   "12d4eb6a9c649b91": "Kontrollera fördröjning",
   "f82b51e21b25fdc3": "Granska spelgrafiken",
@@ -24114,15 +24183,21 @@
   "dd52583f56ffa86d": "Testa första vågen",
   "4f4fe2ebc81ae8bc": "Kontrollera styrningen på telefonen",
   "bb6f9491cd63417e": "Granska skissen",
-  "2a94f115a8925e20": "Omslag och tema",
+  "f801085f9464ac6b": "Ändra omslag och tema.",
+  "1b731b994b441e9a": "Anslut AI-agenter och kreativa verktyg eller öppna utvecklarverktygen.",
   "4c9da16f8d9fad51": "AI-agenter",
+  "4fac5e84f64b9a06": "Logga in på agenterna som bygger ditt spel.",
+  "438c82e2deab1839": "Anslut verktyg för grafik, musik, röst och spelmotorer.",
   "66029954dc3532cb": "MCP-servrar",
+  "8ee5399b445ef51f": "Anslut andra verktyg som har en MCP-server.",
+  "f157efbf686addea": "Spelinställningar, terminalen och spelets kodändringar.",
+  "11fa73a8b584bd5c": "Välj vad Spela öppnar, testa på en telefon eller se ditt senaste speltest.",
   "76d4f98971de1e37": "Spelet är inte längre tillgängligt.",
+  "fa0afe08038e29b7": "Spelardata",
   "bbc46cac42d15978": "Be Glitchy",
   "6ce1d16ba6992441": "Utvecklarverktyg",
   "4a411fb4c92405e7": "Omslag och tema",
   "9378f024ff71413b": "Lägg till ett spel för att provspela och läsa spelarnas synpunkter.",
-  "068774681628f870": "AI-verktyg",
   "10089cfd0cf3b722": "Växla terminallådan",
   "a332eed697ed08c1": [
     "Hela utkastet finns kvar. Korta ned det eller dela upp det innan du skickar det (",
@@ -24232,6 +24307,8 @@
       "name"
     ]
   ],
+  "47ab2a065ed557e0": "Lägg till en dator, välj var tunga jobb körs eller använd Devin Cloud.",
+  "9c585edeebb595e3": "Lägg till en dator eller välj var tunga jobb körs.",
   "d48119e9d0e34864": "Tunga jobb av",
   "06bac017b2d9122b": [
     "Kopieringen till ",
@@ -24485,6 +24562,7 @@
   ],
   "95144acf42ef307e": "Kopieringen blev inte klar.",
   "bec5248765691978": "Datorer",
+  "914d0a2b0cfc73e9": "Moln",
   "0f5f91eeee6cc8d7": "Tunga jobb för alla spel körs på",
   "2be83c704095d235": "Den här datorn",
   "a9bc416083778683": "En dator som den här appen inte är ansluten till",
@@ -24666,6 +24744,7 @@
   "9a1599c738758bcd": "Skapa utkast",
   "aac28a6b36c19dec": "Glitchy arbetar",
   "d30c951fbdc85065": "Glitchy väntar",
+  "781f2df683b1146d": "Se vem som jobbar med vad. Klicka för att visa eller dölja teamet.",
   "ffc4fbbce2f8e4fa": [
     " · ",
     [
@@ -24706,6 +24785,26 @@
       "ms"
     ],
     " ms."
+  ],
+  "c23df3a1129fbfe7": [
+    [
+      "errors",
+      "plural",
+      {
+        "one": [
+          [
+            "errors"
+          ],
+          " fel i ditt senaste speltest"
+        ],
+        "other": [
+          [
+            "errors"
+          ],
+          " fel i ditt senaste speltest"
+        ]
+      }
+    ]
   ],
   "c936ae2e494bdf52": "Spela för att mäta FPS",
   "48daefe1543f360b": [
@@ -24748,6 +24847,7 @@
   "6624c5ce73d2272c": "Sekunder",
   "98068bbcd3a5d20a": "Fel",
   "a2614c92aa604aee": "Rensa speltest",
+  "70acd8181f8dfa8b": "Åtgärda",
   "5482bbbb8ac1558b": "Glitchless · ",
   "6e35f9ef9bf19209": "Referens",
   "76849f77dcd74b79": "Före",
@@ -24791,6 +24891,7 @@
   "a9c4a02c09012725": "Rikta telefonens kamera mot koden för att titta, godkänna och spela från telefonen.",
   "4f1b8212c5f4c0af": "Röst och aviseringar kräver Tailscale. Vanligt Wi-Fi räcker för att titta, godkänna och spela.",
   "47adf797a29dd2a9": "iPhone-tips: för en app i helskärm skannar du koden, lägger till sidan på hemskärmen och öppnar den därifrån. Om den ber om en kod skapar du en ny länk här och skriver dess kod, eftersom appen på hemskärmen kanske inte delar inloggningen i Safari.",
+  "49bc8b2d6d57b853": "I ett anslutet spel använder du knappen ”Feedback” eller tangenten som visas på den för att justera inställningarna medan du spelar.",
   "e0806bcc8d0a4378": [
     "Tryck på ",
     [
@@ -26086,7 +26187,6 @@
   "c3d8d2c3bec5635f": "Konfigurera",
   "5efc72c86adec3f5": "Den här anslutningen kan inte styra terminaler.",
   "441292fac46ad155": "Den här anslutningen kan inte hantera agenter.",
-  "ee4d104c54e60bd3": "Agenter",
   "179565d65b7426ab": "Lägg till fler agenter",
   "df94c015517e1027": "Konfigurera en agent",
   "1f8486f9b5a75976": "Det gick inte att spara användningsåtkomsten",

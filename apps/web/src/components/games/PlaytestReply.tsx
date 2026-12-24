@@ -35,13 +35,20 @@ export function PlaytestReply(props: Props) {
   if (props.mode === "tune" && play?.native) {
     const engine = context.project ?? context.starter?.engine;
     if (!engine || !["godot", "unity", "unreal", "roblox"].includes(engine)) return null;
+    // Older Godot kits use F8 and newer ones F3. Both show the key on the button.
+    const text =
+      engine === "godot"
+        ? gt`In a connected game, use the Feedback button or the key shown on it to adjust live controls.`
+        : undefined;
     const shortcut = engine === "unreal" ? "Shift + F8" : "F8";
     return (
       <section
         data-game-reply="tune"
         className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm"
       >
-        <span className="min-w-0 flex-1 basis-52 text-pretty">{gt`In a connected game, press ${{ shortcut }} to adjust live controls.`}</span>
+        <span className="min-w-0 flex-1 basis-52 text-pretty">
+          {text ?? gt`In a connected game, press ${{ shortcut }} to adjust live controls.`}
+        </span>
         {play.canPlay && (
           <Button size="sm-multiline" variant="outline" onClick={play.play}>
             <PlayIcon aria-hidden />

@@ -1,5 +1,5 @@
 import { msg, T, useGT, useMessages } from "gt-react";
-import { DeveloperTools, GameRail, GameRailMenu, useGameActions } from "./games/GameRail";
+import { GameRail, GameRailMenu, RailTools, useGameActions } from "./games/GameRail";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import {
   preloadPullRequestDetailPanel,
@@ -575,7 +575,7 @@ function RightPanelEmptyState(props: {
     >
       <div className="my-auto w-full max-w-[23rem] py-5">
         <GameRail />
-        <DeveloperTools
+        <RailTools
           onOpenChange={(open) => {
             setDeveloperOpen(open);
             setHighlight(-1);
@@ -662,7 +662,7 @@ function RightPanelEmptyState(props: {
               ),
             )}
           </div>
-        </DeveloperTools>
+        </RailTools>
       </div>
     </div>
   );

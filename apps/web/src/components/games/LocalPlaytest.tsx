@@ -14,10 +14,12 @@ import {
 import { gameRequests } from "./gameRequests";
 import { Checkbox } from "../ui/checkbox";
 import * as Schema from "effect/Schema";
-import { T, useGT } from "gt-react";
-import { ActivityIcon, ChevronDownIcon } from "lucide-react";
+import { T, part, plural, useGT } from "gt-react";
+import { ActivityIcon, ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 import { use, useEffect, useState, useSyncExternalStore, type RefObject } from "react";
+import { recordPanelUse } from "../../buildUsage";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { ComposerBanner } from "../chat/ComposerBanner";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { GameContext } from "./gameContext";
@@ -333,6 +335,44 @@ export function LastPlaytest({ storageKey, close }: { storageKey: string; close?
           <T>Dismiss</T>
         </Button>
       )}
+    </div>
+  );
+}
+
+/** The game panel mentions a playtest only when it left something to fix. */
+export function PlaytestErrors({ storageKey }: { storageKey: string }) {
+  const gt = useGT();
+  const context = use(GameContext);
+  const draft = context?.onDraft;
+  const { report } = useLastPlaytest(storageKey);
+  const [seen, dismiss] = useLocalStorage(storageKey + ":errors-seen", "", Schema.String);
+  const errors = report?.errors;
+  if (!report || !errors) return null;
+  // Older reports have no run ID. Their counts still tell one from the next.
+  const stamp = report.sessionId ?? JSON.stringify([errors, report.seconds, report.fps]);
+  if (seen === stamp) return null;
+  return (
+    <div
+      role="status"
+      className="mt-2 flex min-w-0 items-center gap-1 rounded-xl bg-warning/10 py-1 ps-3 pe-1 text-sm text-warning-foreground"
+    >
+      <TriangleAlertIcon aria-hidden className="size-4 shrink-0" />
+      <span className="me-auto min-w-0 ps-1 wrap-anywhere">
+        {gt`${plural({ errors }, { one: part`${{ errors }} error in your last playtest`, other: part`${{ errors }} errors in your last playtest` })}`}
+      </span>
+      {draft && (
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => {
+            recordPanelUse(context.game, "Fix it");
+            draft(gameRequests.fixPlaytest);
+          }}
+        >
+          <T>Fix it</T>
+        </Button>
+      )}
+      <ComposerBanner.Dismiss aria-label={gt`Dismiss notice`} onClick={() => dismiss(stamp)} />
     </div>
   );
 }

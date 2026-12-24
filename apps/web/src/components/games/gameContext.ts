@@ -81,6 +81,7 @@ export const GameContext = createContext<{
         | "glitchlessFolder"
         | "gameSkills"
         | "glitchlessKeepAwake"
+        | "firedAt"
         | "completionDelivery"
         | "glitchlessSharedWriter"
         | "glitchlessWriterBase"

@@ -33,10 +33,11 @@ import {
   TrophyIcon,
 } from "lucide-react";
 import { use, useState, type ReactNode } from "react";
+import { recordPanelUse } from "../../buildUsage";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { Button } from "../ui/button";
 import { GameContext } from "./gameContext";
-import { railRow, railSection } from "./GameLinks";
+import { RailTip } from "./GameLinks";
 import { GameMessageProblem } from "./GameMessageProblem";
 import { useGamePlay } from "./GamePlay";
 import { useAssetBoard, useGameLibrary } from "./useGameLibrary";
@@ -129,11 +130,13 @@ function QuestLinks({
   quest,
   close,
   show,
+  onUse,
   disabled,
 }: {
   quest: GameQuest;
   close?: () => void;
   show?: QuestPage;
+  onUse?: () => void;
   disabled?: boolean;
 }) {
   const context = use(GameContext);
@@ -187,7 +190,10 @@ function QuestLinks({
             size="sm"
             variant="outline"
             disabled={disabled}
-            onClick={() => void run()}
+            onClick={() => {
+              onUse?.();
+              void run();
+            }}
           >
             <Icon aria-hidden />
             {fallback ? gt`Art` : labels[key]}
@@ -203,51 +209,74 @@ export function QuestTracker() {
   const context = use(GameContext);
   const gt = useGT();
   const [hidden, setHidden] = useLocalStorage(
-    "glitchless-build:quest:" + JSON.stringify([context?.game.environmentId, context?.game.id]),
+    "glitchless-build:quest-folded:" +
+      JSON.stringify([context?.game.environmentId, context?.game.id]),
     false,
     Schema.Boolean,
   );
-  if (!context?.onQuestLog) return null;
-  const { quest, onQuestLog } = context;
+  const quest = context?.quest;
+  const onQuestLog = context?.onQuestLog;
+  if (!quest || !onQuestLog) return null;
+  const Icon = quest.done ? TrophyIcon : FlagIcon;
   return (
-    <div className={cn("min-w-0", railSection)}>
-      <div className="flex items-center gap-1">
-        <button type="button" onClick={onQuestLog} className={cn(railRow, "min-w-0 flex-1")}>
-          <ScrollTextIcon aria-hidden />
-          <T>Quest log</T>
-        </button>
-        {quest && (
-          <button
-            type="button"
-            aria-label={gt`Current objective`}
-            aria-expanded={!hidden}
-            onClick={() => setHidden(!hidden)}
-            className="grid size-11 cursor-pointer place-items-center rounded-lg hover:bg-primary/10 focus-visible:outline-ring sm:size-9"
-          >
-            <ChevronDownIcon className={hidden ? "size-4 -rotate-90" : "size-4"} />
-          </button>
-        )}
-      </div>
-      {quest && !hidden && (
-        <div className="grid min-w-0 gap-2 rounded-xl border border-primary/15 bg-primary/5 px-3 py-2.5 hover:border-primary/55">
-          <button
-            type="button"
-            onClick={onQuestLog}
-            className="flex min-w-0 cursor-pointer items-start gap-2.5 text-start focus-visible:outline-ring"
-          >
-            {quest.done ? (
-              <TrophyIcon className="mt-0.5 size-4 shrink-0 text-warning" />
-            ) : (
-              <FlagIcon className="mt-0.5 size-4 shrink-0 text-primary" />
+    <div className="mt-2 grid min-w-0 gap-2 rounded-xl border border-primary/15 bg-primary/5 p-1 hover:border-primary/55">
+      <div className="flex min-w-0 items-start">
+        <button
+          type="button"
+          onClick={onQuestLog}
+          className={cn(
+            "flex min-h-9 min-w-0 flex-1 cursor-pointer gap-2 rounded-lg px-2 py-2 text-start focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11",
+            hidden ? "items-center" : "items-start",
+          )}
+        >
+          <Icon
+            aria-hidden
+            className={cn(
+              "size-4 shrink-0",
+              !hidden && "mt-0.5",
+              quest.done ? "text-warning" : "text-primary",
             )}
-            <span className="min-w-0 text-base leading-snug font-medium text-balance wrap-anywhere">
+          />
+          {/* Folded, the objective still shows on one line, so nobody loses it. */}
+          <span
+            className={cn(
+              "min-w-0 leading-snug font-medium",
+              hidden ? "truncate text-sm" : "text-base text-balance wrap-anywhere",
+            )}
+          >
+            {!hidden && (
               <span className="mb-0.5 block text-sm font-semibold text-primary">
                 {quest.done ? <T>Quest complete</T> : quest.phase}
               </span>
-              {quest.objective}
-            </span>
-          </button>
-          {!quest.done && quest.action && <QuestLinks quest={quest} />}
+            )}
+            {quest.objective}
+          </span>
+        </button>
+        <RailTip
+          tip={hidden ? gt`Show the whole quest` : gt`Fold the quest to one line`}
+          side="top"
+          render={
+            <button
+              type="button"
+              aria-label={gt`Current objective`}
+              aria-expanded={!hidden}
+              onClick={() => {
+                if (!hidden) recordPanelUse(context.game, "Quest fold");
+                setHidden(!hidden);
+              }}
+              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:size-11"
+            />
+          }
+        >
+          <ChevronDownIcon
+            aria-hidden
+            className={cn("size-3.5 text-muted-foreground", hidden && "-rotate-90")}
+          />
+        </RailTip>
+      </div>
+      {!hidden && !quest.done && quest.action && (
+        <div className="px-2 pb-1.5 ps-8 empty:hidden">
+          <QuestLinks quest={quest} onUse={() => recordPanelUse(context.game, "Quest action")} />
         </div>
       )}
     </div>

@@ -1,4 +1,4 @@
-import type { BuildUsagePreference, BuildUsageSignal } from "@t3tools/contracts";
+import type { BuildUsagePreference, BuildUsageSignal, ProjectId } from "@t3tools/contracts";
 import { useSyncExternalStore } from "react";
 
 type State = BuildUsagePreference | "loading";
@@ -66,6 +66,14 @@ export function useBuildUsage() {
 }
 export function buildUsageEnabled(): boolean {
   return state === "enabled";
+}
+type BuildFeature = Extract<BuildUsageSignal, { type: "feature_used" }>["feature"];
+/** Counts a game panel row someone used. The desktop app keeps the game's ID to itself. */
+export function recordPanelUse(
+  game: { readonly id: ProjectId } | undefined,
+  feature: BuildFeature,
+): void {
+  if (game) recordBuildUsage({ type: "feature_used", game: game.id, feature });
 }
 export function recordBuildUsage(signal: BuildUsageSignal): void {
   if (buildUsageEnabled()) void window.desktopBridge?.recordBuildUsage?.(signal).catch(() => {});

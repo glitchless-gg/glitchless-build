@@ -71,7 +71,7 @@ func _ready() -> void:
     track("play_started")
     layer = 120
     process_mode = Node.PROCESS_MODE_ALWAYS
-    _toggle = _button("Feedback   F8", toggle)
+    _toggle = _button("Feedback   F3", toggle)
     add_child(_toggle)
     _toggle.set_anchors_preset(Control.PRESET_TOP_RIGHT)
     _toggle.offset_left = -120
@@ -153,12 +153,12 @@ func toggle() -> void:
         _note.release_focus()
         _panel.hide()
         Input.mouse_mode = _prior_mouse
-        _toggle.text = "Feedback   F8"
+        _toggle.text = "Feedback   F3"
     else:
         _prior_mouse = Input.mouse_mode
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
         _panel.show()
-        _toggle.text = "Close   F8"
+        _toggle.text = "Close   F3"
 
 func _exit_tree() -> void:
     if is_open():
@@ -211,7 +211,8 @@ func _closing_request(port: int, deadline: int, path: String, headers: PackedStr
 
 func _input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo:
-        if event.keycode == KEY_F8 or (is_open() and event.keycode == KEY_ESCAPE):
+        # F8 stops a game run from the editor and opens the SDK's report form.
+        if event.keycode == KEY_F3 or (is_open() and event.keycode == KEY_ESCAPE):
             toggle()
             get_viewport().set_input_as_handled()
 

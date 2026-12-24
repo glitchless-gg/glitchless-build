@@ -2825,6 +2825,9 @@ describe("OrchestratorMcpService provider resolution", () => {
             taskId,
             keepAwake: false,
           });
+          const busy = yield* Effect.flip(service.fireTasks(scope, { taskIds: [taskId] }));
+          assert.include(busy.message, "task_cancel");
+          assert.deepEqual(yield* service.fireTasks(scope, {}), { fired: [] });
           yield* service.delegateTask(scope, { ...draw, requiredTool: "codex-image" });
           assert.equal(
             (commands.at(-1) as { modelSelection: typeof codex }).modelSelection.instanceId,

@@ -9,6 +9,7 @@ import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import type { GameSdks } from "./GameSdks.ts";
 
 // rmdir only removes an empty directory. It cannot follow a replacement link,
 // remove a file, or discard a late asset from another helper.
@@ -154,16 +155,19 @@ export function starterScript(service: string) {
 `;
 }
 
+export const bundledBrowserSdkRoot = (path: Path.Path) =>
+  path.resolve(path.dirname(NodeModule.createRequire(import.meta.url).resolve("glitchless")), "..");
+
 export const browserSdkSource = Effect.fn("NewGame.browserSdkSource")(function* (
   fs: FileSystem.FileSystem,
   path: Path.Path,
+  update?: Readonly<Record<string, string>>,
 ) {
-  const root = path.resolve(
-    path.dirname(NodeModule.createRequire(import.meta.url).resolve("glitchless")),
-    "..",
-  );
-  const sdk = yield* fs.readFileString(path.join(root, "dist", "glitchless.js"));
-  const license = yield* fs.readFileString(path.join(root, "LICENSE"));
+  const root = bundledBrowserSdkRoot(path);
+  const sdk =
+    update?.["glitchless.js"] ??
+    (yield* fs.readFileString(path.join(root, "dist", "glitchless.js")));
+  const license = update?.LICENSE ?? (yield* fs.readFileString(path.join(root, "LICENSE")));
   const source = sdk.replace(/\/\/# sourceMappingURL=[^\n]+\s*$/, "");
   return "/*!\n" + license + "\n*/\n" + source + "\n";
 });
@@ -173,6 +177,7 @@ const writeBrowserKit = Effect.fn("NewGame.writeBrowserKit")(function* (
   path: Path.Path,
   cwd: string,
   project: string,
+  sdks: (typeof GameSdks)["Service"],
 ) {
   const service =
     path
@@ -181,7 +186,7 @@ const writeBrowserKit = Effect.fn("NewGame.writeBrowserKit")(function* (
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "")
       .slice(0, 63) || "new-game";
-  const source = yield* browserSdkSource(fs, path);
+  const source = yield* browserSdkSource(fs, path, yield* sdks.update("web"));
   yield* fs.writeFileString(path.join(cwd, webSdk), source, { flag: "wx" });
   yield* fs.writeFileString(path.join(cwd, gameLoader), starterScript(service), { flag: "wx" });
 });
@@ -221,6 +226,7 @@ export const createStarter = Effect.fn("NewGame.createStarter")(function* (
   cwd: string,
   engine: GameEngine,
   enabled: boolean,
+  sdks: (typeof GameSdks)["Service"],
 ) {
   const files = [manifest];
   const guide = path.join(cwd, "AGENTS.md");
@@ -234,11 +240,11 @@ export const createStarter = Effect.fn("NewGame.createStarter")(function* (
   );
   if (!enabled || engine === "custom" || engine === "undecided") return files;
   if (engine === "web") {
-    yield* writeBrowserKit(fs, path, cwd, cwd);
+    yield* writeBrowserKit(fs, path, cwd, cwd, sdks);
     yield* fs.writeFileString(path.join(cwd, "index.html"), starterPage);
     return [...files, webSdk, gameLoader, "index.html"];
   }
-  return [...files, ...(yield* createPlaytestKit(fs, path, cwd, engine))];
+  return [...files, ...(yield* createPlaytestKit(fs, path, cwd, engine, sdks))];
 });
 
 // Only for newly allocated folders. Existing projects use the scoped MCP
@@ -248,12 +254,13 @@ export const createPlaytestKit = Effect.fn("NewGame.createPlaytestKit")(function
   path: Path.Path,
   cwd: string,
   engine: keyof typeof native | "web",
+  sdks: (typeof GameSdks)["Service"],
 ) {
   if (engine === "web") {
     // A version is its own web root. Never copy a parent game's Cloud settings
     // or create a placeholder index that would count as a playable version.
     yield* fs.makeDirectory(path.join(cwd, "assets"));
-    yield* writeBrowserKit(fs, path, cwd, path.dirname(cwd));
+    yield* writeBrowserKit(fs, path, cwd, path.dirname(cwd), sdks);
     return [webSdk, gameLoader];
   }
   // Each native version opens as an independent engine project. Copy the
@@ -263,7 +270,7 @@ export const createPlaytestKit = Effect.fn("NewGame.createPlaytestKit")(function
     () => import("./nativeKits.generated.json", { with: { type: "json" } }),
   );
   const folder = native[engine].folder;
-  const kit: Record<string, string> = kits[engine];
+  const kit: Readonly<Record<string, string>> = (yield* sdks.update(engine)) ?? kits[engine];
   for (const [name, contents] of Object.entries(kit)) {
     const relative = folder + "/" + name;
     const file = path.join(cwd, relative);

@@ -16,7 +16,7 @@ func _ready() -> void:
     GlitchlessPlaytest.slider("Run speed", 100, 900, speed, 5, func(v: float): speed = v)
 ```
 
-Register up to three values with unique short labels. Use a step that fits the default. Use `GlitchlessPlaytest.is_open()` to suppress normal keyboard and mouse input while adjusting. Let the simulation run. Press F8 or click **Feedback** (the Godot editor may reserve F8). Close with Escape or the same control. Reset restores this run's starting values.
+Register up to three values with unique short labels. Use a step that fits the default. Use `GlitchlessPlaytest.is_open()` to suppress normal keyboard and mouse input while adjusting. Let the simulation run. Press F3 or click **Feedback**. Close with Escape or the same control. Reset restores this run's starting values.
 
 Use `GlitchlessPlaytest.open_feedback()` for a single menu action. Debug runs use the local panel. **Attach screenshot** uses the bundled SDK to fit a picture of the game to the draft. In release builds, expose Feedback only when player reporting is configured. The same action opens the Glitchless autoload's report form.
 

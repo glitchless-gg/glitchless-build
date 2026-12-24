@@ -7,6 +7,7 @@ import {
   resolveShellReconciledSubagentTiming,
   type OverviewSubagentStopTarget,
   type SubagentShellTimingSource,
+  type ThreadSubagentOverviewRow,
 } from "@t3tools/client-runtime/state/thread-subagents";
 import { resolveActiveThreadRun } from "@t3tools/client-runtime/state/thread-workflows";
 import {
@@ -53,6 +54,21 @@ export function orderCrewRows<Row extends { readonly depth: number }>(
     }
   }
   return groups.toSorted((a, b) => a.priority - b.priority).flatMap((group) => group.rows);
+}
+
+/** The top-level agents to fire for every failure in view, counting a failed agent of their own. */
+export function failedCrewRows<
+  Row extends Pick<ThreadSubagentOverviewRow, "depth" | "status" | "subtreeActive" | "rawSubagent">,
+>(rows: readonly Row[], keep: ReadonlySet<NodeId>): Row[] {
+  const failed: Row[] = [];
+  let root: Row | undefined;
+  for (const row of rows) {
+    if (row.depth === 0) root = row;
+    if (row.status !== "failed" || !root || root.subtreeActive || failed.at(-1) === root) continue;
+    if (!root.rawSubagent || !keep.has(root.rawSubagent.id)) failed.push(root);
+  }
+  // One command takes at most 500 agents.
+  return failed.slice(0, 500);
 }
 
 export function formatCompactPreview(raw: string | null | undefined): string | null {

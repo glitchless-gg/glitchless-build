@@ -363,6 +363,23 @@ export const OrchestratorMcpTaskCancelInput = Schema.Struct({
 });
 export type OrchestratorMcpTaskCancelInput = typeof OrchestratorMcpTaskCancelInput.Type;
 
+export const OrchestratorMcpTaskFireInput = Schema.Struct({
+  taskIds: Schema.optional(
+    Schema.Array(NodeId).check(Schema.isMinLength(1), Schema.isMaxLength(100)).annotate({
+      description: "Workers to fire. Omit to fire every worker whose last job failed.",
+    }),
+  ),
+  clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
+});
+export type OrchestratorMcpTaskFireInput = typeof OrchestratorMcpTaskFireInput.Type;
+
+export const OrchestratorMcpTaskFireResult = Schema.Struct({
+  fired: Schema.Array(
+    Schema.Struct({ taskId: NodeId, title: Schema.NullOr(Schema.String), status: Schema.String }),
+  ),
+});
+export type OrchestratorMcpTaskFireResult = typeof OrchestratorMcpTaskFireResult.Type;
+
 export const OrchestratorMcpTaskCancelResult = Schema.Struct({
   taskId: NodeId,
   status: Schema.Literals(["cancel_requested", "completed", "failed", "cancelled", "interrupted"]),

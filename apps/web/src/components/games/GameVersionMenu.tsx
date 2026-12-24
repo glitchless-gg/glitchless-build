@@ -31,11 +31,13 @@ export function GameVersionMenu({
   trigger,
   leave,
   compare,
+  onOpen,
 }: {
   choices: readonly VersionChoice[];
   trigger: ReactElement;
   leave?: (play: () => void) => void;
   compare?: (() => void) | undefined;
+  onOpen?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const [filter, setFilter] = useState("");
@@ -85,7 +87,8 @@ export function GameVersionMenu({
   const menu = (
     <Menu
       onOpenChange={(open) => {
-        if (!open) setFilter("");
+        if (open) onOpen?.();
+        else setFilter("");
       }}
     >
       <MenuTrigger render={trigger} />

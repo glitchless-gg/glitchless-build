@@ -24,7 +24,10 @@ import {
   type ThreadRelationshipEdge,
   type ThreadRelationshipWalkRow,
 } from "@t3tools/client-runtime/state/thread-relationships";
-import { partitionProjectionSubagents } from "@t3tools/client-runtime/state/thread-subagents";
+import {
+  isFiredSubagentShell,
+  partitionProjectionSubagents,
+} from "@t3tools/client-runtime/state/thread-subagents";
 import {
   canDetachThreadProviderSession,
   resolveLatestMergeBackRun,
@@ -652,10 +655,16 @@ export function ThreadRelationshipsPanel(props: {
         }),
   );
   const resolvedThreadTitles = threadTitles.data ?? {};
+  const firedThreadIds = new Set(
+    relationshipShells.filter(isFiredSubagentShell).map((thread) => thread.id),
+  );
   // Transfers can outlive their endpoints, so wait for the lookup before rendering a transfer-only row.
   const visibleRelationships = relationshipRows.filter(
     ({ threadId, edge }) =>
-      edge.kind === "subagent" ||
+      (edge.kind === "subagent" &&
+        (isParentThreadRelationship(edge, props.threadId) ||
+          !isFinishedAgentStatus(edge.status) ||
+          !firedThreadIds.has(threadId))) ||
       !unlistedThreadIds.includes(threadId) ||
       Object.hasOwn(resolvedThreadTitles, threadId) ||
       ((!threadTitles.isSuccess || threadTitles.isPending) &&
@@ -703,7 +712,11 @@ export function ThreadRelationshipsPanel(props: {
   const reopened = useReopenedRemoteTasks(ref);
   const { remoteActive = [], remotePrevious = [] } = groupBy(
     (projection?.subagents ?? [])
-      .filter((agent): agent is RemoteSubagent => agent.remoteChild !== undefined)
+      .filter(
+        (agent): agent is RemoteSubagent =>
+          agent.remoteChild !== undefined &&
+          !(agent.firedAt && isFinishedAgentStatus(agent.status) && !reopened.has(agent.id)),
+      )
       // A reopened task runs again; its recorded times belong to the earlier run.
       .map((remote) => ({
         remote: reopened.has(remote.id)
@@ -1142,14 +1155,15 @@ export function ThreadRelationshipsPanel(props: {
           headingId="thread-details-lineage-heading"
           title={
             currentThread?.glitchlessCrew
-              ? gt`Crew studio`
+              ? gt`Agents`
               : runningCount > 0
                 ? gt`Lineage · ${{ runningCount }} running`
                 : gt({ context: "thread details section: parent and child agents" })`Lineage`
           }
           // A lone "Previous agents" row names itself; the heading returns for status or actions.
           showHeading={
-            hasSubagents ||
+            // Crew studio, right above, already opens these agents in the panel.
+            (hasSubagents && !currentThread?.glitchlessCrew) ||
             runningCount > 0 ||
             canDetach ||
             related.length > 0 ||

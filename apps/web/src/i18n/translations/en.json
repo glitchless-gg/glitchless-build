@@ -19845,6 +19845,7 @@
       "threadTitle"
     ]
   ],
+  "ee4d104c54e60bd3": "Agents",
   "010274c4de338057": [
     "Lineage · ",
     [
@@ -19959,6 +19960,20 @@
   ],
   "92347683e33e9f02": "Forward to this machine, for any app here",
   "3c7763243445b28d": "Stop server",
+  "16e41bd788b8c4be": "Rehire this agent",
+  "882fd9fd58f90f08": "Fire this agent",
+  "c6bb25f6381f8e84": [
+    "Rehire ",
+    [
+      "agent"
+    ]
+  ],
+  "4d3846ef0f057539": [
+    "Fire ",
+    [
+      "agent"
+    ]
+  ],
   "ab3eb29c2afd79f9": "Needs input",
   "b921674b1b786b45": [
     "Sending the game to ",
@@ -19966,10 +19981,53 @@
       "label"
     ]
   ],
+  "c86b15ae48e5992c": "Could not fire the agent",
+  "8defac67e09a9190": "Could not rehire the agent",
+  "ce6dd8bbc9751198": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Agent fired",
+        "other": [
+          [
+            "count"
+          ],
+          " agents fired"
+        ]
+      }
+    ]
+  ],
+  "3bea5bd500161123": "Their work and chats are kept.",
+  "4cdae35d0336602e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " agent failed"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " agents failed"
+        ]
+      }
+    ]
+  ],
   "9a471246c0b75e69": "Subagents",
+  "f96d19c2c4352702": "Fired agents",
+  "2824fb470dfb11f9": "Rehire this agent",
+  "c076a4a82110255b": "Fire this agent",
   "92c8a109ed3c88cf": "Worker update",
   "bb587c71ad619254": "Could not load subagents",
   "56a3cb02e961194c": "No subagents yet",
+  "bf691dd980c174b0": "Fire",
+  "336c6fc3bd9691f4": "Fire all failed",
   "98221e86b713e652": "Checking…",
   "82bae19370780d87": "Check again",
   "16a8dea865f34121": "Destination project",
@@ -23284,6 +23342,8 @@
     ],
     " queued"
   ],
+  "e892404602e57885": "Hide fired agents",
+  "46829feec5d29a26": "Show fired agents",
   "427baeb13aba17e4": "Hide idle agents",
   "db00003610bd0c92": "Show idle agents",
   "e22183d8ec5178aa": "Editing files",
@@ -23481,7 +23541,6 @@
   "a2bfdeceb2a5a688": "No linked machine. Start a new one to run this task.",
   "b11e1284fee7d4c5": "New machine",
   "8926cd2b89fd6a50": "Check status",
-  "dc2a6d999d0f1c18": "Cloud",
   "0bb229440fb631b5": "New task",
   "22500687ed6e0cab": "View session",
   "b070ac40f2b6b8dd": "Review in Devin",
@@ -23903,6 +23962,10 @@
   "36065b30fc75d503": "Game library",
   "3738ff072ce609f6": "Choose a game to review a request, resume work or start a new thread.",
   "926e7b91c75f13d4": "References",
+  "aa601253562e318d": "Screenshots and clips that show the look you want.",
+  "c8c26023d4b90ce2": "Art, sound and 3D models made for this game.",
+  "7bd8e0ec33918c98": "The plan for your game. It updates as you build.",
+  "a85f8c2761b64c17": "Your current goal, recent decisions and earlier quests.",
   "852a60574e796073": "Game tools",
   "c1e14f3b04e56a74": "Couldn’t open this cover. Check that it exists in the game folder and is a supported image up to 12 MB.",
   "0957e49b87ae6d34": [
@@ -23944,6 +24007,7 @@
       "name"
     ]
   ],
+  "01fad3fd4740e4cd": "Play or compare earlier versions.",
   "f7f007a281361400": "Play snapshot",
   "945e3cef01470796": "Snapshot",
   "6a6b85bd0fbc1a28": "Compare in Play",
@@ -24070,6 +24134,8 @@
   "69869fe84912c925": "Open References",
   "df62be0ceee6402d": "View game design",
   "e5a95949221971a5": "Compare versions",
+  "b0e4930ea9c5ec14": "Show the whole quest",
+  "ffbed1a21ec6d70b": "Fold the quest to one line",
   "16995488ff193c16": "Current objective",
   "771129628f3ad646": "Prototyping",
   "f87e7c2f4ba4da1c": "Lock down the art direction",
@@ -24124,6 +24190,10 @@
   "8f650cf3f06c571b": "Draft answers",
   "6bea406ef79578af": "Let Glitchy decide",
   "5faa5776ef150126": "Show details",
+  "5701a3dbd4ecc48f": "Change this game’s colors and backdrop.",
+  "aab6ab085a3c3428": "Live performance",
+  "2831db62f21315c9": "Player feedback",
+  "7424d527fc4ca7a9": "Ask how real players are doing, from stuck spots to feedback.",
   "086ab073b0f11261": "Swarm 3 takes",
   "349d5a92291e3525": "Add SFX & music",
   "955918b961d7f0cc": "Make it juicier",
@@ -24131,7 +24201,6 @@
   "2ed1fa4b8a47f5c5": "Check missing SDK files",
   "7f586fe1452b7548": "Build a playable scene",
   "3b199cd4eb788708": "Run a playtest",
-  "2831db62f21315c9": "Player feedback",
   "122f3ad36701137a": "Reproduce a bug",
   "12d4eb6a9c649b91": "Check for lag",
   "f82b51e21b25fdc3": "Review game art",
@@ -24141,15 +24210,21 @@
   "dd52583f56ffa86d": "Test the first wave",
   "4f4fe2ebc81ae8bc": "Check phone controls",
   "bb6f9491cd63417e": "Review the mockup",
-  "2a94f115a8925e20": "Box art and theme",
+  "f801085f9464ac6b": "Change the box art and theme.",
+  "1b731b994b441e9a": "Connect AI agents and creative tools, or open the developer tools.",
   "4c9da16f8d9fad51": "AI agents",
+  "4fac5e84f64b9a06": "Sign in to the agents that build your game.",
+  "438c82e2deab1839": "Connect art, music, voice and engine tools.",
   "66029954dc3532cb": "MCP servers",
+  "8ee5399b445ef51f": "Connect any other tool that has an MCP server.",
+  "f157efbf686addea": "Play settings, the terminal and this game’s code changes.",
+  "11fa73a8b584bd5c": "Choose what Play opens, test on a phone or see your last playtest.",
   "76d4f98971de1e37": "This game is no longer available.",
+  "fa0afe08038e29b7": "Player data",
   "bbc46cac42d15978": "Ask Glitchy",
   "6ce1d16ba6992441": "Developer tools",
   "4a411fb4c92405e7": "Box art and theme",
   "9378f024ff71413b": "Add a game to playtest and review player feedback.",
-  "068774681628f870": "AI Tools",
   "10089cfd0cf3b722": "Toggle terminal drawer",
   "a332eed697ed08c1": [
     "Your full draft is here. Shorten or split it before sending (",
@@ -24259,6 +24334,8 @@
       "name"
     ]
   ],
+  "47ab2a065ed557e0": "Add a computer, choose where heavy work runs or use Devin Cloud.",
+  "9c585edeebb595e3": "Add a computer or choose where heavy work runs.",
   "d48119e9d0e34864": "Heavy work off",
   "06bac017b2d9122b": [
     "Copy to ",
@@ -24516,6 +24593,7 @@
   ],
   "95144acf42ef307e": "The copy didn’t finish.",
   "bec5248765691978": "Computers",
+  "914d0a2b0cfc73e9": "Cloud",
   "0f5f91eeee6cc8d7": "Heavy work for all games runs on",
   "2be83c704095d235": "This computer",
   "a9bc416083778683": "A computer this app isn’t connected to",
@@ -24697,6 +24775,7 @@
   "9a1599c738758bcd": "Draft this path",
   "aac28a6b36c19dec": "Glitchy working",
   "d30c951fbdc85065": "Glitchy idle",
+  "781f2df683b1146d": "See who’s working on what. Click to show or hide the crew.",
   "ffc4fbbce2f8e4fa": [
     " · ",
     [
@@ -24737,6 +24816,26 @@
       "ms"
     ],
     " ms or less."
+  ],
+  "c23df3a1129fbfe7": [
+    [
+      "errors",
+      "plural",
+      {
+        "one": [
+          [
+            "errors"
+          ],
+          " error in your last playtest"
+        ],
+        "other": [
+          [
+            "errors"
+          ],
+          " errors in your last playtest"
+        ]
+      }
+    ]
   ],
   "c936ae2e494bdf52": "Play to measure FPS",
   "48daefe1543f360b": [
@@ -24779,6 +24878,7 @@
   "6624c5ce73d2272c": "Seconds",
   "98068bbcd3a5d20a": "Errors",
   "a2614c92aa604aee": "Clear playtest",
+  "70acd8181f8dfa8b": "Fix it",
   "5482bbbb8ac1558b": "Glitchless · ",
   "6e35f9ef9bf19209": "Reference",
   "76849f77dcd74b79": "Before",
@@ -24822,6 +24922,7 @@
   "a9c4a02c09012725": "Point your phone’s camera at the code to watch, approve and play from your phone.",
   "4f1b8212c5f4c0af": "Voice and notifications need Tailscale. Plain Wi-Fi is fine for watching, approving and playing.",
   "47adf797a29dd2a9": "iPhone tip: for a full-screen app, scan the code, add the page to your Home Screen and open it from there. If it asks for a code, make a new link here and type its code, because the Home Screen app may not share Safari’s sign-in.",
+  "49bc8b2d6d57b853": "In a connected game, use the Feedback button or the key shown on it to adjust live controls.",
   "e0806bcc8d0a4378": [
     "In a connected game, press ",
     [
@@ -26118,7 +26219,6 @@
   "c3d8d2c3bec5635f": "Set up",
   "5efc72c86adec3f5": "This connection cannot control terminals.",
   "441292fac46ad155": "This connection cannot manage agents.",
-  "ee4d104c54e60bd3": "Agents",
   "179565d65b7426ab": "Add more agents",
   "df94c015517e1027": "Set up an agent",
   "1f8486f9b5a75976": "Could not save usage access",

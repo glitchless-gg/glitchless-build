@@ -1,8 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { cn } from "~/lib/utils";
-import { CheckIcon, ChevronRightIcon, CloudIcon, Settings2Icon } from "lucide-react";
-import { use, useState } from "react";
+import { CheckIcon, Settings2Icon } from "lucide-react";
+import { use, useState, type ReactNode } from "react";
 import { useBroadcastMode } from "../../broadcast/broadcastMode";
 import { DevinIcon } from "../Icons";
 import { Button } from "../ui/button";
@@ -21,7 +20,6 @@ import {
 } from "./devinGame";
 import { GameCover } from "./GameCover";
 import { GameContext } from "./gameContext";
-import { railRow, railSection } from "./GameLinks";
 import type { Game } from "./coverStore";
 
 const provider = "Devin";
@@ -263,11 +261,39 @@ interface Proposal {
   followUp?: boolean | undefined;
 }
 
+export interface CloudRow {
+  readonly name: string;
+  /** What this game's session is doing, when it has one. */
+  readonly status: ReactNode;
+  readonly action: string;
+  readonly open: () => void;
+}
+type Source = Parameters<typeof devinGame>[0] & { game: Game };
+
 type Props = Proposal &
-  (
-    | { placement: "settings"; source?: undefined }
-    | { placement: "card" | "rail"; source: Parameters<typeof devinGame>[0] & { game: Game } }
+  ({ placement: "settings"; source?: undefined } | { placement: "card" | "rail"; source: Source });
+
+/** Lends the game panel's Computers row its Cloud entry. The dialog stays here, outside that menu. */
+export function DevinCloudRow({
+  source,
+  children,
+}: {
+  readonly source: Source;
+  readonly children: (cloud: CloudRow | undefined) => ReactNode;
+}) {
+  const cloud = useDevinCloud();
+  if (!cloud) return children(undefined);
+  return (
+    <DevinButton
+      placement="rail"
+      cloud={cloud}
+      game={source.game}
+      checkout={source.thread?.worktreePath ? undefined : devinCheckout(source)}
+      project={devinGame(source)}
+      row={children}
+    />
   );
+}
 
 export function DevinCloudButton(props: Props) {
   const { placement, source, tasks, followUp } = props;
@@ -296,7 +322,9 @@ function DevinButton({
   cloud,
   project,
   game,
+  row,
 }: Proposal & {
+  row?: ((cloud: CloudRow | undefined) => ReactNode) | undefined;
   placement: Props["placement"];
   checkout?: DevinCheckout | undefined;
   cloud: DevinCloud;
@@ -329,7 +357,9 @@ function DevinButton({
       void cloud.run({ type: "refresh", game: session.game, sessionId: session.sessionId });
     }
   };
-  if (broadcast && (!project || !cloud.state?.connected)) return null;
+  // The Computers row stays mounted, so a copy or an open window there survives Broadcast mode.
+  const hidden = broadcast && (!project || !cloud.state?.connected);
+  if (hidden && !row) return null;
   const badge = label && (
     <span className="flex min-w-0 items-center gap-1.5 text-xs">
       <span
@@ -387,30 +417,21 @@ function DevinButton({
             {cloud.state?.connected ? gt`Manage connection` : gt`Connect`}
           </Button>
         </div>
-      ) : placement === "rail" && !tasks?.length ? (
-        <details className={cn("group/cloud", railSection)}>
-          <summary className={railRow}>
-            <CloudIcon aria-hidden />
-            <span className="me-auto">{gt`Cloud`}</span>
-            {badge}
-            <ChevronRightIcon
-              aria-hidden
-              className="size-3.5 shrink-0 text-muted-foreground group-open/cloud:rotate-90"
-            />
-          </summary>
-          <Button
-            variant="ghost"
-            aria-haspopup="dialog"
-            onClick={show}
-            className="min-h-10 w-full min-w-0 justify-start"
-          >
-            <DevinIcon aria-hidden className="size-4 shrink-0" />
-            <span className="truncate">{product}</span>
-            <span className="ms-auto min-w-0 truncate text-xs text-muted-foreground">
-              {label ?? (cloud.state?.connected ? gt`New task` : gt`Connect`)}
-            </span>
-          </Button>
-        </details>
+      ) : row ? (
+        row(
+          hidden
+            ? undefined
+            : {
+                name: product,
+                // An ended session stays in the menu. The row is for one that still matters.
+                status:
+                  uncertain || session?.status === "running" || session?.status === "waiting"
+                    ? badge
+                    : undefined,
+                action: label ?? (cloud.state?.connected ? gt`New task` : gt`Connect`),
+                open: show,
+              },
+        )
       ) : card && !session ? null : (
         <Button
           variant={tasks?.length && !draft ? "default" : label ? "secondary" : "outline"}
@@ -433,7 +454,7 @@ function DevinButton({
           {badge}
         </Button>
       )}
-      {open && (
+      {open && !hidden && (
         <Dialog
           open
           onOpenChange={(value) => {

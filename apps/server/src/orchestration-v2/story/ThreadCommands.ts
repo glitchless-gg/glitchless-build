@@ -515,6 +515,22 @@ export const Thread = {
       }),
     ),
 
+  fireDelegated: (
+    parentThreadId: ThreadId,
+    child: ThreadId | number,
+    fired: boolean,
+  ): CommandBuilder =>
+    delegatedTaskCommand("fire", parentThreadId, child, (ctx, projection, taskId) =>
+      Effect.succeed({
+        type: "subagent.fire" as const,
+        commandId: ctx.nextCommandId("fire-delegated"),
+        threadId: projection.thread.id,
+        childThreadIds: [],
+        subagentIds: [taskId],
+        fired,
+      }),
+    ),
+
   respond: (
     threadId: ThreadId,
     requestId: string,
@@ -720,7 +736,7 @@ export const Thread = {
 };
 
 function delegatedTaskCommand(
-  action: "acknowledge" | "dispose",
+  action: "acknowledge" | "dispose" | "fire",
   parentThreadId: ThreadId,
   child: ThreadId | number,
   build: (

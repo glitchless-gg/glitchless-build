@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- tests inject swaps at the native open boundary.
 import { chromium } from "playwright-core";
 import * as GameCheckBrowser from "../preview/GameCheckBrowser.ts";
+import { GameSdks } from "../project/GameSdks.ts";
 import { createPlaytestKit } from "../project/NewGame.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -2228,7 +2229,7 @@ describe("AssetAccess", () => {
         previewRepaired: false,
       });
       expect(yield* run(pair, false)).toMatchObject({ ready: false, reason: "sdk" });
-      yield* createPlaytestKit(fs, path, version, "web");
+      yield* createPlaytestKit(fs, path, version, "web", yield* GameSdks);
       expect(yield* run(pair)).toMatchObject({
         ready: true,
         localPlaytest: true,
@@ -2363,7 +2364,7 @@ describe("AssetAccess", () => {
         [375, pair, false],
         [1320, pair, true],
       ] as const) {
-        if (seeded) yield* createPlaytestKit(fs, path, version, "web");
+        if (seeded) yield* createPlaytestKit(fs, path, version, "web", yield* GameSdks);
         const original = `<!doctype html><meta name="glitchless-version" content="0.4.1">${tags}
         <script>window.glitchless?.track("race_started")</script>
         <button onclick="window.glitchless?.track('hazard_hit')">Race</button>`;

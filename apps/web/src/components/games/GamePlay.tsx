@@ -41,7 +41,7 @@ import { Button } from "../ui/button";
 import { Group, GroupSeparator } from "../ui/group";
 import { GameContext, localBrowserPlay } from "./gameContext";
 import { GamePlayOptions } from "./GamePlayOptions";
-import { LastPlaytest } from "./LocalPlaytest";
+import { PlaytestErrors } from "./LocalPlaytest";
 import { playtestKey } from "./playtestContext";
 import { GamePlayStage } from "./GamePlayStage";
 import { GameVersionMenu, type VersionChoice } from "./GameVersionMenu";
@@ -56,7 +56,7 @@ import { useBuildCopies, type PlayCopy } from "./useBuildCopies";
 import { useComputers, useThisComputer } from "./computers";
 import { useShotSession } from "./MatchShot";
 import { completeFirstBuild } from "./newGameStart";
-import { recordBuildUsage } from "../../buildUsage";
+import { recordBuildUsage, recordPanelUse } from "../../buildUsage";
 import {
   livePageTarget,
   nativeGameOpened,
@@ -214,7 +214,7 @@ export function GamePlayButton({ rail = false }: { rail?: boolean }) {
       size={rail ? "sm-multiline" : "icon-sm"}
       variant={rail ? "outline" : "default"}
       aria-label={pick}
-      title={pick}
+      title={rail ? gt`Play or compare earlier versions.` : pick}
       disabled={controls.busy}
     >
       {rail && <span className="min-w-0 leading-snug wrap-anywhere">{pick}</span>}
@@ -222,7 +222,12 @@ export function GamePlayButton({ rail = false }: { rail?: boolean }) {
     </Button>
   );
   const chooser = hasVersions ? (
-    <GameVersionMenu choices={controls.versions} compare={context?.onCompare} trigger={trigger} />
+    <GameVersionMenu
+      choices={controls.versions}
+      compare={context?.onCompare}
+      trigger={trigger}
+      onOpen={rail ? () => recordPanelUse(context?.game, "Versions") : undefined}
+    />
   ) : null;
   const snapshot = controls.snapshots && (
     <Button
@@ -312,7 +317,7 @@ export function GamePlayButton({ rail = false }: { rail?: boolean }) {
           ))}
       </div>
       {rail && context?.game && context.starter?.status !== "off" && (
-        <LastPlaytest storageKey={playtestKey(context.game)} />
+        <PlaytestErrors storageKey={playtestKey(context.game)} />
       )}
     </>
   );

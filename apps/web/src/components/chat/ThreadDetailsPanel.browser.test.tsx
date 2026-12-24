@@ -387,6 +387,7 @@ it("updates the draft base branch instead of checking out a previous worktree wh
 
   const branchTrigger = page.getByRole("combobox", { name: /^Branch:/ });
   await expect.element(branchTrigger).not.toBeInTheDocument();
+  await page.getByText("Tools", { exact: true }).click();
   await page.getByText("Developer tools", { exact: true }).click();
   await expect.element(branchTrigger).toHaveAccessibleName("Branch: From t3/previous");
   await branchTrigger.click();
@@ -415,6 +416,7 @@ it("names the Changes row's line counts in words for screen readers", async () =
 
   const changes = page.getByRole("button", { name: /^Changes/ });
   await expect.element(changes).not.toBeInTheDocument();
+  await page.getByText("Tools", { exact: true }).click();
   await page.getByText("Developer tools", { exact: true }).click();
   await expect.element(changes).toHaveAccessibleName(/84 additions, 2 deletions/);
 });
@@ -440,6 +442,7 @@ it("lists a linked issue when the project root is not a repository", async () =>
   });
 
   await using _screen = await render(<Panel fixture={fixture} />);
+  await page.getByText("Tools", { exact: true }).click();
   await page.getByText("Developer tools", { exact: true }).click();
 
   await expect

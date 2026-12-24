@@ -1,4 +1,4 @@
-import { DeveloperTools, GameRail } from "../games/GameRail";
+import { GameRail, RailTools } from "../games/GameRail";
 import type {
   EditorId,
   EnvironmentId,
@@ -329,10 +329,16 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         };
         return (
           <>
-            <GameRail compact />
-            {blocks.tasks}
-            {blocks.relationships}
-            <DeveloperTools drawer>
+            <GameRail
+              compact
+              crew={
+                <div className="-mx-3 empty:hidden">
+                  {blocks.tasks}
+                  {blocks.relationships}
+                </div>
+              }
+            />
+            <RailTools drawer>
               <div className="group/details-items">
                 <ThreadDetailsBlocks
                   order={order}
@@ -362,7 +368,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                   </ThreadDetailsControl>
                 </div>
               </div>
-            </DeveloperTools>
+            </RailTools>
 
             <Menu
               open={menuPosition !== null}

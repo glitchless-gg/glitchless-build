@@ -540,7 +540,7 @@ it("checks live creative choices for each job in lead, helper and artist instruc
       "family: hd",
       "model_version",
       "Smart Mesh",
-      "AI Tools → Game tools → Tripo",
+      "Tools → Game tools → Tripo",
       "Only the designated Artist",
     ])
       expect(text).toContain(cue);

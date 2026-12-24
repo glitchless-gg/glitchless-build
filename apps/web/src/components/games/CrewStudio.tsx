@@ -121,7 +121,10 @@ export function IdleCrewToggle({
   count,
   expanded,
   onToggle,
+  fired = false,
 }: {
+  /** Fold the agents the creator fired instead of the idle ones. */
+  fired?: boolean;
   count: number;
   expanded: boolean;
   onToggle: () => void;
@@ -135,7 +138,13 @@ export function IdleCrewToggle({
       onClick={onToggle}
       className="flex min-h-8 w-full cursor-pointer items-center justify-between rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-primary/10 hover:text-foreground focus-visible:outline-ring"
     >
-      {expanded ? gt`Hide idle agents` : gt`Show idle agents`}
+      {fired
+        ? expanded
+          ? gt`Hide fired agents`
+          : gt`Show fired agents`
+        : expanded
+          ? gt`Hide idle agents`
+          : gt`Show idle agents`}
       <span className="rounded-md bg-muted px-1.5 tabular-nums">{count}</span>
     </button>
   );
@@ -160,7 +169,7 @@ export function AttachedGuides({ ids }: { ids: readonly string[] | undefined }) 
 export function availableCrew<
   T extends Pick<
     OrchestrationV2Subagent,
-    "id" | "status" | "origin" | "glitchlessKeepAwake" | "completionDelivery"
+    "id" | "status" | "origin" | "glitchlessKeepAwake" | "completionDelivery" | "firedAt"
   > &
     Partial<Pick<OrchestrationV2Subagent, "childThreadId" | "remoteChild">>,
 >(tasks: readonly T[]) {
@@ -173,6 +182,7 @@ export function availableCrew<
     (task) =>
       task.status === "completed" &&
       task.glitchlessKeepAwake &&
+      !task.firedAt &&
       task.completionDelivery?.state !== "disposed",
   );
 }

@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { inspectGameEntries } from "./GameDesignAssets.ts";
+import { GameSdks } from "./GameSdks.ts";
 import { createPlaytestKit, inspectStarter, starterPage } from "./NewGame.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -440,10 +441,10 @@ it.effect("starts a named project as a committed repository, and suffixes a take
           directory: initial,
           prefix: "playable-",
         });
-        assert.deepEqual(yield* createPlaytestKit(fileSystem, path, version, "web"), [
-          "assets/glitchless.js",
-          "glitchless.build.js",
-        ]);
+        assert.deepEqual(
+          yield* createPlaytestKit(fileSystem, path, version, "web", yield* GameSdks),
+          ["assets/glitchless.js", "glitchless.build.js"],
+        );
         assert.equal(
           yield* fileSystem.readFileString(path.join(version, "glitchless.build.js")),
           bootstrap,
@@ -552,7 +553,13 @@ it.effect("starts a named project as a committed repository, and suffixes a take
             directory: game.workspaceRoot,
             prefix: "playable-",
           });
-          const seeded = yield* createPlaytestKit(fileSystem, path, version, engine);
+          const seeded = yield* createPlaytestKit(
+            fileSystem,
+            path,
+            version,
+            engine,
+            yield* GameSdks,
+          );
           assert.include(seeded, entry);
           if (engine === "godot") {
             assert.include(

@@ -24737,6 +24737,7 @@
       "threadTitle"
     ]
   ],
+  "ee4d104c54e60bd3": "Agenci",
   "010274c4de338057": [
     "Pochodzenie · ",
     [
@@ -24851,6 +24852,20 @@
   ],
   "92347683e33e9f02": "Przekieruj na ten komputer, dla dowolnej aplikacji tutaj",
   "3c7763243445b28d": "Zatrzymaj serwer",
+  "16e41bd788b8c4be": "Rehire this agent",
+  "882fd9fd58f90f08": "Fire this agent",
+  "c6bb25f6381f8e84": [
+    "Zatrudnij ponownie: ",
+    [
+      "agent"
+    ]
+  ],
+  "4d3846ef0f057539": [
+    "Zwolnij: ",
+    [
+      "agent"
+    ]
+  ],
   "ab3eb29c2afd79f9": "Wymaga odpowiedzi",
   "b921674b1b786b45": [
     "Wysyłanie gry na ",
@@ -24858,10 +24873,84 @@
       "label"
     ]
   ],
+  "c86b15ae48e5992c": "Nie udało się zwolnić agenta",
+  "8defac67e09a9190": "Nie udało się ponownie zatrudnić agenta",
+  "ce6dd8bbc9751198": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Zwolniono agenta",
+        "few": [
+          "Zwolniono ",
+          [
+            "count"
+          ],
+          " agentów"
+        ],
+        "many": [
+          "Zwolniono ",
+          [
+            "count"
+          ],
+          " agentów"
+        ],
+        "other": [
+          "Zwolniono ",
+          [
+            "count"
+          ],
+          " agenta"
+        ]
+      }
+    ]
+  ],
+  "3bea5bd500161123": "Ich praca i czaty zostają zachowane.",
+  "4cdae35d0336602e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Błąd ",
+          [
+            "count"
+          ],
+          " agenta"
+        ],
+        "few": [
+          "Błąd ",
+          [
+            "count"
+          ],
+          " agentów"
+        ],
+        "many": [
+          "Błąd ",
+          [
+            "count"
+          ],
+          " agentów"
+        ],
+        "other": [
+          "Błąd ",
+          [
+            "count"
+          ],
+          " agenta"
+        ]
+      }
+    ]
+  ],
   "9a471246c0b75e69": "Subagenci",
+  "f96d19c2c4352702": "Zwolnieni agenci",
+  "2824fb470dfb11f9": "Zatrudnij ponownie tego agenta",
+  "c076a4a82110255b": "Zwolnij tego agenta",
   "92c8a109ed3c88cf": "Raport pomocnika",
   "bb587c71ad619254": "Nie udało się załadować subagentów",
   "56a3cb02e961194c": "Brak subagentów",
+  "bf691dd980c174b0": "Zwolnij",
+  "336c6fc3bd9691f4": "Zwolnij wszystkich z błędem",
   "98221e86b713e652": "Sprawdzanie…",
   "82bae19370780d87": "Sprawdź ponownie",
   "16a8dea865f34121": "Projekt docelowy",
@@ -28453,6 +28542,8 @@
       "queued"
     ]
   ],
+  "e892404602e57885": "Ukryj zwolnionych agentów",
+  "46829feec5d29a26": "Pokaż zwolnionych agentów",
   "427baeb13aba17e4": "Ukryj bezczynnych agentów",
   "db00003610bd0c92": "Pokaż bezczynnych agentów",
   "e22183d8ec5178aa": "Edytowanie plików",
@@ -28649,7 +28740,6 @@
   "a2bfdeceb2a5a688": "Brak powiązanej maszyny. Uruchom nową, by wykonać to zadanie.",
   "b11e1284fee7d4c5": "Nowa maszyna",
   "8926cd2b89fd6a50": "Sprawdź stan",
-  "dc2a6d999d0f1c18": "Chmura",
   "0bb229440fb631b5": "Nowe zadanie",
   "22500687ed6e0cab": "Zobacz sesję",
   "b070ac40f2b6b8dd": "Sprawdź w Devin",
@@ -29069,6 +29159,10 @@
   "36065b30fc75d503": "Biblioteka gier",
   "3738ff072ce609f6": "Wybierz grę, aby sprawdzić prośbę, wznowić pracę lub rozpocząć nowy wątek.",
   "926e7b91c75f13d4": "Materiały referencyjne",
+  "aa601253562e318d": "Zrzuty ekranu i klipy, które pokazują pożądany styl.",
+  "c8c26023d4b90ce2": "Grafika, dźwięk i modele 3D stworzone dla tej gry.",
+  "7bd8e0ec33918c98": "Plan twojej gry. Aktualizuje się w trakcie tworzenia.",
+  "a85f8c2761b64c17": "Obecny cel, ostatnie decyzje i wcześniejsze zadania.",
   "852a60574e796073": "Narzędzia do gier",
   "c1e14f3b04e56a74": "Nie udało się otworzyć okładki. Sprawdź, czy jest w folderze gry, ma obsługiwany format i nie przekracza 12 MB.",
   "0957e49b87ae6d34": [
@@ -29110,6 +29204,7 @@
       "name"
     ]
   ],
+  "01fad3fd4740e4cd": "Zagraj we wcześniejsze wersje lub je porównaj.",
   "f7f007a281361400": "Uruchom kopię",
   "945e3cef01470796": "Kopia",
   "6a6b85bd0fbc1a28": "Porównaj w grze",
@@ -29236,6 +29331,8 @@
   "69869fe84912c925": "Otwórz materiały referencyjne",
   "df62be0ceee6402d": "Zobacz projekt gry",
   "e5a95949221971a5": "Porównaj wersje",
+  "b0e4930ea9c5ec14": "Pokaż całe zadanie",
+  "ffbed1a21ec6d70b": "Zwiń zadanie do jednej linii",
   "16995488ff193c16": "Obecny cel",
   "771129628f3ad646": "Prototypowanie",
   "f87e7c2f4ba4da1c": "Ustalić kierunek artystyczny",
@@ -29290,6 +29387,10 @@
   "8f650cf3f06c571b": "Przygotuj odpowiedzi",
   "6bea406ef79578af": "Niech Glitchy zdecyduje",
   "5faa5776ef150126": "Pokaż szczegóły",
+  "5701a3dbd4ecc48f": "Zmień kolory i tło tej gry.",
+  "aab6ab085a3c3428": "Wydajność u graczy",
+  "2831db62f21315c9": "Opinie graczy",
+  "7424d527fc4ca7a9": "Zapytaj, jak radzą sobie prawdziwi gracze, od trudnych miejsc po opinie.",
   "086ab073b0f11261": "Stwórz 3 warianty",
   "349d5a92291e3525": "Dźwięki i muzyka",
   "955918b961d7f0cc": "Podkręć wrażenia",
@@ -29297,7 +29398,6 @@
   "2ed1fa4b8a47f5c5": "Sprawdź brakujące pliki SDK",
   "7f586fe1452b7548": "Stwórz grywalną scenę",
   "3b199cd4eb788708": "Uruchom test gry",
-  "2831db62f21315c9": "Opinie graczy",
   "122f3ad36701137a": "Odtwórz błąd",
   "12d4eb6a9c649b91": "Sprawdź opóźnienia",
   "f82b51e21b25fdc3": "Oceń grafikę gry",
@@ -29307,15 +29407,21 @@
   "dd52583f56ffa86d": "Przetestuj pierwszą falę",
   "4f4fe2ebc81ae8bc": "Sprawdź sterowanie na telefonie",
   "bb6f9491cd63417e": "Przejrzyj makietę",
-  "2a94f115a8925e20": "Okładka i motyw",
+  "f801085f9464ac6b": "Zmień okładkę i motyw.",
+  "1b731b994b441e9a": "Połącz agentów AI i narzędzia kreatywne albo otwórz narzędzia programistyczne.",
   "4c9da16f8d9fad51": "Agenci AI",
+  "4fac5e84f64b9a06": "Zaloguj się do agentów, którzy tworzą twoją grę.",
+  "438c82e2deab1839": "Połącz narzędzia do grafiki, muzyki, głosu i silników.",
   "66029954dc3532cb": "Serwery MCP",
+  "8ee5399b445ef51f": "Połącz dowolne inne narzędzie z serwerem MCP.",
+  "f157efbf686addea": "Ustawienia gry, terminal i zmiany w kodzie tej gry.",
+  "11fa73a8b584bd5c": "Wybierz, co otwiera Graj, testuj na telefonie lub zobacz ostatni test.",
   "76d4f98971de1e37": "Ta gra nie jest już dostępna.",
+  "fa0afe08038e29b7": "Dane graczy",
   "bbc46cac42d15978": "Poproś Glitchy",
   "6ce1d16ba6992441": "Narzędzia programistyczne",
   "4a411fb4c92405e7": "Okładka i motyw",
   "9378f024ff71413b": "Dodaj grę, aby ją testować i czytać opinie graczy.",
-  "068774681628f870": "Narzędzia AI",
   "10089cfd0cf3b722": "Przełącz panel terminala",
   "a332eed697ed08c1": [
     "Cała treść szkicu została zachowana. Przed wysłaniem skróć ją lub podziel na części (",
@@ -29425,6 +29531,8 @@
       "name"
     ]
   ],
+  "47ab2a065ed557e0": "Dodaj komputer, wybierz miejsce ciężkich zadań lub użyj Devin Cloud.",
+  "9c585edeebb595e3": "Dodaj komputer lub wybierz miejsce ciężkich zadań.",
   "d48119e9d0e34864": "Ciężkie zadania wyłączone",
   "06bac017b2d9122b": [
     "Nie dokończono kopiowania na ",
@@ -29777,6 +29885,7 @@
   ],
   "95144acf42ef307e": "Nie dokończono kopiowania.",
   "bec5248765691978": "Komputery",
+  "914d0a2b0cfc73e9": "Chmura",
   "0f5f91eeee6cc8d7": "Ciężkie zadania wszystkich gier działają na",
   "2be83c704095d235": "Ten komputer",
   "a9bc416083778683": "Komputer, z którym ta aplikacja nie jest połączona",
@@ -29957,6 +30066,7 @@
   "9a1599c738758bcd": "Dodaj do szkicu",
   "aac28a6b36c19dec": "Glitchy pracuje",
   "d30c951fbdc85065": "Glitchy czeka",
+  "781f2df683b1146d": "Zobacz, kto nad czym pracuje. Kliknij, aby pokazać lub ukryć zespół.",
   "ffc4fbbce2f8e4fa": [
     " · uruchomiono ",
     [
@@ -29996,6 +30106,38 @@
       "ms"
     ],
     " ms."
+  ],
+  "c23df3a1129fbfe7": [
+    [
+      "errors",
+      "plural",
+      {
+        "one": [
+          [
+            "errors"
+          ],
+          " błąd w ostatnim teście"
+        ],
+        "few": [
+          [
+            "errors"
+          ],
+          " błędy w ostatnim teście"
+        ],
+        "many": [
+          [
+            "errors"
+          ],
+          " błędów w ostatnim teście"
+        ],
+        "other": [
+          [
+            "errors"
+          ],
+          " błędu w ostatnim teście"
+        ]
+      }
+    ]
   ],
   "c936ae2e494bdf52": "Zagraj, aby zmierzyć FPS",
   "48daefe1543f360b": [
@@ -30038,6 +30180,7 @@
   "6624c5ce73d2272c": "Sekundy",
   "98068bbcd3a5d20a": "Błędy",
   "a2614c92aa604aee": "Wyczyść test",
+  "70acd8181f8dfa8b": "Napraw",
   "5482bbbb8ac1558b": "Glitchless · ",
   "6e35f9ef9bf19209": "Materiał referencyjny",
   "76849f77dcd74b79": "Przed",
@@ -30081,6 +30224,7 @@
   "a9c4a02c09012725": "Skieruj aparat telefonu na kod, aby oglądać, zatwierdzać i grać na telefonie.",
   "4f1b8212c5f4c0af": "Głos i powiadomienia wymagają Tailscale. Do oglądania, zatwierdzania i grania wystarczy zwykłe Wi-Fi.",
   "47adf797a29dd2a9": "Wskazówka dla iPhone’a: aby mieć aplikację na pełnym ekranie, zeskanuj kod, dodaj stronę do ekranu początkowego i otwórz ją stamtąd. Jeśli poprosi o kod, utwórz tutaj nowy link i wpisz jego kod, bo aplikacja z ekranu początkowego może nie korzystać z logowania w Safari.",
+  "49bc8b2d6d57b853": "W połączonej grze użyj przycisku „Feedback” lub widocznego na nim klawisza, aby dostosować ustawienia na żywo.",
   "e0806bcc8d0a4378": [
     "W połączonej grze naciśnij ",
     [
@@ -31517,7 +31661,6 @@
   "c3d8d2c3bec5635f": "Skonfiguruj",
   "5efc72c86adec3f5": "To połączenie nie może sterować terminalami.",
   "441292fac46ad155": "To połączenie nie może zarządzać agentami.",
-  "ee4d104c54e60bd3": "Agenci",
   "179565d65b7426ab": "Dodaj więcej agentów",
   "df94c015517e1027": "Skonfiguruj agenta",
   "1f8486f9b5a75976": "Nie udało się zapisać dostępu do użycia",

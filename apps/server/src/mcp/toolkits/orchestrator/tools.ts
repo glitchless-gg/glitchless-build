@@ -25,6 +25,8 @@ import {
   OrchestratorMcpScheduleTaskResult,
   OrchestratorMcpTaskCancelInput,
   OrchestratorMcpTaskCancelResult,
+  OrchestratorMcpTaskFireInput,
+  OrchestratorMcpTaskFireResult,
   OrchestratorMcpTaskStatusInput,
   OrchestratorMcpTaskSetAwakeInput,
   OrchestratorMcpTaskSetAwakeResult,
@@ -147,6 +149,20 @@ const TaskCancelTool = Tool.make("task_cancel", {
 })
   .annotate(Tool.Title, "Cancel delegated task")
   .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const TaskFireTool = Tool.make("task_fire", {
+  description:
+    "Fire workers from your Build crew when the creator asks. They leave the crew view and take no more feedback. Omit `taskIds` for every worker whose last job failed. Stop a working one with `task_cancel` first. Threads and files stay, and the creator can rehire.",
+  parameters: OrchestratorMcpTaskFireInput,
+  success: OrchestratorMcpTaskFireResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Fire workers")
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const WorkflowStopTool = Tool.make("t3_workflow_stop", {
@@ -419,6 +435,7 @@ export const OrchestratorToolkit = Toolkit.make(
   TaskStatusTool,
   TaskSetAwakeTool,
   TaskCancelTool,
+  TaskFireTool,
   WorkflowStopTool,
   BackgroundWaitTool,
   ScheduleTaskTool,

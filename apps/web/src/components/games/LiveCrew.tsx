@@ -17,7 +17,7 @@ import { useStudioPreference } from "./crewThemes";
 import { crewSeatModel } from "./crewSeat";
 import { GameContext } from "./gameContext";
 import { useRemoteHelpers } from "./remoteHelpers";
-import { railRow } from "./GameLinks";
+import { RailTip, railRow } from "./GameLinks";
 import { formatCompactPreview, toSubagentElapsedInput } from "../chat/threadSubagentsPanel.logic";
 import { subagentDetailPreview } from "@t3tools/client-runtime/state/subagent-display";
 import * as DateTime from "effect/DateTime";
@@ -56,7 +56,11 @@ export function LiveCrew({ rail = false, models = false }: { rail?: boolean; mod
   // Previous swarms remain available in Studio. Only the current run can
   // raise a notice, and intentionally stopped workers need no follow-up.
   const failures = all.filter(
-    (t) => run && t.runId === run.id && (t.status === "failed" || t.status === "interrupted"),
+    (t) =>
+      run &&
+      t.runId === run.id &&
+      !t.firedAt &&
+      (t.status === "failed" || t.status === "interrupted"),
   );
   if (!rail && !tasks.length && !incomplete && !failures.length) return null;
   const { environmentId } = context.game;
@@ -124,18 +128,23 @@ export function LiveCrew({ rail = false, models = false }: { rail?: boolean; mod
   return (
     <>
       {rail && (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => setOpen(!open)}
-          className={cn(railRow, "mt-1 flex-wrap")}
+        <RailTip
+          tip={gt`See who’s working on what. Click to show or hide the crew.`}
+          render={
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setOpen(!open)}
+              className={cn(railRow, "flex-wrap")}
+            />
+          }
         >
           {heading}
           <ChevronRightIcon
             aria-hidden
             className={cn("size-3.5 shrink-0 text-muted-foreground", expanded && "rotate-90")}
           />
-        </button>
+        </RailTip>
       )}
       {(rail ? expanded || shownRows.length > 0 : tasks.length > 0 || incomplete) && (
         <Panel

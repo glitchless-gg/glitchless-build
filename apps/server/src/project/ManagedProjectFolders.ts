@@ -29,6 +29,7 @@ import * as ServerConfig from "../config.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProjectService from "./ProjectService.ts";
+import * as GameSdks from "./GameSdks.ts";
 import { createStarter, gameCacheIgnores, starterReadme } from "./NewGame.ts";
 
 export class ScratchUnavailableError extends Schema.TaggedError<ScratchUnavailableError>()(
@@ -248,6 +249,7 @@ const make = Effect.gen(function* () {
   const gitWorkflow = yield* GitWorkflow.GitWorkflowService;
   const git = yield* GitVcsDriver.GitVcsDriver;
   const projects = yield* ProjectService.ProjectService;
+  const gameSdks = yield* GameSdks.GameSdks;
   const random = yield* SecureRandom.SecureRandom;
 
   // Non-recursive mkdir atomically claims a name; racers move on after AlreadyExists.
@@ -509,7 +511,7 @@ const make = Effect.gen(function* () {
       namedProjectIconSvg(name),
     );
     const gameFiles = game
-      ? yield* createStarter(fileSystem, path, cwd, engine, includeGlitchless)
+      ? yield* createStarter(fileSystem, path, cwd, engine, includeGlitchless, gameSdks)
       : [];
     if (!init || init.exitCode !== 0) {
       return init

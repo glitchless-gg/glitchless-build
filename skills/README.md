@@ -73,7 +73,7 @@ Before a job, the crew should check the tool’s current options using a free, r
 
 If you name a provider, model or version, the crew should keep that choice and ask before substituting anything. Otherwise, use the newest stable option that fits your inputs, requested output and approved budget. A newer Tripo model might support textured meshes but lack quad export. For that job, the crew should check for quad support first. Verify limits, permissions, generation and download prices before spending. Keep the same job ID and model when resuming a take.
 
-For new 3D assets, start with Tripo HD and check the connected tool for its newest stable compatible HD version. A request for speed or fewer triangles still uses HD. Ask before switching to Smart Mesh, another service or a local substitute. To connect Tripo, open **AI Tools → Game tools → Tripo**, select **Connect** or **Sign in**, then **Apply new tools to thread**.
+For new 3D assets, start with Tripo HD and check the connected tool for its newest stable compatible HD version. A request for speed or fewer triangles still uses HD. Ask before switching to Smart Mesh, another service or a local substitute. To connect Tripo, open **Tools → Game tools → Tripo**, select **Connect** or **Sign in**, then **Apply new tools to thread**.
 
 Some tools choose their own model. The `$nano-banana-3` shortcut opens the Antigravity guide. It cannot select or verify an image model. Report the model only when the tool identifies it. When a specific version is required and the tool cannot confirm it, stop and ask.
 

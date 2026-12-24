@@ -13,7 +13,7 @@ import { sampleWorkspace } from "../games/coverStore";
 import { GameContext } from "../games/gameContext";
 import type { StudioGame, StudioItem } from "../games/gameActivity";
 import { PlayContext } from "../games/GamePlay";
-import { GameRail } from "../games/GameRail";
+import { GameRail, RailTools } from "../games/GameRail";
 import { StudioView } from "../games/StudioView";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle } from "../ui/popover";
@@ -149,6 +149,7 @@ function SampleGame({ game }: { readonly game: EnvironmentProject }) {
             >
               <PlayContext value={{ ...samplePlay, playLabel: gt`Play ${{ version: "v2" }}` }}>
                 <GameRail compact />
+                <RailTools drawer>{null}</RailTools>
               </PlayContext>
             </GameContext>
           </div>

@@ -18,11 +18,13 @@ import {
   PlayIcon,
   SquareTerminalIcon,
   BotIcon,
+  CodeIcon,
   ChartNoAxesCombinedIcon,
   ChevronRightIcon,
   Gamepad2Icon,
+  GaugeIcon,
+  UsersRoundIcon,
   ImagesIcon,
-  GalleryHorizontalEndIcon,
   MessagesSquareIcon,
   PaletteIcon,
   PlugIcon,
@@ -30,22 +32,32 @@ import {
   Settings2Icon,
 } from "lucide-react";
 import { use, useState, type ReactNode } from "react";
+import { recordPanelUse } from "../../buildUsage";
 import { openCommandPalette } from "../../commandPaletteBus";
-import { nextActions } from "./nextActions";
+import { nextActions, playerDataActions } from "./nextActions";
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import { cn } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
 import { GameTools } from "../game-tools/GameTools";
 
 import { Dialog, DialogPopup, DialogHeader, DialogTitle, DialogPanel } from "../ui/dialog";
-import { MenuItem, MenuSub, MenuSubPopup, MenuSubTrigger } from "../ui/menu";
+import {
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuSub,
+  MenuSubPopup,
+  MenuSubTrigger,
+  MenuTrigger,
+} from "../ui/menu";
+import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 
 import { BoxArtEditor } from "./BoxArtEditor";
 import { sampleWorkspace } from "./coverStore";
 import { GameCover } from "./GameCover";
-import { GameLinks, railRow, railSection, useGameLinks } from "./GameLinks";
-import { DevinCloudButton } from "./DevinCloud";
+import { GameLinks, RailTip, railRow, railSection, useGameLinks } from "./GameLinks";
+import { DevinCloudRow } from "./DevinCloud";
 import { TourButton } from "../onboarding/TourButton";
 import { GameContext } from "./gameContext";
 import { useAssetBoard, useGameLibrary } from "./useGameLibrary";
@@ -87,7 +99,7 @@ function RailEditor({
   );
 }
 
-function RailTools({ game, close }: { game: EnvironmentProject; close: () => void }) {
+function ToolsDialog({ game, close }: { game: EnvironmentProject; close: () => void }) {
   const canManage = useAtomValue(
     serverEnvironment.mcpGatewaySignInStart.permissionAtom(game.environmentId),
   );
@@ -121,18 +133,24 @@ export function useGameActions() {
   const links = useGameLinks();
   const edit = () => setModal("edit");
   const media = [
-    ...(references ? [{ ...links.references, run: () => void references.open() }] : []),
     ...(assets
       ? [{ ...links.assets, run: () => void assets() }]
       : context?.onAssets
-        ? [{ label: gt`Art`, icon: GalleryHorizontalEndIcon, run: context.onAssets }]
+        ? [{ ...links.assets, label: gt`Art`, run: context.onAssets }]
         : []),
+    ...(references ? [{ ...links.references, run: () => void references.open() }] : []),
   ];
   const tools = { ...links.tools, run: () => setModal("tools") };
+  const theme = {
+    label: gt`Theme`,
+    icon: PaletteIcon,
+    tip: gt`Change this game’s colors and backdrop.`,
+    run: () => setModal("theme"),
+  };
   const direct = game
     ? [
+        ...(context?.onQuestLog ? [{ ...links.quest, run: context.onQuestLog }] : []),
         ...(context?.onStoryboard ? [{ ...links.design, run: context.onStoryboard }] : []),
-        { label: gt`Theme`, icon: PaletteIcon, run: () => setModal("theme") },
       ]
     : [
         {
@@ -152,7 +170,7 @@ export function useGameActions() {
         {modal !== "tools" ? (
           <RailEditor game={game} theme={modal === "theme"} close={() => setModal(null)} />
         ) : (
-          <RailTools game={game} close={() => setModal(null)} />
+          <ToolsDialog game={game} close={() => setModal(null)} />
         )}
       </DialogPopup>
     </Dialog>
@@ -190,20 +208,17 @@ export function useGameActions() {
     edit,
     media,
     tools,
+    theme,
     direct,
     dialog,
     kit,
     engine,
-    quest: context?.onQuestLog,
   };
 }
 
-// The optional + menu owns draft suggestions. A live game rail does not
-// need to compute a prompt list every time crew progress changes.
-function GameDraftMenu() {
+function useGameDrafts() {
   const context = use(GameContext);
   const gt = useGT();
-  if (!context?.onDraft) return null;
   const ask = (prompt: string) => {
     if (!context?.onDraft?.(prompt)) {
       toastManager.add({
@@ -212,6 +227,65 @@ function GameDraftMenu() {
       });
     }
   };
+  const playerOptions = {
+    players: { label: gt`Player insights`, icon: ChartNoAxesCombinedIcon },
+    performance: {
+      label: gt({ context: "game performance for real players" })`Live performance`,
+      icon: GaugeIcon,
+    },
+    feedback: { label: gt`Player feedback`, icon: MessagesSquareIcon },
+  };
+  return { context, ask, playerOptions };
+}
+
+function PlayerData() {
+  const { context, ask, playerOptions } = useGameDrafts();
+  const gt = useGT();
+  if (!context?.onDraft) return null;
+  const actions = playerDataActions(context);
+  if (!actions.length) return null;
+  return (
+    <Menu onOpenChange={(open) => open && recordPanelUse(context.game, "Player data")}>
+      <RailTip
+        side="top"
+        tip={gt`Ask how real players are doing, from stuck spots to feedback.`}
+        render={
+          <MenuTrigger
+            render={
+              <Button
+                size="sm-multiline"
+                variant="ghost"
+                className="min-w-0 justify-start text-start last:odd:col-span-2 pointer-coarse:min-h-11"
+              />
+            }
+          />
+        }
+      >
+        <UsersRoundIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 leading-snug tracking-tight wrap-anywhere">
+          <T>Player data</T>
+        </span>
+      </RailTip>
+      <MenuPopup align="end">
+        {actions.map((name) => {
+          const { label, icon: Icon } = playerOptions[name];
+          return (
+            <MenuItem key={name} density="touch" onClick={() => ask(gameRequests[name])}>
+              <Icon aria-hidden />
+              {label}
+            </MenuItem>
+          );
+        })}
+      </MenuPopup>
+    </Menu>
+  );
+}
+
+// Only the + menu needs to evaluate suggestions from the conversation.
+function GameDraftMenu() {
+  const { context, ask, playerOptions } = useGameDrafts();
+  const gt = useGT();
+  if (!context?.onDraft) return null;
   const options = {
     swarm: { label: gt`Swarm 3 takes`, icon: OrbitIcon },
     audio: { label: gt`Add SFX & music`, icon: Music2Icon },
@@ -220,8 +294,6 @@ function GameDraftMenu() {
     repair: { label: gt`Check missing SDK files`, icon: ActivityIcon },
     first: { label: gt`Build a playable scene`, icon: PlayIcon },
     playtest: { label: gt`Run a playtest`, icon: Gamepad2Icon },
-    players: { label: gt`Player insights`, icon: ChartNoAxesCombinedIcon },
-    feedback: { label: gt`Player feedback`, icon: MessagesSquareIcon },
     debug: { label: gt`Reproduce a bug`, icon: BugIcon },
     lag: { label: gt`Check for lag`, icon: ActivityIcon },
     board: { label: gt`Review game art`, icon: ImagesIcon },
@@ -238,7 +310,7 @@ function GameDraftMenu() {
     compare: { label: gt`Compare versions`, icon: LayersIcon },
     mockup: { label: gt`Review the mockup`, icon: PointerIcon },
   };
-  const { next, tasks, creation } = nextActions(context);
+  const { next, tasks, insights, creation } = nextActions(context);
   const drafts = [
     ...creation.map((name) => ({ ...options[name], prompt: gameRequests[name] })),
     ...(next ? [{ label: next, icon: BotIcon, prompt: next }] : []),
@@ -246,6 +318,7 @@ function GameDraftMenu() {
       ...options[name],
       prompt: gameRequests[name === "lag" ? "localLag" : name],
     })),
+    ...insights.map((name) => ({ ...playerOptions[name], prompt: gameRequests[name] })),
   ];
   return (
     <MenuSub>
@@ -274,7 +347,7 @@ export function GameRailMenu({
   children: ReactNode;
   onKey: React.KeyboardEventHandler<HTMLDivElement>;
 }) {
-  const { game, direct, edit, quest } = actions;
+  const { game, direct, edit } = actions;
   return (
     <>
       {game && (
@@ -283,13 +356,7 @@ export function GameRailMenu({
           <T>Box art</T>
         </MenuItem>
       )}
-      {quest && (
-        <MenuItem onClick={quest}>
-          <FlagIcon />
-          <T>Quest log</T>
-        </MenuItem>
-      )}
-      {[...actions.media, ...direct, ...(game ? [actions.tools] : [])].map(
+      {[...actions.media, ...direct, ...(game ? [actions.theme, actions.tools] : [])].map(
         ({ label, icon: Icon, run }) => (
           <MenuItem key={label} onClick={run}>
             <Icon />
@@ -309,23 +376,37 @@ export function GameRailMenu({
   );
 }
 
-export function GameRail({ compact = false }: { compact?: boolean }) {
+export function GameRail({
+  compact = false,
+  crew,
+}: {
+  compact?: boolean;
+  /** This chat's agents, which belong with the crew. */
+  crew?: ReactNode;
+}) {
   const actions = useGameActions();
   const gt = useGT();
   const context = use(GameContext);
   const spectator = context?.spectator;
-  const { game, direct, tools, edit, dialog, kit, engine } = actions;
+  const { game, direct, edit, theme, dialog, kit, engine } = actions;
   return (
     <section className={compact ? "p-3 pb-0" : undefined} aria-label={gt`Game overview`}>
       {game ? (
         <div
           className={cn("mb-2 flex items-center gap-1", !compact && "rounded-lg bg-muted/50 pe-1")}
         >
-          <button
-            type="button"
-            onClick={edit}
-            aria-description={gt`Box art and theme`}
-            className="group/art flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg p-1 text-start hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring"
+          <RailTip
+            tip={gt`Change the box art and theme.`}
+            render={
+              <button
+                type="button"
+                onClick={() => {
+                  recordPanelUse(game, "Box art");
+                  edit();
+                }}
+                className="group/art flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg p-1 text-start hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring"
+              />
+            }
           >
             <span className="relative shrink-0">
               <GameCover game={game} className="size-11 rounded-lg" />
@@ -342,7 +423,7 @@ export function GameRail({ compact = false }: { compact?: boolean }) {
                 {kit ? engine + " · " + kit : (engine ?? <T>Box art and theme</T>)}
               </span>
             </span>
-          </button>
+          </RailTip>
         </div>
       ) : (
         <p className="px-3 py-2 text-xs text-muted-foreground">
@@ -355,98 +436,162 @@ export function GameRail({ compact = false }: { compact?: boolean }) {
             <GamePlayButton rail />
           </div>
           <NativePlaytestPanel />
-          <GameLinks items={actions.media} />
+          <QuestTracker />
         </>
       )}
-      <GameLinks items={direct} />
+      <div className={game ? "mt-2 border-t" : undefined}>
+        <GameLinks
+          items={[
+            ...actions.media,
+            ...direct,
+            ...(game
+              ? [
+                  {
+                    ...theme,
+                    run: () => {
+                      recordPanelUse(game, "Theme");
+                      theme.run();
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        >
+          {game && <PlayerData />}
+        </GameLinks>
+      </div>
       {game && spectator ? <SpectatorReactions view={spectator} /> : null}
       {game && (
-        <div data-tour="crew" className="scroll-my-3 empty:hidden">
+        <div data-tour="crew" className={cn("scroll-my-3 empty:hidden", railSection)}>
           <LiveCrew rail models />
         </div>
       )}
-      {game ? <QuestTracker /> : null}
+      {crew}
       <CrewSamples rail />
       <GameTasks compact={compact} />
       {game && game.workspaceRoot !== sampleWorkspace && (
-        <GameSync
-          key={game.environmentId + game.id}
-          placement="rail"
-          environmentId={game.environmentId}
-          projectId={game.id}
-          name={game.title}
-        />
-      )}
-      {game && <DevinCloudButton placement="rail" source={{ game, quest: context?.quest }} />}
-      {game && (
-        <details data-tour="tools" className={cn("group/connections", railSection)}>
-          <summary className={railRow}>
-            <PlugIcon aria-hidden />
-            <T>AI Tools</T>
-            <ChevronRightIcon
-              aria-hidden
-              className="ms-auto size-3.5 text-muted-foreground group-open/connections:rotate-90"
+        <DevinCloudRow source={{ game, quest: context?.quest }}>
+          {(cloud) => (
+            <GameSync
+              key={game.environmentId + game.id}
+              placement="rail"
+              environmentId={game.environmentId}
+              projectId={game.id}
+              name={game.title}
+              cloud={cloud}
             />
-          </summary>
-          <GameLinks
-            items={[
-              {
-                label: gt`AI agents`,
-                icon: BotIcon,
-                run: () => context?.onSettings?.("/settings/providers"),
-              },
-              tools,
-              {
-                label: gt`MCP servers`,
-                icon: PlugIcon,
-                run: () => context?.onSettings?.("/settings/tools"),
-              },
-            ]}
-          />
-        </details>
+          )}
+        </DevinCloudRow>
       )}
       {dialog}
     </section>
   );
 }
 
-export function DeveloperTools({
+/** The panel's last row: what this game can connect to, then the tools for working on its code. */
+export function RailTools({
   drawer = false,
   children,
   onOpenChange,
 }: {
   children: ReactNode;
   drawer?: boolean;
+  /** Whether the developer tools show, which needs both folds open. */
   onOpenChange?: (value: boolean) => void;
 }) {
+  const gt = useGT();
+  const [open, setOpen] = useState(false);
+  const [developer, setDeveloper] = useState(false);
   const context = use(GameContext);
+  const { game, tools, dialog } = useGameActions();
   const play = useGamePlay();
   return (
     <details
-      className={cn("group/dev", railSection, drawer && "mx-3 mb-3")}
-      onToggle={(e) => onOpenChange?.(e.currentTarget.open)}
+      data-tour="tools"
+      className={cn("group/tools", drawer && "mx-3 mb-3")}
+      onToggle={(e) => {
+        if (e.currentTarget.open) recordPanelUse(game, "Tools");
+        setOpen(e.currentTarget.open);
+        onOpenChange?.(e.currentTarget.open && developer);
+      }}
     >
-      <summary className={railRow}>
+      <RailTip
+        tip={gt`Connect AI agents and creative tools, or open the developer tools.`}
+        render={<summary className={railRow} />}
+      >
         <WrenchIcon aria-hidden />
-        <T>Developer tools</T>
+        <T>Tools</T>
         <ChevronRightIcon
           aria-hidden
-          className="ms-auto size-3.5 text-muted-foreground group-open/dev:rotate-90"
+          className="ms-auto size-3.5 text-muted-foreground group-open/tools:rotate-90"
         />
-      </summary>
-      {play && (
-        <button type="button" onClick={play.options} className={railRow}>
-          <Settings2Icon aria-hidden />
-          <T>Play options</T>
-        </button>
+      </RailTip>
+      {game && (
+        <GameLinks
+          items={[
+            {
+              label: gt`AI agents`,
+              icon: BotIcon,
+              tip: gt`Sign in to the agents that build your game.`,
+              run: () => context?.onSettings?.("/settings/providers"),
+            },
+            { ...tools, tip: gt`Connect art, music, voice and engine tools.` },
+            {
+              label: gt`MCP servers`,
+              icon: PlugIcon,
+              tip: gt`Connect any other tool that has an MCP server.`,
+              run: () => context?.onSettings?.("/settings/tools"),
+            },
+          ]}
+        />
       )}
-      {drawer && context?.onTerminal && (
-        <button type="button" onClick={context.onTerminal} className={railRow}>
-          <SquareTerminalIcon aria-hidden />
-          <T>Toggle terminal drawer</T>
-        </button>
-      )}
-      {children}
+      <details
+        className="group/dev"
+        onToggle={(e) => {
+          // React bubbles toggle, and the Tools fold around this one listens for its own.
+          e.stopPropagation();
+          setDeveloper(e.currentTarget.open);
+          onOpenChange?.(open && e.currentTarget.open);
+        }}
+      >
+        <RailTip
+          tip={gt`Play settings, the terminal and this game’s code changes.`}
+          render={<summary className={railRow} />}
+        >
+          <CodeIcon aria-hidden />
+          <T>Developer tools</T>
+          <ChevronRightIcon
+            aria-hidden
+            className="ms-auto size-3.5 text-muted-foreground group-open/dev:rotate-90"
+          />
+        </RailTip>
+        {play && (
+          <RailTip
+            tip={gt`Choose what Play opens, test on a phone or see your last playtest.`}
+            render={
+              <button
+                type="button"
+                onClick={() => {
+                  recordPanelUse(game, "Play options");
+                  play.options();
+                }}
+                className={railRow}
+              />
+            }
+          >
+            <Settings2Icon aria-hidden />
+            <T>Play options</T>
+          </RailTip>
+        )}
+        {drawer && context?.onTerminal && (
+          <button type="button" onClick={context.onTerminal} className={railRow}>
+            <SquareTerminalIcon aria-hidden />
+            <T>Toggle terminal drawer</T>
+          </button>
+        )}
+        {children}
+      </details>
+      {dialog}
     </details>
   );
 }

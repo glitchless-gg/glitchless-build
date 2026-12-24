@@ -21,6 +21,7 @@ import {
 } from "@t3tools/client-runtime/state/subagentRuntime";
 import {
   deriveThreadSubagentsOverview,
+  isFiredSubagentRow,
   subagentThreadTarget,
   type ThreadSubagentOverviewRow,
 } from "@t3tools/client-runtime/state/thread-subagents";
@@ -45,6 +46,8 @@ import {
   GitBranchIcon,
   GitForkIcon,
   SquareIcon,
+  UserMinusIcon,
+  UserPlusIcon,
 } from "lucide-react";
 import { createContext, Fragment, use, useState, type ReactNode } from "react";
 
@@ -90,6 +93,7 @@ import { phaseElapsed } from "./ThreadLineageWorkflowRow";
 import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
 import { EnvironmentSubagentAvatar } from "./V2LifecycleRow";
 import {
+  failedCrewRows,
   formatCompactPreview,
   orderCrewRows,
   workingCrewRows,
@@ -127,6 +131,8 @@ interface PanelCtxValue {
   >;
   readonly stoppingId: string | null;
   readonly canOperate: boolean;
+  /** Absent when this server or person cannot fire agents. */
+  readonly fire: ((rows: readonly ThreadSubagentOverviewRow[], fired: boolean) => void) | undefined;
   readonly canOperateWorkflow: boolean;
   readonly openSideThread: (threadId: ThreadId, intent: SideThreadOpenIntent) => void;
   readonly openInMain: (threadId: ThreadId) => void;
@@ -205,6 +211,42 @@ function RowActionButton(props: {
     />
   );
 }
+
+function useFireMenuAction(row: ThreadSubagentOverviewRow) {
+  const ctx = use(PanelCtx)!;
+  const gt = useGT();
+  const { fire } = ctx;
+  if (!fire || !canFire(row)) return undefined;
+  const fired = isFiredSubagentRow(row);
+  return {
+    label: fired ? gt`Rehire this agent` : gt`Fire this agent`,
+    run: () => fire([row], !fired),
+  };
+}
+
+function FireAction({ row, title }: { row: ThreadSubagentOverviewRow; title: string }) {
+  const ctx = use(PanelCtx)!;
+  const gt = useGT();
+  if (!ctx.fire || !canFire(row)) return null;
+  const fired = isFiredSubagentRow(row);
+  return (
+    <RowActionButton
+      label={fired ? gt`Rehire ${{ agent: title }}` : gt`Fire ${{ agent: title }}`}
+      tooltip={fired ? <T>Rehire this agent</T> : <T>Fire this agent</T>}
+      onClick={() => ctx.fire?.([row], !fired)}
+    >
+      {fired ? (
+        <UserPlusIcon aria-hidden className="size-3.5" />
+      ) : (
+        <UserMinusIcon aria-hidden className="size-3.5" />
+      )}
+    </RowActionButton>
+  );
+}
+
+// An agent of an agent leaves with it. A working one is stopped first.
+const canFire = (row: ThreadSubagentOverviewRow) =>
+  row.depth === 0 && (row.childShell ?? row.rawSubagent) !== null && !row.subtreeActive;
 
 function SubagentRowTrailing(props: {
   readonly status: ThreadSubagentOverviewRow["status"];
@@ -370,6 +412,7 @@ function RemoteSubagentRow(props: {
   const gt = useGT();
   const trigger = useSideThreadTrigger();
   const { row, subagent } = props;
+  const fireAction = useFireMenuAction(row);
   const { remoteChild } = subagent;
   const childRef = scopeThreadRef(remoteChild.environmentId, remoteChild.threadId);
   const childShell = useQuietThreadShell(childRef);
@@ -451,7 +494,11 @@ function RemoteSubagentRow(props: {
           ) : null
         }
         updatedAt={!row.active && row.updatedAt ? DateTime.formatIso(row.updatedAt) : null}
-        triggerProps={opener ? trigger(opener.open, { panel: opener.mode === "linked" }) : null}
+        triggerProps={
+          opener
+            ? trigger(opener.open, { panel: opener.mode === "linked", action: fireAction })
+            : null
+        }
         tooltip={
           <TooltipPopup side="left">
             <span className="block font-medium">{title}</span>
@@ -464,6 +511,7 @@ function RemoteSubagentRow(props: {
             </span>
           </TooltipPopup>
         }
+        actions={ctx.fire && canFire(row) ? <FireAction row={row} title={title} /> : null}
       />
       <DeskPictures row={row} />
     </li>
@@ -479,6 +527,7 @@ function SubagentRowItem(props: {
   const m = useMessages();
   const trigger = useSideThreadTrigger();
   const { row } = props;
+  const fireAction = useFireMenuAction(row);
   const { subagent, rawSubagent, childShell, childThreadId, workflowGroup, status, active } = row;
   const depth = props.depthOverride ?? row.depth;
   const [workflowExpanded, setWorkflowExpanded] = useState(
@@ -730,7 +779,11 @@ function SubagentRowItem(props: {
           ) : null
         }
         updatedAt={!active && row.updatedAt ? DateTime.formatIso(row.updatedAt) : null}
-        triggerProps={openTrigger(childThreadId)}
+        triggerProps={
+          childThreadId !== null
+            ? trigger((intent) => ctx.openSideThread(childThreadId, intent), { action: fireAction })
+            : null
+        }
         tooltip={
           subagent && providerInstanceId ? (
             <ThreadHoverCardPopup side="left">
@@ -785,7 +838,7 @@ function SubagentRowItem(props: {
           ) : null
         }
         actions={
-          stopTarget !== null || childThreadId !== null ? (
+          stopTarget !== null || childThreadId !== null || (ctx.fire && canFire(row)) ? (
             <>
               {stopTarget !== null ? (
                 <RowActionButton
@@ -811,6 +864,7 @@ function SubagentRowItem(props: {
                   )}
                 </RowActionButton>
               ) : null}
+              <FireAction row={row} title={title} />
               {childThreadId !== null ? (
                 <RowActionButton
                   label={gt`Open in main view`}
@@ -916,6 +970,9 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
     orchestrationEnvironment.stopWorkflow.permissionAtom(environmentId),
   );
   const [stoppingId, setStoppingId] = useState<string | null>(null);
+  const fireSubagents = useAtomCommand(threadEnvironment.fireSubagents);
+  const supportsFire =
+    useServerConfigs().get(environmentId)?.environment.capabilities.subagentFire === true;
 
   const currentThread = projection?.thread ?? currentShell?.source ?? null;
   const overview = deriveThreadSubagentsOverview({
@@ -965,6 +1022,37 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
       });
     }
   };
+
+  const fire = async (rows: readonly ThreadSubagentOverviewRow[], fired: boolean) => {
+    const result = await fireSubagents({
+      environmentId,
+      input: {
+        threadId,
+        childThreadIds: rows.flatMap((row) => row.childShell?.id ?? []),
+        subagentIds: rows.flatMap((row) =>
+          row.childShell === null ? (row.rawSubagent?.id ?? []) : [],
+        ),
+        fired,
+      },
+    });
+    if (result._tag === "Failure") {
+      toastManager.add({
+        type: "error",
+        title: fired ? gt`Could not fire the agent` : gt`Could not rehire the agent`,
+      });
+    } else if (fired) {
+      toastManager.add({
+        type: "success",
+        title: gt`${plural(
+          { count: rows.length },
+          { one: part`Agent fired`, other: part`${{ count: rows.length }} agents fired` },
+        )}`,
+        description: gt`Their work and chats are kept.`,
+        actionProps: { children: gt`Undo`, onClick: () => void fire(rows, false) },
+      });
+    }
+  };
+  const canFireAgents = canOperate && supportsFire;
 
   const showThread = (targetThreadId: ThreadId, intent: SideThreadOpenIntent) => {
     const target = openSideThread({
@@ -1021,6 +1109,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
   const rosterKey = JSON.stringify([environmentId, threadId, crewRun?.id]);
   const [openedDesk, setOpenedDesk] = useState<string | null>(null);
   const showIdle = expanded === rosterKey;
+  const [firedOpen, setFiredOpen] = useState(false);
   const retained = new Set(
     availableCrew(game?.research ?? projection?.subagents ?? []).map((task) => task.id),
   );
@@ -1037,11 +1126,12 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
         )
       : overview.rows;
   const idleCount = overview.rows.length - seats.length;
+  const failed = canFireAgents ? failedCrewRows(overview.rows, retained) : [];
   const currentProject = projects.find((project) => project.id === currentThread?.projectId);
   const providers = providersByEnvironment.get(environmentId);
   const crewSeats = new Map<string, Seat>(
     crew || game
-      ? overview.rows.map((row) => {
+      ? [...overview.rows, ...overview.firedRows].map((row) => {
           const { subagent } = row;
           const childShell = shellOf(row);
           const child = row.childThreadId;
@@ -1097,6 +1187,10 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
             sortTimeMs: row.sortTimeMs,
             title,
             model,
+            fire:
+              canFireAgents && canFire(row) && !isFiredSubagentRow(row)
+                ? () => void fire([row], true)
+                : undefined,
             card:
               subagent && model ? (
                 <SubagentTooltipContent
@@ -1166,7 +1260,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
     />
   ) : null;
 
-  if (overview.rows.length === 0) {
+  if (overview.rows.length + overview.firedRows.length === 0) {
     const loadingEmpty =
       familyReadState === "pending" ||
       (familyReadState !== "failed" &&
@@ -1226,6 +1320,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
           stoppingId,
           canOperate,
           canOperateWorkflow,
+          fire: canFireAgents ? (rows, fired) => void fire(rows, fired) : undefined,
           openSideThread: showThread,
           openInMain,
           stopTarget: (stopKey, target) => void stopTarget(stopKey, target),
@@ -1240,11 +1335,39 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
                 expanded={showIdle}
                 onToggle={() => setExpanded(showIdle ? null : rosterKey)}
               />
+              {failed.length > 0 && (
+                <div className="flex min-h-8 items-center justify-between gap-2 px-2 text-xs text-destructive">
+                  {gt`${plural(
+                    { count: failed.length },
+                    {
+                      one: part`${{ count: failed.length }} agent failed`,
+                      other: part`${{ count: failed.length }} agents failed`,
+                    },
+                  )}`}
+                  <Button size="xs" variant="outline" onClick={() => void fire(failed, true)}>
+                    <UserMinusIcon aria-hidden />
+                    {failed.length === 1 ? <T>Fire</T> : <T>Fire all failed</T>}
+                  </Button>
+                </div>
+              )}
               <ul aria-label={gt`Subagents`} className="m-0 flex list-none flex-col p-0">
                 {visibleRows.map((row) => (
                   <SubagentRowItem key={row.key} row={row} />
                 ))}
               </ul>
+              <IdleCrewToggle
+                fired
+                count={overview.firedRows.length}
+                expanded={firedOpen}
+                onToggle={() => setFiredOpen(!firedOpen)}
+              />
+              {firedOpen && overview.firedRows.length > 0 && (
+                <ul aria-label={gt`Fired agents`} className="m-0 flex list-none flex-col p-0">
+                  {overview.firedRows.map((row) => (
+                    <SubagentRowItem key={row.key} row={row} />
+                  ))}
+                </ul>
+              )}
               {familyReadState === "failed" ? (
                 <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 px-2 pt-2 text-xs text-muted-foreground">
                   <span className="min-w-0 truncate">

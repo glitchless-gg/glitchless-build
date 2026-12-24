@@ -419,6 +419,8 @@ export interface ThreadSubagentOverviewRow {
 
 export interface ThreadSubagentsOverview {
   readonly rows: ReadonlyArray<ThreadSubagentOverviewRow>;
+  /** Agents fired from the crew, with their own agents. Left out of `rows` and every count. */
+  readonly firedRows: ReadonlyArray<ThreadSubagentOverviewRow>;
   readonly workflowMemberDescendants: ReadonlyMap<
     ThreadId,
     ReadonlyArray<ThreadSubagentOverviewRow>
@@ -427,6 +429,24 @@ export interface ThreadSubagentsOverview {
   readonly totalCount: number;
   readonly liveCount: number;
   readonly settledCount: number;
+}
+
+/** Older tasks are not loaded, so a worker's thread answers for it whenever there is one. */
+export function isFiredSubagentRow(
+  row: Pick<ThreadSubagentOverviewRow, "childShell" | "rawSubagent">,
+): boolean {
+  return row.childShell === null
+    ? row.rawSubagent?.firedAt !== undefined
+    : isFiredSubagentShell(row.childShell);
+}
+
+export function isFiredSubagentShell(
+  shell: Pick<OrchestrationV2ThreadShell, "firedAt" | "latestRunRequestedAt">,
+): boolean {
+  return (
+    shell.firedAt != null &&
+    dateTimeMillis(shell.latestRunRequestedAt) <= dateTimeMillis(shell.firedAt)
+  );
 }
 
 interface OverviewTreeNode {
@@ -817,7 +837,10 @@ export function deriveThreadSubagentsOverview(input: {
   });
 
   rootNodes.sort(compareOverviewNodes);
-  const rows = flattenOverviewNodes(rootNodes);
+  // A fired agent that works again, such as after a message in its chat, is back in view.
+  const isFired = ({ row }: OverviewTreeNode) => isFiredSubagentRow(row) && !row.subtreeActive;
+  const rows = flattenOverviewNodes(rootNodes.filter((node) => !isFired(node)));
+  const firedRows = flattenOverviewNodes(rootNodes.filter(isFired));
 
   const statuses: OrchestrationV2TurnItemStatus[] = [];
   let totalCount = 0;
@@ -840,6 +863,7 @@ export function deriveThreadSubagentsOverview(input: {
 
   return {
     rows,
+    firedRows,
     workflowMemberDescendants,
     statuses,
     totalCount,

@@ -31,6 +31,8 @@ export const gameRequests = {
     "Set up Glitchless for this game. Check the local SDK and existing games for a match first. Confirm the game and workspace with me before registering or sending data. Verify a tester session arrives.",
   lastPlaytest:
     "What went wrong in my last playtest? Walk me through the timeline and suggest one change to try.",
+  fixPlaytest:
+    "Fix the errors from my last playtest. Find what caused them, make the smallest change that stops them and check it in this build.",
   playtest:
     "Run glitchless_playtest once with sound off. What did the bot reach? Compare errors and lag with any saved baseline. Include remaining errors even if the comparison passes. Keep the baseline and game unchanged. Ask before setup.",
   players:

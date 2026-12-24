@@ -26,7 +26,8 @@ import { setBroadcastMode } from "../../broadcast/broadcastMode";
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
 import { makeThreadFixture } from "../../test-fixtures";
 import { SidebarProvider } from "../ui/sidebar";
-import { DevinCloudButton } from "./DevinCloud";
+import type { ComponentProps } from "react";
+import { DevinCloudButton, DevinCloudRow } from "./DevinCloud";
 import { devinGame } from "./devinGame";
 import { GameContext } from "./gameContext";
 import { StudioView } from "./StudioView";
@@ -53,6 +54,17 @@ const signedIn = { connected: true, orgId: "org-arcade", persistent: true, sessi
 const button = (name: string | RegExp) =>
   page.getByRole("button", { name, exact: typeof name === "string" });
 const view = page.getByRole("dialog");
+const CloudEntry = ({ source }: Pick<ComponentProps<typeof DevinCloudRow>, "source">) => (
+  <DevinCloudRow source={source}>
+    {(cloud) =>
+      cloud && (
+        <button type="button" onClick={cloud.open}>
+          {cloud.name} {cloud.action}
+        </button>
+      )
+    }
+  </DevinCloudRow>
+);
 const viewport = async (width: number, height: number) => {
   const { innerWidth, innerHeight } = window;
   await page.viewport(width, height);
@@ -227,7 +239,7 @@ it("keeps the reviewed task and limit bound to the Studio game through start, re
   );
   const rail = (source = game) => (
     <RegistryContext value={registry}>
-      <DevinCloudButton placement="rail" source={{ game: source }} />
+      <CloudEntry source={{ game: source }} />
     </RegistryContext>
   );
   await using screen = await render(studio, { router: "/studio" });
@@ -235,7 +247,6 @@ it("keeps the reviewed task and limit bound to the Studio game through start, re
   await expect.element(button(/Devin/)).not.toBeInTheDocument();
   expect(calls).toEqual([{ type: "state" }]);
   await screen.rerender(rail());
-  await screen.getByText("Cloud", { exact: true }).click();
   await button(/Devin Cloud/).click();
   await page.viewport(375, 812);
   await expect.element(button("Choose game version")).toHaveTextContent("Opus · Round 3");
@@ -324,7 +335,6 @@ it("keeps the reviewed task and limit bound to the Studio game through start, re
   await expect.element(button(/Devin/)).not.toBeInTheDocument();
   setBroadcastMode(true);
   await screen.rerender(rail({ ...game, id: ProjectId.make("other") }));
-  await screen.getByText("Cloud", { exact: true }).click();
   await button(/Devin Cloud/).click();
   await expect.element(button("Show on stream")).toBeVisible();
   expect(view.element().textContent).not.toContain("org-arcade");
@@ -353,9 +363,8 @@ it("keeps a local prototype draft through setup and never retries an unconfirmed
   });
   using _desktop = stubGlobal("desktopBridge", { devinCloud });
   await using screen = await render(
-    <DevinCloudButton placement="rail" source={{ game: { ...game, repositoryIdentity: null } }} />,
+    <CloudEntry source={{ game: { ...game, repositoryIdentity: null } }} />,
   );
-  await screen.getByText("Cloud", { exact: true }).click();
   await button(/Devin Cloud/).click();
   await button("Prototype").click();
   await page.getByLabelText("Task for Devin").fill("Prototype a pinball alley");

@@ -47,6 +47,8 @@ import {
   type OrchestratorMcpTarget,
   type OrchestratorMcpTaskCancelInput,
   type OrchestratorMcpTaskCancelResult,
+  type OrchestratorMcpTaskFireInput,
+  type OrchestratorMcpTaskFireResult,
   type OrchestratorMcpTaskSetAwakeInput,
   type OrchestratorMcpTaskSetAwakeResult,
   type OrchestratorMcpUpdateScheduledTaskInput,
@@ -247,6 +249,10 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     input: OrchestratorMcpTaskCancelInput,
   ) => Effect.Effect<OrchestratorMcpTaskCancelResult, OrchestratorMcpFailure>;
+  readonly fireTasks: (
+    scope: McpInvocationScope,
+    input: OrchestratorMcpTaskFireInput,
+  ) => Effect.Effect<OrchestratorMcpTaskFireResult, OrchestratorMcpFailure>;
   readonly createThreads: (
     scope: McpInvocationScope,
     input: OrchestratorMcpCreateThreadsInput,
@@ -4121,6 +4127,54 @@ const make = Effect.gen(function* () {
       return {
         taskId: input.taskId,
         status: "cancel_requested",
+      };
+    }),
+    fireTasks: Effect.fn("OrchestratorMcpService.fireTasks")(function* (callerScope, input) {
+      const { scope, parent } = yield* loadThreadCaller(callerScope, "task_fire");
+      yield* assertLiveCaller(scope, parent);
+      const { subagents } = yield* threadManagement
+        .getThreadRecords(parent.thread.id, ["subagents"])
+        .pipe(Effect.mapError(threadManagementFailure));
+      const worker = (task: OrchestrationV2Subagent) =>
+        task.childThreadId ?? task.remoteChild?.threadId ?? task.id;
+      const named = new Set<string>();
+      for (const taskId of input.taskIds ?? []) {
+        const task = subagents.find((candidate) => candidate.id === taskId);
+        if (task === undefined) return yield* taskNotFound(scope, taskId);
+        named.add(worker(task));
+      }
+      // The crew view shows each worker's latest job, so that is the one to mark.
+      const latest = new Map(subagents.map((task) => [worker(task), task]));
+      const firing = [...latest.values()]
+        .filter(
+          (task) =>
+            task.firedAt === undefined &&
+            (input.taskIds ? named.has(worker(task)) : task.status === "failed"),
+        )
+        .slice(0, 500);
+      const working = firing.find((task) => isOrchestrationV2WorkActive(task.status));
+      if (working)
+        return yield* failure(
+          "task_not_cancellable",
+          `${working.title ?? working.id} is still working. Stop it with task_cancel, then fire it.`,
+        );
+      if (firing.length > 0)
+        yield* threadManagement
+          .dispatch({
+            type: "subagent.fire",
+            commandId: stableCommandId({
+              scope,
+              operation: "task-fire",
+              requestKey: yield* requestKey(input.clientRequestId),
+            }),
+            threadId: parent.thread.id,
+            childThreadIds: [],
+            subagentIds: firing.map((task) => task.id),
+            fired: true,
+          })
+          .pipe(Effect.mapError(threadManagementFailure));
+      return {
+        fired: firing.map(({ id, title, status }) => ({ taskId: id, title, status })),
       };
     }),
     createThreads: Effect.fn("OrchestratorMcpService.createThreads")(

@@ -38,6 +38,7 @@ import {
   createThread,
   deleteThread,
   editQueuedRun,
+  fireSubagents,
   interruptThreadTurn,
   forkSideChat,
   forkThreadFromRun,
@@ -452,6 +453,12 @@ export function createThreadEnvironmentAtoms<R, E>(
     interruptTurn: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:interrupt-turn",
       execute: interruptTurn,
+      scheduler,
+      concurrency,
+    }),
+    fireSubagents: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:fire-subagents",
+      execute: fireSubagents,
       scheduler,
       concurrency,
     }),

@@ -196,6 +196,36 @@ describe("Spec: Delegated Completion Delivery", () => {
     },
   );
 
+  it.effect("firing a finished agent keeps its thread and result, and rehiring undoes it", () => {
+    const parent = Thread.ref("fire-parent");
+    const child = Thread.ref("fire-child");
+    return story(
+      Story.runningTurn(parent, "start task"),
+      Story.when(Thread.delegate(parent, "child job", { as: child, completionWake: "always" })),
+      Story.turnStarts(child, /child job/),
+      Story.emit(Provider.turnCompleted(parent)),
+      Story.emit(Provider.assistantMessage(child, "DONE_JOB")),
+      Story.emit(Provider.turnCompleted(child)),
+      Story.turnStarts(parent, /DONE_JOB/),
+      Story.emit(Provider.turnCompleted(parent)),
+      Story.when(Thread.fireDelegated(parent, child, true)),
+      Story.when(Thread.fireDelegated(parent, child, true)),
+      Story.projection(parent, (p) => {
+        assert.isDefined(p.subagents[0]?.firedAt);
+        assert.equal(p.subagents[0]?.status, "completed");
+        assert.include(p.subagents[0]?.result ?? "", "DONE_JOB");
+      }),
+      Story.projection(child, (p) => {
+        assert.isNotNull(p.thread.firedAt ?? null);
+        assert.isNull(p.thread.archivedAt);
+        assert.isNull(p.thread.deletedAt);
+      }),
+      Story.when(Thread.fireDelegated(parent, child, false)),
+      Story.projection(parent, (p) => assert.isUndefined(p.subagents[0]?.firedAt)),
+      Story.projection(child, (p) => assert.isNull(p.thread.firedAt ?? null)),
+    );
+  });
+
   it.effect("stopping only the lead keeps two builders running and delivers their results", () => {
     const parent = Thread.ref("lead-only");
     const first = Thread.ref("first-builder");

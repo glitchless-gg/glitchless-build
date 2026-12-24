@@ -41,7 +41,7 @@ import {
   NativePlaytestPanel,
   playtestFolders,
 } from "./NativePlaytest";
-import { DeveloperTools, GameRail } from "./GameRail";
+import { RailTools, GameRail } from "./GameRail";
 import { GameWorkspace } from "./GameWorkspace";
 import { FirstBuildGuide } from "./FirstBuild";
 import { GamePlayButton, GamePlayProvider, useGamePlay } from "./GamePlay";
@@ -1400,7 +1400,8 @@ it.each([1320, 375])(
     await button("Remove screenshot").click();
     await expect.element(page.getByAltText("Gameplay screenshot")).not.toBeInTheDocument();
     await button("Attach screenshot").click();
-    await expect.element(page.getByText("F8")).toBeVisible();
+    // Games keep the kit they were made with, so Build cannot name one Godot key.
+    await expect.element(page.getByText("F8")).not.toBeInTheDocument();
     expect(send).not.toHaveBeenCalled();
     await page.getByRole("textbox", { name: "What would you change?" }).fill("Keep this speed");
     await button("Dismiss notice").click();
@@ -1908,7 +1909,7 @@ it.each([1320, 375])(
             style={{ width: width === 375 ? "100%" : 318 }}
           >
             <GameRail compact />
-            <DeveloperTools>{null}</DeveloperTools>
+            <RailTools>{null}</RailTools>
           </div>
         </GameWorkspace>
       </RegistryContext.Provider>,
@@ -1945,7 +1946,8 @@ it.each([1320, 375])(
     expect(launch.mock.calls.map(([, request]) => request.input.id)).toEqual(["v2", "v1", "v2"]);
     expect(onRun).not.toHaveBeenCalled();
     expect(document.querySelector("[data-glitchless-play]")).toBeNull();
-    await screen.getByText("Developer tools").click();
+    await screen.getByText("Tools", { exact: true }).click();
+    await screen.getByText("Developer tools", { exact: true }).click();
     await expect.element(button("Play options")).toBeVisible();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
   },
