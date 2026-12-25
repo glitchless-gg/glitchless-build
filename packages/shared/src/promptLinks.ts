@@ -217,9 +217,9 @@ export function buildNewThreadLink(input: {
   readonly repository?: PromptLinkRepository | null;
   readonly provider?: string | null;
   readonly model?: string | null;
-  readonly origin?: string;
+  readonly origin?: string | undefined;
 }): string {
-  const url = new URL("/new", input.origin ?? DEFAULT_HOSTED_APP_URL);
+  const url = input.origin ? new URL("/new", input.origin) : new URL("glitchless-build://new");
   url.searchParams.set("prompt", input.prompt);
   if (input.repository) {
     const { host, path, url: repositoryUrl } = input.repository;

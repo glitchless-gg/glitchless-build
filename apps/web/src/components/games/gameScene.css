@@ -103,18 +103,20 @@
 [data-game-scene][data-scene="cover"] {
   container-type: size;
 }
+/* A backdrop runs for as long as its chat is open. Smooth timing redraws the whole
+   window, composer blur included, on every refresh. Step it instead. */
 @media (prefers-reduced-motion: no-preference) {
   [data-game-scene][data-moving="true"][data-scene="stars"]::after {
-    animation: game-stars-drift 25s linear infinite alternate;
+    animation: game-stars-drift 25s steps(200) infinite alternate;
   }
   [data-game-scene][data-moving="true"][data-scene="aurora"]::before {
-    animation: game-aurora 14s ease-in-out infinite alternate;
+    animation: game-aurora 14s steps(28) infinite alternate;
   }
   [data-game-scene][data-moving="true"][data-scene="rain"]::before {
-    animation: game-rain 1.9s linear infinite;
+    animation: game-rain 1.9s steps(57) infinite;
   }
   [data-game-scene][data-moving="true"][data-scene="rain"]::after {
-    animation: game-rain 2.9s linear infinite;
+    animation: game-rain 2.9s steps(87) infinite;
   }
 }
 @keyframes game-stars-drift {
@@ -127,9 +129,17 @@
     opacity: 1;
   }
 }
+/* The quarter stops keep an ease-in-out, which steps() alone cannot. */
 @keyframes game-aurora {
   from {
     transform: translate3d(-6%, -5%, 0) rotate(-6deg);
+  }
+  25% {
+    transform: translate3d(-4.45%, -3.84%, 0) rotate(-4.32deg);
+    animation-timing-function: steps(56);
+  }
+  75% {
+    transform: translate3d(4.45%, 2.84%, 0) rotate(5.32deg);
   }
   to {
     transform: translate3d(6%, 4%, 0) rotate(7deg);
@@ -260,32 +270,78 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-pixel-world][data-motion="true"] [data-world-bot="running"] > * {
+  [data-pixel-world][data-motion="true"] [data-world-bot="running"] > canvas {
     animation: world-busy 1.3s steps(1, end) var(--step) infinite;
   }
+  /* Swap two painted frames by opacity: background-position animates on the main thread
+     at every refresh. Keep the sprite itself still, or its pseudo-elements repaint too. */
+  [data-pixel-world][data-motion="true"] [data-world-bot="running"] [data-world-sprite] {
+    background-image: none;
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: url("/glitchless/crew.png") var(--frame-x) 37.45% / 1200% 1008% no-repeat;
+      animation: world-frame 1.3s steps(1, end) var(--step) infinite;
+    }
+    &::after {
+      opacity: 0;
+      transform: translateY(-2px);
+      background-position-y: 55.95%;
+      animation-name: world-next-frame;
+    }
+  }
   [data-pixel-world][data-motion="true"] [data-world-motes] {
-    animation: world-glimmer 8s ease-in-out infinite alternate;
+    animation: world-glimmer 8s steps(12) infinite alternate;
   }
   [data-pixel-world][data-motion="true"] [data-world-train] {
-    animation: world-express 15s linear infinite;
+    animation: world-express 15s steps(450) infinite;
   }
 }
 @keyframes world-busy {
   0%,
   65% {
     transform: translateY(0);
-    background-position-y: 37.45%;
   }
   24%,
   78% {
     transform: translateY(-2px);
-    background-position-y: 55.95%;
+  }
+}
+@keyframes world-frame {
+  0%,
+  65% {
+    opacity: 1;
+  }
+  24%,
+  78% {
+    opacity: 0;
+  }
+}
+@keyframes world-next-frame {
+  0%,
+  65% {
+    opacity: 0;
+  }
+  24%,
+  78% {
+    opacity: 1;
   }
 }
 @keyframes world-glimmer {
   from {
     transform: translateY(15px);
     opacity: 0.15;
+  }
+  25% {
+    transform: translateY(11px);
+    opacity: 0.24;
+    animation-timing-function: steps(48);
+  }
+  75% {
+    transform: translateY(-12px);
+    opacity: 0.79;
   }
   to {
     transform: translateY(-16px);

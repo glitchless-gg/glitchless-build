@@ -95,6 +95,7 @@ const askBox = (b: ServedPeer, bearer: string | undefined, headers: Record<strin
     ),
   ).pipe(
     Effect.map((response) => response.status),
+    Effect.provideService(FetchHttpClient.RequestInit, { credentials: "omit" }),
     Effect.provide(FetchHttpClient.layer),
   );
 

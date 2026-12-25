@@ -55,23 +55,20 @@ export async function antigravityManagedPath(
   segments: ReadonlyArray<string>,
   kind: "file" | "directory",
 ): Promise<{ readonly path: string; readonly info: NodeFS.Stats } | undefined> {
-  let current = profileRoot;
-  let info: NodeFS.Stats | undefined;
-  for (const [index, segment] of segments.entries()) {
-    current = NodePath.join(current, segment);
-    info = await NodeFSP.lstat(current).catch(() => undefined);
-    const expectFile = kind === "file" && index === segments.length - 1;
-    if (
-      info === undefined ||
-      info.isSymbolicLink() ||
-      (expectFile ? !info.isFile() : !info.isDirectory())
-    ) {
-      return undefined;
-    }
-  }
-  if (info === undefined) return undefined;
-  return (await NodeFSP.realpath(current).catch(() => undefined)) === current
-    ? { path: current, info }
+  const paths = segments.map((_, index) =>
+    NodePath.join(profileRoot, ...segments.slice(0, index + 1)),
+  );
+  const infos = await Promise.all(paths.map((path) => NodeFSP.lstat(path).catch(() => undefined)));
+  const isProven = infos.every((info, index) => {
+    if (info === undefined || info.isSymbolicLink()) return false;
+    return kind === "file" && index === infos.length - 1 ? info.isFile() : info.isDirectory();
+  });
+  const path = paths.at(-1);
+  const info = infos.at(-1);
+  if (!isProven || path === undefined || info === undefined) return undefined;
+  // Runs after every lstat, so a component swapped for a link meanwhile still fails.
+  return (await NodeFSP.realpath(path).catch(() => undefined)) === path
+    ? { path, info }
     : undefined;
 }
 

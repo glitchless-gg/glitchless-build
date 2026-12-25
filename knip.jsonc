@@ -15,8 +15,9 @@
         ".github/scripts/pr-limits.cjs",
         ".github/scripts/test-delta.cjs",
       ],
-      "vite": { "entry": [".github/**/*.test.cjs"] },
-      "vitest": { "entry": [".github/**/*.test.cjs"] },
+      // vite.config.ts matches tests in every folder, so its entries need the exclusion too.
+      "vite": { "entry": [".github/**/*.test.cjs", "!.repos/**"] },
+      "vitest": { "entry": [".github/**/*.test.cjs", "!.repos/**"] },
     },
     "evals": {
       // The grader loads these answers by path, as the server loads a definitions file.

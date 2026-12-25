@@ -35,11 +35,13 @@ import {
 } from "./providerUsageLimits.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import {
+  type GameRecords,
   ServerSettings,
   ServerSettingsFullWire,
   ServerSettingsWirePatch,
   SparseServerSettings,
   decodeSparseServerSettings,
+  withGameRecords,
 } from "./settings.ts";
 import { DesktopUpdateChannelSchema } from "./ipc.ts";
 
@@ -1162,6 +1164,10 @@ export const CompactServerConfig = ServerConfig.mapFields((fields) => ({
   ...fields,
   settings: Schema.optionalKey(fields.settings),
   sparseSettings: Schema.optionalKey(SparseServerSettings),
+  /** Projects whose game record matched the client's digest and is left out of `sparseSettings`. */
+  heldGameRecords: Schema.optionalKey(Schema.Array(ProjectId)),
+  /** The last published settings change these settings contain. */
+  settingsRevision: Schema.optionalKey(Schema.Int),
   modelCapabilityProfiles: Schema.optionalKey(ModelCapabilityProfiles),
   keybindingsOverridesOnly: Schema.optionalKey(Schema.Literal(true)),
 })).check(
@@ -1173,10 +1179,16 @@ export const CompactServerConfig = ServerConfig.mapFields((fields) => ({
 );
 export type CompactServerConfig = typeof CompactServerConfig.Type;
 
-export function expandCompactServerConfig(config: CompactServerConfig): ServerConfig {
+export function expandCompactServerConfig(
+  config: CompactServerConfig,
+  /** The records whose digests this client sent; must cover `heldGameRecords`. */
+  records: GameRecords = {},
+): ServerConfig {
   const {
     settings,
     sparseSettings,
+    heldGameRecords = [],
+    settingsRevision: _settingsRevision,
     modelCapabilityProfiles,
     keybindingsOverridesOnly: _keybindingsOverridesOnly,
     providers,
@@ -1187,10 +1199,19 @@ export function expandCompactServerConfig(config: CompactServerConfig): ServerCo
   if (resolvedSettings === undefined) {
     throw new Error("CompactServerConfig must include settings or sparseSettings.");
   }
+  if (heldGameRecords.some((projectId) => !Object.hasOwn(records, projectId))) {
+    throw new Error("CompactServerConfig left out a game record this client does not hold.");
+  }
   return {
     ...rest,
     providers: expandProviderModelCapabilities(providers, modelCapabilityProfiles),
-    settings: resolvedSettings,
+    settings:
+      heldGameRecords.length === 0
+        ? resolvedSettings
+        : withGameRecords(
+            resolvedSettings,
+            Object.fromEntries(heldGameRecords.map((id) => [id, records[id]!])),
+          ),
   };
 }
 

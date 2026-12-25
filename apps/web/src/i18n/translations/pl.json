@@ -17396,14 +17396,6 @@
   "0bafdf01b3799538": "Commit",
   "2d786f6466f42ba1": "Przerwij",
   "809d74fd98dd8b0f": "Checkoutnij gałąź funkcjonalności i kontynuuj",
-  "cfb1a85746fe42a4": "Dodawanie gwiazdki…",
-  "567b7f461cf778d0": "Dzięki za gwiazdkę!",
-  "a2edd9d3eaa0d17c": "To naprawdę pomaga Glitchless Build rosnąć.",
-  "3c5be802ccc64b05": "Otwórz GitHuba",
-  "ff8c7ba0ba1b192e": "Podoba Ci się Glitchless Build?",
-  "99020a2649fd8ba8": "Daj nam gwiazdkę na GitHubie, żebyśmy wiedzieli!",
-  "0bd1b8f50cb4b363": "Daj gwiazdkę na GitHubie",
-  "a9c009ddc444e832": "Zamknij",
   "6df5a5badc04a75a": "Ten komputer jest wyłączony",
   "ae659281075cedc6": "Brak podłączonego komputera",
   "3ad17519c118edf8": "Włącz go ponownie lub podłącz inny komputer.",
@@ -17515,6 +17507,7 @@
   ],
   "84e3d9146dd3e79f": "To połączenie nadal używa starych uprawnień, więc niektóre działania mogą już być niedostępne. Sparuj ponownie, używając nowego linku z potrzebnymi uprawnieniami.",
   "0456cc6a5159b7f9": "Otwórz Udostępnianie i dostęp",
+  "a9c009ddc444e832": "Zamknij",
   "5f1f54e42cd5b57a": "Poprzedni katalog roboczy",
   "68b22e747355ffc4": [
     "Klonowanie ",
@@ -29883,6 +29876,42 @@
       }
     ]
   ],
+  "9ccb77687cef50b9": [
+    [
+      "skipped",
+      "plural",
+      {
+        "one": [
+          "Nie skopiowano ",
+          [
+            "skipped"
+          ],
+          " elementu. Dowiązania i nazwy, które nie działają na każdym komputerze, zostają na miejscu."
+        ],
+        "few": [
+          "Nie skopiowano ",
+          [
+            "skipped"
+          ],
+          " elementów. Dowiązania i nazwy, które nie działają na każdym komputerze, zostają na miejscu."
+        ],
+        "many": [
+          "Nie skopiowano ",
+          [
+            "skipped"
+          ],
+          " elementów. Dowiązania i nazwy, które nie działają na każdym komputerze, zostają na miejscu."
+        ],
+        "other": [
+          "Nie skopiowano ",
+          [
+            "skipped"
+          ],
+          " elementu. Dowiązania i nazwy, które nie działają na każdym komputerze, zostają na miejscu."
+        ]
+      }
+    ]
+  ],
   "95144acf42ef307e": "Nie dokończono kopiowania.",
   "bec5248765691978": "Komputery",
   "914d0a2b0cfc73e9": "Chmura",
@@ -39380,19 +39409,13 @@
   "111dbc8f88feacff": "Brak pasujących języków.",
   "003aa9115365f752": "Sortuj według",
   "736406a96ddadcd8": "Tylko pobrane",
-  "e235f5c3d6d16c2e": [
+  "332e77d3b1a22673": [
     "Nie zalecamy zarządzania wieloma kontami ",
     {
       "i": 1,
       "v": "v"
     },
-    " w aplikacji Glitchless Build.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Więcej informacji"
-    }
+    " w aplikacji Glitchless Build."
   ],
   "f89e40552e4ff80e": "Alerty systemowe, gdy wątek się zakończy, zakończy się niepowodzeniem albo wymaga danych lub zatwierdzenia. Dotyczy tego urządzenia, gdy Glitchless Build jest otwarty.",
   "8f3543ce0f2efc8f": "Powiadomienia wymagają obsługiwanej przeglądarki przez HTTPS lub aplikacji pulpitowej. Sam dźwięk nadal jest dostępny.",
@@ -47957,7 +47980,7 @@
     }
   ],
   "7934a79b6cf5cf3e": "Wróć do listy",
-  "783e616cb0476c17": [
+  "8d0d31a11ee3bc1f": [
     "Workflow wiąże agentów, kod, harmonogramy i pytania do Ciebie w jedno uruchomienie, które przeżywa restarty. Napisz go w",
     " ",
     {
@@ -47965,13 +47988,7 @@
       "i": 1,
       "c": "Definicjach"
     },
-    ", albo poproś agenta.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Przeczytaj przewodnik"
-    }
+    ", albo poproś agenta."
   ],
   "4af0894e3bf41cce": "Wczytywanie uruchomienia…",
   "5d8d278ff828102d": "Wszystkie workflowy",

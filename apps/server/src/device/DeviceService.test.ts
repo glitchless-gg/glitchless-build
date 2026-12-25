@@ -400,6 +400,7 @@ const fixture = Effect.fn("fixture")(function* (
       ServerSettings.ServerSettingsService.of({
         updateProviderInstance: () => Effect.die("Unexpected provider mutation"),
         updateGameDesign: () => Effect.die("Unexpected design update"),
+        copyGameDirection: () => Effect.die("Unexpected game direction copy"),
         updateProjectMcpServer: () => Effect.die("Unexpected MCP server update"),
         withSettingsSnapshot: (use) => Effect.flatMap(Ref.get(settings), use),
         start: Effect.void,

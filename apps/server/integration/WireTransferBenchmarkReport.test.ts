@@ -16,6 +16,7 @@ const SCENARIO_BUCKET_MAP: ReadonlyArray<
   ["config-late-discovery", "cold-connect-config"],
   ["config-provider-refresh", "cold-connect-config"],
   ["settings-single-field-edit", "cold-connect-config"],
+  ["settings-with-games", "cold-connect-config"],
   ["server-lifecycle-subscribe", "cold-connect-config"],
   ["shell-snapshot-cold", "cold-connect-config"],
   ["shell-snapshot-conditional", "cold-connect-config"],

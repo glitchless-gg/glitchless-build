@@ -3866,7 +3866,8 @@ export const validateLinuxPackagedPayload = Effect.fn(
 export const stageGlitchlessTools = Effect.fn("stageGlitchlessTools")(function* (
   repoRoot: string,
   stageAppDir: string,
-  kit?: HumanKit,
+  // null leaves out the character kit; its tool then says that the kit is missing.
+  kit?: HumanKit | null,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -3882,6 +3883,7 @@ export const stageGlitchlessTools = Effect.fn("stageGlitchlessTools")(function* 
     "editors.mjs",
     "board.mjs",
     "board-live.mjs",
+    "board-worker.mjs",
     "playtest.mjs",
     "playtest.generated.json",
     "skillFiles.generated.json",
@@ -3890,11 +3892,13 @@ export const stageGlitchlessTools = Effect.fn("stageGlitchlessTools")(function* 
     yield* fs.copyFile(path.join(repoRoot, tools, file), path.join(stageAppDir, tools, file));
   }
   yield* fs.copy(path.join(repoRoot, tools, "mazat"), path.join(stageAppDir, tools, "mazat"));
-  yield* stageHumanKit(
-    path.join(repoRoot, humanDirectory),
-    path.join(stageAppDir, humanDirectory),
-    kit,
-  );
+  if (kit !== null) {
+    yield* stageHumanKit(
+      path.join(repoRoot, humanDirectory),
+      path.join(stageAppDir, humanDirectory),
+      kit,
+    );
+  }
   for (const notice of ["LICENSE", "NOTICES.md"]) {
     yield* fs.copyFile(path.join(repoRoot, notice), path.join(stageAppDir, notice));
   }

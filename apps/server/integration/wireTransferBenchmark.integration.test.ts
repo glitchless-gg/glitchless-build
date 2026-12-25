@@ -38,6 +38,8 @@ import {
   ProviderTurnId,
   PullRequestDiffResult,
   RunId,
+  gameRecordDigest,
+  gameRecordsOf,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   SourceControlProviderKind,
   ThreadId,
@@ -305,6 +307,8 @@ const CLIENT_SERVER_CONFIG_OPT_INS = {
   keybindingsDefaultsDigest: KEYBINDINGS_DEFAULTS_DIGEST,
   sparseSettings: true,
   settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
+  projectSettingsDeltas: true,
+  heldGameRecords: {},
   environmentThemes: true,
   usageLimitSources: true,
   hostPressure: true,
@@ -317,6 +321,18 @@ const CLIENT_SERVER_CONFIG_OPT_INS = {
   discoveryDeltas: true,
   checkStampDeltas: true,
 } satisfies Required<typeof WsSubscribeServerConfigRpc.payloadSchema.Type>;
+
+// Words in a random order, so one record compresses about as little as real design notes do.
+const generatedGameRecord = (game: number, revision: number) => {
+  let seed = (game + 1) * 7919 + revision;
+  const next = () => (seed = (seed * 48271) % 2147483647);
+  const notes = Array.from({ length: 2000 }, () =>
+    next()
+      .toString(36)
+      .slice(0, 1 + (next() % 7)),
+  );
+  return { revision, current: "", storyboard: { html: notes.join(" "), images: [] } };
+};
 
 const query = (optIns: Readonly<Record<string, string>>) => new URLSearchParams(optIns).toString();
 const CLIENT_BOUNDED_QUERY = query(CLIENT_BOUNDED_OPT_INS);
@@ -1732,7 +1748,11 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       let sawConfigSnapshot = false;
       let sawUsageSources = false;
       yield* collectUntil(configQueue, (event) => {
-        if (isCompactSnapshotEvent(event)) sawConfigSnapshot = true;
+        if (isCompactSnapshotEvent(event)) {
+          sawConfigSnapshot = true;
+          // Clients ask for acknowledged saves only once a snapshot carried a revision.
+          assert.isDefined(event.config.settingsRevision);
+        }
         if (event.type === "usageLimitSourcesUpdated") sawUsageSources = true;
         return sawConfigSnapshot && sawUsageSources;
       });
@@ -1816,8 +1836,9 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         patch: { sidebarAutoSettleOnMerge: false },
         sparseResult: true,
         settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
+        acknowledge: true,
       }).pipe(Effect.orDie);
-      assert.isFalse(updatedSettings.sidebarAutoSettleOnMerge);
+      assert.isTrue("_tag" in updatedSettings);
       const settingsEvent = yield* collectUntil(
         configQueue,
         (event) =>
@@ -1835,6 +1856,59 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         }),
       );
       yield* wsConfig.close;
+
+      // Reconnect holding every game, toggle one setting, then save one game. Resending the other
+      // records in any of the three steps costs more than the whole budget.
+      const settingsService = Context.get(serviceContext, ServerSettings.ServerSettingsService);
+      const gameIds = Array.from({ length: 8 }, (_, index) => ProjectId.make(`wire-game-${index}`));
+      const withGames = yield* settingsService.updateSettings({
+        projectSettingsOverrides: Object.fromEntries(
+          gameIds.map((id, index) => [id, { gameDirection: generatedGameRecord(index, 1) }]),
+        ),
+      });
+      const wsGames = yield* openWs();
+      const gamesQueue = yield* Queue.unbounded<ServerConfigStreamEvent>();
+      yield* wsGames.client[WS_METHODS.subscribeServerConfig]({
+        ...CLIENT_SERVER_CONFIG_OPT_INS,
+        heldGameRecords: Object.fromEntries(
+          Object.entries(gameRecordsOf(withGames)).map(([id, record]) => [
+            id,
+            gameRecordDigest(record),
+          ]),
+        ),
+      }).pipe(
+        Stream.runForEach((event) => Queue.offer(gamesQueue, event)),
+        Scope.provide(wsGames.scope),
+        Effect.forkIn(wsGames.scope),
+      );
+      let sawGamesSnapshot = false;
+      let sawGamesUsageSources = false;
+      yield* collectUntil(gamesQueue, (event) => {
+        if (isCompactSnapshotEvent(event)) sawGamesSnapshot = true;
+        if (event.type === "usageLimitSourcesUpdated") sawGamesUsageSources = true;
+        return sawGamesSnapshot && sawGamesUsageSources;
+      });
+      yield* wsGames.client[WS_METHODS.serverUpdateSettings]({
+        patch: { sidebarAutoSettleOnMerge: true },
+        acknowledge: true,
+      }).pipe(Effect.orDie);
+      yield* settingsService.updateSettings({
+        projectSettingsOverrides: { [gameIds[0]!]: { gameDirection: generatedGameRecord(0, 2) } },
+      });
+      yield* collectUntil(
+        gamesQueue,
+        (event) => event.type === "settingsPatched" && event.payload.gameRecords !== undefined,
+      );
+      yield* wsGames.recorder.awaitFlushed;
+      scenarios.push(
+        wsScenarioInput({
+          bucket: "cold-connect-config",
+          id: "settings-with-games",
+          label: "WS reconnect, settings edit and one game save with eight games",
+          totals: wsGames.recorder.totals(),
+        }),
+      );
+      yield* wsGames.close;
 
       // Server lifecycle bootstrap stream (welcome + ready).
       const wsLifecycle = yield* openWs();

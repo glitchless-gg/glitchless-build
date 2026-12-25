@@ -143,6 +143,7 @@ const TranscriptRecord = Schema.Struct({
       type: Schema.optional(Schema.String),
       prompt: TranscriptMessage.fields.content,
       commandMode: Schema.optional(Schema.String),
+      isMeta: Schema.optional(Schema.Boolean),
     }),
   ),
   payload: Schema.optional(
@@ -1475,6 +1476,12 @@ export const make = Effect.gen(function* () {
       isMeta: Schema.Boolean,
       isCompactSummary: Schema.Boolean,
       message: TranscriptMessage,
+      attachment: Schema.Struct({
+        type: Schema.String,
+        prompt: TranscriptMessage.fields.content,
+        commandMode: Schema.String,
+        isMeta: Schema.Boolean,
+      }),
       payload: Schema.Struct({
         type: Schema.String,
         source: Schema.String,
@@ -1563,10 +1570,12 @@ export const make = Effect.gen(function* () {
                     text = row.payload.message;
                   }
                 } else if (
-                  row?.type === "user" &&
-                  row.message?.role === "user" &&
+                  row &&
+                  claudeRole(row) === "user" &&
+                  (row.type === "attachment" || row.message?.role === "user") &&
                   row.cwd === history.root &&
-                  !isHiddenClaudeRecord(row)
+                  !isHiddenClaudeRecord(row) &&
+                  !row.attachment?.isMeta
                 ) {
                   text = claudeVisibleText(row).titleText;
                 }

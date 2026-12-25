@@ -70,7 +70,9 @@ it.effect(
       const head = yield* git("rev-parse", "HEAD");
       yield* write("index.html", "play one");
       yield* write("game.js", 'load(); const next = () => import("./level2.js")');
-      yield* write("level2.js", 'import "./built.js"');
+      yield* write("level2.js", 'import "./built.js"; import "./secret-room.js"');
+      yield* write("secret-room.js", 'import "./config.js"');
+      yield* write("config.js", "speed = 7");
       yield* write("built.js", "ignored");
       yield* write("creator.js", "my pending work");
       yield* git("add", "creator.js");
@@ -84,6 +86,9 @@ it.effect(
       yield* git("add", "audio/later.ogg", "audio/gone.ogg");
       yield* fs.remove(path.join(cwd, "audio/gone.ogg"));
       yield* write("art/private.png", "private");
+      yield* fs.makeDirectory(path.join(cwd, "sprites"));
+      yield* write("sprites/boss.png", "later");
+      yield* write("sprites/key.png", "later");
       yield* write("art/excluded.png", "ignored");
       yield* write(".gitignore", "art/excluded.png\nbuilt.js");
       const index = yield* git("ls-files", "--stage");
@@ -92,6 +97,7 @@ it.effect(
       const revision = (yield* preview.revision(document))!;
       yield* preview.observe(document, "game.js");
       yield* preview.observe(document, "art/tree.glb");
+      yield* preview.observe(document, "config.js");
       const save = (revision: string, version: string) =>
         playableCheckpoint(root, cwd, { action: "save", revision, version, path: "index.html" });
       expect(yield* playableHead(root, cwd)).toBeUndefined();
@@ -137,7 +143,7 @@ it.effect(
       expect(yield* git("rev-parse", "HEAD")).toBe(head);
       expect(yield* git("ls-files", "--stage")).toBe(index);
       expect(yield* git("ls-tree", "-r", "--name-only", first!.history[0]!.commit)).toBe(
-        "art/tree.glb\naudio/later.ogg\ngame.js\nindex.html\nlevel2.js",
+        "art/tree.glb\naudio/later.ogg\nconfig.js\ngame.js\nindex.html\nlevel2.js\nsecret-room.js\nsprites/boss.png\nsprites/key.png",
       );
       expect(yield* playableCheckpoint(root, cwd, { action: "restore", commit: head })).toBeNull();
       expect(yield* playableCheckpoint(root, cwd, { action: "play", commit: head })).toBeNull();
@@ -162,9 +168,12 @@ it.effect(
       expect((yield* fs.readDirectory(current.cwd)).toSorted()).toEqual([
         "art",
         "audio",
+        "config.js",
         "game.js",
         "index.html",
         "level2.js",
+        "secret-room.js",
+        "sprites",
       ]);
       expect(yield* fs.readDirectory(path.join(current.cwd, "art"))).toEqual(["tree.glb"]);
       yield* write("game.js", "edited()");
@@ -238,7 +247,9 @@ it.effect(
       // Files the first screen never asks for: a level's code, its art, and enough to pass 512.
       const inFolder = (name: string) => path.join(cwd, folder, name);
       for (const name of ["boss", "assets", "captures"]) yield* fs.makeDirectory(inFolder(name));
-      yield* fs.writeFileString(inFolder("boss/stage.js"), "level()");
+      yield* fs.writeFileString(inFolder("boss/stage.js"), 'import "../secret-room.js"');
+      yield* fs.writeFileString(inFolder("secret-room.js"), "level()");
+      yield* fs.writeFileString(inFolder("secret-notes.js"), "private");
       yield* fs.writeFileString(inFolder("captures/shot.png"), "playtest");
       yield* fs.writeFileString(inFolder(".env"), "private");
       yield* Effect.forEach(Array.from({ length: 520 }), (_, i) =>
@@ -282,8 +293,9 @@ it.effect(
           "assets",
           "boss",
           "index.html",
+          "secret-room.js",
         ]);
-        expect(yield* fs.readFileString(path.join(copied, "boss/stage.js"))).toBe("level()");
+        expect(yield* fs.readFileString(path.join(copied, "secret-room.js"))).toBe("level()");
         expect(yield* fs.readDirectory(path.join(copied, "assets"))).toHaveLength(520);
       }
       expect(yield* fs.readFileString(path.join(cwd, "index.html"))).toBe(starterPage);

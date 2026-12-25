@@ -218,7 +218,8 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       shellHistory?: "preserve" | "suppress";
     },
   ) => {
-    if (!hasTerminalWriteAccess() || !activeThreadId || !activeProject || !activeThread) return;
+    if (!hasTerminalWriteAccess() || !activeThreadId || !activeProject || !activeThread)
+      return false;
     if (options?.rememberAsLastInvoked !== false) {
       setLastInvokedScriptByProjectId((current) => {
         if (current[activeProject.id] === script.id) return current;
@@ -251,7 +252,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       worktreePath: targetWorktreePath,
     });
     if (!activeThreadRef) {
-      return;
+      return false;
     }
 
     const launched = terminalActions.launchTerminal({
@@ -268,7 +269,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       stopOnSettle: script.stopOnSettle ?? false,
       ...(options?.env ? { extraEnv: options.env } : {}),
     });
-    if (!launched) return;
+    if (!launched) return false;
     const targetTerminalId = launched.terminalId;
     focusTerminal(activeThreadRef, targetTerminalId);
     const openResult = await launched.result;
@@ -280,7 +281,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
           thrownErrorMessage(error, m) ?? m(msg`Failed to run script "${{ name: script.name }}".`),
         );
       }
-      return;
+      return false;
     }
 
     const writeResult = await terminalActions.writeToTerminal(
@@ -289,7 +290,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
         ? `${script.command}\r`
         : projectScriptTerminalInput(script.command),
     );
-    if (!writeResult) return;
+    if (!writeResult) return false;
     if (writeResult._tag === "Failure") {
       if (!isAtomCommandInterrupted(writeResult)) {
         const error = squashAtomCommandFailure(writeResult);
@@ -298,7 +299,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
           thrownErrorMessage(error, m) ?? m(msg`Failed to run script "${{ name: script.name }}".`),
         );
       }
-      return;
+      return false;
     }
     if (
       script.autoOpenPreview &&
@@ -321,6 +322,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
         );
       }
     }
+    return true;
   };
   const runProjectScriptStable = useStableCallback(runProjectScript);
 

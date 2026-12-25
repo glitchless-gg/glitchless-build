@@ -79,7 +79,7 @@ function handoffBatch(jobs: readonly Job[]) {
 
 // Estimate the first builder handoff only. Asset jobs, failures, waits and
 // parallel siblings from this batch are not past builds.
-export function estimateHandoff(jobs: readonly Job[]) {
+function estimateHandoff(jobs: readonly Job[]) {
   const running = jobs.filter((j) => j.status === "running" && j.startedAt && buildKind(j));
   let eta: number | undefined;
   for (const job of running) {
@@ -231,7 +231,10 @@ export function GameWorkStatus({
         {paused ? (
           <CirclePauseIcon aria-hidden className="size-3.5" />
         ) : (
-          <LoaderCircleIcon aria-hidden className="size-3.5 motion-safe:animate-spin" />
+          // Chromium never composites a transform on an <svg>, so an HTML element turns.
+          <span className="motion-safe:animate-spin">
+            <LoaderCircleIcon aria-hidden className="size-3.5" />
+          </span>
         )}
         {label}
       </span>

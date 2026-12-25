@@ -452,6 +452,7 @@ patchedDependencies:
   dbus-next@0.10.2: cfff57561b0ee59b5addb3b2e6c6f20906e967507a530ab67e8db8108e520ba4
   effect@4.2.0: 15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca
   electron-updater@6.8.9: 1155dbd933faab74ff909296e2f5c7fcddd1aa1d150c42683260e7502a3e9293
+  glitchless-board@0.1.0: da3bce76ce8c3ff8e8736afacd8dda56efa3da96f9cd5c96f8fef03e276dc8c6
   glitchless-ui@0.1.0: d6b02b614fb4000d9bf8103fe25b89cbe0f76416ab907f6614162a65b4da0b08
   knip@6.53.0: a9a009edfd3012c3b03d723c66f16009a24835d9558fafdcd8d0817b97e224a7
   mdast-util-math@3.0.0: afe6b2c89e1eaddfd3c90cf2723f12c9a17d513e65beff51653781486013251c
@@ -1190,8 +1191,8 @@ importers:
         specifier: 1.3.2
         version: 1.3.2
       glitchless:
-        specifier: 0.9.3
-        version: 0.9.3
+        specifier: 0.9.4
+        version: 0.9.4
       jsonc-parser:
         specifier: 'catalog:'
         version: 3.3.1
@@ -1460,9 +1461,6 @@ importers:
       '@tiptap/starter-kit':
         specifier: ^3.31.3
         version: 3.31.3
-      canvas-confetti:
-        specifier: 1.9.4
-        version: 1.9.4
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -1566,9 +1564,6 @@ importers:
       '@tanstack/router-plugin':
         specifier: ^1.161.0
         version: 1.168.13(@tanstack/react-router@1.170.10(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.48.0)(tsrs@7.1.0-beta.tsrs7)(typescript@6.0.3)(yaml@2.9.0))(supports-color@8.1.1)
-      '@types/canvas-confetti':
-        specifier: 1.9.0
-        version: 1.9.0
       '@types/compression':
         specifier: ^1.8.1
         version: 1.8.1
@@ -1948,7 +1943,7 @@ importers:
         version: 2.4.0
       glitchless-board:
         specifier: 0.1.0
-        version: 0.1.0
+        version: 0.1.0(patch_hash=da3bce76ce8c3ff8e8736afacd8dda56efa3da96f9cd5c96f8fef03e276dc8c6)
       glitchless-deck:
         specifier: 0.1.2
         version: 0.1.2(playwright@1.64.1)
@@ -8261,9 +8256,6 @@ packages:
   '@types/cacheable-request@6.0.3':
     resolution: {integrity: sha512-IQ3EbTzGxIigb1I3qPZc1rWJnH0BmSKv5QYTalEwweFvyBDLSAe24zP0le/hyi7ecGfZVlIVAg4BZqb8WBwKqw==}
 
-  '@types/canvas-confetti@1.9.0':
-    resolution: {integrity: sha512-aBGj/dULrimR1XDZLtG9JwxX1b4HPRF6CX9Yfwh3NvstZEm1ZL7RBnel4keCPSqs1ANRu1u2Aoz9R+VmtjYuTg==}
-
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
 
@@ -9502,9 +9494,6 @@ packages:
 
   caniuse-lite@1.0.30001810:
     resolution: {integrity: sha512-TITQPUkaz+aVk5GL6NhOdwk1aEaNTSDPsGFWrTuhKGtjTF70jL/Oht2W4c6rXUe5fu7Ie19VIahAXHIIiWWNeg==}
-
-  canvas-confetti@1.9.4:
-    resolution: {integrity: sha512-yxQbJkAVrFXWNbTUjPqjF7G+g6pDotOUHGbkZq2NELZUMDpiJ85rIEazVb8GTaAptNW2miJAXbs1BtioA251Pw==}
 
   capnp-es@0.0.16:
     resolution: {integrity: sha512-pqhhnRqGfDdgHa+rz4JVO9j1jnkyqsHRYrD4RBtIwxCknYSRG7Mjs+x3IRfd20u+ZGS0IhW2L7cDv9ZcIkCYhQ==}
@@ -11320,8 +11309,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  glitchless@0.9.3:
-    resolution: {integrity: sha512-9OM4yHs3d3vjmqIN/JhW+CexA0x7A6cVcm0NU/pJxVmQ94gMv8u3iUbh1G/qp6CbMeBPzaZD+iDfvBPEcbLBQQ==}
+  glitchless@0.9.4:
+    resolution: {integrity: sha512-tR6yXua/z9fXWIxHiC6Iwv1BHIdDrX7VDTsxt9w/SG7pgpXAj0TNsRLEo4nf9qS1Q87MN3OpzllKeWRo897HTQ==}
 
   glob-parent@5.1.2:
     resolution: {integrity: sha512-AOIgSQCepiJYwP3ARnGx+5VnTu2HBYdzbGP45eLw1vr3zB3vZLeyed1sC9hnbcOc9/SrMyM5RPQrkGz4aS9Zow==}
@@ -19850,8 +19839,6 @@ snapshots:
       '@types/node': 24.12.4
       '@types/responselike': 1.0.3
 
-  '@types/canvas-confetti@1.9.0': {}
-
   '@types/chai@5.2.3':
     dependencies:
       '@types/deep-eql': 4.0.2
@@ -21359,8 +21346,6 @@ snapshots:
   camelcase@6.3.0: {}
 
   caniuse-lite@1.0.30001810: {}
-
-  canvas-confetti@1.9.4: {}
 
   capnp-es@0.0.16(typescript@6.0.3):
     optionalDependencies:
@@ -23516,7 +23501,7 @@ snapshots:
 
   github-slugger@2.0.0: {}
 
-  glitchless-board@0.1.0: {}
+  glitchless-board@0.1.0(patch_hash=da3bce76ce8c3ff8e8736afacd8dda56efa3da96f9cd5c96f8fef03e276dc8c6): {}
 
   glitchless-deck@0.1.2(playwright@1.64.1):
     dependencies:
@@ -23543,7 +23528,7 @@ snapshots:
 
   glitchless-ui@0.1.0(patch_hash=d6b02b614fb4000d9bf8103fe25b89cbe0f76416ab907f6614162a65b4da0b08): {}
 
-  glitchless@0.9.3: {}
+  glitchless@0.9.4: {}
 
   glob-parent@5.1.2:
     dependencies:

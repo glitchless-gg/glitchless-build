@@ -25,7 +25,7 @@ import {
   TrimmedNonEmptyString,
   TrimmedString,
 } from "./baseSchemas.ts";
-import { canonicalJsonDigest } from "./canonicalDigest.ts";
+import { canonicalJsonDigest, largeJsonDigest } from "./canonicalDigest.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import { UsageModelFilter } from "./usage.ts";
 import { SecretProviderId, SecretProviderSlug } from "./secretReference.ts";
@@ -1995,6 +1995,12 @@ export type SparseServerSettings = typeof SparseServerSettings.Type;
 export const ServerSettingsWirePatch = Schema.Struct({
   set: SparseServerSettings,
   reset: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  /** Changed `projectSettingsOverrides` entries without their game record; null removes a project. */
+  projects: Schema.optionalKey(Schema.Record(ProjectId, Schema.NullOr(SparseServerSettings))),
+  /** Changed `gameDirection` values; null removes one. A project missing here keeps its record. */
+  gameRecords: Schema.optionalKey(Schema.Record(ProjectId, Schema.Unknown)),
+  /** The published settings change this patch brings the client to. */
+  revision: Schema.optionalKey(Schema.Int),
 });
 export type ServerSettingsWirePatch = typeof ServerSettingsWirePatch.Type;
 
@@ -2156,12 +2162,124 @@ export function decodeSparseServerSettings(sparse: SparseServerSettings): Server
   return decodeServerSettingsJson(hydrateSparseEncodedServerSettings(sparse));
 }
 
+export type GameRecords = Readonly<Record<string, GameDirection>>;
+
+const GameDirectionJsonCodec = Schema.toCodecJson(GameDirection);
+const encodeGameRecord = Schema.encodeSync(GameDirectionJsonCodec);
+const decodeGameRecord = Schema.decodeUnknownSync(GameDirectionJsonCodec);
+
+const gameRecordDigests = new WeakMap<GameDirection, string>();
+
+/**
+ * Clients digest the records they actually hold rather than remembering a version the server sent,
+ * so a damaged cache or a field an older build dropped is a mismatch and the record is sent again.
+ */
+export function gameRecordDigest(record: GameDirection): string {
+  const known = gameRecordDigests.get(record);
+  if (known !== undefined) return known;
+  const digest = largeJsonDigest(record);
+  gameRecordDigests.set(record, digest);
+  return digest;
+}
+
+/** Every project's game record: nearly all of the settings' size, and unchanged by most edits. */
+export function gameRecordsOf(
+  settings: Pick<ServerSettings, "projectSettingsOverrides">,
+): GameRecords {
+  return Object.fromEntries(
+    Object.entries(settings.projectSettingsOverrides).flatMap(([projectId, entry]) =>
+      entry.gameDirection === undefined ? [] : [[projectId, entry.gameDirection]],
+    ),
+  );
+}
+
+export function withoutGameRecords(
+  settings: ServerSettings,
+  omits: (projectId: string) => boolean = () => true,
+): ServerSettings {
+  return {
+    ...settings,
+    projectSettingsOverrides: Object.fromEntries(
+      Object.entries(settings.projectSettingsOverrides).map(([projectId, entry]) => {
+        if (entry.gameDirection === undefined || !omits(projectId)) return [projectId, entry];
+        const { gameDirection: _record, ...rest } = entry;
+        return [projectId, rest];
+      }),
+    ),
+  };
+}
+
+/** Puts records back on the projects that still exist. */
+export function withGameRecords(settings: ServerSettings, records: GameRecords): ServerSettings {
+  return {
+    ...settings,
+    projectSettingsOverrides: Object.fromEntries(
+      Object.entries(settings.projectSettingsOverrides).map(([projectId, entry]) => {
+        const record = Object.hasOwn(records, projectId) ? records[projectId] : undefined;
+        return [projectId, record === undefined ? entry : { ...entry, gameDirection: record }];
+      }),
+    ),
+  };
+}
+
+function takeProjectEntries(sparse: SparseServerSettings) {
+  const { projectSettingsOverrides, ...rest } = sparse;
+  return {
+    rest,
+    projects: isPlainJsonRecord(projectSettingsOverrides) ? projectSettingsOverrides : {},
+  };
+}
+
+/** `diffServerSettingsWire` for clients that apply per-project changes and separate game records. */
+export function diffServerSettingsProjectsWire(
+  previous: ServerSettings,
+  next: ServerSettings,
+): ServerSettingsWirePatch {
+  const before = takeProjectEntries(encodeSparseServerSettings(withoutGameRecords(previous)));
+  const after = takeProjectEntries(encodeSparseServerSettings(withoutGameRecords(next)));
+  const projects: Record<string, SparseServerSettings | null> = {};
+  for (const [projectId, entry] of Object.entries(after.projects)) {
+    if (
+      !Object.hasOwn(before.projects, projectId) ||
+      !sameJsonValue(before.projects[projectId], entry)
+    ) {
+      projects[projectId] = entry as SparseServerSettings;
+    }
+  }
+  for (const projectId of Object.keys(before.projects)) {
+    if (!Object.hasOwn(after.projects, projectId)) projects[projectId] = null;
+  }
+  const previousRecords = gameRecordsOf(previous);
+  const nextRecords = gameRecordsOf(next);
+  const gameRecords: Record<string, unknown> = {};
+  for (const [projectId, record] of Object.entries(nextRecords)) {
+    if (!sameJsonValue(previousRecords[projectId], record)) {
+      gameRecords[projectId] = encodeGameRecord(record);
+    }
+  }
+  for (const projectId of Object.keys(previousRecords)) {
+    if (!Object.hasOwn(nextRecords, projectId) && Object.hasOwn(after.projects, projectId)) {
+      gameRecords[projectId] = null;
+    }
+  }
+  return {
+    ...diffSparseSettings(before.rest, after.rest),
+    ...(Object.keys(projects).length > 0 ? { projects } : {}),
+    ...(Object.keys(gameRecords).length > 0 ? { gameRecords } : {}),
+  };
+}
+
 export function diffServerSettingsWire(
   previous: ServerSettings,
   next: ServerSettings,
 ): ServerSettingsWirePatch {
-  const previousSparse = encodeSparseServerSettings(previous);
-  const nextSparse = encodeSparseServerSettings(next);
+  return diffSparseSettings(encodeSparseServerSettings(previous), encodeSparseServerSettings(next));
+}
+
+function diffSparseSettings(
+  previousSparse: SparseServerSettings,
+  nextSparse: SparseServerSettings,
+): ServerSettingsWirePatch {
   const set: Record<string, unknown> = {};
   const reset: Array<string> = [];
   for (const [key, value] of Object.entries(nextSparse)) {
@@ -2181,7 +2299,17 @@ export function applyServerSettingsWirePatch(
   current: ServerSettings,
   patch: ServerSettingsWirePatch,
 ): ServerSettings {
-  const nextSparse: Record<string, unknown> = { ...encodeSparseServerSettings(current) };
+  // Records stay decoded: encoding and decoding every game to apply a small patch is the slow part.
+  const nextSparse: Record<string, unknown> = {
+    ...encodeSparseServerSettings(withoutGameRecords(current)),
+  };
+  // A server without per-project patches sends the whole map, records included.
+  const replacesProjects =
+    Object.hasOwn(patch.set, "projectSettingsOverrides") ||
+    patch.reset?.includes("projectSettingsOverrides") === true;
+  const records: Record<string, GameDirection> = replacesProjects
+    ? {}
+    : { ...gameRecordsOf(current) };
   if (patch.reset !== undefined) {
     for (const key of patch.reset) {
       delete nextSparse[key];
@@ -2190,7 +2318,23 @@ export function applyServerSettingsWirePatch(
   for (const [key, value] of Object.entries(patch.set)) {
     nextSparse[key] = value;
   }
-  return decodeSparseServerSettings(nextSparse);
+  if (patch.projects !== undefined) {
+    const projects = { ...takeProjectEntries(nextSparse).projects };
+    for (const [projectId, entry] of Object.entries(patch.projects)) {
+      if (entry === null) {
+        delete projects[projectId];
+        delete records[projectId];
+      } else {
+        projects[projectId] = entry;
+      }
+    }
+    nextSparse.projectSettingsOverrides = projects;
+  }
+  for (const [projectId, record] of Object.entries(patch.gameRecords ?? {})) {
+    if (record === null) delete records[projectId];
+    else records[projectId] = decodeGameRecord(record);
+  }
+  return withGameRecords(decodeSparseServerSettings(nextSparse), records);
 }
 
 // `toCodecJson` turns `Schema.Unknown` into a recursive JSON check of the whole tree.
@@ -2230,6 +2374,15 @@ export const ServerSettingsUpdateResult = ParsedJsonSettings.pipe(
     }),
   }),
 );
+
+/**
+ * Opt-in reply to `server.updateSettings`: the save is `revision` on the caller's config stream,
+ * which carries the changed settings, so the reply does not repeat them.
+ */
+export const ServerSettingsSaved = Schema.TaggedStruct("ServerSettingsSaved", {
+  revision: Schema.Int,
+});
+export type ServerSettingsSaved = typeof ServerSettingsSaved.Type;
 
 export const providerInstanceConfigEnabledFlag = (config: unknown): boolean | undefined => {
   if (config === null || typeof config !== "object" || Array.isArray(config)) {

@@ -1000,6 +1000,32 @@ function samePlanStatuses(
   });
 }
 
+/** Entries read only each node's links to its attempt; a tool call updates its node's status twice. */
+function sameNodeLinks(
+  next: TimelineEntriesInput["nodes"],
+  previous: TimelineEntriesInput["nodes"],
+  items: TimelineEntriesInput["visibleTurnItems"],
+): boolean {
+  if (next === previous) return true;
+  if (next === undefined || previous === undefined || next.length < previous.length) return false;
+  const linked = previous.every((node, index) => {
+    const after = next[index]!;
+    return (
+      node === after ||
+      (node.id === after.id &&
+        node.rootNodeId === after.rootNodeId &&
+        node.parentNodeId === after.parentNodeId)
+    );
+  });
+  if (!linked || next.length === previous.length) return linked;
+  // An item or node that was waiting for an added node can gain its attempt.
+  const added = new Set(next.slice(previous.length).map((node) => node.id));
+  return !(
+    previous.some((node) => node.parentNodeId !== null && added.has(node.parentNodeId)) ||
+    items.some(({ item }) => item.nodeId !== null && added.has(item.nodeId))
+  );
+}
+
 function reuseTimelineEntries(
   input: TimelineEntriesInput,
   previous: TimelineEntriesProjection,
@@ -1011,7 +1037,7 @@ function reuseTimelineEntries(
     !shallow(input.anchoredMessages, before.anchoredMessages) ||
     !shallow(input.attachmentUrlById, before.attachmentUrlById) ||
     !shallow(input.attempts, before.attempts) ||
-    !shallow(input.nodes, before.nodes) ||
+    !sameNodeLinks(input.nodes, before.nodes, before.visibleTurnItems) ||
     !samePlanStatuses(input.plans, before.plans) ||
     input.resolve !== before.resolve
   ) {

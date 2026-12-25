@@ -100,7 +100,15 @@ const layerGames = (home: string) =>
 const computer = Effect.fn("computer")(function* (descriptor: ExecutionEnvironmentDescriptor) {
   const home = yield* temp("game-sync-");
   const games = yield* Layer.build(layerGames(home));
-  const linking = yield* Layer.build(layerLinkingEnvironment(descriptor));
+  const settings = Context.get(games, ServerSettings.ServerSettingsService);
+  const linking = yield* Layer.build(
+    layerLinkingEnvironment(
+      descriptor,
+      undefined,
+      undefined,
+      Layer.succeed(ServerSettings.ServerSettingsService, settings),
+    ),
+  );
   const sync = yield* Layer.build(
     GameSync.layer.pipe(
       Layer.provide(Layer.succeedContext(linking)),
@@ -114,7 +122,7 @@ const computer = Effect.fn("computer")(function* (descriptor: ExecutionEnvironme
     sync: Context.get(sync, GameSync.GameSync),
     links: Context.get(linking, PeerLinks.PeerLinks),
     projects: Context.get(games, ProjectService.ProjectService),
-    settings: Context.get(games, ServerSettings.ServerSettingsService),
+    settings,
   };
 });
 
@@ -165,9 +173,22 @@ const twoComputers = <A, E>(
 twoComputers(
   "sends a game to another computer and brings its work back",
   Effect.gen(function* () {
-    const { root, copyFolder, sync, input } = yield* setup();
+    const { here, there: other, root, copyFolder, sync, input } = yield* setup();
+    const briefOn = (computer: typeof here, id: ProjectId) =>
+      Effect.map(
+        computer.settings.getSettings,
+        (settings) => settings.projectSettingsOverrides[id]?.gameDirection,
+      );
+    const first = { current: "A short race", revision: 1 };
+    const brief = { current: "An endless run", revision: 2, previous: first.current };
+    for (const gameDirection of [first, brief])
+      yield* here.settings.updateSettings({
+        projectSettingsOverrides: { [gameId]: { gameDirection } },
+      });
+    yield* Effect.promise(() => NodeFSP.symlink("Hero.cpp", NodePath.join(root, "Source/Now.cpp")));
     const sent = yield* sync.send(input);
-    expect(sent).toMatchObject({ changed: 3, conflicts: [] });
+    expect(yield* briefOn(other, sent.remoteProjectId)).toEqual(brief);
+    expect(sent).toMatchObject({ changed: 3, conflicts: [], skipped: 1 });
     const there = yield* copyFolder(sent.remoteProjectId);
     expect(yield* read(there, "Content/Maps/City Block.umap")).toBe("map v1");
     expect(yield* read(there, "Intermediate/Hero.obj")).toBeUndefined();
@@ -180,8 +201,13 @@ twoComputers(
       "Intermediate/Hero.obj": "their cache",
     });
     yield* write(root, { "Content/Maps/City Block.umap": "map from here" });
+    yield* Effect.promise(async () => {
+      for (const name of ["One.cpp", "Two.cpp"])
+        await NodeFSP.symlink("Hero.cpp", NodePath.join(there, "Source", name));
+    });
     const back = yield* sync.bring(input);
     expect(back.changed).toBe(2);
+    expect(back.skipped).toBe(2);
     expect(back.conflicts).toEqual(["Content/Maps/City Block.umap"]);
     expect(yield* read(root, "Source/Hero.cpp")).toBe("hero v2");
     expect(yield* read(root, "Builds/Windows/NightLights.exe")).toBe("packaged");
@@ -191,7 +217,12 @@ twoComputers(
       "map from there",
     );
 
-    // Sending again uses the same copy, and only the map kept here travels.
+    // Sending again uses the same copy, and only the map kept here travels. The brief there stays.
+    yield* here.settings.updateSettings({
+      projectSettingsOverrides: {
+        [gameId]: { gameDirection: { current: "A maze", revision: 3, previous: brief.current } },
+      },
+    });
     const again = yield* sync.send(input);
     expect(again).toMatchObject({
       remoteProjectId: sent.remoteProjectId,
@@ -199,6 +230,7 @@ twoComputers(
       conflicts: [],
     });
     expect(yield* read(there, "Content/Maps/City Block.umap")).toBe("map from here");
+    expect(yield* briefOn(other, sent.remoteProjectId)).toEqual(brief);
   }),
 );
 

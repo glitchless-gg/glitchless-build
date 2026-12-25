@@ -74,6 +74,8 @@ export const GameSyncCommitRequest = Schema.Struct({ syncId: Schema.String });
 export const GameSyncManifest = Schema.Struct({
   projectId: ProjectId,
   files: Schema.Array(GameSyncFile),
+  /** Links and names not every computer can hold, which stay behind. */
+  skipped: Schema.optionalKey(NonNegativeInt),
 });
 export type GameSyncManifest = typeof GameSyncManifest.Type;
 
@@ -120,6 +122,8 @@ export const GameSyncProgress = Schema.Union([
     conflicts: Schema.Array(Schema.String),
     /** Folder in the game holding the other versions, when files here were in conflict. */
     conflictFolder: Schema.optionalKey(Schema.String),
+    /** Links and names not every computer can hold, which stayed behind. */
+    skipped: Schema.optionalKey(NonNegativeInt),
   }),
 ]);
 export type GameSyncProgress = typeof GameSyncProgress.Type;

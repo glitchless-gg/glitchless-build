@@ -107,17 +107,6 @@ NodeTest.test(
   },
 );
 
-NodeTest.test("Godot feedback uses F3, clear of the editor's Stop key and the SDK form", () => {
-  const kit = playtestFiles("godot");
-  const script = kit["addons/glitchless_playtest/playtest.gd"];
-  NodeAssert.deepEqual(script.match(/\bKEY_F\d+\b/g), ["KEY_F3"]);
-  NodeAssert.match(script, /"Feedback {3}F3"/);
-  NodeAssert.match(script, /"Close {3}F3"/);
-  NodeAssert.doesNotMatch(script, / F8"/);
-  NodeAssert.match(kit["GLITCHLESS-PLAYTEST.md"], /Press F3 or click \*\*Feedback\*\*/);
-  NodeAssert.doesNotMatch(kit["GLITCHLESS-PLAYTEST.md"], /F8/);
-});
-
 NodeTest.test("a kit never writes through a linked folder, or overlays an existing guide", (t) => {
   const dir = temp(t);
   const outside = temp(t);

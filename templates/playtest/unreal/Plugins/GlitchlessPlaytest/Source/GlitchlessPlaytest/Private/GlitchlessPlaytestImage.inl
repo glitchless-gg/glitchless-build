@@ -1,4 +1,4 @@
-/* Generated from https://github.com/glitchless-gg/glitchless/tree/fdf1d08238ee1011a89c6487254db3836f7ef4dd by build-playtest-kits.mjs.
+/* Generated from https://github.com/glitchless-gg/glitchless/tree/65e5cc674cef854343f5ae3922114a36668cdc58 by build-playtest-kits.mjs.
 MIT License
 
 Copyright (c) 2026 The Glitchless authors

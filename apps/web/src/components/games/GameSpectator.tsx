@@ -46,7 +46,7 @@ import { sessionStats, spectatorCrew, type SessionActivity } from "./spectatorSt
 import { onCrewThemeChange, useCrewTheme, useStudioPreference } from "./crewThemes";
 
 const preference = "glitchless-build:spectator-corner";
-export function useSpectatorCorner() {
+function useSpectatorCorner() {
   const [corner, set] = useState<SpectatorCorner>(() => {
     try {
       const saved = localStorage.getItem(preference);

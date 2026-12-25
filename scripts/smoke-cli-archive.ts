@@ -41,6 +41,7 @@ const runExecutable = Effect.fn("runExecutable")(function* (
   executable: string,
   args: ReadonlyArray<string>,
   cwd: string,
+  input = "",
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const child = yield* spawner.spawn(
@@ -49,6 +50,7 @@ const runExecutable = Effect.fn("runExecutable")(function* (
       // Isolate system Node and inherited launcher context from the archive smoke check.
       env: { PATH: "", HOME: cwd, USERPROFILE: cwd, TMPDIR: cwd, TEMP: cwd },
       extendEnv: false,
+      stdin: Stream.make(new TextEncoder().encode(input)),
     }),
   );
   const [stdout, stderr, exitCode] = yield* Effect.all(
@@ -136,6 +138,23 @@ const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
     });
   }
 
+  // Build's tools start through the executable, since the host may have no Node.
+  const tools = path.join(contentDir, "packages/glitchless-tools/bin/glitchless-build-tools");
+  for (const tool of ["glitchless-local", "glitchless-ui"]) {
+    const answer = yield* runExecutable(
+      executable,
+      [tools, tool],
+      contentDir,
+      '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}\n',
+    );
+    if (!answer.stdout.includes('"serverInfo"')) {
+      return yield* new CliArchiveSmokeError({
+        step: `starting ${tool}`,
+        detail: `exit ${String(answer.exitCode)}\n${answer.stdout}${answer.stderr}`,
+      });
+    }
+  }
+
   // The service launcher loads outside the embedded CLI; without T3CODE_HOME it exits right away.
   const launcher = yield* runExecutable(executable, ["__service-launcher"], contentDir);
   if (launcher.exitCode !== 1 || !launcher.stderr.includes("T3CODE_HOME is required")) {
@@ -202,7 +221,7 @@ const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
     });
   }
   yield* Effect.log(
-    `[cli-smoke] ${root}: --version and __service-launcher passed, and serve answered on ${String(port)}.`,
+    `[cli-smoke] ${root}: --version, the game tools and __service-launcher passed, and serve answered on ${String(port)}.`,
   );
 });
 

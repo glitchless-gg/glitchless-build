@@ -52,6 +52,18 @@ export function FirstBuildGuide({ question }: { question: boolean }) {
         }
       />
     );
+  if (!play.checkable)
+    return first && !play.playing ? (
+      <Step
+        idea={idea}
+        action={
+          <Button type="button" size="sm" disabled={!play.canPlay} onClick={play.play}>
+            <PlayIcon aria-hidden className="fill-current" />
+            {play.playLabel}
+          </Button>
+        }
+      />
+    ) : null;
   return (
     <CheckFirstBuild
       key={JSON.stringify([ref.environmentId, ref.threadId, revision, path])}
@@ -67,7 +79,15 @@ export function FirstBuildGuide({ question }: { question: boolean }) {
   );
 }
 
-function Step({ idea, label }: { idea: string; label: React.ReactNode }) {
+function Step({
+  idea,
+  label,
+  action,
+}: {
+  idea: string;
+  label?: React.ReactNode;
+  action?: React.ReactNode;
+}) {
   return (
     <ComposerBanner.Root detached className="mx-1 mb-1">
       <ComposerBanner.Row>
@@ -78,12 +98,14 @@ function Step({ idea, label }: { idea: string; label: React.ReactNode }) {
           <span className="min-w-0 truncate font-medium">{idea}</span>
         </ComposerBanner.Content>
         <ComposerBanner.Actions>
-          <span
-            role="status"
-            className="max-w-40 pe-2 text-sm font-medium wrap-anywhere text-primary"
-          >
-            {label}
-          </span>
+          {action ?? (
+            <span
+              role="status"
+              className="max-w-40 pe-2 text-sm font-medium wrap-anywhere text-primary"
+            >
+              {label}
+            </span>
+          )}
         </ComposerBanner.Actions>
       </ComposerBanner.Row>
     </ComposerBanner.Root>

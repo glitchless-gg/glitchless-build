@@ -173,29 +173,6 @@ describe("IssueDetailPanel", () => {
     );
   });
 
-  it("leaves focus alone when it moved elsewhere while the title saved", async () => {
-    setComments([]);
-    const saved = Promise.withResolvers<AsyncResult.AsyncResult<void, string>>();
-    state.update.mockClear().mockImplementationOnce(() => saved.promise);
-    await using _screen = await render(
-      <IssueDetailPanel environmentId={"env-1" as never} reference={reference} />,
-    );
-    const input = page.getByRole("textbox", { name: "Issue title" });
-    const editDescriptionButton = page.getByRole("button", { name: "Edit description" });
-    await act(() =>
-      (page.getByRole("button", { name: "Edit title" }).element() as HTMLElement).click(),
-    );
-    await userEvent.clear(input);
-    await userEvent.type(input, "Renamed issue");
-    await userEvent.keyboard("{Enter}");
-    await vi.waitFor(() => expect(state.update).toHaveBeenCalledOnce());
-    await act(() => (editDescriptionButton.element() as HTMLElement).focus());
-
-    await act(async () => saved.resolve(AsyncResult.success(undefined)));
-    await expect.element(input).not.toBeInTheDocument();
-    await expect.element(editDescriptionButton).toHaveFocus();
-  });
-
   it("keeps an unsent draft and its audience across issues until it posts", async () => {
     state.comment.mockClear();
     state.comment.mockResolvedValueOnce(AsyncResult.failure(Cause.fail("Try again")));

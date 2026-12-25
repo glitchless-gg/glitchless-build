@@ -1,5 +1,6 @@
 import { applyWriterReport, type WriterReport } from "@t3tools/shared/gameDirection";
 import {
+  type GameDirection,
   DEFAULT_SERVER_SETTINGS,
   type McpServerName,
   type McpServerProjectOverride,
@@ -176,6 +177,11 @@ const normalizeServerSettings = (
     ),
   );
 
+// How far through the published changes a settings value is. A client waits for its config stream to
+// reach the revision of its own save, so a value must never claim a change it does not contain.
+const settingsRevisions = new WeakMap<ServerSettings, number>();
+export const settingsRevision = (settings: ServerSettings) => settingsRevisions.get(settings);
+
 export interface SettingsClient {
   readonly secretReferences: boolean;
   readonly httpUsageLimitSources?: boolean;
@@ -196,7 +202,7 @@ export function redactServerSettingsForClient(
     : mapSettingsSecretValues(redacted, (value) =>
         isSecretReference(value) ? SECRET_REDACTED : value,
       );
-  return redactMcpServerSecrets({
+  const forClient = redactMcpServerSecrets({
     ...shaped,
     observability: mapObservabilityUrls(shaped.observability, redactConfiguredUrl),
     secretProviders: withoutUnknownSecretProviderConfigs(shaped),
@@ -209,6 +215,9 @@ export function redactServerSettingsForClient(
           ),
         ),
   });
+  const revision = settingsRevisions.get(settings);
+  if (revision !== undefined) settingsRevisions.set(forClient, revision);
+  return forClient;
 }
 
 const mapObservabilityUrls = (
@@ -417,6 +426,22 @@ function setProjectDesign(
     : Effect.fail(new ServerSettingsError({ settingsPath, operation: "update-game-direction" }));
 }
 
+function withCopiedGameDirection(
+  settings: ServerSettings,
+  id: ProjectId,
+  gameDirection: GameDirection,
+): ServerSettings {
+  const overrides = settings.projectSettingsOverrides[id];
+  if (overrides?.gameDirection) return settings;
+  return {
+    ...settings,
+    projectSettingsOverrides: {
+      ...settings.projectSettingsOverrides,
+      [id]: { ...overrides, gameDirection },
+    },
+  };
+}
+
 function ensureProviderInstanceMutationAllowed(
   settings: ServerSettings,
   mutation: ProviderInstanceMutation,
@@ -464,6 +489,11 @@ export class ServerSettingsService extends Context.Service<
       projectId: ProjectId,
       base: number,
       doc: WriterReport | "failed",
+    ) => Effect.Effect<ServerSettings, ServerSettingsError>;
+    /** Keeps the revision a copied game arrived with. A direction already saved here wins. */
+    readonly copyGameDirection: (
+      projectId: ProjectId,
+      direction: GameDirection,
     ) => Effect.Effect<ServerSettings, ServerSettingsError>;
     /** One MCP server in a project's overrides, set on the latest settings so no other change is lost. */
     readonly updateProjectMcpServer: (
@@ -549,6 +579,10 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
       ),
     updateGameDesign: (id, base, doc) =>
       updateTestSettings((current) => setProjectDesign(current, id, base, doc, "test settings")),
+    copyGameDirection: (id, direction) =>
+      updateTestSettings((current) =>
+        Effect.succeed(withCopiedGameDirection(current, id, direction)),
+      ),
     updateProjectMcpServer: (projectId, name, server) =>
       updateTestSettings((currentSettings) =>
         Effect.succeed(setProjectMcpServer(currentSettings, projectId, name, server)),
@@ -1072,8 +1106,13 @@ const make = Effect.gen(function* () {
   const watcherScope = yield* Scope.make("sequential");
   yield* Effect.addFinalizer(() => Scope.close(watcherScope, Exit.void));
 
+  let publishedRevision = 0;
+  // Callers hold the write lock, so revisions follow the order changes are published in.
   const emitChange = (settings: ServerSettings) =>
-    PubSub.publish(changesPubSub, settings).pipe(Effect.asVoid);
+    Effect.suspend(() => {
+      settingsRevisions.set(settings, ++publishedRevision);
+      return PubSub.publish(changesPubSub, settings);
+    }).pipe(Effect.asVoid);
 
   const readConfigExists = fs.exists(settingsPath).pipe(
     Effect.mapError(
@@ -1386,6 +1425,7 @@ const make = Effect.gen(function* () {
   const getMaterializedSettings: Effect.Effect<ServerSettings, ServerSettingsError> =
     Effect.suspend(() => {
       const generation = secretWriteGeneration;
+      const revision = publishedRevision;
       return getSettingsFromCache.pipe(
         Effect.flatMap((source) => {
           if (materialized?.source === source) return Effect.succeed(materialized.value);
@@ -1393,6 +1433,7 @@ const make = Effect.gen(function* () {
             Effect.flatMap((settings) => {
               if (generation % 2 === 0 && generation === secretWriteGeneration) {
                 materialized = { source, value: toEffective(settings) };
+                settingsRevisions.set(materialized.value, revision);
                 return Effect.succeed(materialized.value);
               }
               return materialized === null
@@ -1875,6 +1916,10 @@ const make = Effect.gen(function* () {
     updateGameDesign: (id, base, doc) =>
       updateAndPersistSettings({}, (current) =>
         setProjectDesign(current, id, base, doc, settingsPath),
+      ),
+    copyGameDirection: (id, direction) =>
+      updateAndPersistSettings({}, (current) =>
+        Effect.succeed(withCopiedGameDirection(current, id, direction)),
       ),
     updateProjectMcpServer: (projectId, name, server) =>
       updateAndPersistSettings({}, (current) =>

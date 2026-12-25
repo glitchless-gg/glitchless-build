@@ -244,7 +244,92 @@ export const verifyDigests = Effect.fn("release.verifyDigests")(function* (
   return checksums.join("\n") + "\n";
 });
 
-const release = Effect.fn("glitchlessRelease")(function* (options: Options & { intel: boolean }) {
+// The download that another computer fetches when someone adds it over SSH.
+const buildServer = Effect.fn("release.buildServer")(function* (input: {
+  readonly platform: "mac" | "linux";
+  readonly arch: "x64" | "arm64";
+  readonly version: string;
+  readonly work: string;
+  readonly staging: string;
+  readonly env: NodeJS.ProcessEnv;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const node = yield* Host.ExecutablePath;
+  const { platform, arch, version, work, staging } = input;
+  const env = {
+    ...input.env,
+    APP_VERSION: version,
+    // macOS tar otherwise adds a `._` file beside each one with extended attributes.
+    COPYFILE_DISABLE: "1",
+  };
+  yield* run("vp", ["run", "--filter", "t3", "build"], env);
+  yield* run(node, ["apps/server/scripts/cli.ts", "build-exe"], env);
+  // Built here with `env`, whose Rust flags keep the builder's own paths out of the binary.
+  const monitor = path.join(work, "resource-monitor");
+  const cargoTarget = path.join(work, "cargo");
+  yield* run(
+    "cargo",
+    [
+      "build",
+      "--locked",
+      "--release",
+      "--manifest-path",
+      "native/resource-monitor/Cargo.toml",
+      "--target-dir",
+      cargoTarget,
+    ],
+    env,
+  );
+  yield* fs.makeDirectory(monitor);
+  yield* fs.copyFile(
+    path.join(cargoTarget, "release/t3-resource-monitor"),
+    path.join(monitor, "t3-resource-monitor"),
+  );
+  yield* fs.chmod(path.join(monitor, "t3-resource-monitor"), 0o755);
+  // Cargo's own strip leaves Mac debug entries, which name the builder's folders.
+  if (platform === "mac") {
+    yield* run("strip", ["-S", path.join(monitor, "t3-resource-monitor")], env);
+  }
+  yield* run(
+    node,
+    [
+      "scripts/build-cli-archive.ts",
+      "--platform",
+      platform,
+      "--arch",
+      arch,
+      "--version",
+      version,
+      "--output-dir",
+      staging,
+      "--resource-monitor-dir",
+      monitor,
+    ],
+    env,
+  );
+  const files = yield* fs.readDirectory(staging);
+  const [archive] = files;
+  if (!archive || files.length !== 1) {
+    return yield* new ReleaseError({ message: "Expected exactly one server archive." });
+  }
+  yield* run(
+    node,
+    [
+      "scripts/smoke-cli-archive.ts",
+      "--archive",
+      path.join(staging, archive),
+      "--expect-version",
+      version,
+    ],
+    env,
+  );
+  return files;
+});
+
+const release = Effect.fn("glitchlessRelease")(function* (
+  options: Options & { intel: boolean; server: boolean },
+) {
   const os = yield* Host.Platform;
   const hostArch = yield* Host.Architecture;
   if (options.intel && os !== "darwin") {
@@ -252,6 +337,11 @@ const release = Effect.fn("glitchlessRelease")(function* (options: Options & { i
   }
   const arch = options.intel ? "x64" : hostArch;
   const target = yield* releaseTarget(os, arch, options);
+  if (options.server && (target.platform === "win" || (os === "darwin" && arch !== "arm64"))) {
+    return yield* new ReleaseError({
+      message: "--server requires Linux or an Apple silicon Mac.",
+    });
+  }
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const node = yield* Host.ExecutablePath;
@@ -294,7 +384,10 @@ const release = Effect.fn("glitchlessRelease")(function* (options: Options & { i
     });
   }
   const root = path.resolve("release", version);
-  const destination = path.join(root, target.platform + "-" + arch);
+  const destination = path.join(
+    root,
+    (options.server ? "server-" : "") + target.platform + "-" + arch,
+  );
   if (yield* fs.exists(destination)) {
     return yield* new ReleaseError({
       message: "Preserving the existing candidate at " + destination,
@@ -328,6 +421,22 @@ const release = Effect.fn("glitchlessRelease")(function* (options: Options & { i
       ["scripts/" + check + ".mjs"],
       packageEnvironment(input, { signed: false, repository: "" }),
     );
+  }
+  const finish = Effect.fn("release.finish")(function* (files: string[]) {
+    const checksums = yield* verifyDigests(staging, files, version);
+    const output = path.join(temp, "verified");
+    yield* fs.makeDirectory(output);
+    for (const name of files) yield* fs.rename(path.join(staging, name), path.join(output, name));
+    yield* fs.writeFileString(path.join(output, "SHA256SUMS"), checksums);
+    yield* fs.rename(output, destination);
+    yield* Effect.log(
+      `Verified ${options.signed ? "signed" : "local"} candidate at ${destination}`,
+    );
+  });
+  if (options.server && target.platform !== "win" && (arch === "x64" || arch === "arm64")) {
+    const { platform } = target;
+    yield* finish(yield* buildServer({ platform, arch, version, work: temp, staging, env }));
+    return;
   }
   yield* run(
     node,
@@ -384,13 +493,7 @@ const release = Effect.fn("glitchlessRelease")(function* (options: Options & { i
       env,
     );
   }
-  const checksums = yield* verifyDigests(staging, files, version);
-  const output = path.join(temp, "verified");
-  yield* fs.makeDirectory(output);
-  for (const name of files) yield* fs.rename(path.join(staging, name), path.join(output, name));
-  yield* fs.writeFileString(path.join(output, "SHA256SUMS"), checksums);
-  yield* fs.rename(output, destination);
-  yield* Effect.log(`Verified ${options.signed ? "signed" : "local"} candidate at ${destination}`);
+  yield* finish(files);
 });
 
 const command = Command.make(
@@ -399,6 +502,10 @@ const command = Command.make(
     intel: Flag.Boolean("intel").pipe(
       Flag.withDefault(false),
       Flag.withDescription("Build the Intel Mac package. Requires Rosetta on Apple silicon."),
+    ),
+    server: Flag.Boolean("server").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Build only the server that other computers install over SSH."),
     ),
     signed: Flag.Boolean("signed").pipe(
       Flag.withDefault(false),

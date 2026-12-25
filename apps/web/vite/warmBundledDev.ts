@@ -14,8 +14,7 @@ const STARTUP_LAZY_ENTRIES = [
 const WARMUP_CLIENT_ID = "t3code-startup-warmup";
 
 // Bundled dev keeps these private and untyped. A Vite upgrade that moves them
-// skips the warmup or logs a warning, never breaks dev; bundledDev.test.ts
-// fails so the upgrade cannot drop the warmup silently.
+// skips the warmup or logs a warning, never breaks dev.
 interface BundledDevInternals {
   waitForInitialBuildFinish(): Promise<void>;
   triggerLazyBundling(

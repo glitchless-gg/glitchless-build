@@ -569,6 +569,7 @@ const makeHarness = Effect.fn("makeThreadSettlementHarness")(function* (options:
     updateSettings,
     updateProviderInstance: () => Effect.die("Unexpected provider mutation"),
     updateGameDesign: () => Effect.die("Unexpected design update"),
+    copyGameDirection: () => Effect.die("Unexpected game direction copy"),
     updateProjectMcpServer: () => Effect.die("Unexpected MCP server update"),
     withSettingsSnapshot: (use) => Ref.get(settings).pipe(Effect.flatMap(use)),
     streamChanges: Stream.fromPubSub(settingsChanges),

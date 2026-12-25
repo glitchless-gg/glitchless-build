@@ -1,13 +1,18 @@
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
 import {
+  type EnvironmentId,
   applyServerProviderCheckStamps,
   applyServerProviderDeltas,
   applyUsageLimitSourceCheckStamps,
+  gameRecordDigest,
+  gameRecordsOf,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
+  type GameRecords,
   type ServerConfig,
   type ServerConfigStreamEvent,
   type ServerProvider,
+  type ServerSettings,
   type UsageLimitSourceSnapshot,
   WsSubscribeServerConfigRpc,
   WS_METHODS,
@@ -28,6 +33,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
@@ -62,8 +68,15 @@ import {
 } from "../state/serverConfigProjection.ts";
 import { environmentMismatchError } from "../connection/errors.ts";
 import { recordServerClock } from "../clock.ts";
+import * as Persistence from "../platform/persistence.ts";
 
 const SOCKET_OPEN_TIMEOUT = "15 seconds";
+// Storage has as long as the socket takes to open, plus this. A slow link leaves it plenty of time,
+// and on a fast one the records are quicker to send again than to wait for.
+const HELD_GAME_RECORDS_GRACE = "100 millis";
+// Longer than a 400 kbit/s, 300 ms link takes to send 22 games' settings (6 seconds), which can be
+// queued ahead of a saved change, so only a change that is not coming runs into it.
+const SAVED_SETTINGS_TIMEOUT = "8 seconds";
 const DEFAULT_PING_INTERVAL = Duration.seconds(5);
 const CLIENT_PING_FRAME = '{"_tag":"Ping"}';
 
@@ -309,6 +322,9 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
   options: RpcSessionOptions = {},
 ) {
   const webSocketConstructor = yield* Socket.WebSocketConstructor;
+  const cache = yield* Persistence.EnvironmentCacheStore;
+  // A reconnect names the records from memory: they are newer than the cache and already decoded.
+  const lastSettings = new Map<EnvironmentId, ServerSettings>();
   const keybindingsOverridesOnly =
     options.omitKeybindings !== true && options.keybindingsOverridesOnly === true;
   const serverConfigInputFor = (target: ConnectionTarget): ServerConfigSubscriptionInput => {
@@ -350,6 +366,9 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
     ...(input.sparseSettings === true && input.settingsDefaultsDigest === undefined
       ? { settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST }
       : {}),
+    ...(input.sparseSettings === true && input.projectSettingsDeltas === undefined
+      ? { projectSettingsDeltas: true }
+      : {}),
   });
   const normalizedSubscriptionInput = (input: ServerConfigSubscriptionInput) =>
     withWireSubscriptionDefaults(withSessionConfigDefaults(input));
@@ -373,6 +392,29 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
     });
 
     const connected = yield* Deferred.make<void>();
+    // Read while the socket opens. The config subscription waits for it, to name what it holds.
+    const lastKnown = lastSettings.get(connection.environmentId);
+    const loadGameRecords =
+      lastKnown !== undefined
+        ? Effect.succeed(gameRecordsOf(lastKnown))
+        : cache.loadServerConfig(connection.environmentId).pipe(
+            Effect.map(
+              Option.match({
+                onNone: (): GameRecords => ({}),
+                onSome: (config) => gameRecordsOf(config.settings),
+              }),
+            ),
+            Effect.catchCause(() => Effect.succeed<GameRecords>({})),
+            Effect.raceFirst(
+              Deferred.await(connected).pipe(
+                Effect.andThen(Effect.sleep(HELD_GAME_RECORDS_GRACE)),
+                Effect.as<GameRecords>({}),
+              ),
+            ),
+          );
+    const cachedGameRecords = yield* (
+      options.sparseSettings === true ? loadGameRecords : Effect.succeed<GameRecords>({})
+    ).pipe(Effect.forkScoped({ startImmediately: true }));
     const disconnected = yield* Deferred.make<never, ConnectionTransientError>();
     let pingTimedOut = false;
     const socketFailure = () =>
@@ -564,6 +606,25 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
     // An interrupt while the session is not closing came from the server; it ends the subscription.
     let closingSession = false;
     const configRequestedAtMs = yield* Clock.currentTimeMillis;
+    // The newest settings the config stream delivered with a revision. A save is acknowledged with
+    // its revision, and its caller gets the settings once they arrive here.
+    let arrivedSettings:
+      | { readonly revision: number; readonly settings: ServerSettings }
+      | undefined;
+    const settingsWaiters = new Set<{
+      readonly revision: number;
+      readonly arrived: Deferred.Deferred<ServerSettings>;
+    }>();
+    let acknowledgesSaves = true;
+    const sessionClosed = yield* Deferred.make<never>();
+    const settingsArrived = (revision: number, settings: ServerSettings) => {
+      if (arrivedSettings !== undefined && revision < arrivedSettings.revision) return;
+      arrivedSettings = { revision, settings };
+      for (const waiter of settingsWaiters) {
+        if (waiter.revision <= revision)
+          Deferred.doneUnsafe(waiter.arrived, Exit.succeed(settings));
+      }
+    };
     const openResolvedServerConfigStream = (
       input: ServerConfigSubscriptionInput,
     ): ServerConfigSubscription => {
@@ -577,26 +638,60 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
         canFallbackToFull: boolean,
       ): ServerConfigSubscription =>
         Stream.unwrap(
-          Effect.sync(() => {
+          Effect.gen(function* () {
+            const heldGameRecords: GameRecords = canFallbackToFull
+              ? yield* Fiber.join(cachedGameRecords)
+              : {};
+            const heldDigests = Object.entries(heldGameRecords).map(
+              ([projectId, record]) => [projectId, gameRecordDigest(record)] as const,
+            );
             let wireProviders: ReadonlyArray<ServerProvider> = [];
             let wireSettings: ServerConfig["settings"] | undefined;
             let wireUsageLimitSources: ReadonlyArray<UsageLimitSourceSnapshot> | undefined;
             let needsFullFallback = false;
-            const resolved = protocolClient[WS_METHODS.subscribeServerConfig](
-              withWireSubscriptionDefaults(requestInput),
-            ).pipe(
+            const resolved = protocolClient[WS_METHODS.subscribeServerConfig]({
+              ...withWireSubscriptionDefaults(requestInput),
+              ...(heldDigests.length === 0
+                ? {}
+                : { heldGameRecords: Object.fromEntries(heldDigests) }),
+            }).pipe(
               Stream.map((wireEvent): ServerConfigStreamEvent | null => {
+                if (
+                  canFallbackToFull &&
+                  wireEvent.type === "compactSnapshot" &&
+                  wireEvent.config.heldGameRecords?.some(
+                    (id) => !Object.hasOwn(heldGameRecords, id),
+                  )
+                ) {
+                  needsFullFallback = true;
+                  return null;
+                }
                 const expanded = expandServerConfigStreamEvent(
                   wireEvent,
                   wireSettings === undefined ? undefined : { settings: wireSettings },
+                  heldGameRecords,
                 );
                 if (expanded.type === "snapshot") {
                   wireProviders = expanded.config.providers;
                   wireSettings = expanded.config.settings;
+                  lastSettings.set(connection.environmentId, wireSettings);
+                  if (
+                    wireEvent.type === "compactSnapshot" &&
+                    wireEvent.config.settingsRevision !== undefined
+                  ) {
+                    settingsArrived(wireEvent.config.settingsRevision, wireSettings);
+                  }
                   return expanded;
                 }
                 if (expanded.type === "settingsUpdated") {
                   wireSettings = expanded.payload.settings;
+                  lastSettings.set(connection.environmentId, wireSettings);
+                  if (
+                    wireEvent.type === "settingsPatched" &&
+                    wireEvent.payload.revision !== undefined
+                  ) {
+                    settingsArrived(wireEvent.payload.revision, wireSettings);
+                  }
                   return expanded;
                 }
                 if (expanded.type === "providerStatuses") {
@@ -677,7 +772,9 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
         );
       return subscribeOnce(
         resolvedInput,
-        resolvedInput.providerStatusDeltas === true || resolvedInput.checkStampDeltas === true,
+        resolvedInput.providerStatusDeltas === true ||
+          resolvedInput.checkStampDeltas === true ||
+          resolvedInput.sparseSettings === true,
       );
     };
     const serverConfigSource = openResolvedServerConfigStream(serverConfigInput).pipe(
@@ -798,8 +895,9 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
     yield* serverConfigSource.pipe(Effect.forkScoped);
     // Finalizers run in reverse, so this is set before the fork above is interrupted.
     yield* Effect.addFinalizer(() =>
-      Effect.sync(() => {
+      Effect.suspend(() => {
         closingSession = true;
+        return Deferred.interrupt(sessionClosed);
       }),
     );
     const initialConfig = Effect.raceFirst(
@@ -905,8 +1003,61 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
       Effect.withSpan("clientRuntime.connection.rpcSession.probe"),
     );
 
+    // The save happened, but this session cannot show it, so it fails like a dropped request.
+    const savedSettingsLost = (cause: unknown) =>
+      new RpcClientError.RpcClientError({
+        reason: new RpcClientError.RpcClientDefect({
+          message: `${connection.label} disconnected before the saved settings arrived.`,
+          cause,
+        }),
+      });
+    // Reads what the save left behind rather than saving again. The config stream keeps its own
+    // baseline, so its next patch still applies.
+    const readSavedSettings = Effect.sleep(SAVED_SETTINGS_TIMEOUT).pipe(
+      Effect.andThen(
+        Effect.suspend(() => {
+          acknowledgesSaves = false;
+          return Effect.logWarning("Saved settings did not arrive on the config stream.");
+        }),
+      ),
+      Effect.andThen(protocolClient[WS_METHODS.serverGetSettings]({})),
+      // An unreadable reply is a defect, and says nothing about the save either.
+      Effect.catchCauseIf(
+        (cause) => !Cause.hasInterruptsOnly(cause),
+        (cause) => Effect.fail(savedSettingsLost(cause)),
+      ),
+    );
+    const settingsAtRevision = (revision: number) =>
+      Effect.suspend(() => {
+        if (arrivedSettings !== undefined && arrivedSettings.revision >= revision) {
+          return Effect.succeed(arrivedSettings.settings);
+        }
+        const waiter = { revision, arrived: Deferred.makeUnsafe<ServerSettings>() };
+        settingsWaiters.add(waiter);
+        return Deferred.await(waiter.arrived).pipe(
+          Effect.raceFirst(readSavedSettings),
+          Effect.raceFirst(
+            Deferred.await(configSubscriptionClosed).pipe(Effect.mapError(savedSettingsLost)),
+          ),
+          Effect.raceFirst(Deferred.await(sessionClosed)),
+          Effect.ensuring(Effect.sync(() => settingsWaiters.delete(waiter))),
+        );
+      });
+    const client: WsRpcProtocolClient = {
+      ...protocolClient,
+      [WS_METHODS.serverUpdateSettings]: Effect.fnUntraced(function* (input) {
+        // Only a server that numbers its settings changes knows how to acknowledge one.
+        const reply = yield* protocolClient[WS_METHODS.serverUpdateSettings](
+          arrivedSettings !== undefined && acknowledgesSaves
+            ? { ...input, acknowledge: true }
+            : input,
+        );
+        return "_tag" in reply ? yield* settingsAtRevision(reply.revision) : reply;
+      }),
+    };
+
     return {
-      client: protocolClient,
+      client,
       initialConfig,
       subscribeServerConfig,
       ready: initialConfig.pipe(Effect.asVoid),

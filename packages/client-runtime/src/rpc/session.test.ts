@@ -3,17 +3,23 @@ import {
   EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
+  ProjectId,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   ServerConfig,
   type ServerConfig as ServerConfigType,
   ServerConfigStreamEvent,
   type ServerConfigStreamEvent as ServerConfigStreamEventType,
   ServerProvider,
+  ServerSettings,
   WS_METHODS,
   UsageLimitSourceId,
   compactProviderModelCapabilities,
+  diffServerSettingsProjectsWire,
   diffServerSettingsWire,
   encodeSparseServerSettings,
+  gameRecordDigest,
+  gameRecordsOf,
+  withoutGameRecords,
 } from "@t3tools/contracts";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
@@ -48,6 +54,7 @@ import {
 } from "../connection/model.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as Persistence from "../platform/persistence.ts";
+import { isLostTransportCause } from "./client.ts";
 import * as RpcSession from "./session.ts";
 import { makeEnvironmentServerConfigState } from "../state/server.ts";
 import { applyServerConfigProjection } from "../state/serverConfigProjection.ts";
@@ -189,6 +196,7 @@ const encodeJson = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Unknown
 const encodeServerConfig = Schema.encodeSync(ServerConfig);
 const encodeServerConfigStreamEvent = Schema.encodeSync(ServerConfigStreamEvent);
 const encodeDefect = Schema.encodeSync(Schema.Defect());
+const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const ENCODED_SERVER_CONFIG = encodeServerConfig(SERVER_CONFIG);
 const THEME_SERVER_CONFIG: ServerConfigType = {
   ...SERVER_CONFIG,
@@ -238,6 +246,7 @@ const SOURCE_EVENT: ServerConfigStreamEventType = {
 
 const makeFactory = Effect.fn("TestRpcSessionFactory.make")(function* (
   options: RpcSession.RpcSessionOptions = {},
+  cachedSettings?: ServerConfigType["settings"] | "stalled",
 ) {
   const sentChanges = yield* Queue.unbounded<void>();
   const sockets = Object.assign([] as TestWebSocket[], { changes: yield* Queue.unbounded<void>() });
@@ -247,7 +256,19 @@ const makeFactory = Effect.fn("TestRpcSessionFactory.make")(function* (
     Queue.offerUnsafe(sockets.changes, undefined);
     return socket as unknown as globalThis.WebSocket;
   });
-  const layer = RpcSession.layer(options).pipe(Layer.provide(layerConstructor));
+  const layerCache = Layer.succeed(Persistence.EnvironmentCacheStore, {
+    loadServerConfig: () =>
+      cachedSettings === "stalled"
+        ? Effect.never
+        : Effect.succeed(
+            cachedSettings === undefined
+              ? Option.none()
+              : Option.some({ ...SERVER_CONFIG, settings: cachedSettings }),
+          ),
+  } as unknown as Persistence.EnvironmentCacheStore["Service"]);
+  const layer = RpcSession.layer(options).pipe(
+    Layer.provide(Layer.merge(layerConstructor, layerCache)),
+  );
   const factory = yield* RpcSession.RpcSessionFactory.pipe(Effect.provide(layer));
   return { factory, sockets };
 });
@@ -1444,6 +1465,262 @@ describe("RpcSessionFactory", () => {
             received[2].payload.keybindings.filter((rule) => rule.command === "terminal.toggle"),
           ).toEqual(overrideRule);
         }
+      }),
+  );
+
+  const gameSettings = (
+    records: Readonly<Record<string, number>>,
+  ): ServerConfigType["settings"] => ({
+    ...DEFAULT_SERVER_SETTINGS,
+    projectSettingsOverrides: Object.fromEntries(
+      Object.entries(records).map(([id, revision]) => [
+        id,
+        { gameDirection: { revision, current: `brief ${revision}` } },
+      ]),
+    ),
+  });
+  const { settings: _settings, ...CONFIG_WITHOUT_SETTINGS } = SERVER_CONFIG;
+  const sendChunk = (
+    socket: TestWebSocket,
+    requestId: string | number,
+    event: ServerConfigStreamEventType,
+  ) =>
+    socket.serverMessage(
+      encodeJson({ _tag: "Chunk", requestId, values: [encodeServerConfigStreamEvent(event)] }),
+    );
+
+  it.effect("restores the game records a server left out, and only those it named", () =>
+    Effect.gen(function* () {
+      const held = gameSettings({ kept: 1, edited: 1, deleted: 1 });
+      const { factory, sockets } = yield* makeFactory({ sparseSettings: true }, held);
+      const session = yield* factory.connect(PREPARED);
+      const readyFiber = yield* Effect.forkChild(session.ready);
+      const socket = yield* awaitSocket(sockets);
+      socket.open();
+      const request = yield* awaitRequest(socket);
+      expect(request.payload).toMatchObject({
+        projectSettingsDeltas: true,
+        heldGameRecords: Object.fromEntries(
+          Object.entries(gameRecordsOf(held)).map(([id, record]) => [id, gameRecordDigest(record)]),
+        ),
+      });
+      const current = gameSettings({ kept: 1, edited: 2 });
+      sendChunk(socket, request.id, {
+        version: 1,
+        type: "compactSnapshot",
+        config: {
+          ...CONFIG_WITHOUT_SETTINGS,
+          sparseSettings: encodeSparseServerSettings(
+            withoutGameRecords(current, (id) => id === "kept"),
+          ),
+          heldGameRecords: [ProjectId.make("kept")],
+        },
+      });
+      yield* Fiber.join(readyFiber);
+      expect((yield* session.initialConfig).settings).toEqual(current);
+    }),
+  );
+
+  it.effect(
+    "connects without cached game records when storage stalls, then names them from memory",
+    () =>
+      Effect.gen(function* () {
+        const { factory, sockets } = yield* makeFactory({ sparseSettings: true }, "stalled");
+        const session = yield* factory.connect(PREPARED);
+        const readyFiber = yield* Effect.forkChild(session.ready);
+        const socket = yield* awaitSocket(sockets);
+        socket.open();
+        yield* TestClock.adjust("100 millis");
+        const request = yield* awaitRequest(socket);
+        expect(request.payload).not.toHaveProperty("heldGameRecords");
+        const current = gameSettings({ game: 2 });
+        sendChunk(socket, request.id, {
+          version: 1,
+          type: "compactSnapshot",
+          config: {
+            ...CONFIG_WITHOUT_SETTINGS,
+            sparseSettings: encodeSparseServerSettings(current),
+          },
+        });
+        yield* Fiber.join(readyFiber);
+
+        yield* factory.connect(PREPARED);
+        const second = yield* awaitSocket(sockets, 1);
+        second.open();
+        expect((yield* awaitRequest(second)).payload).toMatchObject({
+          heldGameRecords: { game: gameRecordDigest(gameRecordsOf(current).game!) },
+        });
+      }),
+  );
+
+  it.effect("asks for full settings when a server names a record this client does not hold", () =>
+    Effect.gen(function* () {
+      const { factory, sockets } = yield* makeFactory(
+        { sparseSettings: true },
+        gameSettings({ kept: 1 }),
+      );
+      const session = yield* factory.connect(PREPARED);
+      const readyFiber = yield* Effect.forkChild(session.ready);
+      const socket = yield* awaitSocket(sockets);
+      socket.open();
+      const current = gameSettings({ kept: 1, other: 1 });
+      sendChunk(socket, (yield* awaitRequest(socket)).id, {
+        version: 1,
+        type: "compactSnapshot",
+        config: {
+          ...CONFIG_WITHOUT_SETTINGS,
+          sparseSettings: encodeSparseServerSettings(withoutGameRecords(current)),
+          heldGameRecords: [ProjectId.make("kept"), ProjectId.make("other")],
+        },
+      });
+      const retry = yield* awaitRequest(socket, 1);
+      expect(retry.payload).not.toHaveProperty("heldGameRecords");
+      sendChunk(socket, retry.id, {
+        version: 1,
+        type: "compactSnapshot",
+        config: { ...CONFIG_WITHOUT_SETTINGS, sparseSettings: encodeSparseServerSettings(current) },
+      });
+      yield* Fiber.join(readyFiber);
+      expect((yield* session.initialConfig).settings).toEqual(current);
+    }),
+  );
+
+  it.effect.each(["reply first", "settings first", "dropped in between"] as const)(
+    "resolves an acknowledged save from the config stream: %s",
+    (order) =>
+      Effect.gen(function* () {
+        const { factory, sockets } = yield* makeFactory({ sparseSettings: true });
+        const session = yield* factory.connect(PREPARED);
+        const readyFiber = yield* Effect.forkChild(session.ready);
+        const socket = yield* awaitSocket(sockets);
+        socket.open();
+        const config = yield* awaitRequest(socket);
+        const initial = gameSettings({ game: 1 });
+        sendChunk(socket, config.id, {
+          version: 1,
+          type: "compactSnapshot",
+          config: {
+            ...CONFIG_WITHOUT_SETTINGS,
+            sparseSettings: encodeSparseServerSettings(initial),
+            settingsRevision: 4,
+          },
+        });
+        yield* Fiber.join(readyFiber);
+        const save = yield* session.client[WS_METHODS.serverUpdateSettings]({
+          patch: { defaultAutoPull: true },
+        }).pipe(Effect.exit, Effect.forkChild);
+        const request = yield* awaitRequest(socket, 1);
+        expect(request.payload).toMatchObject({ acknowledge: true });
+
+        // Another client's change is published between this session's snapshot and its save.
+        const other = gameSettings({ game: 2 });
+        const saved = { ...other, defaultAutoPull: true };
+        const reply = () =>
+          socket.serverMessage(
+            encodeJson({
+              _tag: "Exit",
+              requestId: request.id,
+              exit: { _tag: "Success", value: { _tag: "ServerSettingsSaved", revision: 6 } },
+            }),
+          );
+        const publish = (
+          revision: number,
+          from: ServerConfigType["settings"],
+          to: ServerConfigType["settings"],
+        ) =>
+          sendChunk(socket, config.id, {
+            version: 1,
+            type: "settingsPatched",
+            payload: { ...diffServerSettingsProjectsWire(from, to), revision },
+          });
+        if (order !== "settings first") reply();
+        publish(5, initial, other);
+        if (order === "dropped in between") {
+          socket.close();
+          const exit = yield* Fiber.join(save);
+          expect(Exit.isFailure(exit) && isLostTransportCause(exit.cause)).toBe(true);
+          return;
+        }
+        publish(6, other, saved);
+        if (order === "settings first") reply();
+        expect(yield* Fiber.join(save)).toEqual(Exit.succeed(saved));
+      }),
+  );
+
+  it.effect.each(["read back", "read fails"] as const)(
+    "ends a save whose settings never arrive on the config stream: %s",
+    (outcome) =>
+      Effect.gen(function* () {
+        const { factory, sockets } = yield* makeFactory({
+          sparseSettings: true,
+          pingInterval: "1 hour",
+        });
+        const session = yield* factory.connect(PREPARED);
+        const readyFiber = yield* Effect.forkChild(session.ready);
+        const socket = yield* awaitSocket(sockets);
+        socket.open();
+        const config = yield* awaitRequest(socket);
+        const initial = gameSettings({ game: 1 });
+        sendChunk(socket, config.id, {
+          version: 1,
+          type: "compactSnapshot",
+          config: {
+            ...CONFIG_WITHOUT_SETTINGS,
+            sparseSettings: encodeSparseServerSettings(initial),
+            settingsRevision: 4,
+          },
+        });
+        yield* Fiber.join(readyFiber);
+        const updateSettings = session.client[WS_METHODS.serverUpdateSettings];
+        const save = yield* updateSettings({ patch: { defaultAutoPull: true } }).pipe(
+          Effect.exit,
+          Effect.forkChild,
+        );
+        const reply = (requestId: string | number, exit: unknown) =>
+          socket.serverMessage(encodeJson({ _tag: "Exit", requestId, exit }));
+        reply((yield* awaitRequest(socket, 1)).id, {
+          _tag: "Success",
+          value: { _tag: "ServerSettingsSaved", revision: 5 },
+        });
+        yield* TestClock.adjust("8 seconds");
+        const read = yield* awaitRequest(socket, 2);
+        expect(read.tag).toBe(WS_METHODS.serverGetSettings);
+        const saved = { ...initial, defaultAutoPull: true };
+        if (outcome === "read fails") {
+          reply(read.id, {
+            _tag: "Failure",
+            cause: [{ _tag: "Die", defect: encodeDefect("unreadable") }],
+          });
+          const exit = yield* Fiber.join(save);
+          expect(Exit.isFailure(exit) && isLostTransportCause(exit.cause)).toBe(true);
+          return;
+        }
+        reply(read.id, { _tag: "Success", value: encodeServerSettings(saved) });
+        expect(yield* Fiber.join(save)).toEqual(Exit.succeed(saved));
+
+        // The next save asks for its settings in the reply.
+        const next = yield* updateSettings({ patch: { enableProviderUpdateChecks: false } }).pipe(
+          Effect.forkChild,
+        );
+        const request = yield* awaitRequest(socket, 3);
+        expect(request.payload).not.toHaveProperty("acknowledge");
+        const later = { ...saved, enableProviderUpdateChecks: false };
+        reply(request.id, { _tag: "Success", value: encodeServerSettings(later) });
+        expect(yield* Fiber.join(next)).toEqual(later);
+
+        // The stream's own baseline is untouched: its next patch covers both saves.
+        const events = yield* session.subscribeServerConfig().pipe(
+          Stream.filter((event) => event.type === "settingsUpdated"),
+          Stream.take(1),
+          Stream.runCollect,
+          Effect.forkChild({ startImmediately: true }),
+        );
+        sendChunk(socket, config.id, {
+          version: 1,
+          type: "settingsPatched",
+          payload: { ...diffServerSettingsProjectsWire(initial, later), revision: 6 },
+        });
+        expect((yield* Fiber.join(events))[0]?.payload.settings).toEqual(later);
       }),
   );
 

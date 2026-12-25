@@ -10,6 +10,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as Latch from "effect/Latch";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Random from "effect/Random";
@@ -53,6 +54,8 @@ import {
 const RETRY_BASE_DELAY_MS = 1_000;
 const LEARNED_ROUTE_SAVE_RETRY_DELAY_MS = 1_000;
 const RETRY_MAX_DELAY_MS = 300_000;
+// Some people switch windows every few seconds, and an attempt over T3 Connect costs relay requests.
+const FOCUS_RETRY_MIN_GAP = "30 seconds";
 const SESSION_LOSS_RETRY_DELAY_MS = 250;
 // Someone is approving this device on the host; check back soon rather than climbing the ladder.
 const APPROVAL_PENDING_RETRY_DELAY_MS = 4_000;
@@ -1618,11 +1621,14 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     return outcome;
   }, Effect.ensuring(keepOrClearLease));
 
+  const focused = yield* Latch.make();
   const waitForRetrySignal = Effect.fnUntraced(function* (delayMs: number) {
     yield* dropReplacement;
-    // oxlint-disable-next-line effecttsgo/race-first-with-sleep-to-timeout -- the sleep is the retry delay (false), not a timeout around the signal loop
-    return yield* Effect.raceFirst(
+    yield* focused.close;
+    return yield* Effect.raceAllFirst([
       Effect.sleep(delayMs).pipe(Effect.as(false)),
+      // A focus during the gap leaves the latch open, so it still retries when the gap ends.
+      Effect.sleep(FOCUS_RETRY_MIN_GAP).pipe(Effect.andThen(focused.await), Effect.as(true)),
       Effect.gen(function* () {
         for (;;) {
           const next = yield* Queue.take(signals);
@@ -1639,7 +1645,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           }
         }
       }),
-    );
+    ]);
   });
 
   const waitForSignal = dropReplacement.pipe(
@@ -1866,16 +1872,17 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   yield* keepRunning(
     "wakeup-listener",
     wakeups.changes.pipe(
-      Stream.filter(ConnectionWakeups.reachesConnectionSupervisor),
-      Stream.runForEach((reason) =>
+      Stream.runForEach((reason) => {
+        if (ConnectionWakeups.onlyCutsRetryWait(reason)) return focused.open;
         // A mobile app switch can hide a network change even after a brief suspension.
-        (reason === "network-changed" ||
-        reason === "application-active-probe" ||
-        reason === "application-active-long"
-          ? forgetSilentRoutes
-          : Effect.void
-        ).pipe(Effect.andThen(signal({ _tag: "Wakeup", reason }))),
-      ),
+        return (
+          reason === "network-changed" ||
+          reason === "application-active-probe" ||
+          reason === "application-active-long"
+            ? forgetSilentRoutes
+            : Effect.void
+        ).pipe(Effect.andThen(signal({ _tag: "Wakeup", reason })));
+      }),
     ),
   );
   yield* keepRunning(

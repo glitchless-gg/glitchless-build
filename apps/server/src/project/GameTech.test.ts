@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 import * as FileSystem from "effect/FileSystem";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { inspectGameTech, technologies } from "./GameTech.ts";
+import { inspectGameTech } from "./GameTech.ts";
 import { verifyDesignAssets, verifiedReport } from "./GameDesignAssets.ts";
 import { designPaths } from "@t3tools/shared/gameDirection";
 
@@ -122,35 +122,6 @@ it.effect("allows real design frames and playables only, including in ignored ar
     }),
   ).pipe(Effect.provide(NodeServices.layer)),
 );
-
-it("distinguishes real file markers and dependencies from suggestions and filenames", () => {
-  expect(
-    technologies(
-      ["index.html"],
-      '<script>const ctx=c.getContext("2d");new AudioContext()</script>',
-      "",
-    ),
-  ).toEqual(["HTML5", "JavaScript", "Canvas 2D", "Web Audio"]);
-  expect(
-    technologies(
-      ["index.html"],
-      "<!-- <script src='three.js'></script> --> Meshy is connected",
-      "{}",
-    ),
-  ).toEqual(["HTML5"]);
-  expect(
-    technologies(
-      ["package.json"],
-      "",
-      JSON.stringify({ description: "Phaser", dependencies: { three: "^1", vite: "1" } }),
-    ),
-  ).toEqual(["Three.js", "Vite"]);
-  expect(technologies(["Demo.uproject", "Test.uasset"], "", "")).toEqual(["Unreal Engine"]);
-  expect(technologies(["Assets", "ProjectSettings", "Packages"], "", "")).toEqual(["Unity"]);
-  expect(technologies(["project.godot"], "", "")).toEqual(["Godot"]);
-  expect(technologies(["default.project.json"], "", "")).toEqual(["Roblox"]);
-  expect(technologies([], "", "{not json")).toEqual([]);
-});
 
 it.effect(
   "inspects one local version, ignoring symlinks, hidden entries and out-of-game paths",

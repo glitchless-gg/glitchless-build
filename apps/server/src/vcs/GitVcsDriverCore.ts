@@ -779,6 +779,35 @@ const UNTRACKED_FILES_SHOWN_CONFIG_VALUES = new Set(["normal", "all", "true", "y
 function untrackedFilesHiddenByConfig(value: string | null): boolean {
   return value !== null && !UNTRACKED_FILES_SHOWN_CONFIG_VALUES.has(value.toLowerCase());
 }
+/**
+ * Folders that together hold more untracked files than a review can index, as small as a command
+ * line allows, or none. Listing only these proves the limit is still passed without a full walk.
+ */
+function crowdedUntrackedFolders(paths: ReadonlyArray<string>): ReadonlyArray<string> {
+  let crowded: ReadonlyArray<string> = [];
+  let inside = paths.map((file) => ({ file, folderEnd: file.indexOf("/") }));
+  while (true) {
+    const filesByFolder = Map.groupBy(inside, ({ file, folderEnd }) =>
+      file.slice(0, Math.max(0, folderEnd)),
+    );
+    filesByFolder.delete("");
+    const folders: string[] = [];
+    const files: typeof inside = [];
+    let length = 0;
+    for (const [folder, held] of [...filesByFolder].toSorted((a, b) => b[1].length - a[1].length)) {
+      if (files.length > REVIEW_UNTRACKED_MAX_FILES) break;
+      folders.push(folder);
+      for (const { file } of held)
+        files.push({ file, folderEnd: file.indexOf("/", folder.length + 1) });
+      length += folder.length + 16;
+    }
+    // Bound pathspec matching work and stay below Windows' command-line limit.
+    if (files.length <= REVIEW_UNTRACKED_MAX_FILES || folders.length > 128 || length > 8_000)
+      return crowded;
+    crowded = folders;
+    inside = files;
+  }
+}
 function isUnbornHeadStderr(stderr: string): boolean {
   const normalized = stderr.toLowerCase();
   return (
@@ -2761,6 +2790,8 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       readonly detail: string;
     }
   >();
+  // Keyed by cwd: folders whose untracked files alone passed the review limit when last listed.
+  const crowdedReviewFolders = new Map<string, ReadonlyArray<string>>();
   // Keyed by cwd: the HEAD and merge base whose totals diff failed, retried after a backoff.
   const branchTotalsDiffFailures = new Map<
     string,
@@ -6033,7 +6064,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     // Only the untracked path itself in the pathspec: a rename's tracked previous path needs its
     // real index entry.
     const isolated = onlyPath !== undefined && pathArgs.length === 1;
-    const listUntracked = (withTree: boolean) =>
+    const listUntracked = (withTree: boolean, pathspecs = pathArgs) =>
       executeGit(
         "GitVcsDriver.review.listUntracked",
         cwd,
@@ -6045,10 +6076,25 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           ...(withTree ? ["--with-tree=HEAD"] : []),
           "-z",
           "--",
-          ...pathArgs,
+          ...pathspecs,
         ],
         { maxOutputBytes: REVIEW_METADATA_MAX_OUTPUT_BYTES, allowNonZeroExit: withTree },
       );
+    const tooMany = { unavailable: "Too many untracked files to count.", limited: true };
+    const wholePreview = allowPartial && pathArgs.length === 0;
+    const crowded = wholePreview ? crowdedReviewFolders.get(cwd) : undefined;
+    if (crowded !== undefined) {
+      // Git reads the disk, ignore rules and index again, so a cleanup shows at once.
+      const listed = yield* listUntracked(
+        false,
+        crowded.map((folder) => `:(literal)${folder}`),
+      ).pipe(
+        Effect.map((result) => splitNullSeparatedGitStdoutPaths(result).length),
+        Effect.orElseSucceed(() => 0),
+      );
+      if (listed > REVIEW_UNTRACKED_MAX_FILES) return tooMany;
+      crowdedReviewFolders.delete(cwd);
+    }
     // An isolated index skips prepareReviewIndex's staged-deletion read, so --with-tree drops them
     // here. It fails only without a HEAD, where nothing can be a staged deletion.
     const untracked = yield* (
@@ -6073,8 +6119,17 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         onlyPath === undefined || candidate === onlyPath || candidate === `${onlyPath}/`,
     );
     if (paths.length === 0) return { env: undefined, omitted: false };
-    if (paths.length > REVIEW_UNTRACKED_MAX_FILES)
-      return { unavailable: "Too many untracked files to count.", limited: true };
+    if (paths.length > REVIEW_UNTRACKED_MAX_FILES) {
+      const folders = wholePreview ? crowdedUntrackedFolders(paths) : [];
+      if (folders.length > 0) {
+        crowdedReviewFolders.set(cwd, folders);
+        if (crowdedReviewFolders.size > STATUS_UPSTREAM_REFRESH_CACHE_CAPACITY) {
+          const oldestKey = crowdedReviewFolders.keys().next().value;
+          if (oldestKey !== undefined) crowdedReviewFolders.delete(oldestKey);
+        }
+      }
+      return tooMany;
+    }
     const index = yield* prepareReviewIndex(
       cwd,
       paths,

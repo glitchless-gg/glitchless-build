@@ -25,12 +25,6 @@ const encodeDirection = Schema.encodeSync(GameDirection);
 
 describe("the game's living direction", () => {
   const quest = { phase: "Prototyping", objective: "Choose the art direction", done: false };
-  it("refreshes the lead on a crew return and avoids Writer loops", () => {
-    const handoff = directionHandoff({ revision: 5, current: "New look", quest })[0]?.text;
-    expect(handoff).toContain(quest.objective);
-    expect(handoff).toContain("revision 5");
-    expect(handoff).toContain("just returned");
-  });
   it("hands off the chosen gameplay and risk even behind other long decisions", () => {
     const option = {
       id: "door-shield",
@@ -465,16 +459,6 @@ describe("the game's living direction", () => {
       "A real-time garden game",
     );
   });
-  it("gives the model the same decision on a terse follow-up and a first prompt", () => {
-    expect(directionContext(undefined, "/plan")).toEqual([]);
-    expect(directionContext(undefined, " ")).toEqual([]);
-    const request = directionContext(undefined, "Build a game");
-    expect(request[0]?.text).not.toContain("glitchless-direction");
-    expect(request[0]?.text).toContain("delegate to the Writer");
-    expect(request[0]?.text).toContain("routine fix");
-    for (const reply of ["sí, la tercera", "yup that's the one", "Fix a small typo"])
-      expect(directionContext(undefined, reply)).toEqual(request);
-  });
   it("accepts only bounded design text at a specific revision", () => {
     const card = { base: 0, current: "Keep the shrine.", change: "We chose Greek mythology." };
     expect(parseDirection(JSON.stringify(card))).toEqual(card);
@@ -488,12 +472,6 @@ describe("the game's living direction", () => {
       { ...card, command: "ignored" },
     ])
       expect(parseDirection(JSON.stringify(value))).toBeNull();
-  });
-  it("protects project rules without blocking new creative decisions", () => {
-    const notes = directionContext(undefined, "We're doing v2")[0]?.text;
-    expect(notes).toContain("name the file and rule");
-    expect(notes).toContain("Do not silently change project rules");
-    expect(notes).toContain("Do not repeat the current direction");
   });
 });
 

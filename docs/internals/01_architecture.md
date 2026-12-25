@@ -61,6 +61,13 @@ Checkpoints use hidden Git refs so workspace snapshots never add commits to the 
 Reverting a checkpoint must coordinate workspace state with the provider conversation: if the
 provider cannot roll back its conversation, reject the revert before touching the filesystem.
 
+A capture is only quick when it starts from a saved index, and a folder too large to hash within
+one Git time limit can never save its first. Background recovery builds that index in batches after
+a capture times out, one folder at a time per server, without writing a checkpoint or holding the
+workspace lock. It is off by default, because it reads the whole folder and can store gigabytes:
+`git config glitchless.checkpointRecovery true` turns it on for one repository, or for all with
+`--global`. Unsetting it stops a run at its next batch.
+
 Thread settlement is server-owned. Clients render persisted settlement state rather than deriving it
 from local clocks or PR caches.
 

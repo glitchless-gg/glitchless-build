@@ -1715,8 +1715,11 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
           files: ["README.md"],
           commands: [...snapshot, "diff"],
         });
-        // Nothing changed, so there is nothing to diff.
-        assert.deepEqual(yield* capture(3, Effect.void), { files: [], commands: snapshot });
+        // Nothing changed, so there is nothing to diff, .gitattributes included.
+        assert.deepEqual(yield* capture(3, Effect.void), {
+          files: [],
+          commands: snapshot.toSpliced(snapshot.lastIndexOf("diff-tree"), 1),
+        });
         // A commit moves HEAD; its paths are read without resolving the range again.
         const committed = yield* capture(
           4,

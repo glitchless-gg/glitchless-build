@@ -55,6 +55,12 @@ Core wire invariants:
   [`CommandOutputHub`](../../apps/server/src/orchestration-v2/CommandOutputHub.ts) ahead of event
   ingestion, and clients subscribe only while a command row is expanded. Never route output deltas
   through `turn_item.updated`—a busy command would flood the event store and stall every thread.
+- **Game records travel only when they change.** They are nearly all of a real account's settings, so
+  patches carry them per project, apart from the ordinary overrides, and a reconnecting client names
+  the ones it holds by a digest of their content. A save is answered with its revision, and the
+  caller waits for its config stream to reach it. That stream must therefore never drop a published
+  settings change, even one that looks like a no-op: the save would stall for seconds, then read
+  every record back, and other views would keep the old value.
 - **Incremental shell sync.** Initial shells send active navigation rows only (omitting archived
   rows, idle subagents, and older settled threads), and resumes send deltas rather than full
   snapshots.

@@ -1,32 +1,8 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { render } from "../../../test/render";
-import { designCoverPaths, readCover, renderPixels, saveCover, saveLook } from "./coverStore";
+import { readCover, renderPixels, saveCover, saveLook } from "./coverStore";
 import { GameCover } from "./GameCover";
-
-it("keeps fallback shots in order for workspace verification when a cover goes missing", () => {
-  const paths = designCoverPaths({
-    revision: 1,
-    current: "Moon racer",
-    storyboard: {
-      html: "<main>Race</main>",
-      images: ["art/old.png", "art/title.png", "art/title.png"],
-    },
-    design: {
-      title: "Moon racer",
-      genre: "Racing",
-      pitch: "Drive",
-      objective: "Win",
-      mechanics: "Boost",
-      art: "Two tone",
-      decision: "Race at night",
-      cover: "art/missing.png",
-      beats: [{ label: "Finish", detail: "Win", image: "art/finish.png" }],
-    },
-  });
-  expect(paths).toEqual(["art/missing.png", "art/old.png", "art/title.png", "art/finish.png"]);
-  expect(designCoverPaths(undefined)).toEqual([]);
-});
 
 it.each(["png", "webp"] as const)("saves and reopens a %s canvas thumbnail", async (format) => {
   const encode = HTMLCanvasElement.prototype.toDataURL;

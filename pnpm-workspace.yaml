@@ -241,6 +241,8 @@ packageExtensions:
       expo-image: "*"
 
 patchedDependencies:
+  # A post scans the game folder once. The second scan froze the board for as long again.
+  glitchless-board@0.1.0: patches/glitchless-board@0.1.0.patch
   glitchless-ui@0.1.0: patches/glitchless-ui@0.1.0.patch
   # Mobile's GB18030 TextDecoder polyfill imports these typings; their unused Node reference would
   # give the React Native program Node's globals.
@@ -402,3 +404,4 @@ minimumReleaseAgeExclude:
   - knip@6.53.0
   - agent-device@0.22.0
   - glitchless-mcp@0.25.3
+  - glitchless@0.9.4

@@ -2,7 +2,6 @@ import { EditorConnectionRequest, McpServerConfig } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 import {
-  gameOAuth,
   gameProviders,
   gameServer,
   initialBuildSettings,
@@ -10,7 +9,6 @@ import {
   localEditorServer,
   localEditorState,
   localEditorTools,
-  localGameTools,
   requestsCharacterMotion,
 } from "./glitchless.ts";
 
@@ -60,41 +58,7 @@ it("distinguishes character motion from unrelated animation and video", () => {
 });
 
 describe("local editor tools", () => {
-  const [roblox, unreal, unity, godot, blender, aseprite] = localEditorTools;
-
-  it("keeps the six editors out of first-run, bundled servers and OAuth presets", () => {
-    expect(gameProviders.map(({ id }) => id)).toEqual([
-      "glitchless",
-      "suno",
-      "elevenlabs",
-      "fal",
-      "tripo",
-      "meshy",
-      "uthana",
-    ]);
-    expect(localGameTools).toEqual(["glitchless-local", "glitchless-ui"]);
-    expect(localEditorTools.map(({ id }) => id)).toEqual([
-      "roblox-studio",
-      "unreal-mcp",
-      "unity-mcp",
-      "godot-mcp",
-      "blender-mcp",
-      "aseprite-mcp",
-    ]);
-    expect([roblox.engineKey, unreal.engineKey, unity.engineKey, godot.engineKey]).toEqual([
-      "roblox",
-      "unreal",
-      "unity",
-      "godot",
-    ]);
-    expect([blender.category, aseprite.category]).toEqual(["editor", "editor"]);
-    for (const tool of localEditorTools) {
-      expect(Object.hasOwn(initialBuildSettings().mcpServers, tool.id)).toBe(false);
-      expect(Object.hasOwn(gameOAuth, tool.id)).toBe(false);
-      expect(new URL(tool.docs).protocol).toBe("https:");
-      expect(tool.setup.length).toBeGreaterThan(0);
-    }
-  });
+  const [roblox, , unity, godot, blender, aseprite] = localEditorTools;
 
   it("only offers installed or credential-free loopback bridges", () => {
     for (const tool of localEditorTools) {

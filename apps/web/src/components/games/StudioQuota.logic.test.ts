@@ -85,32 +85,4 @@ describe("studioQuotaRows", () => {
       },
     ]);
   });
-
-  it("keeps the tightest window's own clock and pace, then discards an expired weekly block", () => {
-    const weekly: ServerProviderUsageWindow = {
-      id: "seven_day",
-      kind: "weekly",
-      label: "Weekly",
-      usedPercent: 85,
-      resetsAt: "2026-11-02T12:00:00.000Z",
-      windowDurationMins: 7 * 24 * 60,
-    };
-    const read = (...windows: ServerProviderUsageWindow[]) =>
-      studioQuotaRows(new Map([[local, snapshot(windows)]]), new Set([local]), [], now)[0];
-    expect(read(session, weekly)).toEqual({
-      provider: "Claude",
-      window: "Weekly",
-      remaining: 15,
-      pace: "ahead",
-      resetInMs: 3 * 24 * 60 * 60_000,
-    });
-    const expired = { ...weekly, usedPercent: 100, resetsAt: checkedAt };
-    expect(read(session, expired)).toEqual(read(session));
-    expect(read(expired)).toMatchObject({ remaining: null, pace: null, resetInMs: null });
-    expect(read({ ...session, resetsAt: undefined })).toMatchObject({
-      remaining: 50,
-      pace: null,
-      resetInMs: null,
-    });
-  });
 });

@@ -48,6 +48,7 @@ describe("primary environment HTTP layer", { concurrent: false }, () => {
   it.effect("uses bearer auth without cookies for desktop-managed primaries", () => {
     const requested = createSignal<void>();
     const bearerToken = createSignal<string>();
+    let renewed: string | undefined;
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     Object.defineProperty(globalThis, "window", {
@@ -66,7 +67,7 @@ describe("primary environment HTTP layer", { concurrent: false }, () => {
           ],
           getLocalEnvironmentBearerToken: () => {
             requested.resolve(undefined);
-            return bearerToken.promise;
+            return renewed === undefined ? bearerToken.promise : Promise.resolve(renewed);
           },
         } as unknown as DesktopBridge,
       },
@@ -84,6 +85,11 @@ describe("primary environment HTTP layer", { concurrent: false }, () => {
       const request = new Request(fetchMock.mock.calls[0]?.[0], fetchMock.mock.calls[0]?.[1]);
       expect(request.credentials).not.toBe("include");
       expect(request.headers.get("authorization")).toBe("Bearer desktop-bearer-token");
+
+      renewed = "renewed-bearer-token";
+      yield* HttpClient.get("http://127.0.0.1:3773/api/connect/link-state");
+      const later = new Request(fetchMock.mock.calls[1]?.[0], fetchMock.mock.calls[1]?.[1]);
+      expect(later.headers.get("authorization")).toBe("Bearer renewed-bearer-token");
     }).pipe(Effect.provide(PrimaryEnvironmentHttpLayer.layerForCurrentOrigin()));
   });
 

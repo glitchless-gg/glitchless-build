@@ -10,6 +10,7 @@ import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
@@ -17,12 +18,18 @@ import { ChildProcessSpawner } from "effect/process";
 import * as Metric from "effect/Metric";
 import { assert, it } from "@effect/vitest";
 
-import { CheckpointRef, GitCommandError, VcsProcessExitError } from "@t3tools/contracts";
+import {
+  CheckpointRef,
+  GitCommandError,
+  VcsProcessExitError,
+  VcsProcessTimeoutError,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as ServerConfig from "../config.ts";
 import { gitCommandDuration, gitCommandsTotal } from "../observability/Metrics.ts";
 import * as ProcessLauncher from "../process/ProcessLauncher.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import * as CheckpointIndexRecovery from "./checkpointIndexRecovery.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
 import * as VcsProcess from "./VcsProcess.ts";
 import { runVcsDriverContractSuite } from "./testing/VcsDriverContractHarness.ts";
@@ -477,8 +484,20 @@ const racyEdit = (context: CaptureIndexChange) =>
     .pipe(Effect.andThen(makeRacy(context)));
 
 // 2000-01-01, in seconds.
+const backdatedFileTime = 946_684_800;
 const backdate = ({ fs, path, cwd }: CaptureIndexChange) =>
-  fs.utimes(path.join(cwd, "nested/large.txt"), 946_684_800, 946_684_800);
+  fs.utimes(path.join(cwd, "nested/large.txt"), backdatedFileTime, backdatedFileTime);
+
+const eachKeptIndex = <A, E, R>(
+  { fs, path, cwd }: CaptureIndexChange,
+  use: (file: string) => Effect.Effect<A, E, R>,
+) =>
+  Effect.gen(function* () {
+    const root = path.join(cwd, ".git", "t3-checkpoint-indexes");
+    for (const entry of yield* fs.readDirectory(root, { recursive: true })) {
+      if (path.basename(entry).startsWith("index.")) yield* use(path.join(root, entry));
+    }
+  });
 
 const trackIgnoredFileOnBranch = ({ git, write }: CaptureIndexChange) =>
   Effect.gen(function* () {
@@ -508,7 +527,7 @@ const makeNestedRepository = ({ git }: CaptureIndexChange) =>
     ),
   );
 
-it.effect.each([
+const captureIndexChanges = [
   { name: "nothing changed", reuses: true, change: () => Effect.void },
   {
     name: "an untracked file was rewritten at the same size",
@@ -528,6 +547,29 @@ it.effect.each([
           Effect.andThen(makeRacy(context)),
         ),
     change: racyEdit,
+  },
+  {
+    name: "an untracked file was rewritten in the second its index was saved",
+    reuses: true,
+    // The index is long past that second, so only the timestamp it was saved with shows the race.
+    setup: (context: CaptureIndexChange) =>
+      context
+        .git(["config", "core.checkStat", "minimal"])
+        .pipe(
+          Effect.andThen(context.git(["config", "core.trustctime", "false"])),
+          Effect.andThen(backdate(context)),
+        ),
+    change: (context: CaptureIndexChange) =>
+      context
+        .write("nested/large.txt", "LINE\r\n".repeat(3 * 1024 * 1024))
+        .pipe(
+          Effect.andThen(backdate(context)),
+          Effect.andThen(
+            eachKeptIndex(context, (file) =>
+              context.fs.utimes(file, backdatedFileTime, backdatedFileTime),
+            ),
+          ),
+        ),
   },
   {
     name: "files were added, edited and deleted",
@@ -714,23 +756,45 @@ it.effect.each([
       git(["update-ref", "-d", checkpointRef]).pipe(Effect.andThen(git(["prune", "--expire=now"]))),
   },
   {
+    name: "one of its blobs is gone",
+    reuses: false,
+    change: ({ git, fs, path, cwd }: CaptureIndexChange) =>
+      Effect.gen(function* () {
+        const oid = (yield* git(["hash-object", "nested/large.txt"])).stdout.trim();
+        yield* fs.remove(path.join(cwd, ".git/objects", oid.slice(0, 2), oid.slice(2)));
+      }),
+  },
+  {
     name: "git gc repacked the repository",
     reuses: true,
     change: ({ git }: CaptureIndexChange) => git(["gc", "--quiet", "--prune=now"]),
   },
   {
+    name: "the previous capture left out a folder HEAD now tracks",
+    reuses: true,
+    excludedBefore: ["nested"],
+    change: ({ git, write }: CaptureIndexChange) =>
+      Effect.gen(function* () {
+        yield* git(["add", "nested/small.txt"]);
+        yield* git(["commit", "--quiet", "-m", "track"]);
+        yield* write("nested/small.txt", "edited after the commit\n");
+      }),
+  },
+  {
+    name: "this capture leaves out a folder with edits HEAD lacks",
+    reuses: true,
+    excluded: ["nested"],
+    setup: ({ git }: CaptureIndexChange) =>
+      git(["add", "nested/small.txt"]).pipe(
+        Effect.andThen(git(["commit", "--quiet", "-m", "track"])),
+      ),
+    change: ({ write }: CaptureIndexChange) => write("nested/small.txt", "edited\n"),
+  },
+  {
     name: "the kept index is corrupt",
     reuses: false,
-    change: ({ fs, path, cwd }: CaptureIndexChange) =>
-      Effect.gen(function* () {
-        const root = path.join(cwd, ".git", "t3-checkpoint-indexes");
-        for (const scope of yield* fs.readDirectory(root)) {
-          for (const entry of yield* fs.readDirectory(path.join(root, scope))) {
-            if (entry.startsWith("index."))
-              yield* fs.writeFileString(path.join(root, scope, entry), "DIRC garbage");
-          }
-        }
-      }),
+    change: (context: CaptureIndexChange) =>
+      eachKeptIndex(context, (file) => context.fs.writeFileString(file, "DIRC garbage")),
   },
   {
     name: "the kept index is missing",
@@ -741,20 +805,15 @@ it.effect.each([
   {
     name: "the kept index uses another index version",
     reuses: true,
-    change: ({ gitWithIndex, fs, path, cwd }: CaptureIndexChange) =>
-      Effect.gen(function* () {
-        const root = path.join(cwd, ".git", "t3-checkpoint-indexes");
-        for (const scope of yield* fs.readDirectory(root)) {
-          for (const entry of yield* fs.readDirectory(path.join(root, scope))) {
-            if (!entry.startsWith("index.")) continue;
-            const file = path.join(root, scope, entry);
-            const { mtime } = yield* fs.stat(file);
-            yield* gitWithIndex(file, ["update-index", "--index-version", "4"]);
-            const at = Option.getOrThrow(mtime);
-            yield* fs.utimes(file, at, at);
-          }
-        }
-      }),
+    change: (context: CaptureIndexChange) =>
+      eachKeptIndex(context, (file) =>
+        Effect.gen(function* () {
+          const { mtime } = yield* context.fs.stat(file);
+          yield* context.gitWithIndex(file, ["update-index", "--index-version", "4"]);
+          const at = Option.getOrThrow(mtime);
+          yield* context.fs.utimes(file, at, at);
+        }),
+      ),
   },
   ...(HostProcess.Platform.defaultValue() === "win32"
     ? []
@@ -772,9 +831,28 @@ it.effect.each([
           change: ({ write }: CaptureIndexChange) => write(":(magic)", "edited\n"),
         },
       ]),
-])(
-  "checkpoint capture through a kept index stages what a rebuilt index would: $name",
-  ({ file = "nested/large.txt", workspace = "", reuses, setup, change, during }) =>
+];
+
+it.effect.each(
+  // Both kinds take the same path once found, so only the first row also runs with its own index.
+  captureIndexChanges.flatMap((row, index) =>
+    (index === 0 ? (["its own", "another scope's"] as const) : (["another scope's"] as const)).map(
+      (keptBy) => ({ keptBy, ...row }),
+    ),
+  ),
+)(
+  "checkpoint capture through $keptBy kept index stages what a rebuilt index would: $name",
+  ({
+    keptBy,
+    file = "nested/large.txt",
+    workspace = "",
+    reuses,
+    setup,
+    change,
+    during,
+    excludedBefore = [],
+    excluded = [],
+  }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -820,26 +898,263 @@ it.effect.each([
       yield* write("nested/small.txt", "small\n");
       if (setup !== undefined) yield* setup(context);
       const captureCwd = path.join(cwd, workspace);
-      yield* driver.checkpoints.captureCheckpoint({ cwd: captureCwd, checkpointRef });
+      const captureBefore = driver.checkpoints.captureCheckpoint({
+        cwd: captureCwd,
+        checkpointRef,
+        excludePaths: excludedBefore,
+      });
+      yield* captureBefore;
       if (during !== undefined) afterPublish = during(context);
-      yield* driver.checkpoints.captureCheckpoint({ cwd: captureCwd, checkpointRef });
+      yield* captureBefore;
       afterPublish = Effect.void;
       rebuilt = 0;
 
       yield* change(context);
-      yield* driver.checkpoints.captureCheckpoint({ cwd: captureCwd, checkpointRef });
-      // Another scope has no kept index, so it captures the way every capture used to.
+      const indexes = path.join(cwd, ".git", "t3-checkpoint-indexes");
+      const keptIndexes = fs.readDirectory(indexes, { recursive: true }).pipe(
+        Effect.flatMap((entries) =>
+          Effect.forEach(entries.toSorted(), (entry) =>
+            Effect.map(fs.stat(path.join(indexes, entry)), ({ ino, mtime, size }) => ({
+              entry,
+              ino,
+              mtime,
+              size,
+            })),
+          ),
+        ),
+        Effect.orElseSucceed(() => []),
+      );
+      const before = yield* keptIndexes;
+      const ref =
+        keptBy === "its own" ? checkpointRef : CheckpointRef.make("refs/t3/checkpoints/other/0");
+      yield* driver.checkpoints.captureCheckpoint({
+        cwd: captureCwd,
+        checkpointRef: ref,
+        excludePaths: excluded,
+      });
+      assert.strictEqual(rebuilt === 0, reuses);
+      if (keptBy === "another scope's") {
+        const after = yield* keptIndexes;
+        assert.deepEqual(
+          after.filter(({ entry }) => before.some((kept) => kept.entry === entry)),
+          before,
+        );
+      }
+
+      // With no kept index left, this captures the way every capture used to.
+      yield* fs.remove(indexes, { recursive: true, force: true });
       const freshRef = CheckpointRef.make("refs/t3/fresh/0");
       yield* (yield* GitVcsDriver.makeVcsDriverShape()).checkpoints.captureCheckpoint({
         cwd: captureCwd,
         checkpointRef: freshRef,
+        excludePaths: excluded,
       });
 
       assert.strictEqual(
-        (yield* git(["rev-parse", `${checkpointRef}^{tree}`])).stdout,
+        (yield* git(["rev-parse", `${ref}^{tree}`])).stdout,
         (yield* git(["rev-parse", `${freshRef}^{tree}`])).stdout,
       );
-      assert.strictEqual(rebuilt === 0, reuses);
+      yield* git(["fsck", "--connectivity-only"]);
+    }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
+);
+
+it.effect("checkpoint captures of a folder too large to hash at once keep a kept index", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const liveProcess = yield* VcsProcess.VcsProcess;
+    // Stands in for a folder where staging finishes in time only from a kept index, or only without.
+    let large = false;
+    let lagging = false;
+    let overloaded: "add" | "cat-file" | undefined;
+    let rebuilding = false;
+    const driver = yield* GitVcsDriver.makeVcsDriverShape().pipe(
+      Effect.provideService(VcsProcess.VcsProcess, {
+        run: (input) => {
+          if (input.args.includes("read-tree")) rebuilding = true;
+          const staging = input.args.includes("add") && input.args.includes("-A");
+          const timesOut =
+            (overloaded !== undefined && input.args.includes(overloaded)) ||
+            (staging && (rebuilding ? large : lagging));
+          if (staging) rebuilding = false;
+          return timesOut
+            ? Effect.fail(
+                new VcsProcessTimeoutError({
+                  operation: input.operation,
+                  command: input.command,
+                  cwd: input.cwd,
+                  argumentCount: input.args.length,
+                  timeoutMs: 30_000,
+                }),
+              )
+            : liveProcess.run(input);
+        },
+      }),
+    );
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-capture-large-" });
+    yield* makeCheckpointFixture(driver, cwd);
+    yield* fs.makeDirectory(path.join(cwd, "nested"));
+    yield* fs.writeFileString(path.join(cwd, "nested/new.txt"), "new\n");
+    const captures = (scope: string, folder = cwd) =>
+      driver.checkpoints
+        .captureCheckpoint({
+          cwd: folder,
+          checkpointRef: CheckpointRef.make(`refs/t3/checkpoints/${scope}/1`),
+        })
+        .pipe(Effect.isSuccess);
+
+    assert.isTrue(yield* captures("first"));
+    large = true;
+    // One slow capture, or check of the index, does not cost the next one its index.
+    for (const slow of ["add", "cat-file"] as const) {
+      overloaded = slow;
+      assert.isFalse(yield* captures("first"));
+      overloaded = undefined;
+      assert.isTrue(yield* captures("first"));
+    }
+    // After two in a row the index may be what is slow, so one capture does without it.
+    lagging = true;
+    assert.isFalse(yield* captures("first"));
+    assert.isFalse(yield* captures("first"));
+    large = false;
+    assert.isTrue(yield* captures("first"));
+    lagging = false;
+    large = true;
+    const indexes = path.join(cwd, ".git/t3-checkpoint-indexes");
+    const [firstIndex = ""] = yield* fs.readDirectory(indexes);
+    assert.isTrue(yield* captures("second"));
+
+    // A scope whose own index fell behind starts from the later one.
+    for (const entry of yield* fs.readDirectory(path.join(indexes, firstIndex))) {
+      if (entry.startsWith("index."))
+        yield* fs.writeFileString(path.join(indexes, firstIndex, entry), "DIRC garbage");
+    }
+    yield* fs.utimes(path.join(indexes, firstIndex), backdatedFileTime, backdatedFileTime);
+    assert.isTrue(yield* captures("first"));
+
+    // Many newer indexes of one other folder must not evict this folder's last one.
+    for (let scope = 0; scope < 40; scope += 1) {
+      const directory = path.join(indexes, `${scope.toString(16).padStart(8, "0")}-other`);
+      yield* fs.makeDirectory(directory);
+      yield* fs.utimes(directory, racyFileTime, racyFileTime);
+    }
+    large = false;
+    assert.isTrue(yield* captures("third", path.join(cwd, "nested")));
+    assert.strictEqual((yield* fs.readDirectory(indexes)).length, 32);
+    large = true;
+    assert.isTrue(yield* captures("fourth"));
+  }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
+);
+
+it.effect(
+  "a capture that times out has its index built in the background only where turned on",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const liveProcess = yield* VcsProcess.VcsProcess;
+      const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-capture-recovery-" });
+      const write = (file: string, text: string) =>
+        fs.writeFileString(path.join(cwd, file), text).pipe(Effect.orDie);
+      let batches = 0;
+      let large = true;
+      const rebuilt = new Set<string | undefined>();
+      const makeDriver = GitVcsDriver.makeVcsDriverShape().pipe(
+        Effect.provideService(VcsProcess.VcsProcess, {
+          run: Effect.fnUntraced(function* (input) {
+            const index = input.env?.GIT_INDEX_FILE;
+            if (input.args.includes("read-tree")) rebuilt.add(index);
+            // Stands in for a folder whose files cannot all be hashed within one capture.
+            if (large && input.args.includes("-A") && rebuilt.has(index)) {
+              return yield* new VcsProcessTimeoutError({
+                operation: input.operation,
+                command: input.command,
+                cwd: input.cwd,
+                timeoutMs: 30_000,
+              });
+            }
+            if (input.lowPriority === true && (batches += 1) === 2) {
+              yield* write("a.txt", "edited after it was staged\r\n");
+              yield* write("late.txt", "new\r\n");
+              yield* fs.remove(path.join(cwd, "z.txt")).pipe(Effect.orDie);
+            }
+            return yield* liveProcess.run(input);
+          }),
+        }),
+      );
+      let driver = yield* makeDriver;
+      const { git } = yield* makeCheckpointFixture(driver, cwd);
+      yield* write(".gitattributes", "*.txt text\n");
+      for (const name of ["a", "b", "c", "d", "y", "z"]) yield* write(`${name}.txt`, `${name}\r\n`);
+
+      const captureTree = (ordinal: number, minFreeBytes: number) =>
+        Effect.gen(function* () {
+          const checkpointRef = CheckpointRef.make(`refs/t3/checkpoints/large/${ordinal}`);
+          const ended = yield* Deferred.make<void>();
+          const succeeded = yield* driver.checkpoints
+            .captureCheckpoint({ cwd, checkpointRef })
+            .pipe(
+              Effect.isSuccess,
+              Effect.provideService(CheckpointIndexRecovery.Limits, {
+                ...CheckpointIndexRecovery.Limits.defaultValue(),
+                batchFiles: 2,
+                minFreeBytes,
+              }),
+              Effect.provide(
+                Logger.layer([
+                  Logger.make(({ message }) => {
+                    if (/recovery (?:ended|is off)/.test(String(message)))
+                      Deferred.doneUnsafe(ended, Exit.void);
+                  }),
+                ]),
+              ),
+            );
+          if (succeeded) return (yield* git(["rev-parse", `${checkpointRef}^{tree}`])).stdout;
+          yield* Deferred.await(ended);
+          return undefined;
+        });
+
+      // It can store gigabytes, so anything but a plain yes starts nothing.
+      for (const value of [undefined, "false", "perhaps"]) {
+        driver = yield* makeDriver;
+        if (value !== undefined) yield* git(["config", CheckpointIndexRecovery.CONFIG_KEY, value]);
+        assert.isUndefined(yield* captureTree(1, 0));
+        assert.strictEqual(batches, 0);
+        assert.isFalse(yield* fs.exists(path.join(cwd, ".git/t3-checkpoint-indexes")));
+      }
+      yield* git(["config", CheckpointIndexRecovery.CONFIG_KEY, "true"]);
+
+      // Too little free disk space: nothing is staged, and the folder rests before another attempt.
+      assert.isUndefined(yield* captureTree(1, Number.POSITIVE_INFINITY));
+      assert.strictEqual(batches, 0);
+      yield* TestClock.adjust("2 hours");
+      // Left by a killed server: its own folder goes, a running server's or a link's target stays.
+      const objects = path.join(cwd, ".git/objects");
+      const own = CheckpointIndexRecovery.privateObjectsPrefix(yield* HostProcess.Hostname);
+      const ownedBy = (pid: number) => own.replace(/\d+-$/, `${pid}-`);
+      const deadPid = 2 ** 30;
+      yield* fs.makeDirectory(path.join(objects, `${ownedBy(deadPid)}left/aa`), {
+        recursive: true,
+      });
+      const kept = [`${ownedBy(process.ppid)}live`, "tmp_objdir-t3-checkpoint-live"];
+      for (const name of kept) yield* fs.makeDirectory(path.join(objects, name));
+      yield* fs.symlink(
+        path.join(objects, kept[1]!),
+        path.join(objects, `${ownedBy(deadPid)}link`),
+      );
+      kept.push(`${ownedBy(deadPid)}link`);
+      assert.isUndefined(yield* captureTree(2, 0));
+      assert.isAbove(batches, 2);
+      assert.sameMembers(
+        (yield* fs.readDirectory(objects)).filter((entry) => entry.startsWith("tmp_objdir")),
+        kept,
+      );
+      const recovered = yield* captureTree(3, 0);
+      assert.isDefined(recovered);
+
+      large = false;
+      yield* fs.remove(path.join(cwd, ".git/t3-checkpoint-indexes"), { recursive: true });
+      assert.strictEqual(recovered, yield* captureTree(4, 0));
       yield* git(["fsck", "--connectivity-only"]);
     }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
 );

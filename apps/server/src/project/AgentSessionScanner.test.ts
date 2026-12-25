@@ -1052,6 +1052,20 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
                     ...extra,
                   }),
                 )
+                .concat(
+                  [
+                    { prompt: "Paint the bridge red" },
+                    { prompt: "Another session is done", isMeta: true },
+                  ].map((attachment) =>
+                    JSON.stringify({
+                      type: "attachment",
+                      cwd,
+                      timestamp,
+                      sessionId: "old",
+                      attachment: { type: "queued_command", commandMode: "prompt", ...attachment },
+                    }),
+                  ),
+                )
                 .join("\n") + "\n",
           });
           const result = yield* Effect.gen(function* () {
@@ -1061,6 +1075,7 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
           expect(result.turns.map((t) => t.text).sort()).toEqual([
             "I prefer the bridge",
             "Keep the river vscode",
+            "Paint the bridge red",
           ]);
           expect(
             yield* runRecentThreads({ codexHomePath, claudeHomePath, workspaceRoot: cwd }),

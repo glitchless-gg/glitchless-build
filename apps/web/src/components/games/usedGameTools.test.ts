@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { RunId, TurnItemId } from "@t3tools/contracts";
-import { latestPlayMapWrite, usedGameTools } from "./usedGameTools";
+import { latestPlayMapWrite } from "./usedGameTools";
 
 it("refreshes Play for completed map saves across single and batched file edits", () => {
   const save = {
@@ -41,24 +41,4 @@ it("refreshes Play for completed map saves across single and batched file edits"
       { ...shell, input: "echo .glitchless/play.json.bak" },
     ]),
   ).toBe(shell);
-});
-
-it("uses completed provider calls without inferring usage from text, discovery, failed calls or connected accounts", () => {
-  const call = {
-    type: "dynamic_tool" as const,
-    status: "completed" as const,
-    toolName: "mcp__glitchless-ui__ui_search",
-  };
-  expect(
-    usedGameTools([
-      call,
-      call,
-      { ...call, toolName: "mcp__glitchless-local__glitchless_board" },
-      { ...call, toolName: "mcp__meshy__generate" },
-      { ...call, toolName: "mcp__fal__list_tools" },
-      { ...call, toolName: "ToolSearch" },
-      { ...call, status: "failed", toolName: "suno/audio" },
-      { ...call, toolName: "tripo.generate", output: { isError: true } },
-    ]),
-  ).toEqual(["References", "Assets", "Meshy"]);
 });

@@ -466,6 +466,7 @@ import {
   GameQuest,
   ServerSettings,
   ServerSettingsError,
+  ServerSettingsSaved,
   ServerSettingsUpdateResult,
   ClientServerSettingsPatch,
   ListTextGeneratorModelsInput,
@@ -1213,8 +1214,13 @@ const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSettings, {
     sparseResult: Schema.optionalKey(Schema.Boolean),
     /** Compiled digest of client default `ServerSettings`; mismatches fall back to full settings. */
     settingsDefaultsDigest: Schema.optionalKey(TrimmedNonEmptyString),
+    /**
+     * Opt-in: reply with `ServerSettingsSaved`. Only for a session whose config stream has sent a
+     * settings revision, which is where the saved settings then arrive.
+     */
+    acknowledge: Schema.optionalKey(Schema.Boolean),
   }),
-  success: ServerSettingsUpdateResult,
+  success: Schema.Union([ServerSettingsSaved, ServerSettingsUpdateResult]),
   error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
@@ -2891,6 +2897,16 @@ export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerCon
     sparseSettings: Schema.optional(Schema.Boolean),
     /** Compiled digest of client default `ServerSettings`; mismatches fall back to full settings. */
     settingsDefaultsDigest: Schema.optional(TrimmedNonEmptyString),
+    /**
+     * With sparse settings, send `settingsPatched` per project with game records apart, and number
+     * each settings change so saves can be acknowledged.
+     */
+    projectSettingsDeltas: Schema.optional(Schema.Boolean),
+    /**
+     * With project deltas, `gameRecordDigest` of each game record the client holds. The first
+     * snapshot leaves out the ones that match and names them in `heldGameRecords`.
+     */
+    heldGameRecords: Schema.optional(Schema.Record(ProjectId, TrimmedNonEmptyString)),
     /** Opt-in protects older clients that reject unknown theme event types. */
     environmentThemes: Schema.optional(Schema.Boolean),
     usageLimitSources: Schema.optional(Schema.Boolean),

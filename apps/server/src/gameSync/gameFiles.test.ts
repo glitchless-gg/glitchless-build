@@ -222,11 +222,13 @@ it("does not write through a link that leaves the game", async () => {
   expect(await outside.read("a.png")).toBeUndefined();
 });
 
-it("fails instead of reporting an unreadable folder as deleted", async () => {
+it("fails instead of reporting an unreadable folder or file as deleted", async () => {
   const here = await game({ "art/a.png": "x" });
   await NodeFSP.chmod(NodePath.join(here.root, "art"), 0);
   await expect(here.scan()).rejects.toThrow("Could not open art");
   await NodeFSP.chmod(NodePath.join(here.root, "art"), 0o755);
+  await NodeFSP.chmod(NodePath.join(here.root, "art/a.png"), 0);
+  await expect(here.scan()).rejects.toThrow("Could not open art/a.png");
 });
 
 it("accepts only paths inside the game", () => {

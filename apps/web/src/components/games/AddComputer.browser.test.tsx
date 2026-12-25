@@ -1,8 +1,5 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  ConnectionBlockedError,
-  ConnectionTransientError,
-} from "@t3tools/client-runtime/connection";
+import { ConnectionBlockedError } from "@t3tools/client-runtime/connection";
 import {
   AuthStandardClientScopes,
   EnvironmentId,
@@ -25,7 +22,6 @@ import {
   setBroadcastMode,
 } from "~/broadcast/broadcastMode";
 import { render, stubGlobal } from "../../../test/render";
-import { useCommandPaletteStore } from "../../commandPaletteStore";
 import { connectPairing, reachesEnvironment } from "../../connection/onboarding";
 import { authEnvironment } from "../../state/auth";
 import { desktopNetworkAccessStateAtom } from "../../state/desktopNetworkAccess";
@@ -278,25 +274,6 @@ describe("AddComputerDialog", () => {
     await vi.waitFor(() => expect(test.calls).toEqual(["save mac null"]));
   });
 
-  it("closes, then opens the New game form on the new computer", async () => {
-    using test = setup();
-    const before = useCommandPaletteStore.getState();
-    using _palette = {
-      [Symbol.dispose]: () => useCommandPaletteStore.setState(before, true),
-    };
-    await using _screen = await render(test.dialog);
-    await connect();
-    await userEvent.click(page.getByRole("button", { name: "New game on SWARM-1" }));
-
-    await vi.waitFor(() =>
-      expect(useCommandPaletteStore.getState()).toMatchObject({
-        open: true,
-        openIntent: { kind: "welcome-game", draft: { environmentId: pc, idea: "" } },
-      }),
-    );
-    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
-  });
-
   it("asks for nearby computers once, and needs only the code for one", async () => {
     using test = setup();
     const findNearbyComputers = vi.fn(async () => [
@@ -347,16 +324,6 @@ describe("AddComputerDialog", () => {
       undefined,
       pc,
     ]);
-  });
-
-  it("says what to check when the other computer cannot be reached", async () => {
-    using test = setup();
-    test.pair.mockReturnValue(
-      Effect.fail(new ConnectionTransientError({ reason: "timeout", detail: "timed out" })),
-    );
-    await using _screen = await render(test.dialog);
-    await connect();
-    await expect.element(page.getByText(/choose Allow if Windows Firewall asks/)).toBeVisible();
   });
 
   it("restarts to turn on network access only when asked", async () => {

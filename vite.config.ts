@@ -1,5 +1,7 @@
 import "vite-plus/test/config";
 import { defineConfig } from "vite-plus";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Vite loads this config synchronously, before any Effect runtime.
+import * as NodeFS from "node:fs";
 import * as NodeURL from "node:url";
 import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.ts";
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
@@ -118,6 +120,26 @@ const taskCacheConfig = {
   scripts: false,
   ...(cacheUrl ? { remote: { url: cacheUrl } } : {}),
 };
+
+// `gt generate --check` is offline and needs no credentials, so each app's check is cached until a
+// file it reads changes. The Build source distribution has no mobile app.
+const i18nCheckTasks = Object.fromEntries(
+  ["web", "desktop", "mobile"]
+    .filter((app) =>
+      NodeFS.existsSync(
+        NodeURL.fileURLToPath(new URL(`apps/${app}/gt.config.json`, import.meta.url)),
+      ),
+    )
+    .map((app) => [
+      `i18n:check:${app}`,
+      {
+        // The `.bin/gt` shim is a shell script Windows cannot spawn.
+        command: "node node_modules/gt/bin/main.js generate --check",
+        cwd: `apps/${app}`,
+        cache: { input: [{ auto: true as const }], output: [] },
+      },
+    ]),
+);
 
 // Every Effect diagnostic is listed: an unlisted one runs at its upstream default.
 const EFFECT_RULES = {
@@ -284,6 +306,12 @@ export default defineConfig({
     cache: taskCacheConfig,
     tasks: {
       ...cachedTestTasks(process.env.T3_CACHED_TESTS),
+      ...i18nCheckTasks,
+      "i18n:check": {
+        command: "node -e \"console.log('i18n catalogs match the source.')\"",
+        dependsOn: Object.keys(i18nCheckTasks),
+        cache: false,
+      },
     },
   },
   resolve: {

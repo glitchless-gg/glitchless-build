@@ -624,10 +624,12 @@ export const layerMcpClientAuthenticator = Layer.effect(
     const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
     const environment = yield* ServerEnvironment.ServerEnvironment;
     const environmentId = yield* environment.getEnvironmentId;
+    // Upstream's hosted app cannot open Build's threads, so only a configured one is used.
     const hostedAppUrl = yield* hostedAppUrlConfig.pipe(
+      Effect.map((url) => (url === DEFAULT_HOSTED_APP_URL ? null : url)),
       Effect.catch((cause) =>
-        Effect.logWarning("Outside MCP clients get app.t3.codes thread links", { cause }).pipe(
-          Effect.as(DEFAULT_HOSTED_APP_URL),
+        Effect.logWarning("Outside MCP clients get app thread links", { cause }).pipe(
+          Effect.as(null),
         ),
       ),
     );

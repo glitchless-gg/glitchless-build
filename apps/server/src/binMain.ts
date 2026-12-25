@@ -1,4 +1,20 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Dispatches helper processes before the Effect CLI loads.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+import * as NodeSea from "node:sea";
+import * as NodeURL from "node:url";
+
 import { enableCliCompileCache } from "./cliCompileCache.ts";
+
+// Build's game tools start scripts with process.execPath, which is Node everywhere but in the
+// executable. Run only the scripts shipped beside it.
+function isBundledScript(command: string | undefined): command is string {
+  if (command === undefined || !NodeSea.isSea()) return false;
+  if (!NodePath.isAbsolute(command) || !NodeFS.existsSync(command)) return false;
+  const root = NodePath.dirname(NodeFS.realpathSync(process.execPath));
+  const relative = NodePath.relative(root, NodeFS.realpathSync(command));
+  return /^(?:packages|node_modules)[\\/]/.test(relative);
+}
 
 // Packaged builds load this graph with require(esm): top-level await anywhere in it breaks them.
 // ACP agents spawn `acp-mcp-bridge` per session and `acp-mcp-call` per tool call, so those fast
@@ -17,7 +33,10 @@ export async function runCliCommand() {
     await import("./outboundHttp.ts");
   ignoreMacosTypeOfServiceEinval();
   extendConnectionAttemptTimeout();
-  if (command === "__remove-worktree-contents") {
+  if (isBundledScript(command)) {
+    process.argv.splice(1, 1);
+    await import(NodeURL.pathToFileURL(command).href);
+  } else if (command === "__remove-worktree-contents") {
     const { removeWorktreeContents } = await import("./vcs/worktreeContentsWorker.ts");
     removeWorktreeContents(process.argv[3]!);
   } else if (command === "__document-text") {

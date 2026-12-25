@@ -56,11 +56,18 @@ function safePart(part: string) {
   return (
     /^[\p{L}\p{N}_-][\p{L}\p{N}_. -]*$/u.test(part) &&
     !/[. ]$/.test(part) &&
-    !/^(?:node_modules|credentials?|secret|secrets|private|passwords?|tokens?|auth|config|keys?)(?:[_. -]|$)/i.test(
-      part,
-    )
+    !/^node_modules(?:[_. -]|$)/i.test(part)
   );
 }
+
+// A file the game loads or names is part of it, whatever it is called. Files found by looking
+// through a folder may be the creator's own, so these names stay out.
+const looksPrivate = (name: string) =>
+  /(?:^|\/)(?:credentials?|secrets?|private|passwords?)(?:[_. /-]|$)/i.test(name);
+
+// Older versions of Build hide the whole history if it has an entry they refuse.
+const refusedEntry =
+  /(?:^|\/)(?:credentials?|secrets?|private|passwords?|tokens?|auth|config|keys?)(?:[_. /-]|$)/i;
 
 function safeEntry(name: string) {
   const parts = name.split("/");
@@ -68,6 +75,7 @@ function safeEntry(name: string) {
     name.length <= 240 &&
     parts.length <= 9 &&
     parts.at(-1) === "index.html" &&
+    !refusedEntry.test(name) &&
     parts.every(safePart)
   );
 }
@@ -154,7 +162,13 @@ const snapshotWorkingTree = Effect.fn("PlayableCheckpoint.snapshotWorkingTree")(
     for (const file of yield* fs.readDirectory(directory)) {
       if (++scanned > limit * 8) return null;
       const name = folder ? folder + "/" + file : file;
-      if (!safePart(file) || name.length > 240 || (!folder && file === "captures")) continue;
+      if (
+        !safePart(file) ||
+        looksPrivate(file) ||
+        name.length > 240 ||
+        (!folder && file === "captures")
+      )
+        continue;
       if (safeName(name) && (ownsFolder(base) || !isCode.test(name))) pending.add(name);
       else if (!file.includes(".") && folder.split("/").length < 8) directories.push(name);
     }
@@ -414,17 +428,20 @@ export const playableCheckpoint = Effect.fn("PlayableCheckpoint.apply")(
       "--exclude-standard",
       "-z",
       "--",
-      ...(ownsFolder(base)
-        ? [base]
-        : ["assets", "art", "audio"].map((folder) => path.join(base, folder))),
+      ...(ownsFolder(base) ? [base] : mediaFolders.map((folder) => path.join(base, folder))),
     ]);
     for (const relative of media.split("\0").filter(Boolean)) {
       const name = path.relative(directory, path.join(cwd, relative)).split(path.sep).join("/");
-      if (safeName(name) && !isCapture(name) && (ownsFolder(base) || !isCode.test(name)))
+      if (
+        safeName(name) &&
+        !looksPrivate(name) &&
+        !isCapture(name) &&
+        (ownsFolder(base) || !isCode.test(name))
+      )
         paths.add(name);
     }
     const toRelative = (name: string) => path.join(base, name).split(path.sep).join("/");
-    let unread = ownsFolder(base) ? [] : [...paths].filter((name) => isCode.test(name));
+    let unread = [...paths].filter((name) => isCode.test(name));
     while (unread.length && paths.size <= limit) {
       const links = new Map<string, string>();
       for (const name of unread) {

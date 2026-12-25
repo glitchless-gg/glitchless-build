@@ -82,6 +82,7 @@ const samplePlay: NonNullable<ComponentProps<typeof PlayContext>["value"]> = {
   playLabel: "",
   lastLabel: "",
   checked: true,
+  checkable: true,
   testing: undefined,
   beginCheck: () => none,
   verified: none,

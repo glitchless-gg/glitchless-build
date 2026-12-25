@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- The service launcher starts before the CLI runtime.
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
+import * as NodePath from "node:path";
 import * as NodeSea from "node:sea";
 import * as NodeURL from "node:url";
 
@@ -43,6 +44,16 @@ async function loadCliMain(): Promise<typeof import("./binMain.ts")> {
   return require(process.execPath) as typeof import("./binMain.ts");
 }
 
+// Every way into the executable passes here: over SSH, as a service, in WSL or by hand. Without
+// this it takes itself for upstream T3 Code and reports usage to it. An inherited value would
+// name another install's tools.
+function useBundledBuildTools(): void {
+  process.env.GLITCHLESS_BUILD_RUNTIME = NodePath.join(
+    NodePath.dirname(NodeFS.realpathSync(process.execPath)),
+    "packages/glitchless-tools/bin/glitchless-build-tools",
+  );
+}
+
 function ignoreOutputError(): void {}
 
 if (
@@ -52,6 +63,7 @@ if (
     runtimeMain: import.meta.main,
   })
 ) {
+  if (NodeSea.isSea()) useBundledBuildTools();
   // oxlint-disable-next-line t3code/no-global-process-runtime -- The bootstrap runs before the CLI runtime.
   if (process.platform === "linux") {
     // Write /proc/self/comm instead of setting process.title so /proc/self/cmdline and

@@ -677,13 +677,18 @@ const make = Effect.gen(function* () {
       })
       .pipe(
         Effect.map(
-          ({ changed, conflicts, conflictFolder }) =>
+          ({ changed, conflicts, conflictFolder, skipped }) =>
             [
               `[Files copied back from ${name}: ${changed} changed.`,
               ...(conflicts.length === 0
                 ? []
                 : [
                     `${conflicts.length} also changed here, so this computer's version was kept and theirs is in ${conflictFolder}: ${conflicts.slice(0, 20).join(", ")}${conflicts.length > 20 ? ", …" : ""}. Compare them before you finish.`,
+                  ]),
+              ...(skipped === undefined
+                ? []
+                : [
+                    `Not copied: ${skipped} symbolic links or names that not every system allows. They are still on ${name}.`,
                   ]),
             ].join(" ") + "]",
         ),

@@ -3,8 +3,10 @@ import { Atom } from "effect/reactivity";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { projectEnvironment } from "~/state/projects";
+import { usePreparedConnection } from "~/state/session";
 import { serverEnvironment } from "~/state/server";
 import { gameEngineName } from "@t3tools/shared/gameSkills";
+import { isLoopbackHost } from "@t3tools/shared/preview";
 import { toastManager } from "../ui/toast";
 import type {
   EnvironmentId,
@@ -131,6 +133,7 @@ export const PlayContext = createContext<{
   playLabel: string;
   lastLabel: string;
   checked: boolean;
+  checkable: boolean;
   testing: string | undefined;
   beginCheck: (path: string, revision: string, fileRevision: string | undefined) => () => void;
   verified: (
@@ -421,6 +424,10 @@ export function GamePlayProvider({
     if (stamp || (changed && Number.isFinite(changed))) return JSON.stringify([stamp, changed]);
     return check?.path === path ? check.revision : undefined;
   };
+  const connection = usePreparedConnection(ref?.environmentId ?? null);
+  // Browsers send the headers this check relies on only to the computer's own address.
+  const checkable =
+    connection._tag === "None" || isLoopbackHost(new URL(connection.value.httpBaseUrl).hostname);
   const [probe, setProbe] = useState<LoadCheck>();
   const [verified, setVerified] = useState<
     LoadCheck & {
@@ -663,7 +670,7 @@ export function GamePlayProvider({
   // A delivered page may still be loading or may have failed its probe.
   // Keep Play on the last safe copy until this exact revision passes.
   // Snapshot can still open the working files for troubleshooting.
-  const needsCheck = !native && !target && !!check && !checked;
+  const needsCheck = checkable && !native && !target && !!check && !checked;
   const primaryLast =
     !native && !!last && !target && !checked && (!!context?.building || !selected || !!check);
   const newerPath =
@@ -788,7 +795,7 @@ export function GamePlayProvider({
   // Previewing a take never writes a Play preference or changes the design pick.
   // A saved copy of the current page belongs on that page's row, not twice.
   const choices: VersionChoice[] =
-    context?.firstBuild && !checked
+    context?.firstBuild && !checked && checkable
       ? []
       : versions
           .filter(({ path }) => !needsCheck || path !== check.path)
@@ -939,6 +946,7 @@ export function GamePlayProvider({
               playLabel,
               lastLabel,
               checked: !!checked,
+              checkable,
               testing:
                 !view && !context?.firstBuild
                   ? (testing ?? (newer && gt`${{ version: newer }} is still in progress`))
@@ -966,8 +974,10 @@ export function GamePlayProvider({
                 if (primaryLast) return playLast?.();
                 if (primaryChecked)
                   return playChecked(primaryChecked.path, primaryChecked.revision);
-                if (selected)
-                  show(selected.kind === "script" ? { ...selected, remember: false } : selected);
+                if (!selected) return;
+                show(selected.kind === "script" ? { ...selected, remember: false } : selected);
+                if (context?.firstBuild && !checkable)
+                  completeFirstBuild(game.environmentId, game.id);
               },
               options,
               playPage,
@@ -1038,9 +1048,10 @@ export function GamePlayProvider({
             {...actions}
             onRun={async (script, options) => {
               const usage = requestGameUsage(game.id, ref.threadId, { path: "" }, true);
+              let started: boolean;
               try {
-                await actions.onRun(script, options);
-                usage?.finish("Unconfirmed");
+                started = await actions.onRun(script, options);
+                usage?.finish(started ? "Opened" : "Failed");
               } catch (error) {
                 usage?.finish("Failed");
                 throw error;
@@ -1049,6 +1060,7 @@ export function GamePlayProvider({
                 context?.nativeReview?.launched?.(view.route);
                 setLastLaunch({ scope, route: view.route });
               }
+              return started;
             }}
             game={game}
             cwd={root}

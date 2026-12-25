@@ -35,7 +35,7 @@ function dependencies(text: string) {
 
 // Use positive project signals. Never send source, unknown package names,
 // project strings or environment values to the browser.
-export function technologies(files: readonly string[], source: string, manifest: string) {
+function technologies(files: readonly string[], source: string, manifest: string) {
   const names = new Set(files);
   const stack = new Set<string>();
   if (names.has("project.godot")) stack.add("Godot");

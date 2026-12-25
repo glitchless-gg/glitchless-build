@@ -20,6 +20,8 @@ import * as DesktopBackendPool from "./DesktopBackendPool.ts";
 // Each /oauth/token attempt may take 10 s, so a backend busy after ready needs several attempts.
 const BOOTSTRAP_TRANSIENT_RETRY_TIMEOUT = Duration.seconds(60);
 const BOOTSTRAP_TRANSIENT_RETRY_INTERVAL = Duration.millis(500);
+// A new session ends the old one for every window, so replace it only as it runs out.
+const RENEWAL_MARGIN_MS = Duration.toMillis(Duration.minutes(1));
 const TRANSIENT_BOOTSTRAP_STATUS_CODES = new Set([502, 503, 504]);
 
 const isTransientBearerBootstrapError = (error: RemoteEnvironmentRequestError): boolean => {
@@ -70,15 +72,17 @@ export const make = Effect.gen(function* () {
   const pool = yield* DesktopBackendPool.DesktopBackendPool;
   const httpClient = yield* HttpClient.HttpClient;
   const mac = yield* Mac.Mac;
-  const tokenRef = yield* Ref.make(Option.none<string>());
+  const tokenRef = yield* Ref.make(
+    Option.none<{ readonly token: string; readonly renewAt: number }>(),
+  );
   const mutex = yield* Semaphore.make(1);
 
   const getBearerToken = mutex
     .withPermits(1)(
       Effect.gen(function* () {
         const cached = yield* Ref.get(tokenRef);
-        if (Option.isSome(cached)) {
-          return cached.value;
+        if (Option.isSome(cached) && (yield* Clock.currentTimeMillis) < cached.value.renewAt) {
+          return cached.value.token;
         }
 
         const instances = yield* pool.list;
@@ -130,7 +134,14 @@ export const make = Effect.gen(function* () {
               : new DesktopLocalEnvironmentAuthSessionBootstrapError({ cause }),
           ),
         );
-        yield* Ref.set(tokenRef, Option.some(session.access_token));
+        yield* Ref.set(
+          tokenRef,
+          Option.some({
+            token: session.access_token,
+            renewAt:
+              (yield* Clock.currentTimeMillis) + session.expires_in * 1000 - RENEWAL_MARGIN_MS,
+          }),
+        );
         return session.access_token;
       }),
     )

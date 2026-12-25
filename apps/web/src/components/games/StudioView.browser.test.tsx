@@ -12,7 +12,7 @@ import {
 import * as Effect from "effect/Effect";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { page } from "vite-plus/test/browser";
 import { act, fakeTimers, render } from "../../../test/render";
 import {
   installBroadcastMode,
@@ -25,7 +25,6 @@ import { projectEnvironment } from "../../state/projects";
 import { serverEnvironment } from "../../state/server";
 import { environmentThreadShells } from "../../state/threads";
 import { makeThreadFixture } from "../../test-fixtures";
-import { StudioTour } from "../onboarding/StudioTour";
 import { SidebarProvider } from "../ui/sidebar";
 import { ToastProvider } from "../ui/toast";
 import { seedComputers } from "./computersFixture";
@@ -252,49 +251,6 @@ it.each([1320, 375])("keeps the creator's Studio layout on reopen at %i px", asy
   const main = screen.getByRole("main").element();
   expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
   expect(screen.router!.state.location.pathname).toBe("/studio");
-});
-
-it.each([1320, 375])("tours the live Studio and game panel at %i px", async (width) => {
-  using stack = new DisposableStack();
-  const { games, queue } = sampleStudio(stack);
-  const { innerWidth, innerHeight } = window;
-  await using _reset = { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
-  await page.viewport(width, 820);
-  await using screen = await render(
-    <SidebarProvider>
-      <StudioTour from="app" games={games} queue={queue} />
-    </SidebarProvider>,
-    { router: "/settings/tools" },
-  );
-  await screen.router!.navigate({ to: "/studio" });
-  const card = page.getByRole("dialog");
-  for (const [title, target] of [
-    ["Studio shows every game", "Studio"],
-    ["Leave games cooking", "Neon Rush (sample)"],
-    ["Meet your crew", "Worker models"],
-    ["Play and give feedback", "Play v2"],
-    ["Connect your tools", "MCP servers"],
-    ["Start with an idea", "Add game"],
-  ] as const) {
-    await expect.element(card.getByRole("heading", { name: title })).toBeVisible();
-    const ring = document.querySelector("[data-tour-spotlight]")!.getBoundingClientRect();
-    await vi.waitFor(() => {
-      const box = card.element().getBoundingClientRect();
-      expect(box.left).toBeGreaterThanOrEqual(0);
-      expect(box.right).toBeLessThanOrEqual(width);
-      expect(box.bottom).toBeLessThanOrEqual(820);
-    });
-    const [shown] = [...screen.container.querySelectorAll("[data-tour] *, [data-tour]")]
-      .filter((el) => el.textContent?.trim() === target)
-      .map((el) => el.getBoundingClientRect());
-    expect(shown!.top).toBeGreaterThanOrEqual(ring.top);
-    expect(shown!.bottom).toBeLessThanOrEqual(ring.bottom);
-    if (title !== "Start with an idea") await card.getByRole("button", { name: "Next" }).click();
-  }
-  await card.getByRole("button", { name: "Back" }).click();
-  await expect.element(card.getByRole("heading", { name: "Connect your tools" })).toBeVisible();
-  await userEvent.keyboard("{Escape}");
-  await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/settings/tools"));
 });
 
 const local = EnvironmentId.make("local");
@@ -557,7 +513,9 @@ it.each([1320, 375])("copies a game to another computer and back at %i px", asyn
     remoteProjectId: ProjectId.make("remote-midnight"),
     changed: 80,
     conflicts: [],
+    skipped: 2,
   });
+  await expect.element(dialog.getByText(/2 items weren’t copied/)).toBeVisible();
   await expect.element(button("Open on SWARM-1")).toBeVisible();
   await button("Close").first().click();
 

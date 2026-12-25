@@ -13336,14 +13336,6 @@
   "0bafdf01b3799538": "Commit",
   "2d786f6466f42ba1": "Abort",
   "809d74fd98dd8b0f": "Check out feature branch & continue",
-  "cfb1a85746fe42a4": "Starring…",
-  "567b7f461cf778d0": "Thanks for the star!",
-  "a2edd9d3eaa0d17c": "It really helps Glitchless Build grow.",
-  "3c5be802ccc64b05": "Open GitHub",
-  "ff8c7ba0ba1b192e": "Enjoying Glitchless Build?",
-  "99020a2649fd8ba8": "Give us a star on GitHub to let us know!",
-  "0bd1b8f50cb4b363": "Star on GitHub",
-  "a9c009ddc444e832": "Dismiss",
   "6df5a5badc04a75a": "This computer is off",
   "ae659281075cedc6": "No computer connected",
   "3ad17519c118edf8": "Turn it back on, or connect a different computer.",
@@ -13440,6 +13432,7 @@
   ],
   "84e3d9146dd3e79f": "This connection still uses the old permissions, so some actions may no longer be available. Pair again using a new link with the permissions you need.",
   "0456cc6a5159b7f9": "Open Sharing & access",
+  "a9c009ddc444e832": "Dismiss",
   "5f1f54e42cd5b57a": "Previous worktree",
   "68b22e747355ffc4": [
     "Cloning ",
@@ -24591,6 +24584,26 @@
       }
     ]
   ],
+  "9ccb77687cef50b9": [
+    [
+      "skipped",
+      "plural",
+      {
+        "one": [
+          [
+            "skipped"
+          ],
+          " item wasn’t copied. Links and names that don’t work on every computer stay behind."
+        ],
+        "other": [
+          [
+            "skipped"
+          ],
+          " items weren’t copied. Links and names that don’t work on every computer stay behind."
+        ]
+      }
+    ]
+  ],
   "95144acf42ef307e": "The copy didn’t finish.",
   "bec5248765691978": "Computers",
   "914d0a2b0cfc73e9": "Cloud",
@@ -32953,19 +32966,13 @@
   "111dbc8f88feacff": "No languages match.",
   "003aa9115365f752": "Sort by",
   "736406a96ddadcd8": "Downloaded only",
-  "e235f5c3d6d16c2e": [
+  "332e77d3b1a22673": [
     "We do not recommend managing multiple ",
     {
       "i": 1,
       "v": "v"
     },
-    " accounts in Glitchless Build.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "More info"
-    }
+    " accounts in Glitchless Build."
   ],
   "f89e40552e4ff80e": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while Glitchless Build is open.",
   "8f3543ce0f2efc8f": "Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.",
@@ -40580,7 +40587,7 @@
     }
   ],
   "7934a79b6cf5cf3e": "Back to the list",
-  "783e616cb0476c17": [
+  "8d0d31a11ee3bc1f": [
     "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one under",
     " ",
     {
@@ -40588,13 +40595,7 @@
       "i": 1,
       "c": "Definitions"
     },
-    ", or ask an agent to.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Read the guide"
-    }
+    ", or ask an agent to."
   ],
   "4af0894e3bf41cce": "Loading the run…",
   "5d8d278ff828102d": "All workflows",

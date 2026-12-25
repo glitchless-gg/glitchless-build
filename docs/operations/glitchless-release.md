@@ -25,6 +25,18 @@ The default is a local test build with no public update feed. Every Mac package 
 
 On macOS, ShipIt may install an update as root. The Mac packaging hook sets directories and executables to 0755 and data files to 0644 after signing. The release check extracts the actual update ZIP and rejects permissions that would prevent a different user from opening the app. Before publishing, test **Install** from the previous signed version against a local feed and confirm that the new version opens automatically.
 
+## Build the server for other computers
+
+When someone adds a computer over SSH, Build runs a script there that downloads `t3-<version>-<platform>.tar.gz` from the release with the same version as their app, then checks it against that release's SHA256SUMS. A release without these files leaves SSH setup broken for that version.
+
+```sh
+pnpm run studio:release --server
+```
+
+Run it on Ubuntu 24.04 x64 with `patchelf` and `libatomic1` added to the desktop prerequisites, on Ubuntu 24.04 ARM64 and on an Apple silicon Mac. Each needs its own host. It starts the finished server without Node on the PATH, checks the bundled game tools and writes the archive to `release/<version>/server-<platform>-<arch>/`. For the Mac archive, set `T3CODE_CLI_MAC_SIGN_IDENTITY` to the Developer ID Application identity. Without it the server is signed ad hoc. Work from a folder whose path is fine to publish: Node records the build path inside the server.
+
+Add the archives to the release and to its one combined SHA256SUMS. Keep the `t3-` file names: the app asks for them by name.
+
 ## Glitchless Human
 
 All desktop packages include the character kit, its notices and five offline models. A player can make a rigged character, fit reference photos or animate a recorded line without a separate install. Optional hosted services and the live editor have their own connection requirements.
@@ -56,7 +68,7 @@ The manual GitHub Actions workflow uses read-only repository permissions. First 
 ## Before making downloads public
 
 1. Run `pnpm run sdks:check` with a network. It fails when a bundled game SDK is behind its published release, including a new major or minor version that waits for a Build release. Packaging only checks the bundled snapshot, offline. Review the exported license, notices, SDK revisions, optional tool rights, and generated dependency notices. Scan the exact public source and binaries for private files, personal paths and credentials. Start a clean public history. Retain upstream attribution.
-2. Confirm the desktop version matches the reviewed tag. Verify each SHA256SUMS against its own directory, then record one signed checksum list for the exact collection. Preserve every update manifest, installer filename and blockmap. Never mix in the unsigned compatibility builds or merge two same-named manifests by overwriting one.
-3. On fresh machines, install from the final artifacts, open alongside an existing T3 Code install, connect an agent, create and play a browser game, send F8 feedback and open References and Assets. Check the private local SDK session and verify that no Cloud account is required. Check protocol callbacks, uninstall and reinstall without changing game files. Smoke tests alone do not establish these results.
+2. Confirm the desktop version matches the reviewed tag. Check that the collection includes the `linux-x64`, `linux-arm64` and `darwin-arm64` server archives. Verify each SHA256SUMS against its own directory, then record one signed checksum list for the exact collection. Preserve every update manifest, installer filename and blockmap. Never mix in the unsigned compatibility builds or merge two same-named manifests by overwriting one.
+3. On fresh machines, install from the final artifacts, open alongside an existing T3 Code install, connect an agent, create and play a browser game, send F8 feedback and open References and Assets. Check the private local SDK session and verify that no Cloud account is required. Check protocol callbacks, uninstall and reinstall without changing game files. Add a Linux computer over SSH and start a thread there. Smoke tests alone do not establish these results.
 4. Test an upgrade between two signed versions, a rejected corrupt download and recovery with a disposable profile. Check game data, previous threads and credentials after migration. Keep a last-known-good installer and back up profiles before rollback. Earlier preview installs have no public feed and need a manual first install.
 5. Only after separate approval, publish the reviewed source and the matching verified downloads. Check a clean download from the public URL before announcing support.

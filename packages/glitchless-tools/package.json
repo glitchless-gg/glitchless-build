@@ -2,6 +2,9 @@
   "name": "@glitchless/build-tools",
   "private": true,
   "type": "module",
+  "scripts": {
+    "test": "node --test *.test.mjs"
+  },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",
     "glitchless-board": "0.1.0",

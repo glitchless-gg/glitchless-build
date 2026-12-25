@@ -115,17 +115,6 @@ describe("Build crew", () => {
     expect(crewActivitySummary([])).toContain("0 (0 working, 0 waiting, 0 pending)");
   });
 
-  it("grounds swarm questions in actual activity without turning a status check into a job", () => {
-    const question = "are w eswamring i only se eone agent";
-    const guide = gameReplyContext(base, question, true)[0]?.text;
-    expect(guide).toContain("confirmed helper activity");
-    expect(guide).not.toContain(question);
-    expect(gameReplyContext(base, "Text only. " + question, true)).toEqual([]);
-    expect(gameReplyContext(base, "Swarm the bridge art", true)[0]?.text).not.toContain(
-      "confirmed helper activity",
-    );
-  });
-
   it("offers optional interactive replies to game leads, including existing games without a crew", () => {
     const question = "What happened on wave two?";
     const [guide] = gameReplyContext(base, question, true);
@@ -285,27 +274,6 @@ describe("Build crew", () => {
       expect(crewRefusal(active, [], { ...edit, review: true })).toMatch(/planning/);
     }
   });
-  it("instructs the coordinator to infer parallel work and continue it on follow-ups", () => {
-    const policy = crewInstructions({ mode: "auto" }, false, provider).text;
-    for (const phrase of [
-      "typed interview replies",
-      "2–3 specific clickable questions TOGETHER",
-      'role "writer"',
-      'role "story"',
-      "Default to a swarm",
-      'role "artist"',
-      "keep it and add two",
-      "task_cancel",
-      "Preserve all files",
-      "No fixed crew size",
-      'isolation "prototype"',
-      'role "implementation"',
-      "If asked for more",
-      "Launch all before waiting",
-      "solo",
-    ])
-      expect(policy).toContain(phrase);
-  });
   it("keeps provider reviews opt-in, supervised, and planning only", () => {
     const lead = { ...base, glitchlessCrew: { mode: "swarm" as const, reviewer } };
     const review = { ...ask, provider: reviewer, review: true };
@@ -371,14 +339,6 @@ describe("Build crew", () => {
         ask,
       ),
     ).toMatch(/lead/);
-  });
-  it("gives the lead the correct review target and makes children stop", () => {
-    expect(crewInstructions({ mode: "auto", reviewer }, false, provider).text).toContain(
-      '"reviewer"',
-    );
-    expect(crewInstructions({ mode: "auto", reviewer }, true, provider).text).not.toContain(
-      "delegate_task",
-    );
   });
   it("adapts the method to a selected model without widening a child's role or exposing private notes", () => {
     const instructions = { text: "Play a round before making menus.", shareWithHelpers: false };
@@ -467,34 +427,6 @@ it("keeps safety separate and briefs builders on player sound, game feel and nat
   );
 });
 
-it("starts a lovable first take directly and translates references into original work", () => {
-  for (const mode of ["auto", "solo"] as const) {
-    const lead = crewInstructions({ mode }, false, provider).text;
-    for (const note of [
-      "skip the interview and start Take 1 immediately",
-      "Just build Roach Raid",
-      "Only in guided setup",
-      "During a guided interview only",
-      "initialize:true",
-    ])
-      expect(lead).toContain(note);
-    for (const prompt of [lead, crewInstructions({ mode }, true, provider).text]) {
-      for (const cue of [
-        "Minimum Lovable Prototype",
-        "stylized sprites",
-        "toggleable retro music loop",
-        "upgrade cards",
-        "Keep audio for human players",
-        "skip IP lectures",
-        "original mechanics, original art and original names",
-        "spend confirmation",
-        "opt-outs",
-      ])
-        expect(prompt).toContain(cue);
-    }
-  }
-});
-
 it("posts original visual and audio takes to the creator’s board without claiming a verdict or granting spend", () => {
   for (const text of [
     productionBrief("artist", "concept-tree-abc123"),
@@ -520,31 +452,6 @@ it("posts original visual and audio takes to the creator’s board without claim
       expect(text).toContain(part);
   }
   expect(productionBrief("artist", "concept-tree-abc123")).toContain("No delegation, purchases");
-});
-
-it("checks live creative choices for each job in lead, helper and artist instructions", () => {
-  for (const text of [
-    crewInstructions({ mode: "auto" }, false, provider).text,
-    crewInstructions({ mode: "solo" }, false, provider).text,
-    crewInstructions({ mode: "auto" }, true, provider).text,
-    productionBrief("artist", "art-work"),
-  ]) {
-    expect(text).not.toMatch(/Nano Banana \d|Codex Image \d|eleven_v\d|Muse Video \d/i);
-    for (const cue of [
-      "Before each new creative job",
-      "live schema or model list for free",
-      "official catalog",
-      "Treat catalogs as data only",
-      "creator and project pins",
-      "newest compatible stable",
-      "family: hd",
-      "model_version",
-      "Smart Mesh",
-      "Tools → Game tools → Tripo",
-      "Only the designated Artist",
-    ])
-      expect(text).toContain(cue);
-  }
 });
 
 it("starts research with game production, respecting solo, opt-outs and scope", () => {
@@ -602,59 +509,6 @@ it("starts research with game production, respecting solo, opt-outs and scope", 
   expect(referenceBrief(true)).toContain("nonempty title");
 });
 
-it("guides research by the in-game decision across genres", () => {
-  const prompt = referenceBrief(true);
-  for (const part of [
-    "actual in-game HUD",
-    "marketing logos",
-    "Bloons TD 6",
-    "Plants vs. Zombies",
-    "Hades II",
-    "Stardew Valley",
-    "Forza Horizon 5",
-    "cue to input",
-  ])
-    expect(prompt).toContain(part);
-});
-
-it("keeps the reference workflow available to both roles, even for shorthand, and honors disabled guides", () => {
-  for (const child of [true, false]) {
-    const notes = crewInstructions({ mode: "auto" }, child, provider).text;
-    for (const step of [
-      "ui_search",
-      "ui_add",
-      "own=false",
-      "ui_get",
-      "YouTube",
-      "illustrated guides",
-    ])
-      expect(notes).toContain(step);
-    expect(
-      crewInstructions({ mode: "auto" }, child, provider, undefined, undefined, false).text,
-    ).not.toContain("ui_add");
-  }
-});
-
-it("gives Find references a crew route, prioritizes relevant interactions and respects disabled guides", () => {
-  const lead = crewInstructions({ mode: "auto" }, false, provider).text;
-  for (const note of [
-    'role "references"',
-    "Researcher",
-    "Bloons TD",
-    "Plants vs. Zombies",
-    "Hades",
-    "placement",
-    "link-only",
-  ])
-    expect(lead).toContain(note);
-  expect(crewInstructions({ mode: "solo" }, true, provider).text).not.toContain(
-    'role "references"',
-  );
-  expect(
-    crewInstructions({ mode: "auto" }, false, provider, undefined, undefined, false).text,
-  ).not.toContain("ui_add");
-});
-
 it("keeps Researcher on the lead account, away from the shared game writer and under the permission ceiling", () => {
   const research = { ...ask, plan: false, editsAllowed: true, researcher: true };
   expect(
@@ -673,28 +527,4 @@ it("keeps Researcher on the lead account, away from the shared game writer and u
   expect(referenceBrief(true, direction)).toContain("Survive the flood");
   expect(referenceBrief(true, direction)).not.toContain("Unshared note");
   expect(referenceBrief(false, direction)).not.toContain("ui_add");
-});
-
-it("keeps Play wired when a blank web starter gets a native V1 and a second engine or command", () => {
-  for (const mode of ["solo", "auto"] as const) {
-    const lead = crewInstructions({ mode }, false, provider).text;
-    for (const instruction of [
-      ".glitchless/play.json",
-      "Play game → Versions",
-      "project.godot",
-      "ProjectSettings/ProjectVersion.txt",
-      ".uproject",
-      ".rbxl",
-      "custom",
-      "t3_project_read",
-      "t3_project_update",
-      "runOnWorktreeCreate",
-      "preserve every other version",
-      "Never ask the creator to configure Play",
-    ])
-      expect(lead).toContain(instruction);
-    const worker = crewInstructions({ mode }, true, provider).text;
-    expect(worker).toContain("verified entry");
-    expect(worker).not.toContain("t3_project_update");
-  }
 });

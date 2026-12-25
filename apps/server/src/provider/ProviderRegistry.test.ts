@@ -454,6 +454,7 @@ function makeMutableServerSettingsService(
           return next;
         }),
       updateGameDesign: () => Effect.die("Unexpected design update"),
+      copyGameDirection: () => Effect.die("Unexpected game direction copy"),
       updateProjectMcpServer: () => Effect.die("Unexpected MCP server update"),
       withSettingsSnapshot: (use) => Ref.get(settingsRef).pipe(Effect.flatMap(use)),
       get streamChanges() {

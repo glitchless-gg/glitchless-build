@@ -288,6 +288,19 @@ describe("DesktopLocalEnvironmentAuth", () => {
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
+  it.effect("signs in again once the session has run out", () =>
+    Effect.gen(function* () {
+      const { auth, requestCount } = yield* makeExchange(0, () => Response.error());
+      yield* auth.getBearerToken;
+      yield* TestClock.adjust(Duration.minutes(55));
+      yield* auth.getBearerToken;
+      assert.strictEqual(yield* Ref.get(requestCount), 1);
+      yield* TestClock.adjust(Duration.minutes(5));
+      yield* auth.getBearerToken;
+      assert.strictEqual(yield* Ref.get(requestCount), 2);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   it.effect("does not retry a rejected bootstrap credential", () =>
     Effect.gen(function* () {
       const { auth, requestCount } = yield* makeExchange(1, () =>

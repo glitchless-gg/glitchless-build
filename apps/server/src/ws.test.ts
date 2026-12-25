@@ -50,7 +50,10 @@ import {
   OrchestrationV2ThreadStreamItem,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   ServerConfigStreamEvent,
+  ServerSettingsSaved,
+  type CompactServerConfig,
   ServerSettingsUpdateResult,
+  gameRecordDigest,
   applyServerProviderDeltas,
   applyServerSettingsWirePatch,
   expandCompactServerConfig,
@@ -5414,6 +5417,8 @@ const decodeServerSettingsUpdateResultJson = Schema.decodeUnknownSync(
   serverSettingsUpdateResultJsonCodec,
 );
 
+const decodeServerSettingsSaved = Schema.decodeUnknownSync(ServerSettingsSaved);
+
 const compactConfigTags = [
   WS_METHODS.subscribeServerConfig,
   WS_METHODS.serverUpdateSettings,
@@ -5589,6 +5594,7 @@ it.effect(
         makeProvider("antigravity", "antigravity", 8, antigravityOptions),
       ];
       let currentProviders = initialProviders;
+      let environmentLabel = "Compact Config Test";
       const providerChanges = yield* PubSub.unbounded<ReadonlyArray<ServerProvider>>();
       const providerSubscribed = yield* Queue.unbounded<void>();
       const providerPulled = yield* Queue.unbounded<void>();
@@ -5603,9 +5609,12 @@ it.effect(
       >();
       const legacyRequestId = RpcMessage.RequestId("legacy-config");
       const compactRequestId = RpcMessage.RequestId("compact-config");
+      const gameRequestId = RpcMessage.RequestId("game-config");
+      const gameEvents = yield* Queue.unbounded<ServerConfigStreamEvent, CompactConfigRpcError>();
       const streamQueues = new Map([
         [legacyRequestId, legacyEvents],
         [compactRequestId, compactEvents],
+        [gameRequestId, gameEvents],
       ]);
       const scopes = [AuthOrchestrationReadScope, AuthSettingsWriteScope];
       const services = Layer.mergeAll(
@@ -5644,13 +5653,13 @@ it.effect(
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
         Layer.mock(ServerEnvironment.ServerEnvironment)({
-          getDescriptor: Effect.succeed({
+          getDescriptor: Effect.sync(() => ({
             environmentId: EnvironmentId.make("compact-config-test"),
-            label: "Compact Config Test",
-            platform: { os: "linux", arch: "x64" },
+            label: environmentLabel,
+            platform: { os: "linux" as const, arch: "x64" as const },
             serverVersion: "1.0.0",
             capabilities: { repositoryIdentity: false },
-          }),
+          })),
         }),
         Layer.mock(EnvironmentAuth.EnvironmentAuth)({
           getDescriptor: () =>
@@ -5906,6 +5915,103 @@ it.effect(
         ),
       );
       assert.deepEqual(expandedDeltaProviders, legacyProviderEvent.payload.providers);
+
+      // Game records: a reconnecting client is sent only those it does not hold, and a later toggle
+      // carries none of them, in the broadcast or in the reply.
+      const [kept, edited, deleted] = [
+        ProjectId.make("game-kept"),
+        ProjectId.make("game-edited"),
+        ProjectId.make("game-deleted"),
+      ];
+      const serverSettings = yield* ServerSettings.ServerSettingsService;
+      const withRecords = yield* serverSettings.updateSettings({
+        projectSettingsOverrides: {
+          [kept]: { gameDirection: { revision: 1, current: "kept brief" } },
+          [edited]: { gameDirection: { revision: 1, current: "edited brief" } },
+        },
+      });
+      const keptRecord = withRecords.projectSettingsOverrides[kept]?.gameDirection;
+      assert.isDefined(keptRecord);
+      if (keptRecord === undefined) return yield* Effect.die("Missing saved record");
+      yield* server.write(0, {
+        _tag: "Request",
+        id: gameRequestId,
+        tag: WS_METHODS.subscribeServerConfig,
+        payload: {
+          sparseSettings: true,
+          settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST,
+          projectSettingsDeltas: true,
+          heldGameRecords: {
+            [kept]: gameRecordDigest(keptRecord),
+            [edited]: "stale",
+            [deleted]: gameRecordDigest(keptRecord),
+          },
+        },
+        headers: Headers.empty,
+      });
+      const gameBootstrap = yield* Queue.take(gameEvents);
+      if (gameBootstrap.type !== "compactSnapshot") {
+        return yield* Effect.die("Expected a compact snapshot");
+      }
+      assert.deepEqual(gameBootstrap.config.heldGameRecords, [kept]);
+      assert.isDefined(gameBootstrap.config.settingsRevision);
+      assert.notInclude(JSON.stringify(encodeServerConfigEventJson(gameBootstrap)), "kept brief");
+      let gameSettings = expandCompactServerConfig(gameBootstrap.config, {
+        [kept]: keptRecord,
+      }).settings;
+      assert.deepEqual(gameSettings.projectSettingsOverrides, withRecords.projectSettingsOverrides);
+
+      yield* server.write(0, { _tag: "Ack", requestId: gameRequestId });
+      yield* server.write(0, {
+        _tag: "Request",
+        id: RpcMessage.RequestId("update-acknowledged"),
+        tag: WS_METHODS.serverUpdateSettings,
+        payload: { patch: { defaultAutoPull: false }, acknowledge: true },
+        headers: Headers.empty,
+      });
+      const [, acknowledged] = yield* Queue.take(unaryReplies);
+      const saved = decodeServerSettingsSaved(acknowledged);
+      let reached = 0;
+      while (reached < saved.revision) {
+        const event = yield* Queue.take(gameEvents);
+        yield* server.write(0, { _tag: "Ack", requestId: gameRequestId });
+        if (event.type !== "settingsPatched") continue;
+        assert.isUndefined(event.payload.projects);
+        assert.isUndefined(event.payload.gameRecords);
+        gameSettings = applyServerSettingsWirePatch(gameSettings, event.payload);
+        reached = event.payload.revision ?? 0;
+      }
+      assert.deepEqual(
+        gameSettings,
+        ServerSettings.redactServerSettingsForClient(yield* serverSettings.getSettings, {
+          secretReferences: true,
+        }),
+      );
+
+      // A save that renames the environment reaches the client as a snapshot, which must carry the
+      // acknowledged revision too.
+      environmentLabel = "Renamed";
+      yield* server.write(0, {
+        _tag: "Request",
+        id: RpcMessage.RequestId("update-renamed"),
+        tag: WS_METHODS.serverUpdateSettings,
+        payload: { patch: { defaultAutoPull: true }, acknowledge: true },
+        headers: Headers.empty,
+      });
+      decodeServerSettingsSaved((yield* Queue.take(unaryReplies))[1]);
+      let renamedConfig: CompactServerConfig | undefined;
+      while (renamedConfig === undefined) {
+        const event = yield* Queue.take(gameEvents);
+        yield* server.write(0, { _tag: "Ack", requestId: gameRequestId });
+        if (event.type === "compactSnapshot") renamedConfig = event.config;
+      }
+      assert.isAbove(renamedConfig.settingsRevision ?? 0, saved.revision);
+      assert.isUndefined(renamedConfig.heldGameRecords);
+      assert.deepEqual(
+        expandCompactServerConfig(renamedConfig).settings.projectSettingsOverrides,
+        withRecords.projectSettingsOverrides,
+      );
+      yield* server.write(0, { _tag: "Interrupt", requestId: gameRequestId, interruptors: [] });
 
       yield* server.write(0, { _tag: "Interrupt", requestId: legacyRequestId, interruptors: [] });
       yield* server.write(0, { _tag: "Interrupt", requestId: compactRequestId, interruptors: [] });

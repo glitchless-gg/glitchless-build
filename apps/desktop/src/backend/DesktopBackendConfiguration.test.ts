@@ -564,7 +564,13 @@ describe("DesktopBackendConfiguration", () => {
         const primary = yield* configuration.resolvePrimary;
         const wsl = yield* configuration.resolveWsl({ port: 5050, distro: null });
         assert.equal(wsl.env.T3CODE_DESKTOP_HOST_SCOPE, primary.env.T3CODE_DESKTOP_HOST_SCOPE);
-        assert.include((wsl.env.WSLENV ?? "").split(":"), "T3CODE_DESKTOP_HOST_SCOPE");
+        const forwarded = (wsl.env.WSLENV ?? "").split(":");
+        assert.include(forwarded, "T3CODE_DESKTOP_HOST_SCOPE");
+        // Else the WSL server acts as upstream T3 Code and reports usage to it.
+        assert.equal(wsl.env.T3CODE_TELEMETRY_ENABLED, "false");
+        assert.include(forwarded, "T3CODE_TELEMETRY_ENABLED");
+        assert.equal(wsl.env.GLITCHLESS_BUILD_RUNTIME, primary.env.GLITCHLESS_BUILD_RUNTIME);
+        assert.include(forwarded, "GLITCHLESS_BUILD_RUNTIME/p");
         return primary.env.T3CODE_DESKTOP_HOST_SCOPE;
       }).pipe(
         Effect.provide(
@@ -613,7 +619,7 @@ describe("DesktopBackendConfiguration", () => {
         assert.equal(config.env.T3CODE_OTLP_PROTOCOL, "http/protobuf");
         assert.equal(
           config.env.WSLENV,
-          "GOPATH/p:OPENAI_API_KEY/u:EMPTY::AZURE_DEVOPS_EXT_PAT/u:T3CODE_DESKTOP_HOST_SCOPE:ANTHROPIC_API_KEY:T3CODE_OTLP_HEADERS:T3CODE_OTLP_PROTOCOL",
+          "GOPATH/p:OPENAI_API_KEY/u:EMPTY::AZURE_DEVOPS_EXT_PAT/u:T3CODE_DESKTOP_HOST_SCOPE:ANTHROPIC_API_KEY:T3CODE_OTLP_HEADERS:T3CODE_OTLP_PROTOCOL:T3CODE_TELEMETRY_ENABLED:GLITCHLESS_BUILD_RUNTIME/p",
         );
       }).pipe(
         Effect.provide(

@@ -108,6 +108,9 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         delegatedFrom: _delegatedFrom,
         workflowRun: _workflowRun,
         handoff: _handoff,
+        // Only a delegated thread may work in a crew folder, so a fork works in the game itself.
+        glitchlessPrototype: _glitchlessPrototype,
+        glitchlessArt: _glitchlessArt,
         // A side chat or a hidden fork joins no group, and no fork does while Thread groups is off.
         group: _group,
         ...inherited

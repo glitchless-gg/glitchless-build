@@ -1,6 +1,7 @@
 import * as NodeBuffer from "node:buffer";
 
 import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -14,9 +15,11 @@ import * as Schema from "effect/Schema";
 import { ChildProcessSpawner } from "effect/process";
 
 import {
+  CheckpointRef,
   GitCommandError,
   VcsCheckpointStorageError,
   VcsProcessExitError,
+  VcsProcessTimeoutError,
   VcsRepositoryDetectionError,
   VcsUnsupportedOperationError,
   type VcsSwitchRefInput,
@@ -51,6 +54,7 @@ import {
 } from "./GitVcsDriverCore.ts";
 import * as CheckoutCloner from "./CheckoutCloner.ts";
 import * as CheckpointCaptureIndex from "./checkpointCaptureIndex.ts";
+import * as CheckpointIndexRecovery from "./checkpointIndexRecovery.ts";
 import * as VcsDriver from "./VcsDriver.ts";
 import * as VcsProcess from "./VcsProcess.ts";
 
@@ -613,6 +617,9 @@ export class GitVcsDriver extends Context.Service<
 
 const WORKSPACE_FILES_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 const FLAGGED_INDEX_ENTRIES_MAX_BYTES = 1024 * 1024;
+const RECOVERY_LIST_MAX_BYTES = 64 * 1024 * 1024;
+// 5 MB/s: slower than any disk worth waiting for.
+const RECOVERY_MIN_BYTES_PER_MS = 5_000;
 const CHECKPOINT_RECOVERY_MAX_CANDIDATES = 64;
 const CHECKPOINT_RECOVERY_TIMEOUT = "5 seconds";
 const GIT_CHECK_IGNORE_MAX_STDIN_BYTES = 256 * 1024;
@@ -1345,6 +1352,19 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     "core.ignorestat=false",
   ];
 
+  const stagingConfig = [
+    ...indexConfig,
+    ...durableWrite,
+    ...longPaths,
+    // safecrlf=true refuses LF files under CRLF conversion; capture them as Git's default does.
+    "-c",
+    "core.safecrlf=false",
+    // Game art, audio and video barely compress. Trying to can outlast the capture's
+    // timeout, which discards the saved index and makes the next capture start over.
+    "-c",
+    "core.looseCompression=0",
+  ];
+
   // One read for sparse checkout and the config deciding the blobs of unchanged files.
   const readCaptureConfig = (cwd: string) =>
     execute({
@@ -1368,7 +1388,24 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     );
   });
 
-  type CaptureInput = VcsDriver.VcsCaptureCheckpointInput & { readonly rebuildIndex?: true };
+  // Exits 1 when unset and 128 when Git cannot read it as a boolean. Only a plain yes counts.
+  const isRecoveryEnabled = (cwd: string) =>
+    execute({
+      operation: "GitVcsDriver.checkpoints.isRecoveryEnabled",
+      cwd,
+      args: ["config", "--type=bool", "--get", CheckpointIndexRecovery.CONFIG_KEY],
+      allowNonZeroExit: true,
+      timeoutMs: 5_000,
+    }).pipe(
+      Effect.map((read) => read.exitCode === 0 && read.stdout.trim() === "true"),
+      Effect.orElseSucceed(() => false),
+    );
+
+  type CaptureInput = VcsDriver.VcsCaptureCheckpointInput & {
+    readonly rebuildIndex?: true;
+    /** Stages in batches and saves the index after each, instead of making a checkpoint. */
+    readonly recovery?: CheckpointIndexRecovery.Run;
+  };
   // Annotated: the body captures submodules through `checkpoints`, which closes the inference loop.
   const capture: {
     readonly once: (
@@ -1413,7 +1450,13 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       // Isolate bulk-checkin packs so cleanup cannot remove another Git writer's objects.
       const privateObjects = yield* Effect.acquireRelease(
         fileSystem
-          .makeTempDirectory({ directory: sharedObjects, prefix: "tmp_objdir-t3-checkpoint-" })
+          .makeTempDirectory({
+            directory: sharedObjects,
+            prefix:
+              input.recovery === undefined
+                ? "tmp_objdir-t3-checkpoint-"
+                : CheckpointIndexRecovery.privateObjectsPrefix(yield* HostProcess.Hostname),
+          })
           .pipe(
             Effect.mapError(
               (cause) =>
@@ -1437,6 +1480,18 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       // git-lfs's clean filter copies each file into <lfs.storage>/tmp while hashing it and strands
       // that copy when killed. Give it storage that is removed with the capture's private objects.
       const privateLfs = path.join(privateObjects, "lfs");
+      const readLfsStorage = Effect.gen(function* () {
+        const configured = yield* execute({
+          operation,
+          cwd: input.cwd,
+          args: ["config", "--null", "--get", "lfs.storage"],
+          allowNonZeroExit: true,
+        });
+        // git-lfs reads config with -z and uses the value verbatim, spaces and tabs included.
+        // It resolves a relative lfs.storage against the common Git directory.
+        const configuredStorage = configured.stdout.split("\0", 1)[0] ?? "";
+        return path.resolve(gitCommonDir, configuredStorage || "lfs");
+      });
       const publishLfsObjects = Effect.gen(function* () {
         const source = path.join(privateLfs, "objects");
         const objects = (yield* fileSystem.readDirectory(source, { recursive: true }).pipe(
@@ -1456,16 +1511,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           ),
         )).filter((entry) => /^[0-9a-f]{2}[\\/][0-9a-f]{2}[\\/][0-9a-f]{64}$/.test(entry));
         if (objects.length === 0) return;
-        const configured = yield* execute({
-          operation,
-          cwd: input.cwd,
-          args: ["config", "--null", "--get", "lfs.storage"],
-          allowNonZeroExit: true,
-        });
-        // git-lfs reads config with -z and uses the value verbatim, spaces and tabs included.
-        // It resolves a relative lfs.storage against the common Git directory.
-        const configuredStorage = configured.stdout.split("\0", 1)[0] ?? "";
-        const storage = path.resolve(gitCommonDir, configuredStorage || "lfs");
+        const storage = yield* readLfsStorage;
         yield* Effect.forEach(
           objects,
           (entry) =>
@@ -1501,6 +1547,91 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           ),
         );
       });
+      // Git writers have exited; bound publication by fanout directory.
+      const publishObjects = fileSystem.readDirectory(privateObjects).pipe(
+        Effect.flatMap((directories) =>
+          Effect.forEach(
+            directories.filter(
+              (directory) => directory === "pack" || /^[0-9a-f]{2}$/.test(directory),
+            ),
+            (directory) =>
+              Effect.gen(function* () {
+                const source = path.join(privateObjects, directory);
+                const destination = path.join(sharedObjects, directory);
+                // Most fanouts already exist; avoid constructing an EEXIST error
+                // for each of them on every capture. mkdir still handles the race.
+                if (!(yield* fileSystem.exists(destination)))
+                  yield* fileSystem.makeDirectory(destination).pipe(
+                    Effect.andThen(
+                      Effect.gen(function* () {
+                        // Git has already applied core.sharedRepository to the source.
+                        // chmod bypasses umask, but never changes a pre-existing bucket.
+                        const { mode } = yield* fileSystem.stat(source);
+                        yield* fileSystem.chmod(destination, mode & 0o7777);
+                      }),
+                    ),
+                    Effect.catchIf(
+                      (cause) => cause.reason._tag === "AlreadyExists",
+                      () => Effect.void,
+                    ),
+                    Effect.uninterruptible,
+                  );
+                const names = yield* fileSystem.readDirectory(source);
+                // Per-object spans would swamp the capture span for large workspaces.
+                const linkObject = Effect.fnUntraced(function* (name: string) {
+                  const from = path.join(source, name);
+                  const to = path.join(destination, name);
+                  yield* fileSystem.link(from, to).pipe(
+                    Effect.catchIf(
+                      (cause) =>
+                        cause.reason._tag === "PermissionDenied" || cause.reason._tag === "Unknown",
+                      () =>
+                        Effect.gen(function* () {
+                          if (yield* fileSystem.exists(to)) return;
+                          // Git also falls back to rename without hardlinks; identical object names are interchangeable.
+                          yield* fileSystem.rename(from, to);
+                        }),
+                    ),
+                    Effect.catchIf(
+                      (cause) => cause.reason._tag === "AlreadyExists",
+                      () => Effect.void,
+                    ),
+                  );
+                });
+                if (directory !== "pack") {
+                  yield* Effect.forEach(
+                    names.filter((name) => /^(?:[0-9a-f]{38}|[0-9a-f]{62})$/.test(name)),
+                    linkObject,
+                    { discard: true },
+                  );
+                  return;
+                }
+                const files = new Set(names);
+                for (const name of names) {
+                  if (!/^pack-(?:[0-9a-f]{40}|[0-9a-f]{64})\.pack$/.test(name)) continue;
+                  const base = name.slice(0, -5);
+                  if (!files.has(`${base}.idx`)) continue;
+                  // Link metadata before the pack so an I/O error cannot strand a
+                  // large unindexed pack. Defer cancellation across this short group
+                  // of links. Never roll back shared links: a concurrent writer may
+                  // already depend on them. Ref publication still happens last.
+                  yield* Effect.forEach(
+                    [".keep", ".promisor", ".rev", ".idx", ".pack"]
+                      .map((extension) => `${base}${extension}`)
+                      .filter((file) => files.has(file)),
+                    linkObject,
+                    { discard: true },
+                  ).pipe(Effect.uninterruptible);
+                }
+              }),
+            { concurrency: 16, discard: true },
+          ),
+        ),
+        Effect.mapError(
+          (cause) =>
+            new VcsCheckpointStorageError({ operation, cwd: input.cwd, stage: "publish", cause }),
+        ),
+      );
       const commitEnv: NodeJS.ProcessEnv = {
         GIT_INDEX_FILE: tempIndexPath,
         GIT_OBJECT_DIRECTORY: privateObjects,
@@ -1525,6 +1656,8 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         { discard: true },
       );
 
+      // Set while this capture checks a kept index, and then once it starts from one.
+      let startedFrom: ReturnType<typeof captureIndexes.locate> | undefined;
       const range = yield* Effect.gen(function* () {
         const sparseValue = CheckpointCaptureIndex.lastConfigValue(
           config.stdout,
@@ -1541,6 +1674,15 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           });
           sparseCheckout = /--(?:\[no-\])?sparse\b/.test(`${help.stdout}${help.stderr}`);
         }
+        const readFingerprint = (read: typeof config) =>
+          captureIndexes.fingerprint({
+            cwd: input.cwd,
+            config: `${read.exitCode}\0${read.stdout}`,
+            gitCommonDir,
+            topLevel: topLevel ?? "",
+            prefix,
+            hostEnv,
+          });
         const captureIndex =
           head === undefined || topLevel === undefined || sparseCheckout || workspaceIgnored
             ? undefined
@@ -1550,15 +1692,11 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
                   checkpointRef: input.checkpointRef,
                   cwd: input.cwd,
                 }),
-                fingerprint: yield* captureIndexes.fingerprint({
-                  cwd: input.cwd,
-                  config: `${config.exitCode}\0${config.stdout}`,
-                  gitCommonDir,
-                  topLevel,
-                  prefix,
-                  hostEnv,
-                }),
+                fingerprint: yield* readFingerprint(config),
               };
+        if (input.rebuildIndex !== true && input.recovery === undefined) {
+          startedFrom = captureIndex?.location;
+        }
         const previousTree =
           captureIndex === undefined || input.rebuildIndex === true
             ? undefined
@@ -1571,7 +1709,9 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
                 indexFile: tempIndexPath,
                 env: commitEnv,
                 indexConfig,
+                despiteFailures: input.recovery !== undefined,
               });
+        if (previousTree === undefined) startedFrom = undefined;
         if (headExists && previousTree === undefined) {
           const reusedIndex = yield* Effect.gen(function* () {
             const userIndexPath =
@@ -1721,6 +1861,183 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           }
         }
 
+        if (input.recovery !== undefined) {
+          const run = input.recovery;
+          run.stopped = "folder keeps no index";
+          if (captureIndex === undefined) return null;
+          yield* CheckpointIndexRecovery.removeLeftovers(
+            sharedObjects,
+            yield* HostProcess.Hostname,
+          );
+          const limits = yield* CheckpointIndexRecovery.Limits;
+          // Listed once, so files that keep changing cannot keep the run going.
+          const listed = yield* Effect.forEach(
+            [
+              ["diff-files", "--name-only", "--relative", "--ignore-submodules=all", "-z"],
+              ["ls-files", "--others", "--exclude-standard", "-z"],
+            ],
+            (args) =>
+              execute({
+                operation,
+                cwd: input.cwd,
+                args: [...indexConfig, ...longPaths, ...args, "--", ".", ...exclusionPathspecs],
+                env: commitEnv,
+                maxOutputBytes: RECOVERY_LIST_MAX_BYTES,
+                outputMode: "error",
+              }),
+          );
+          const readSizes = (paths: ReadonlyArray<string>) =>
+            Effect.forEach(
+              paths,
+              (entry) =>
+                fileSystem.stat(path.join(input.cwd, entry)).pipe(
+                  Effect.map((info) => [{ path: entry, bytes: Number(info.size) }]),
+                  // Gone, or never readable: the next capture records what became of it.
+                  Effect.orElseSucceed(() => []),
+                ),
+              { concurrency: 64 },
+            ).pipe(Effect.map((found) => found.flat()));
+          // Nested checkouts end in a slash, and U+FFFD marks a name that is not UTF-8.
+          const files = yield* readSizes(
+            listed
+              .flatMap(splitNullSeparatedGitStdoutPaths)
+              .filter((entry) => !entry.endsWith("/") && !entry.includes("\uFFFD")),
+          );
+          const batches = CheckpointIndexRecovery.batchesOf(files, limits);
+          const sizeOf = (batch: ReadonlyArray<CheckpointIndexRecovery.RecoveryFile>) =>
+            batch.reduce((sum, file) => sum + file.bytes, 0);
+          let bytesLeft = sizeOf(files);
+          let filesLeft = files.length;
+          let doneBytes = 0;
+          let doneFiles = 0;
+          let doneMs = 0;
+          let savedTree = previousTree;
+          for (const batch of batches) {
+            if (!(yield* isRecoveryEnabled(input.cwd))) {
+              run.stopped = "turned off";
+              return null;
+            }
+            const lfsStorage = yield* readLfsStorage;
+            const lfsDisk = (yield* fileSystem
+              .exists(lfsStorage)
+              .pipe(Effect.orElseSucceed(() => false)))
+              ? lfsStorage
+              : path.dirname(lfsStorage);
+            if (
+              !(yield* CheckpointIndexRecovery.hasRoom(
+                [sharedObjects, lfsDisk],
+                bytesLeft + limits.minFreeBytes,
+              ))
+            ) {
+              run.stopped = "not enough free disk space";
+              return null;
+            }
+
+            const startedAt = yield* Clock.currentTimeMillis;
+            const stageBatch = Effect.gen(function* () {
+              const present = yield* readSizes(batch.map((file) => file.path));
+              if (present.length === 0) return;
+              yield* vcsProcess.run({
+                operation,
+                command: "git",
+                cwd: input.cwd,
+                args: [
+                  ...stagingConfig,
+                  "add",
+                  "--ignore-errors",
+                  "--pathspec-from-file=-",
+                  "--pathspec-file-nul",
+                ],
+                stdin: `${present.map((file) => file.path).join("\0")}\0`,
+                env: { ...commitEnv, GIT_LITERAL_PATHSPECS: "1" },
+                lowPriority: true,
+                // No capture waits for this, and one file can take longer than theirs allows.
+                timeoutMs: 30_000 + sizeOf(present) / RECOVERY_MIN_BYTES_PER_MS,
+              });
+            });
+            yield* stageBatch.pipe(
+              // With --ignore-errors, exit 1 only reports the files it skipped.
+              Effect.catchIf(
+                (error) => error._tag === "VcsProcessExitError" && error.exitCode === 1,
+                () => Effect.void,
+              ),
+              // Git refuses the whole list when a file was deleted since it was checked.
+              Effect.retry({ times: 2, while: (error) => error._tag === "VcsProcessExitError" }),
+            );
+            const stagedMs = (yield* Clock.currentTimeMillis) - startedAt;
+
+            const tree = (yield* execute({
+              operation,
+              cwd: input.cwd,
+              args: [...indexConfig, ...durableWrite, "write-tree"],
+              env: commitEnv,
+            })).stdout.trim();
+            if (
+              savedTree !== undefined &&
+              savedTree !== tree &&
+              (yield* captureIndexes.attributesChanged({
+                cwd: input.cwd,
+                previousTree: savedTree,
+                tree,
+                env: commitEnv,
+              }))
+            ) {
+              return yield* new CheckpointCaptureIndex.StaleCaptureIndex();
+            }
+            // Conversion rules changed outside the folder's own files: start over, once.
+            const config = yield* readCaptureConfig(input.cwd);
+            if ((yield* readFingerprint(config)) !== captureIndex.fingerprint) {
+              return yield* new CheckpointCaptureIndex.StaleCaptureIndex();
+            }
+            yield* publishLfsObjects;
+            yield* publishObjects;
+            yield* Effect.gen(function* () {
+              yield* fileSystem.link(tempIndexPath, keptIndexPath);
+              yield* captureIndexes.save({ ...captureIndex, indexFile: keptIndexPath, tree });
+              // Published by now. LFS copies of already stored files would otherwise pile up.
+              yield* fileSystem.remove(privateObjects, { recursive: true });
+              yield* fileSystem.makeDirectory(privateObjects);
+            }).pipe(
+              Effect.uninterruptible,
+              Effect.mapError(
+                (cause) =>
+                  new VcsCheckpointStorageError({
+                    operation,
+                    cwd: input.cwd,
+                    stage: "publish",
+                    cause,
+                  }),
+              ),
+            );
+            // Saving is best effort for a capture; here an unsaved index would repeat this work.
+            if (
+              !(yield* fileSystem
+                .exists(path.join(captureIndex.location.directory, "meta.json"))
+                .pipe(Effect.orElseSucceed(() => false)))
+            ) {
+              run.stopped = "index could not be saved";
+              return null;
+            }
+            savedTree = tree;
+            run.savedFiles += batch.length;
+
+            const batchBytes = sizeOf(batch);
+            bytesLeft -= batchBytes;
+            filesLeft -= batch.length;
+            doneBytes += batchBytes;
+            doneFiles += batch.length;
+            doneMs += stagedMs;
+            run.msLeft =
+              doneMs * Math.min(bytesLeft / Math.max(doneBytes, 1), filesLeft / doneFiles);
+            if (filesLeft > 0) {
+              const batchMs = (yield* Clock.currentTimeMillis) - startedAt;
+              yield* Effect.sleep(batchMs * limits.pauseShare);
+            }
+          }
+          run.stopped = undefined;
+          return null;
+        }
+
         if (workspaceIgnored) {
           // HEAD omits staged-only paths. Seed just this workspace's additions, keeping
           // unrelated staged changes and the scratch index's sparse flags untouched.
@@ -1783,16 +2100,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
             operation,
             cwd: input.cwd,
             args: [
-              ...indexConfig,
-              ...durableWrite,
-              ...longPaths,
-              // safecrlf=true refuses LF files under CRLF conversion; capture them as Git's default does.
-              "-c",
-              "core.safecrlf=false",
-              // Game art, audio and video barely compress. Trying to can outlast the capture's
-              // timeout, which discards the saved index and makes the next capture start over.
-              "-c",
-              "core.looseCompression=0",
+              ...stagingConfig,
               "add",
               // Unreadable files keep their indexed version and unreadable new files are left out.
               ...(ignoreErrors ? ["--ignore-errors"] : []),
@@ -1893,6 +2201,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         // Git converts a file whose stat is unchanged by the rules it was first hashed under.
         if (
           previousTree !== undefined &&
+          previousTree !== treeOid &&
           (yield* captureIndexes.attributesChanged({
             cwd: input.cwd,
             previousTree,
@@ -2096,92 +2405,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         }
 
         yield* publishLfsObjects;
-        // Git writers have exited; bound publication by fanout directory.
-        yield* fileSystem.readDirectory(privateObjects).pipe(
-          Effect.flatMap((directories) =>
-            Effect.forEach(
-              directories.filter(
-                (directory) => directory === "pack" || /^[0-9a-f]{2}$/.test(directory),
-              ),
-              (directory) =>
-                Effect.gen(function* () {
-                  const source = path.join(privateObjects, directory);
-                  const destination = path.join(sharedObjects, directory);
-                  // Most fanouts already exist; avoid constructing an EEXIST error
-                  // for each of them on every capture. mkdir still handles the race.
-                  if (!(yield* fileSystem.exists(destination)))
-                    yield* fileSystem.makeDirectory(destination).pipe(
-                      Effect.andThen(
-                        Effect.gen(function* () {
-                          // Git has already applied core.sharedRepository to the source.
-                          // chmod bypasses umask, but never changes a pre-existing bucket.
-                          const { mode } = yield* fileSystem.stat(source);
-                          yield* fileSystem.chmod(destination, mode & 0o7777);
-                        }),
-                      ),
-                      Effect.catchIf(
-                        (cause) => cause.reason._tag === "AlreadyExists",
-                        () => Effect.void,
-                      ),
-                      Effect.uninterruptible,
-                    );
-                  const names = yield* fileSystem.readDirectory(source);
-                  // Per-object spans would swamp the capture span for large workspaces.
-                  const linkObject = Effect.fnUntraced(function* (name: string) {
-                    const from = path.join(source, name);
-                    const to = path.join(destination, name);
-                    yield* fileSystem.link(from, to).pipe(
-                      Effect.catchIf(
-                        (cause) =>
-                          cause.reason._tag === "PermissionDenied" ||
-                          cause.reason._tag === "Unknown",
-                        () =>
-                          Effect.gen(function* () {
-                            if (yield* fileSystem.exists(to)) return;
-                            // Git also falls back to rename without hardlinks; identical object names are interchangeable.
-                            yield* fileSystem.rename(from, to);
-                          }),
-                      ),
-                      Effect.catchIf(
-                        (cause) => cause.reason._tag === "AlreadyExists",
-                        () => Effect.void,
-                      ),
-                    );
-                  });
-                  if (directory !== "pack") {
-                    yield* Effect.forEach(
-                      names.filter((name) => /^(?:[0-9a-f]{38}|[0-9a-f]{62})$/.test(name)),
-                      linkObject,
-                      { discard: true },
-                    );
-                    return;
-                  }
-                  const files = new Set(names);
-                  for (const name of names) {
-                    if (!/^pack-(?:[0-9a-f]{40}|[0-9a-f]{64})\.pack$/.test(name)) continue;
-                    const base = name.slice(0, -5);
-                    if (!files.has(`${base}.idx`)) continue;
-                    // Link metadata before the pack so an I/O error cannot strand a
-                    // large unindexed pack. Defer cancellation across this short group
-                    // of links. Never roll back shared links: a concurrent writer may
-                    // already depend on them. Ref publication still happens last.
-                    yield* Effect.forEach(
-                      [".keep", ".promisor", ".rev", ".idx", ".pack"]
-                        .map((extension) => `${base}${extension}`)
-                        .filter((file) => files.has(file)),
-                      linkObject,
-                      { discard: true },
-                    ).pipe(Effect.uninterruptible);
-                  }
-                }),
-              { concurrency: 16, discard: true },
-            ),
-          ),
-          Effect.mapError(
-            (cause) =>
-              new VcsCheckpointStorageError({ operation, cwd: input.cwd, stage: "publish", cause }),
-          ),
-        );
+        yield* publishObjects;
 
         yield* execute({
           operation,
@@ -2205,7 +2429,17 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           endHead: parentHead,
           unchanged: treeOid === (turnStart?.tree ?? previous.tree),
         } satisfies VcsDriver.VcsCheckpointRange;
-      }).pipe(Effect.ensuring(cleanupTempIndex));
+      }).pipe(
+        // Not on interruption: a baseline runs out of its short budget without the index at fault.
+        // Nor when it turned out stale: this capture rebuilds at once.
+        Effect.tapError((error) =>
+          startedFrom === undefined || error._tag === "StaleCaptureIndex"
+            ? Effect.void
+            : captureIndexes.noteFailure(startedFrom, error),
+        ),
+        Effect.ensuring(cleanupTempIndex),
+      );
+      if (input.recovery !== undefined) return null;
 
       // The tree records only each submodule's HEAD, so submodules keep their own ref.
       const hasSubmodules =
@@ -2244,16 +2478,50 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     }, Effect.scoped),
   };
 
+  const recovery = yield* CheckpointIndexRecovery.make(
+    isRecoveryEnabled,
+    ({ cwd, excludePaths }, run) => {
+      const input: CaptureInput = {
+        cwd,
+        // Its own scope, so it replaces no thread's index and every thread can start from it.
+        checkpointRef: CheckpointRef.make("t3-checkpoint-recovery/0"),
+        ...(excludePaths === undefined ? {} : { excludePaths }),
+        recovery: run,
+      };
+      return capture.once(input).pipe(
+        Effect.catchTags({
+          StaleCaptureIndex: () => capture.once({ ...input, rebuildIndex: true }),
+        }),
+        Effect.asVoid,
+      );
+    },
+  );
+
   const checkpoints: VcsDriver.VcsCheckpointOps = {
     // A kept index that turns out stale costs one more capture, rebuilt as before.
-    captureCheckpoint: (input) =>
-      capture.once(input).pipe(
+    captureCheckpoint: Effect.fnUntraced(function* (input) {
+      if (recovery.hopeless(input.cwd)) {
+        yield* Effect.logInfo("checkpoint capture skipped while its index is being recovered", {
+          cwd: input.cwd,
+        });
+        return yield* new VcsProcessTimeoutError({
+          operation: VcsProcess.CHECKPOINT_CAPTURE_OPERATION,
+          command: "git add",
+          cwd: input.cwd,
+          timeoutMs: 0,
+        });
+      }
+      return yield* capture.once(input).pipe(
         Effect.catchTags({
           StaleCaptureIndex: () => capture.once({ ...input, rebuildIndex: true }),
         }),
         // Without a kept index nothing can be stale.
         Effect.catchTags({ StaleCaptureIndex: (error) => Effect.die(error) }),
-      ),
+        Effect.tapError((error) =>
+          error._tag === "VcsProcessTimeoutError" ? recovery.start(input) : Effect.void,
+        ),
+      );
+    }),
 
     resolveCleanHead: Effect.fn("GitVcsDriver.checkpoints.resolveCleanHead")(function* (cwd) {
       // One status reads both, so a moving HEAD cannot pair one commit with another's cleanliness.

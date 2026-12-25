@@ -357,6 +357,8 @@ NodeTest.test(
 
 NodeTest.test("the first artist can exit without closing the creator's board", async (t) => {
   const { game } = fixture(t);
+  let worker;
+  process.once("worker", (started) => (worker = started));
   const host = await hostAssetBoards();
   t.after(() => host.close());
   const artist = host.ticket(game, false);
@@ -371,7 +373,21 @@ NodeTest.test("the first artist can exit without closing the creator's board", a
   NodeAssert.equal(await openHostedBoard(artist, false), port);
   NodeAssert.equal(await host.open(game, false), port);
   NodeAssert.equal(await openHostedBoard(host.ticket(game, false), false), port);
-  NodeAssert.ok((await fetch("http://127.0.0.1:" + port + "/api/ping")).ok);
+  const answer = NodeChildProcess.spawnSync(
+    process.execPath,
+    ["-e", `fetch("http://127.0.0.1:${port}/api/state").then((r) => r.text()).then(console.log)`],
+    { encoding: "utf8", timeout: 5000 },
+  );
+  NodeAssert.match(answer.stdout, /"sections"/, "the board must not need the server's thread");
+
+  const marker = NodePath.join(game, ".glitchless", "board", "server.json");
+  await worker.terminate();
+  NodeAssert.equal(NodeFS.existsSync(marker), false);
+  const reopened = await openHostedBoard(artist, false);
+  NodeAssert.equal(JSON.parse(NodeFS.readFileSync(marker, "utf8")).port, reopened);
+  NodeAssert.ok((await fetch("http://127.0.0.1:" + reopened + "/api/ping")).ok);
+  await host.close();
+  NodeAssert.equal(NodeFS.existsSync(marker), false);
 });
 
 NodeTest.test(

@@ -4,7 +4,9 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
+import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeURL from "node:url";
+import * as NodeWorkerThreads from "node:worker_threads";
 import { CONFIG_FILE, createServer, loadConfig, servingNow } from "glitchless-board";
 import { imageInfo } from "glitchless-ui";
 import { liveBoard } from "./board-live.mjs";
@@ -608,7 +610,12 @@ async function start(config) {
     validatePaths(config);
     NodeFS.writeFileSync(
       marker,
-      JSON.stringify({ pid: process.pid, port, started: new Date().toISOString() }),
+      JSON.stringify({
+        pid: process.pid,
+        thread: NodeWorkerThreads.threadId,
+        port,
+        started: new Date().toISOString(),
+      }),
       { flag: "wx", mode: 0o600 },
     );
     return { port, close, review: (request) => reviewPictures(owner, request) };
@@ -657,11 +664,158 @@ export function createAssetBoards() {
   return boards;
 }
 
+// A thread that ended early leaves its markers, and they name this process, so no
+// board would open there again. Remove only the ones that thread wrote.
+function removeMarkers(dirs, thread) {
+  for (const dir of dirs) {
+    try {
+      const root = NodeFS.realpathSync(dir);
+      const marker = NodePath.join(root, ".glitchless", "board", "server.json");
+      requireLocal(root, marker);
+      const saved = JSON.parse(NodeFS.readFileSync(marker, "utf8"));
+      if (saved.pid === process.pid && saved.thread === thread) NodeFS.unlinkSync(marker);
+    } catch {} // Closed properly, moved or linked.
+  }
+}
+
+// The longest scan measured held its thread 13 seconds, for 35,000 pictures on a busy Mac.
+// Count ticks, not elapsed time, so sleep or a busy server is not taken for a hang.
+const SILENCE_TICK_MS = 10_000;
+const SILENT_TICKS = 6;
+
+// A board reads its whole game folder synchronously, which takes seconds in a large game.
+// Do that on a worker, so the server keeps answering. The next worker starts only on a call
+// after the last one has gone, so two never write one record.
+function workerBoards(warn) {
+  const calls = new Map();
+  const dirs = new Set();
+  let current;
+  let fallback;
+  let canFallBack = true;
+  let closing = false;
+  let nextId = 0;
+  let silent = 0;
+  let timer;
+
+  const settle = (id) => {
+    const call = calls.get(id);
+    calls.delete(id);
+    if (!calls.size) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+    return call;
+  };
+  const fail = (message) => {
+    for (const id of calls.keys()) settle(id).reject(new Error(message));
+  };
+  const useServerThread = (reason) => {
+    fallback = createAssetBoards();
+    warn("Assets boards run on the server's own thread: their worker did not start.", reason);
+    for (const id of calls.keys()) {
+      const { method, args, resolve, reject } = settle(id);
+      fallback[method](...args).then(resolve, reject);
+    }
+  };
+  const launch = () => {
+    const worker = new NodeWorkerThreads.Worker(new URL("./board-worker.mjs", import.meta.url));
+    const entry = { worker, thread: worker.threadId, stopping: false };
+    let reason;
+    worker.on("message", (message) => {
+      silent = 0;
+      if (message.ready) canFallBack = false;
+      const call = settle(message.id);
+      if (!call) return;
+      if (message.uninitialized) call.reject(new BoardNotInitialized(message.error));
+      else if (message.error !== undefined) call.reject(new Error(message.error));
+      else call.resolve(message.value);
+    });
+    worker.on("error", (error) => {
+      reason = error;
+    });
+    entry.gone = new Promise((resolve) => {
+      worker.once("exit", () => {
+        current = undefined;
+        removeMarkers(dirs, entry.thread);
+        dirs.clear();
+        if (canFallBack && !closing) useServerThread(reason);
+        else {
+          if (!closing && !entry.stopping)
+            warn(
+              "The Assets board worker stopped. The next request restarts it.",
+              ...(reason ? [reason] : []),
+            );
+          fail("The asset board stopped. Try again.");
+        }
+        resolve();
+      });
+    });
+    return entry;
+  };
+  const tick = () => {
+    if (++silent < SILENT_TICKS) return;
+    // Never move a scan that hangs onto the server's thread.
+    canFallBack = false;
+    if (current) {
+      warn("The Assets board worker stopped answering and is being replaced.");
+      current.stopping = true;
+      void current.worker.terminate();
+    }
+    fail("The asset board did not answer. Try again.");
+  };
+  const call = async (method, args) => {
+    if (closing) throw new Error("Build is closing.");
+    if (fallback) return fallback[method](...args);
+    if (current?.stopping) throw new Error("The asset board is restarting. Try again.");
+    if (!current) {
+      try {
+        current = launch();
+      } catch (error) {
+        if (!canFallBack) throw error;
+        useServerThread(error);
+        return fallback[method](...args);
+      }
+    }
+    const id = ++nextId;
+    dirs.add(args[0]);
+    return new Promise((resolve, reject) => {
+      if (!calls.size) {
+        silent = 0;
+        timer = setInterval(tick, SILENCE_TICK_MS);
+      }
+      calls.set(id, { method, args, resolve, reject });
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Node workers do not accept a target origin.
+      current.worker.postMessage({ id, method, args });
+    });
+  };
+  return {
+    open: (...args) => call("open", args),
+    review: (...args) => call("review", args),
+    async close() {
+      closing = true;
+      await fallback?.close();
+      if (!current) return;
+      const { worker, thread, gone } = current;
+      const wait = (ms) =>
+        Promise.race([gone, NodeTimersPromises.setTimeout(ms, undefined, { ref: false })]);
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Node workers do not accept a target origin.
+      worker.postMessage({ method: "close" });
+      await wait(2000);
+      if (!current) return;
+      void worker.terminate();
+      await wait(1000);
+      // Still inside a file read that never returns. Its marker must not outlive the server.
+      if (current) removeMarkers(dirs, thread);
+      fail("Build is closing.");
+    },
+  };
+}
+
 // The MCP process lasts one assignment. Ask the parent Build server to own
 // the viewer so the review tab and its EventSource outlive the first artist.
 // A ticket identifies exactly one root. Clients never supply a path.
-export async function hostAssetBoards() {
-  const boards = createAssetBoards();
+export async function hostAssetBoards(warn = console.warn) {
+  const boards = workerBoards(warn);
   const tickets = new Map();
   const byRoot = new Map();
   const host = NodeHttp.createServer(async (request, response) => {

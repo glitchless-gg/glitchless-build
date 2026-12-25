@@ -235,12 +235,27 @@ const folder = NodeURL.fileURLToPath(new URL("./human/", import.meta.url)).repla
   /\.asar([\\/])/u,
   ".asar.unpacked$1",
 );
+// The server that Build installs over SSH leaves the kit out, so say how to add it.
+async function requireKit() {
+  const found = await NodeFSP.access(NodePath.join(folder, "bin/glitchless-human")).then(
+    () => true,
+    () => false,
+  );
+  if (found) return;
+  throw Error(
+    "Glitchless Human is not on this computer. Servers that Build installs over SSH leave it out because it adds about 295 MB. " +
+      "The Glitchless Build desktop app has it, in app.asar.unpacked/packages/glitchless-tools/human under its resources folder. Copy that folder here as " +
+      folder +
+      " and try again. Give the person the copy command from https://github.com/glitchless-gg/glitchless-build/blob/main/docs/user/remote-access.md#realistic-characters-on-an-ssh-host",
+  );
+}
 // Each local stdio server belongs to one selected checkout. Lazy loading keeps the
 // editor bridge (including its listener) out of ordinary offline character jobs.
 let session,
   studio,
   starting = false;
 async function wizardSession() {
+  await requireKit();
   const module = NodeURL.pathToFileURL(NodePath.join(folder, "src/wizard.mjs")).href;
   session ??= import(module)
     .then((kit) => kit.createWizardSession())
@@ -292,6 +307,7 @@ export async function humanRequest(game, raw, home, signal) {
         throw Error("A studio is already open for this game.");
       starting = true;
       try {
+        await requireKit();
         const pictures = await Promise.all(
           references.map((file) => gameFile(root, file, [".png", ".jpg", ".jpeg", ".webp"], 12)),
         );
@@ -599,13 +615,7 @@ export async function humanRequest(game, raw, home, signal) {
 }
 
 async function invokeKit(root, argv) {
-  try {
-    await NodeFSP.access(argv[0]);
-  } catch {
-    throw Error(
-      "Glitchless Human is missing on this Build host. Install the prepared offline kit.",
-    );
-  }
+  await requireKit();
   try {
     const { stdout } = await exec(process.execPath, argv, {
       cwd: root,

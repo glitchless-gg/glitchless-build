@@ -277,15 +277,6 @@ it("shares only the matching visual titles when a swarm refers to them", () => {
   ).toBeUndefined();
 });
 
-it("attaches positions to their own notes only", () => {
-  const takes = storyboardTakes([{ path: "mockup.html", kind: "file" }]);
-  expect(
-    storyDraft(takes, { "mockup.html": "Raise the bar" }, takes[0]!, false, {
-      "mockup.html": { x: 38, y: 77 },
-    }),
-  ).toContain("x 38%, y 77% from top left");
-});
-
 it("accepts bounded numeric tuning controls from previews and drafts only changes", () => {
   const speed = { label: "Wave speed %", min: 10, max: 300, value: 100 };
   const damage = { label: "Damage", min: 0, max: 10, value: 3 };

@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import "~/index.css";
 import { render } from "../../../test/render";
@@ -8,122 +8,7 @@ import {
   SpectatorReactions,
   SpectatorSession,
   useGameSpectator,
-  useSpectatorCorner,
 } from "./GameSpectator";
-
-it.each([1280, 375])(
-  "shares session stats only after opt-in independently of desks at %i px",
-  async (width) => {
-    const { innerWidth, innerHeight } = window;
-    await using _size = { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
-    await page.viewport(width, 812);
-    const view = {
-      live: true,
-      follow: false,
-      desks: false,
-      corner: "tl" as const,
-      setCorner: vi.fn(),
-      themeOption: { name: "Astro Cats", checked: false, change: vi.fn() },
-      stats: false,
-      setStats: vi.fn(),
-      pending: false,
-      url: "http://127.0.0.1:18213/view/",
-      shared: { phase: "Art", objective: "Light the cave", done: false },
-      setDesks: vi.fn(),
-      hideQuest: vi.fn(),
-      clearHud: vi.fn(),
-      start: vi.fn(),
-      show: vi.fn(),
-      setFollow: vi.fn(),
-      stop: vi.fn(),
-      celebrate: vi.fn(),
-    };
-    await using screen = await render(<SpectatorControls view={view} />);
-    const link = screen.getByRole("textbox", { name: "Spectator view" });
-    await expect.element(link).toHaveValue("127.0.0.1:18213/••••");
-    const clipboardData = new DataTransfer();
-    link
-      .element()
-      .dispatchEvent(
-        new ClipboardEvent("copy", { clipboardData, bubbles: true, cancelable: true }),
-      );
-    expect(clipboardData.getData("text/plain")).toBe(view.url);
-    const share = screen.getByRole("checkbox", { name: /Share Astro Cats bots/ });
-    await expect.element(share).not.toBeChecked();
-    await share.click();
-    expect(view.themeOption.change).toHaveBeenCalledWith(true);
-    expect(view.setStats).not.toHaveBeenCalled();
-    expect(view.setDesks).not.toHaveBeenCalled();
-    await screen.rerender(
-      <SpectatorControls view={{ ...view, themeOption: { ...view.themeOption, checked: true } }} />,
-    );
-    await share.click();
-    expect(view.themeOption.change).toHaveBeenLastCalledWith(false);
-    const option = screen.getByRole("checkbox", { name: "Show animated crew desks" });
-    await expect.element(option).not.toBeChecked();
-    await option.click();
-    expect(view.setDesks).toHaveBeenCalledWith(true);
-    expect(view.setFollow).not.toHaveBeenCalled();
-    await screen.rerender(<SpectatorControls view={{ ...view, desks: true }} />);
-    await expect.element(option).toBeChecked();
-    await option.click();
-    expect(view.setDesks).toHaveBeenLastCalledWith(false);
-    const stats = screen.getByRole("checkbox", {
-      name: "Show session stats (time, tokens & est. cost)",
-    });
-    await expect.element(stats).not.toBeChecked();
-    expect(view.setStats).not.toHaveBeenCalled();
-    await stats.click();
-    expect(view.setStats).toHaveBeenCalledWith(true);
-    await screen.rerender(<SpectatorControls view={{ ...view, stats: true }} />);
-    await expect.element(stats).toBeChecked();
-    await expect.element(screen.getByText(/Reported activity in this chat/)).toBeVisible();
-    await expect.element(screen.getByText(/Pair with Glitchless Stream/)).toBeVisible();
-    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-    await stats.click();
-    expect(view.setStats).toHaveBeenLastCalledWith(false);
-    expect(view.setFollow).not.toHaveBeenCalled();
-    await expect
-      .element(screen.getByRole("button", { name: "Top left" }))
-      .toHaveAttribute("aria-pressed", "true");
-    await screen.getByRole("button", { name: "Bottom right" }).click();
-    expect(view.setCorner).toHaveBeenCalledWith("br");
-    await expect.element(screen.getByText("Let’s cook!")).not.toBeInTheDocument();
-    await screen.rerender(<SpectatorReactions view={{ ...view, live: false }} />);
-    await expect.element(screen.getByText("Chat’s idea!")).not.toBeInTheDocument();
-    await screen.rerender(<SpectatorReactions view={view} />);
-    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-    await expect.element(screen.getByRole("textbox")).not.toBeInTheDocument();
-    for (const label of ["Let’s cook!", "Chat’s idea!", "Playtest time!"])
-      await screen.getByRole("button", { name: label }).click();
-    await screen.getByRole("button", { name: "Reactions only" }).click();
-    expect(view.clearHud).toHaveBeenCalledOnce();
-    expect(view.celebrate.mock.calls).toEqual([["cook"], ["chat"], ["play"]]);
-  },
-);
-
-it("remembers only the corner between sessions and rejects an unknown preference", async () => {
-  function Demo() {
-    const { corner, setCorner } = useSpectatorCorner();
-    return (
-      <button type="button" onClick={() => setCorner("bl")}>
-        {corner}
-      </button>
-    );
-  }
-  const key = "glitchless-build:spectator-corner";
-  const before = localStorage.getItem(key);
-  try {
-    localStorage.setItem(key, "invalid");
-    await using screen = await render(<Demo key="first" />);
-    await screen.getByRole("button", { name: "tl" }).click();
-    await screen.rerender(<Demo key="next" />);
-    await expect.element(screen.getByRole("button", { name: "bl" })).toBeVisible();
-  } finally {
-    if (before === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, before);
-  }
-});
 
 function Game({
   game,

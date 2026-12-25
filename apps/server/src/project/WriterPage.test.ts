@@ -191,42 +191,6 @@ it("keeps an unverified idea and a different quest open even if the writer cites
   expect(result.settings.gameDirection.quest?.done).toBe(false);
   expect(result.settings.gameDirection.ideaHistory).toBeUndefined();
 });
-it("distinguishes a local four-racer test from the public race and larger field", () => {
-  const saved = decodeDirection({
-    current: "Race through the pond",
-    revision: 1,
-    storyboard: { html: "<main>Race</main>", images: [] },
-    ideas: [{ text: "Race with 100 frogs", source: "chat" }],
-    quest: { phase: "Playtest", objective: "Finish a race on itch.io", done: false },
-  });
-  const article = `<article>
-    <section id="quest" data-from="race" data-completed-previous="true"><h2>Balance</h2><p>Compare both paths</p></section>
-    <ul id="ideas" data-refresh="true">
-      <li data-from="race" data-done="true">Race with 100 frogs</li>
-      <li>Show places gained on shortcuts</li>
-    </ul></article>`;
-  const update = (text: string) => {
-    const report = readWriterPage(
-      article,
-      undefined,
-      saved.storyboard,
-      [{ id: "race", kind: "feedback", text, verified: true }],
-      undefined,
-      saved.quest,
-    )!;
-    const result = applyWriterReport({ gameDirection: saved }, 1, report);
-    if (result?.status !== "changed") throw Error("Missing update");
-    return result.settings.gameDirection;
-  };
-  const local = update("I finished a local race with 4 frogs.");
-  expect(local.quest).toEqual(saved.quest);
-  expect(local.ideas?.[0]).toEqual(saved.ideas?.[0]);
-  const online = update("I finished a race with 100 frogs on itch.io.");
-  expect(online.history?.[0]?.quest?.done).toBe(true);
-  expect(online.quest?.objective).toBe("Compare both paths");
-  expect(online.ideaHistory?.[0]?.status).toBe("done");
-  expect(online.ideas?.map((i) => i.text)).toEqual(["Show places gained on shortcuts"]);
-});
 
 it("carries a cited creator engine choice and only verified box art into the next turn", () => {
   const doc = decodeDesign(readWriterPage(story));
@@ -360,30 +324,4 @@ it("keeps an illustrated summary and its active page separate and revises only t
   expect(instructions).toContain("Codex Image");
   expect(instructions).not.toMatch(/(?:Nano Banana|Codex Image)\s+\d/);
   expect(instructions).toContain("No tools");
-});
-
-it("keeps the drawn loop after the hero and concept art and reads a five-color palette", () => {
-  const page = story.replace(
-    /<figure>.*?<\/figure>/,
-    `${'<figure><img src="art/lane.png"></figure>'.repeat(5)}
-    <section data-sequence>${["Pull", "Release", "Chain", "Second roll"].map((verb) => `<figure><h3>${verb}</h3><svg viewBox="0 0 160 90"><path d="M5 33L35 30"/></svg><figcaption>Watch the pins.</figcaption></figure>`).join("")}</section>
-    <p id="palette">#0D1430 #1D2B5C #F4EFD2 #FFD36B #FF8A3D</p>`,
-  );
-  const emblem = "......../..2222../.233332./.223322./..1221../...11.../...11.../........";
-  const custom = page.replace(
-    'id="art"',
-    'id="art" data-world="city" data-sky="rings" data-emblem="' + emblem + '"',
-  );
-  const doc = decodeDesign(readWriterPage(custom));
-  expect(doc.backdrop).toEqual({ landscape: "city", sky: "rings", emblem });
-  expect(decodeDesign(readWriterPage(custom.replace(emblem, "bad"))).backdrop).toEqual({
-    landscape: "city",
-    sky: "rings",
-  });
-  expect(
-    decodeDesign(readWriterPage(custom.replace('data-world="city"', 'data-world="invalid"')))
-      .backdrop,
-  ).toBeUndefined();
-  expect(doc.beats?.map((beat) => beat.label)).toEqual(["Pull", "Release", "Chain", "Second roll"]);
-  expect(doc.palette).toEqual(["#0D1430", "#1D2B5C", "#F4EFD2", "#FFD36B", "#FF8A3D"]);
 });

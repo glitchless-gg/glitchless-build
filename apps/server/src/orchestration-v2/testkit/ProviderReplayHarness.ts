@@ -1,3 +1,4 @@
+import { buildSkillKey } from "@t3tools/shared/gameSkills";
 import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -312,6 +313,8 @@ export function layerWithRegistry<Error>(
         {
           // Replays were recorded without prompt suggestions, which ask the provider for more.
           promptSuggestionsEnabled: false,
+          // Nor did a recorded prompt that mentions UI bring Build's design guide with it.
+          disabledSkills: [buildSkillKey("game-ui-design")],
           responseStreamingMode: options.responseStreamingMode ?? "turn",
           ...(options.continueThreadsAfterServerUpdate === undefined
             ? {}

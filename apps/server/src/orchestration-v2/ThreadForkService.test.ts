@@ -138,6 +138,8 @@ it.effect("resets a fork's pin, snooze, settle and delegation state but keeps it
     const sourceThread: OrchestrationV2AppThread = {
       ...makeSourceThread(),
       glitchlessCrew: { mode: "solo" },
+      glitchlessArt: "concept-hero-abc123",
+      glitchlessPrototype: "playable-drift-abc123",
       lastSnoozeWakeAt: snoozedAt,
       pinnedAt: snoozedAt,
       pinOrderKey: "a0",
@@ -174,6 +176,8 @@ it.effect("resets a fork's pin, snooze, settle and delegation state but keeps it
     assert.isNull(result.targetThread.autoSettleDisabledAt);
     assert.isUndefined(result.targetThread.delegatedFrom);
     assert.deepEqual(result.targetThread.glitchlessCrew, { mode: "solo" });
+    assert.isUndefined(result.targetThread.glitchlessArt);
+    assert.isUndefined(result.targetThread.glitchlessPrototype);
     assert.isUndefined(result.targetThread.handoff);
     assert.equal(result.targetThread.historyOrigin, "v1_import");
     assert.deepEqual(result.targetThread.linkOrigin, linkOrigin);

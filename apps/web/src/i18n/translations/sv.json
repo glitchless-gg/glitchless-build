@@ -13316,14 +13316,6 @@
   "0bafdf01b3799538": "Committa",
   "2d786f6466f42ba1": "Avbryt",
   "809d74fd98dd8b0f": "Checka ut funktionsgren och fortsätt",
-  "cfb1a85746fe42a4": "Stjärnmärker…",
-  "567b7f461cf778d0": "Tack för stjärnan!",
-  "a2edd9d3eaa0d17c": "Det hjälper verkligen Glitchless Build att växa.",
-  "3c5be802ccc64b05": "Öppna GitHub",
-  "ff8c7ba0ba1b192e": "Gillar du Glitchless Build?",
-  "99020a2649fd8ba8": "Ge oss en stjärna på GitHub och berätta det!",
-  "0bd1b8f50cb4b363": "Stjärnmärk på GitHub",
-  "a9c009ddc444e832": "Stäng",
   "6df5a5badc04a75a": "Den här datorn är avstängd",
   "ae659281075cedc6": "Ingen dator ansluten",
   "3ad17519c118edf8": "Slå på den igen eller anslut en annan dator.",
@@ -13420,6 +13412,7 @@
   ],
   "84e3d9146dd3e79f": "Den här anslutningen använder fortfarande de gamla behörigheterna, så vissa åtgärder kanske inte längre är tillgängliga. Parkoppla igen med en ny länk med de behörigheter du behöver.",
   "0456cc6a5159b7f9": "Öppna Delning och åtkomst",
+  "a9c009ddc444e832": "Stäng",
   "5f1f54e42cd5b57a": "Föregående worktree",
   "68b22e747355ffc4": [
     "Klonar ",
@@ -24560,6 +24553,26 @@
       }
     ]
   ],
+  "9ccb77687cef50b9": [
+    [
+      "skipped",
+      "plural",
+      {
+        "one": [
+          [
+            "skipped"
+          ],
+          " objekt kopierades inte. Länkar och namn som inte fungerar på alla datorer blir kvar."
+        ],
+        "other": [
+          [
+            "skipped"
+          ],
+          " objekt kopierades inte. Länkar och namn som inte fungerar på alla datorer blir kvar."
+        ]
+      }
+    ]
+  ],
   "95144acf42ef307e": "Kopieringen blev inte klar.",
   "bec5248765691978": "Datorer",
   "914d0a2b0cfc73e9": "Moln",
@@ -32908,19 +32921,13 @@
   "111dbc8f88feacff": "Inga språk matchar.",
   "003aa9115365f752": "Sortera efter",
   "736406a96ddadcd8": "Endast nedladdade",
-  "e235f5c3d6d16c2e": [
+  "332e77d3b1a22673": [
     "Vi rekommenderar inte att du hanterar flera ",
     {
       "i": 1,
       "v": "v"
     },
-    "-konton i Glitchless Build.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Mer info"
-    }
+    "-konton i Glitchless Build."
   ],
   "f89e40552e4ff80e": "Systemaviseringar när en tråd blir klar, misslyckas eller behöver indata eller godkännande. Gäller den här enheten medan Glitchless Build är öppen.",
   "8f3543ce0f2efc8f": "Aviseringar kräver en webbläsare som stöds via HTTPS, eller skrivbordsappen. Endast ljud är fortfarande tillgängligt.",
@@ -40494,7 +40501,7 @@
     }
   ],
   "7934a79b6cf5cf3e": "Tillbaka till listan",
-  "783e616cb0476c17": [
+  "8d0d31a11ee3bc1f": [
     "Ett arbetsflöde knyter ihop agenter, kod, scheman och frågor till dig i en enda körning som överlever omstarter. Skriv ett under",
     " ",
     {
@@ -40502,13 +40509,7 @@
       "i": 1,
       "c": "Definitioner"
     },
-    ", eller be en agent göra det.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Läs guiden"
-    }
+    ", eller be en agent göra det."
   ],
   "4af0894e3bf41cce": "Läser in körningen…",
   "5d8d278ff828102d": "Alla arbetsflöden",

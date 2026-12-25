@@ -38,6 +38,8 @@ export interface VcsProcessInput {
   readonly env?: NodeJS.ProcessEnv;
   readonly allowNonZeroExit?: boolean;
   readonly timeoutMs?: number;
+  /** Yields the CPU to everything else, filters included. Ignored on Windows. */
+  readonly lowPriority?: boolean;
   readonly maxOutputBytes?: number;
   readonly outputMode?: ProcessRunner.ProcessRunInput["outputMode"];
   readonly appendTruncationMarker?: boolean;
@@ -260,8 +262,9 @@ export const make = Effect.gen(function* () {
     let failedExit = false;
     const execution = processRunner
       .run({
-        command: input.command,
-        args: input.args,
+        ...(input.lowPriority === true && hostPlatform !== "win32"
+          ? { command: "nice", args: ["-n", "19", input.command, ...input.args] }
+          : { command: input.command, args: input.args }),
         cwd: input.cwd,
         ...(input.spawnCwd !== undefined ? { spawnCwd: input.spawnCwd } : {}),
         ...(input.stdinBytes !== undefined ? { stdinBytes: input.stdinBytes } : {}),

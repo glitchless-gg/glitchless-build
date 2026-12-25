@@ -721,16 +721,14 @@ it.live("a thread whose subagents were stopped moves with their task and their w
         branch: "sub/bisect",
         worktreePath: own,
       });
-      const [stopped] = (yield* until(a.orchestrator, threadId, (projection) =>
-        ["cancelled", "interrupted"].includes(projection.subagents[0]?.status ?? ""),
+      // The stop note wakes the thread. It can move once that note is delivered.
+      yield* until(a.orchestrator, threadId, (projection) => projection.runs.length > 1);
+      yield* Queue.offer(releases, undefined);
+      const [stopped] = (yield* until(
+        a.orchestrator,
+        threadId,
+        (projection) => projection.subagents[0]?.completionDelivery?.state === "delivered",
       )).subagents;
-      // Nothing here delivers the stop note to the thread, which is what clears the task.
-      yield* a.orchestrator.dispatch({
-        type: "delegated_task.completion-delivery.dispose",
-        commandId: CommandId.make("command:delegate:laptop-login:dispose"),
-        parentThreadId: threadId,
-        taskId: stopped!.id,
-      });
       // The newest result alone exceeds one report chunk. Older reports exhaust both budgets.
       const newest = "結果".repeat(3900) + " NEWEST_RESULT";
       yield* a.sink.write({

@@ -5,6 +5,7 @@ import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import { vi } from "vite-plus/test";
 
 import {
   antigravitySubagentLaunches,
@@ -599,27 +600,35 @@ it.layer(NodeServices.layer)("readAntigravityChildWork", (it) => {
           tool: { conversationId: ROOT, toolCall: { id: "call_idle", name: "invoke_subagent" } },
         },
       });
-      yield* writeJson([ROOT, ".system_generated", "messages", "idle.json"], {
+      const idleReport = (childId: string) => ({
         id: "idle",
         recipient: ROOT,
         sender: "system",
         priority: "MESSAGE_PRIORITY_HIGH",
-        content: `Subagent ${CHILD} has gone idle. This was the subagent's most recent response: PONG`,
+        content: `Subagent ${childId} has gone idle. This was the subagent's most recent response: PONG`,
         sourceMetadata: {
-          conversationId: CHILD,
+          conversationId: childId,
           stepIndex: 1,
           rootConversationId: ROOT,
           contentKind: "CONTENT_KIND_CONVERSATION",
         },
       });
+      const atWork = readAntigravityChildrenAtWork({
+        profileDirectory: profile,
+        rootSessionId: ROOT,
+        toolCallIds: ["call_idle"],
+      });
+      // Old enough that a decoded message is kept between reads.
+      using _now = vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2100, 0));
+      const idleFile = [ROOT, ".system_generated", "messages", "idle.json"];
 
-      expect(
-        yield* readAntigravityChildrenAtWork({
-          profileDirectory: profile,
-          rootSessionId: ROOT,
-          toolCallIds: ["call_idle"],
-        }),
-      ).toEqual([]);
+      yield* writeJson(idleFile, idleReport(CHILD));
+      expect(yield* atWork).toEqual([]);
+      expect(yield* atWork).toEqual([]);
+
+      // Same size, so only the file's times tell that the report now names another child.
+      yield* writeJson(idleFile, idleReport([...CHILD].reverse().join("")));
+      expect(yield* atWork).toEqual(["call_idle"]);
     }),
   );
 

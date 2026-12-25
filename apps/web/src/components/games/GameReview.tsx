@@ -446,7 +446,9 @@ export function useGameReview(
   const feedback = annotated ? feedbackText(path, pin, annotated) : "";
   const draft = (message: string) => {
     if (!onDraft || !message) return;
-    if (match.screenshot ? onDraft(message, [match.screenshot.file]) : onDraft(message)) {
+    const pair = match.shot && matchFeedback(match.shot, message);
+    const images = pair?.files ?? (match.screenshot && [match.screenshot.file]);
+    if (images ? onDraft(pair?.text ?? message, images) : onDraft(message)) {
       // The message box has the note now.
       forgetUnsent(noteKey);
       forgetUnsent(pinKey);

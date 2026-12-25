@@ -21,6 +21,11 @@ import {
   type Cover,
 } from "./coverStore";
 
+// Each mint signs a new URL, so the browser cache never matches. Keep the last few
+// finished thumbnails by file revision instead of downloading an unchanged file again.
+const MAX_FETCHED = 8;
+const fetched = new Map<string, { readonly revision: string; readonly image: Cover | null }>();
+
 // Both an explicit preview and verified artwork selected by the Historian
 // use the same thread-scoped asset grant and bounded local thumbnail decoder.
 export async function fetchCover(ref: ScopedThreadRef, path: string) {
@@ -37,14 +42,24 @@ export async function fetchCover(ref: ScopedThreadRef, path: string) {
     environmentSession.preparedConnectionValueAtom(environmentId),
   );
   if (minted._tag !== "Success" || connection._tag === "None") return null;
+  const key = JSON.stringify([environmentId, ref.threadId, path]);
+  const revision = minted.value.fileRevision;
+  const known = fetched.get(key);
+  if (known && known.revision === revision) return known.image;
   const url = resolveAssetUrl(connection.value.httpBaseUrl, minted.value.relativeUrl);
   if (!url) return null;
   const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(15000) });
   const size = Number(response.headers.get("content-length"));
   if (!response.ok || !Number.isSafeInteger(size) || size <= 0 || size > MAX_COVER_BYTES)
     return null;
-  const image = await response.blob();
-  return readCover(new File([image], "cover", { type: image.type }));
+  const blob = await response.blob();
+  const image = await readCover(new File([blob], "cover", { type: blob.type }));
+  if (revision !== undefined) {
+    fetched.delete(key);
+    fetched.set(key, { revision, image });
+    if (fetched.size > MAX_FETCHED) fetched.delete(fetched.keys().next().value!);
+  }
+  return image;
 }
 
 export function GameLookProposal({

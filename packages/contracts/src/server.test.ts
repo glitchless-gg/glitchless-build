@@ -30,6 +30,7 @@ import {
   ServerSettingsUpdateResult,
   applyServerSettingsWirePatch,
   decodeSparseServerSettings,
+  diffServerSettingsProjectsWire,
   diffServerSettingsWire,
   encodeSparseServerSettings,
 } from "./settings.ts";
@@ -798,6 +799,70 @@ describe("sparse ServerSettings wire encoding", () => {
       new Set(["defaultAutoPull", "worktreesDirectory", "storageCleanup"]),
     );
     expect(applyServerSettingsWirePatch(edited, resetPatch)).toEqual(resetBack);
+  });
+
+  it("diffs projects one by one and sends a game record only when it changed", () => {
+    const [kept, edited, added] = ["kept", "edited", "added"].map((id) => ProjectId.make(id)) as [
+      ProjectId,
+      ProjectId,
+      ProjectId,
+    ];
+    const record = (revision: number) => ({ revision, current: `brief ${revision}` });
+    const withProjects = (
+      projectSettingsOverrides: ServerSettings["projectSettingsOverrides"],
+    ): ServerSettings => ({
+      ...DEFAULT_SERVER_SETTINGS,
+      projectSettingsOverrides,
+      projectAutoPullOverrides: Object.fromEntries(
+        Object.entries(projectSettingsOverrides).flatMap(([id, entry]) =>
+          entry.defaultAutoPull === undefined ? [] : [[id, entry.defaultAutoPull]],
+        ),
+      ),
+    });
+    const base = withProjects({
+      [kept]: { gameDirection: record(1) },
+      [edited]: { gameDirection: record(1), defaultAutoPull: true },
+    });
+    const steps: ReadonlyArray<readonly [ServerSettings, ServerSettings, object]> = [
+      [withProjects({}), base, { projects: [kept, edited], gameRecords: [kept, edited] }],
+      [
+        base,
+        withProjects({
+          ...base.projectSettingsOverrides,
+          [edited]: { gameDirection: record(2), defaultAutoPull: true },
+        }),
+        { gameRecords: [edited] },
+      ],
+      [
+        base,
+        withProjects({
+          ...base.projectSettingsOverrides,
+          [edited]: { gameDirection: record(1), defaultAutoPull: false },
+        }),
+        { projects: [edited] },
+      ],
+      [
+        base,
+        withProjects({ [kept]: {}, [added]: { gameDirection: record(1) } }),
+        { projects: [added, edited], gameRecords: [added, kept] },
+      ],
+      [base, withProjects({}), { projects: [kept, edited] }],
+      [base, { ...base, defaultAutoPull: true }, {}],
+    ];
+    for (const [before, after, sent] of steps) {
+      const patch = JSON.parse(JSON.stringify(diffServerSettingsProjectsWire(before, after)));
+      expect(applyServerSettingsWirePatch(before, patch)).toEqual(after);
+      expect(
+        Object.fromEntries(
+          (["projects", "gameRecords"] as const).flatMap((key) =>
+            patch[key] === undefined ? [] : [[key, Object.keys(patch[key])]],
+          ),
+        ),
+      ).toEqual(sent);
+      // A server without per-project patches replaces the whole map, records included.
+      const wholeMap = JSON.parse(JSON.stringify(diffServerSettingsWire(before, after)));
+      expect(applyServerSettingsWirePatch(before, wholeMap)).toEqual(after);
+    }
   });
 
   it("encodes ServerSettingsUpdateResult sparsely only when opted in and decodes both forms", () => {

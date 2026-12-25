@@ -10019,6 +10019,7 @@ it.layer(layerTest)("branch change totals after a failed read", (it) => {
       );
 
       let listings = 0;
+      let listedPathspecs: ReadonlyArray<string> = [];
       const delegate = yield* ChildProcessSpawner.ChildProcessSpawner;
       const spawner = ChildProcessSpawner.make((command) =>
         Effect.suspend(() => {
@@ -10026,8 +10027,10 @@ it.layer(layerTest)("branch change totals after a failed read", (it) => {
             ChildProcess.isStandardCommand(command) &&
             command.args.includes("ls-files") &&
             command.args.includes("--others")
-          )
+          ) {
             listings++;
+            listedPathspecs = command.args.slice(command.args.indexOf("--") + 1).map(String);
+          }
           return delegate.spawn(command);
         }),
       );
@@ -10050,12 +10053,23 @@ it.layer(layerTest)("branch change totals after a failed read", (it) => {
       yield* read;
       assert.strictEqual(listings, 2, "and the next backoff is longer");
 
+      // A preview lists everything once, then only a folder that alone passes the limit.
+      const previewFiles = driver
+        .getReviewDiffPreview({ cwd, metadataOnly: true, sourceKind: "working-tree" })
+        .pipe(Effect.map((preview) => preview.sources[0]!.files?.map((file) => file.path)));
+      assert.isUndefined(yield* previewFiles);
+      assert.deepStrictEqual(listedPathspecs, []);
+      assert.isUndefined(yield* previewFiles);
+      assert.deepStrictEqual(listedPathspecs, [":(literal)many"]);
+      listings = 0;
+
       // A change at the untracked-roots level scans again at once and counts again.
       yield* fs.remove(many, { recursive: true });
       yield* writeTextFile(cwd, "notes.txt", "one\ntwo\n");
       const status = yield* read;
-      assert.strictEqual(listings, 3);
+      assert.strictEqual(listings, 1);
       assert.deepStrictEqual(status.branchChanges, { baseRef: null, insertions: 2, deletions: 0 });
+      assert.deepStrictEqual(yield* previewFiles, ["notes.txt"], "a cleanup shows at once");
     }),
   );
 });

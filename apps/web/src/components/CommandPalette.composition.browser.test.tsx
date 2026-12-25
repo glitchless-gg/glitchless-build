@@ -360,6 +360,9 @@ it("keeps an unstarted idea when the New game form closes, until it becomes a ga
   await start.click();
   await vi.waitFor(() => expect(scopes.createNewProject).toHaveBeenCalledOnce());
   await expect.element(field).toHaveValue("A lighthouse that fights storms");
+  await close();
+  await reopen();
+  await expect.element(field).toHaveValue("A lighthouse that fights storms");
   await start.click();
   await vi.waitFor(() => expect(scopes.createNewProject).toHaveBeenCalledTimes(2));
   await expect.element(field).not.toBeInTheDocument();

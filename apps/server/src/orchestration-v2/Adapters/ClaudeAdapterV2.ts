@@ -608,8 +608,24 @@ function findProcessRootInTable(
   return current;
 }
 
+/** `ps` hides session ids on macOS, so perl asks getsid (syscall 310) for each pid. */
+const MACOS_SESSION_IDS_SCRIPT = 'print "$_ ", syscall(310, $_ + 0), "\\n" for @ARGV';
+
+/** Which pids belong to one of `shells`' sessions; a job keeps its session after its shell exits. */
+function parseMacOsSessionMembers(
+  output: string,
+  shells: ReadonlySet<number>,
+): ReadonlyMap<number, number> {
+  return new Map(
+    output.split("\n").flatMap((line) => {
+      const [pid, session] = line.split(" ").map(Number);
+      return pid && session && shells.has(session) ? [[pid, session] as const] : [];
+    }),
+  );
+}
+
 /**
- * Selects macOS processes carrying `marker` in `ps -E` output, except LaunchServices-launched
+ * Selects macOS processes in `sessionPids` or carrying `marker` in `ps -E` output, except LaunchServices-launched
  * `.app` bundles (`ppid === 1` with an executable under `.app/Contents/MacOS/`) and their
  * descendants in `rows`. A launchd root whose executable is unknown is spared too.
  */
@@ -618,8 +634,9 @@ export function selectMarkedMacOsDescendants(
   psEnvOutput: string,
   marker: string,
   readExecutables: (pids: ReadonlyArray<number>) => Effect.Effect<string>,
+  sessionPids: Iterable<number> = [],
 ): Effect.Effect<ReadonlyArray<ClaudeProcessRow>> {
-  const marked = parseMarkedMacOsPsPids(psEnvOutput, marker);
+  const marked = new Set([...parseMarkedMacOsPsPids(psEnvOutput, marker), ...sessionPids]);
   const byPid = new Map(rows.map((row) => [row.pid, row] as const));
   const candidates = rows.flatMap((row) =>
     marked.has(row.pid) ? [{ row, root: findProcessRootInTable(row, byPid) }] : [],
@@ -765,6 +782,8 @@ export function makeClaudeDescendantPoll(
           live.delete(tracker);
           return exited ? Effect.void : refresh;
         }),
+        /** Every process now running, or none when the read failed. */
+        running: read((rows) => [...rows.byPid.keys()]),
         /**
          * Reads the table after the CLI exited: what it left that is still the same process, and
          * what else started since the CLI did, which a job that left its tree may be among.
@@ -1882,11 +1901,70 @@ export const layerQueryRunner: Layer.Layer<
         ),
       );
     };
-    /** Which rows still carry `marker` (`NAME=value`) in their launch environment. */
-    const withMarker = (rows: ReadonlyArray<ClaudeProcessRow>, marker: string) => {
-      if (rows.length === 0) return Effect.succeed([]);
+    /**
+     * Claude Code runs `CLAUDE_ENV_FILE` in each command's shell, which leads its own session. This
+     * one leaves the shell's pid as a file name in `dir`. Undefined when `dir` cannot be made.
+     */
+    const recordShells = Effect.fnUntraced(
+      function* (userEnvFile: string | undefined) {
+        const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
+        const dir = yield* fileSystem.makeTempDirectory({ prefix: "glitchless-shells-" });
+        const envFile = path.join(dir, "env.sh");
+        const source = userEnvFile ? `. ${quote(userEnvFile)}\n` : "";
+        yield* fileSystem.writeFileString(
+          envFile,
+          `${source}{ : >| ${quote(dir)}/$$; } 2>/dev/null || :\n`,
+        );
+        return { dir, envFile };
+      },
+      Effect.orElseSucceed(() => undefined),
+    );
+    const readShells = (shellsDir: string) =>
+      fileSystem.readDirectory(shellsDir).pipe(
+        Effect.map((names) => new Set(names.map(Number).filter((pid) => pid > 0))),
+        Effect.orElseSucceed(() => new Set<number>()),
+      );
+    /** The macOS session each pid is in, where a shell in `shells` leads it. */
+    const sessionMembers = (pids: ReadonlyArray<number>, shells: ReadonlySet<number>) =>
+      processRunner
+        .run({
+          command: "/usr/bin/perl",
+          args: ["-e", MACOS_SESSION_IDS_SCRIPT, ...pids.map(String)],
+          timeout: "5 seconds",
+        })
+        .pipe(
+          Effect.map((result) =>
+            result.code === 0 ? parseMacOsSessionMembers(result.stdout, shells) : undefined,
+          ),
+          Effect.orElseSucceed(() => undefined),
+        );
+    /** Forgets shells whose session is over, before macOS can give their pid to another process. */
+    const forgetEndedShells = Effect.fnUntraced(function* (
+      shellsDir: string,
+      running: Effect.Effect<ReadonlyArray<number>>,
+    ) {
+      const shells = yield* readShells(shellsDir);
+      if (shells.size === 0) return;
+      const pids = yield* running;
+      if (pids.length === 0) return;
+      const members = yield* sessionMembers(pids, shells);
+      if (members === undefined) return;
+      const open = new Set(members.values());
+      yield* Effect.forEach(
+        [...shells].filter((shell) => !open.has(shell)),
+        (shell) => fileSystem.remove(path.join(shellsDir, String(shell))).pipe(Effect.ignore),
+        { discard: true },
+      );
+    });
+    /** Which rows still carry `marker` (`NAME=value`), or run in a session from `shellsDir`. */
+    const withMarker = Effect.fnUntraced(function* (
+      rows: ReadonlyArray<ClaudeProcessRow>,
+      marker: string,
+      shellsDir: string | undefined,
+    ) {
+      if (rows.length === 0) return [];
       if (platform === "linux") {
-        return Effect.forEach(
+        return yield* Effect.forEach(
           rows,
           (row) =>
             fileSystem.readFileString(`/proc/${row.pid}/environ`).pipe(
@@ -1896,8 +1974,17 @@ export const layerQueryRunner: Layer.Layer<
           { concurrency: 16 },
         ).pipe(Effect.map((marked) => marked.flat()));
       }
-      // macOS `ps -E` appends each process's launch environment to its argv with spaces.
-      return processRunner
+      // macOS `ps -E` appends each process's launch environment to its argv with spaces, but hides
+      // it for Apple's own programs, such as sleep or bash. Their session still names their shell.
+      const shells = shellsDir === undefined ? new Set<number>() : yield* readShells(shellsDir);
+      const members =
+        shells.size === 0
+          ? undefined
+          : yield* sessionMembers(
+              rows.map((row) => row.pid),
+              shells,
+            );
+      return yield* processRunner
         .run({
           command: "ps",
           args: ["-E", "-ww", "-o", "pid=,command=", "-p", rows.map((row) => row.pid).join(",")],
@@ -1906,24 +1993,29 @@ export const layerQueryRunner: Layer.Layer<
         })
         .pipe(
           Effect.flatMap((result) =>
-            selectMarkedMacOsDescendants(rows, result.stdout, marker, (pids) =>
-              processRunner
-                .run({
-                  command: "ps",
-                  args: ["-ww", "-o", "pid=,comm=", "-p", pids.join(",")],
-                  timeout: "5 seconds",
-                })
-                // `ps -p` exits 1 when any pid has exited but still lists the rest.
-                .pipe(
-                  Effect.map((comm) => comm.stdout),
-                  Effect.orElseSucceed(() => ""),
-                ),
+            selectMarkedMacOsDescendants(
+              rows,
+              result.stdout,
+              marker,
+              (pids) =>
+                processRunner
+                  .run({
+                    command: "ps",
+                    args: ["-ww", "-o", "pid=,comm=", "-p", pids.join(",")],
+                    timeout: "5 seconds",
+                  })
+                  // `ps -p` exits 1 when any pid has exited but still lists the rest.
+                  .pipe(
+                    Effect.map((comm) => comm.stdout),
+                    Effect.orElseSucceed(() => ""),
+                  ),
+              members?.keys(),
             ),
           ),
           Effect.orElseSucceed(() => []),
         );
-    };
-    const trackDescendants = (cliPid: number, marker: string) => {
+    });
+    const trackDescendants = (cliPid: number, marker: string, shellsDir: string | undefined) => {
       const tracker = descendantPoll.track(cliPid);
       const work = () => {
         tracker.work();
@@ -1935,13 +2027,27 @@ export const layerQueryRunner: Layer.Layer<
       const stop = tracker.leftovers.pipe(
         Effect.flatMap(({ tracked, startedSince }) => {
           for (const row of tracked) killClaudeDescendant(row);
-          return withMarker(startedSince, marker);
+          return withMarker(startedSince, marker, shellsDir);
         }),
         Effect.map((rows) => {
           for (const row of rows) killClaudeDescendant(row);
         }),
+        Effect.ensuring(
+          shellsDir === undefined
+            ? Effect.void
+            : fileSystem.remove(shellsDir, { recursive: true }).pipe(Effect.ignore),
+        ),
       );
-      return { refresh: tracker.refresh, work, settle: tracker.settle, stop };
+      const settle =
+        shellsDir === undefined
+          ? tracker.settle
+          : tracker.settle.pipe(
+              // Forked, so a turn's result never waits for it.
+              Effect.andThen(
+                Effect.sync(() => void runFork(forgetEndedShells(shellsDir, tracker.running))),
+              ),
+            );
+      return { refresh: tracker.refresh, work, settle, stop };
     };
 
     // The open span below is the tracing boundary for both attempts.
@@ -2028,6 +2134,10 @@ export const layerQueryRunner: Layer.Layer<
             };
       const unit = launch?.unit;
       const stopScope = unit === undefined ? undefined : () => void runFork(agentScope.stop(unit));
+      const shells =
+        unit === undefined && platform === "darwin" && options.spawnClaudeCodeProcess === undefined
+          ? yield* recordShells((sdkOptions.env ?? hostEnvironment).CLAUDE_ENV_FILE)
+          : undefined;
       // Only a CLI that fails before its first message explains itself on
       // stderr. The known root refusal becomes a curated failure; any other
       // stderr can hold private text, so it stays out of turn failures.
@@ -2050,7 +2160,14 @@ export const layerQueryRunner: Layer.Layer<
             const cliId = NodeCrypto.randomUUID();
             const child = spawnClaudeProcessGroup(
               unit === undefined
-                ? { ...spawnOptions, env: { ...spawnOptions.env, [CLAUDE_CLI_MARKER_ENV]: cliId } }
+                ? {
+                    ...spawnOptions,
+                    env: {
+                      ...spawnOptions.env,
+                      [CLAUDE_CLI_MARKER_ENV]: cliId,
+                      ...(shells === undefined ? {} : { CLAUDE_ENV_FILE: shells.envFile }),
+                    },
+                  }
                 : spawnOptions,
               stopScope,
               appendStderr,
@@ -2060,7 +2177,11 @@ export const layerQueryRunner: Layer.Layer<
             );
             if (unit === undefined) {
               const track = (pid: number) => {
-                const tracker = trackDescendants(pid, `${CLAUDE_CLI_MARKER_ENV}=${cliId}`);
+                const tracker = trackDescendants(
+                  pid,
+                  `${CLAUDE_CLI_MARKER_ENV}=${cliId}`,
+                  shells?.dir,
+                );
                 child.once("exit", () => runFork(tracker.stop));
                 descendants = tracker;
               };

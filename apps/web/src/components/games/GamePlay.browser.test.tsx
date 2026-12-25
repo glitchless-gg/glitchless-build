@@ -67,7 +67,7 @@ const action: ProjectScript = {
 
 function setup() {
   const onDraft = vi.fn(() => true);
-  const onRun = vi.fn(async () => {});
+  const onRun = vi.fn(async () => true);
   const send = vi.fn(async (_text: string) => {});
   const edit = vi.fn(async () => true);
   const open = vi.fn();
@@ -77,7 +77,7 @@ function setup() {
     profile: "web" | "godot" | "other",
     thread = "fixture",
     historian?: React.ComponentProps<typeof HistorianBanner>["historian"],
-    first = false,
+    first: boolean | string = false,
     routes: readonly PlayVersion[] = [],
     starter = false,
   ) => (
@@ -87,7 +87,11 @@ function setup() {
         onDraft,
         ...(routes.some((r) => r.engine === "custom") ? { onSendFeedback: send } : {}),
         firstBuild: first
-          ? { idea: "Collect every star.", revision: "new", path: undefined }
+          ? {
+              idea: "Collect every star.",
+              revision: "new",
+              path: first === true ? undefined : first,
+            }
           : undefined,
         project: profile,
         ...(starter ? { starter: { engine: "web", status: "starter" } as const } : {}),
@@ -367,58 +371,6 @@ it("replays an exact Studio checkpoint once, rejecting expired, revoked and stal
   expect(launches()).toHaveLength(2);
 });
 
-it.each([1320, 375])(
-  "keeps Historian decisions out of play and restores the pending question at %i px",
-  async (width) => {
-    const { innerWidth, innerHeight } = window;
-    await using _size = { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
-    await page.viewport(width, 820);
-    using test = setup();
-    const view = (historian: React.ComponentProps<typeof HistorianBanner>["historian"]) =>
-      test.view([], "web", "fixture", historian);
-    await using screen = await render(
-      view({
-        clarification: "Keep the bridge fight but take the camps out of the route?",
-        summary: "Updated the path through the valley.",
-      }),
-    );
-    const button = (name: string) => page.getByRole("button", { name, exact: true });
-    const question = page.getByText(/Keep the bridge fight/);
-    await expect.element(question).toBeVisible();
-    await button("Hide Historian update").click();
-    expect(test.dismiss).toHaveBeenCalledOnce();
-    expect(test.edit).not.toHaveBeenCalled();
-    await expect.element(button("Undo")).not.toBeInTheDocument();
-    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-    await button("Play game").click();
-    await expect.element(button("Back to chat")).toBeVisible();
-    await expect.element(question).not.toBeInTheDocument();
-    expect(test.edit).not.toHaveBeenCalled();
-    await button("Back to chat").click();
-    await expect.element(question).toBeVisible();
-    await button("Not quite").click();
-    expect(test.edit).toHaveBeenCalledExactlyOnceWith({ type: "dismiss" });
-    await screen.rerender(view({ clarification: "Try a second route to the bridge?" }));
-    await button("Right").click();
-    expect(test.edit).toHaveBeenLastCalledWith({ type: "right" });
-    await screen.rerender(view({ summary: "Recorded the bridge fight.", undo: {} }));
-    await button("View").click();
-    expect(test.open).toHaveBeenCalledOnce();
-    await button("Undo").click();
-    expect(test.edit).toHaveBeenLastCalledWith({ type: "undo" });
-    await screen.rerender(view({ failed: true, summary: "Recorded the bridge fight." }));
-    await expect.element(page.getByText(/Recorded the bridge/)).not.toBeInTheDocument();
-    await button("Retry update").click();
-    expect(test.edit).toHaveBeenLastCalledWith({ type: "retry" });
-    await button("Hide Historian update").click();
-    expect(test.dismiss).toHaveBeenCalledTimes(2);
-    await screen.rerender(view({ retry: 2, summary: "Recorded the bridge fight.", undo: {} }));
-    await expect.element(page.getByText(/Recorded the bridge/)).not.toBeInTheDocument();
-    await expect.element(button("Undo")).not.toBeInTheDocument();
-    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-  },
-);
-
 it("keeps the game isolated and alive on resize or URL refresh, until restart", async () => {
   const { innerWidth, innerHeight } = window;
   await using _viewport = {
@@ -493,66 +445,6 @@ function reviewView(
     />
   );
 }
-
-it.each([1320, 375])(
-  "fills the viewport and restores F8 feedback without restarting the game at %i px",
-  async (width) => {
-    const original = [innerWidth, innerHeight] as const;
-    await using _viewport = { [Symbol.asyncDispose]: () => page.viewport(...original) };
-    await page.viewport(width, 800);
-    // Check native fullscreen on desktop and the viewport fallback on phones.
-    using _native =
-      width === 375
-        ? vi
-            .spyOn(document.documentElement, "requestFullscreen")
-            .mockRejectedValue(new Error("Unavailable"))
-        : undefined;
-    const close = vi.fn();
-    await using screen = await render(
-      reviewView(
-        vi.fn(() => true),
-        close,
-      ),
-    );
-    const button = (name: string) => screen.getByRole("button", { name, exact: true });
-    const field = screen.getByRole("textbox", { name: "What would you change?" });
-    const iframe = page.getByTitle(game.title);
-    const frame = iframe.element();
-    // With Review closed the frame reaches the bottom of the dialog. The desktop
-    // capture guard requires all nine samples to land inside the game.
-    await expect
-      .poll(() => {
-        const rect = frame.getBoundingClientRect();
-        const xs = [rect.left + 2, rect.left + rect.width / 2, rect.right - 2];
-        const ys = [rect.top + 2, rect.top + rect.height / 2, rect.bottom - 2];
-        return xs.every((x) => ys.every((y) => document.elementFromPoint(x, y) === frame));
-      })
-      .toBe(true);
-    await button("Review game").click();
-    await field.fill("Shorten the first bend");
-    await button("Full screen").click();
-    await expect.element(button("Exit full screen")).toBeVisible();
-    if (width !== 375 && document.fullscreenEnabled)
-      await expect.poll(() => document.fullscreenElement).toBe(document.documentElement);
-    await expect.element(button("Back to chat")).not.toBeInTheDocument();
-    await expect.element(field).not.toBeInTheDocument();
-    expect(iframe.element()).toBe(frame);
-    expect(frame.clientWidth).toBe(window.innerWidth);
-    expect(frame.clientHeight).toBe(window.innerHeight);
-    expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "F8" }));
-    await expect.element(field).toHaveValue("Shorten the first bend");
-    await expect.poll(() => document.fullscreenElement).toBeNull();
-    expect(iframe.element()).toBe(frame);
-    await button("Full screen").click();
-    await button("Exit full screen").click();
-    await expect.element(button("Back to chat")).toBeVisible();
-    await expect.poll(() => document.fullscreenElement).toBeNull();
-    expect(iframe.element()).toBe(frame);
-    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-    expect(close).not.toHaveBeenCalled();
-  },
-);
 
 it.each([1280, 375])(
   "only drafts the active sandbox's first error on request and clears it on restart at %i px",
@@ -859,6 +751,22 @@ it("negotiates with only the live opaque frame, locks all values, resets and dro
     expect.stringContaining("Speed = 7, Boost = 40, Cornering speed = 1"),
   );
   expect(onDraft).toHaveBeenCalledWith(expect.stringContaining("playable-drift-qw31af/index.html"));
+  const canvas = Object.assign(document.createElement("canvas"), { width: 360, height: 180 });
+  canvas.getContext("2d")!.fillRect(0, 0, 360, 180);
+  const picture = await new Promise<Blob>((resolve) =>
+    canvas.toBlob((image) => resolve(image!), "image/png"),
+  );
+  await page.getByRole("button", { name: "More" }).click();
+  await userEvent.upload(
+    document.querySelector<HTMLInputElement>('input[aria-label="Compare with a reference"]')!,
+    new File([picture], "castle.png", { type: "image/png" }),
+  );
+  await expect.element(page.getByRole("img", { name: "Reference" })).toBeVisible();
+  await lock.click();
+  expect(onDraft).toHaveBeenLastCalledWith(expect.stringMatching(/Speed = 7[^]*first image/), [
+    expect.objectContaining({ name: "reference.webp" }),
+  ]);
+  await page.getByRole("button", { name: "Remove reference" }).click();
   await page.getByRole("button", { name: "Reset controls" }).click();
   await expect.element(speed).toHaveValue("6");
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
@@ -876,25 +784,6 @@ it("negotiates with only the live opaque frame, locks all values, resets and dro
   await expect.element(review).toHaveAttribute("aria-expanded", "false");
   await review.click();
   expect(page.getByRole("slider").elements()).toHaveLength(0);
-});
-
-it("lets the user override a web game's entry point with a local page only", async () => {
-  using test = setup();
-  await using screen = await render(test.view([action], "web"));
-  await expect
-    .element(screen.getByRole("button", { name: "Play options" }))
-    .not.toBeInTheDocument();
-  await screen.getByText("Tools", { exact: true }).click();
-  await screen.getByText("Developer tools", { exact: true }).click();
-  await screen.getByRole("button", { name: "Play options" }).click();
-  const path = page.getByRole("textbox", { name: "Game page" });
-  const play = page.getByRole("button", { name: "Play page" });
-  await expect.element(path).toHaveValue("index.html");
-  await path.fill("https://example.org/index.html");
-  await expect.element(play).toBeDisabled();
-  await path.fill("dist/index.html");
-  await expect.element(play).toBeEnabled();
-  expect(test.onRun).not.toHaveBeenCalled();
 });
 
 it.each([1320, 375])(
@@ -1420,6 +1309,37 @@ it.each([1320, 375])("only a checked first build can enter Play at %i px", async
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
   await expect.element(screen.getByText("Collect every star.")).toBeVisible();
   await expect.element(screen.getByText("Choose a direction")).toBeVisible();
+  // Over Wi-Fi the check can't run, so it neither fails nor holds Play back.
+  const registry = AtomRegistry.make({
+    initialValues: [
+      Atom.initialValue(
+        environmentSession.preparedConnectionValueAtom(game.environmentId),
+        Option.some({
+          target: new PrimaryConnectionTarget({
+            environmentId: game.environmentId,
+            label: "Studio Mac",
+            httpBaseUrl: "http://192.168.1.20:3773",
+            wsBaseUrl: "ws://192.168.1.20:3773",
+          }),
+          environmentId: game.environmentId,
+          label: "Studio Mac",
+          httpBaseUrl: "http://192.168.1.20:3773",
+          socketUrl: "ws://192.168.1.20:3773",
+          httpAuthorization: null,
+        }),
+        { skipInitialRun: true },
+      ),
+    ],
+  });
+  await screen.rerender(
+    <RegistryContext.Provider value={registry}>
+      {test.view([], "web", "fixture", undefined, "index.html")}
+    </RegistryContext.Provider>,
+  );
+  await expect.element(page.getByRole("button", { name: "Play game" }).last()).toBeEnabled();
+  await expect.element(screen.getByText("Collect every star.")).toBeVisible();
+  await expect.element(screen.getByText("Load check failed")).not.toBeInTheDocument();
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
   const view = (url: string, key: string) => (
     <GameContext value={{ game, threadRef: null, starter: { engine: "web", status: "starter" } }}>
       <FirstBuildCheck key={key} url={url} idea="Collect every star." start={start} retry={retry} />

@@ -93,6 +93,7 @@ export interface GameSyncResult {
   readonly changed: number;
   readonly conflicts: readonly string[];
   readonly conflictFolder?: string;
+  readonly skipped?: number;
 }
 interface CopyInput {
   readonly projectId: ProjectId;
@@ -187,7 +188,7 @@ const make = Effect.gen(function* () {
   const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
   const settings = yield* ServerSettings.ServerSettingsService;
   const git = yield* GitVcsDriver.GitVcsDriver;
-  const httpClient = yield* HttpClient.HttpClient;
+  const httpClient = PeerLinks.withLinkToken(yield* HttpClient.HttpClient);
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
@@ -376,7 +377,7 @@ const make = Effect.gen(function* () {
       const peer = yield* connect(input.environmentId);
       const before = yield* readSent(game.record);
       const base = new Map(before?.files.map((file) => [file.path, file]));
-      const { files } = yield* attempt((signal) =>
+      const { files, skipped } = yield* attempt((signal) =>
         Files.scanGame(game.root, cacheFor(game.root), { signal }),
       );
       const direction = yield* directionOf(game.project.id);
@@ -449,6 +450,7 @@ const make = Effect.gen(function* () {
         remoteProjectId: committed.projectId,
         changed: wanted.length,
         conflicts: committed.kept,
+        ...(skipped > 0 ? { skipped } : {}),
       } satisfies GameSyncResult;
     }).pipe(retryChanged, alone(game.source));
   });
@@ -559,6 +561,7 @@ const make = Effect.gen(function* () {
         changed: changes.write.length - late.length + changes.remove.length,
         conflicts,
         ...(conflicts.length + changes.remove.length > 0 ? { conflictFolder: aside } : {}),
+        ...(remote.skipped ? { skipped: remote.skipped } : {}),
       } satisfies GameSyncResult;
     }).pipe(retryChanged, alone(game.source));
   });
@@ -800,13 +803,11 @@ const make = Effect.gen(function* () {
           );
         projectId = id;
         yield* saveReceived(sync.source, { ...sync.received, projectId });
-        if (sync.direction !== undefined)
-          yield* settings
-            .updateSettings({
-              projectSettingsOverrides: { [id]: { gameDirection: sync.direction } },
-            })
-            .pipe(Effect.ignoreCause({ log: true }));
       }
+      if (sync.direction !== undefined)
+        yield* settings
+          .copyGameDirection(projectId, sync.direction)
+          .pipe(Effect.ignoreCause({ log: true }));
       yield* attempt(() => Files.clearStage(sync.root));
       return {
         projectId,
@@ -827,10 +828,14 @@ const make = Effect.gen(function* () {
       const copy = yield* copyHere(request.source);
       if (request.only !== undefined && !Files.acceptsPath(request.only))
         return yield* refuse("failed", "That folder is not part of the game.");
-      const { files } = yield* attempt((signal) =>
+      const { files, skipped } = yield* attempt((signal) =>
         Files.scanGame(copy.root, cacheFor(copy.root), { only: request.only, signal }),
       );
-      return { projectId: copy.projectId, files: Array.from(files.values()) };
+      return {
+        projectId: copy.projectId,
+        files: Array.from(files.values()),
+        ...(skipped > 0 ? { skipped } : {}),
+      };
     },
   );
 

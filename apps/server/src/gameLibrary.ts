@@ -28,14 +28,16 @@ export function boardSession(root: string, allowInit: boolean) {
   return boardHost?.ticket(root, allowInit);
 }
 export const makeAssetBoards = Effect.fn("makeAssetBoards")(function* (entry: string | undefined) {
+  const log = Effect.runForkWith(yield* Effect.context());
+  const warn = (message: string, cause?: unknown) => void log(Effect.logWarning(message, cause));
   const host = yield* Effect.acquireRelease(
     Effect.promise(async () => {
       if (!entry) return undefined;
       try {
         const tools = NodeModule.createRequire(entry)("../board.mjs") as {
-          hostAssetBoards(): Promise<Boards>;
+          hostAssetBoards(warn: (message: string, cause?: unknown) => void): Promise<Boards>;
         };
-        const boards = await tools.hostAssetBoards();
+        const boards = await tools.hostAssetBoards(warn);
         boardHost = boards;
         return boards;
       } catch {

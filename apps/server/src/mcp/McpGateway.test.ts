@@ -17,6 +17,7 @@ import {
 } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -236,26 +237,27 @@ const registry = Layer.succeed(
   }),
 );
 
-const projections = Layer.mock(ProjectionStore.ProjectionStoreV2)({
-  getThreadShell: (threadId) =>
-    Effect.succeed(
-      threadId === threadA || threadId === threadB
-        ? ({ projectId: null, toolOverrides: undefined } as never)
-        : null,
-    ),
-  getThreadRecords: () =>
-    Effect.succeed({
-      runs: [
-        {
-          id: RunId.make("run-a"),
-          status: "running",
-          rootNodeId: null,
-          providerThreadId: ProviderThreadId.make("provider-thread-a"),
-          providerInstanceId: claude,
-        },
-      ],
-    } as never),
-});
+const projectionsWith = (thread: object) =>
+  Layer.mock(ProjectionStore.ProjectionStoreV2)({
+    findThread: (threadId) =>
+      Effect.succeed(
+        threadId === threadA || threadId === threadB
+          ? ({ projectId: null, deletedAt: null, ...thread } as never)
+          : null,
+      ),
+    getThreadRecords: () =>
+      Effect.succeed({
+        runs: [
+          {
+            id: RunId.make("run-a"),
+            status: "running",
+            rootNodeId: null,
+            providerThreadId: ProviderThreadId.make("provider-thread-a"),
+            providerInstanceId: claude,
+          },
+        ],
+      } as never),
+  });
 
 /** Events the relay writes to threads, such as its Sign in notices. */
 const written: Array<OrchestrationV2DomainEvent> = [];
@@ -281,12 +283,17 @@ const shared = McpGateway.layer.pipe(
   Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, FetchHttpClient.layer)),
 );
 
-/** The relay as settings currently configure it: these servers, and the Labs switch. */
+/** The relay as settings and the thread currently configure it: these servers, and the Labs switch. */
 const handlerFor = (
   services: Context.Context<McpGateway.McpGateway | McpClientOAuth.McpClientOAuth>,
-  options: { readonly enabled: boolean; readonly servers: ReadonlyArray<ResolvedMcpServer> },
-) =>
-  Effect.acquireRelease(
+  options: {
+    readonly enabled: boolean;
+    readonly servers: ReadonlyArray<ResolvedMcpServer>;
+    readonly thread?: object;
+  },
+) => {
+  const projections = projectionsWith(options.thread ?? {});
+  return Effect.acquireRelease(
     Effect.sync(() =>
       HttpRouter.toWebHandler(
         McpGatewayHttp.layer.pipe(
@@ -313,6 +320,7 @@ const handlerFor = (
     ),
     ({ dispose }) => Effect.promise(dispose),
   );
+};
 
 const rpc = (method: string, id = 1, params: object = {}) =>
   JSON.stringify({ jsonrpc: "2.0", id, method, params });
@@ -568,7 +576,8 @@ it.live("refuses every request it can't tie to the routed session and current se
       }),
       404,
     );
-    // Labs off, the server removed, or moved since the route was made: nothing gets through.
+    // Labs off, the server removed, switched off or moved, or the thread deleted since the route
+    // was made: nothing gets through.
     const { handler: off } = yield* handlerFor(services, { enabled: false, servers });
     assert.strictEqual(yield* status(off, "/mcp/up/logs", { bearer: "session-a" }), 404);
     const { handler: removed } = yield* handlerFor(services, {
@@ -576,6 +585,13 @@ it.live("refuses every request it can't tie to the routed session and current se
       servers: servers.filter((server) => server.name !== "logs"),
     });
     assert.strictEqual(yield* status(removed, "/mcp/up/logs", { bearer: "session-a" }), 404);
+    for (const thread of [
+      { deletedAt: DateTime.makeUnsafe(0) },
+      { toolOverrides: { mcpServers: { logs: false } } },
+    ]) {
+      const { handler: changed } = yield* handlerFor(services, { enabled: true, servers, thread });
+      assert.strictEqual(yield* status(changed, "/mcp/up/logs", { bearer: "session-a" }), 404);
+    }
     const { handler: moved } = yield* handlerFor(services, {
       enabled: true,
       servers: [

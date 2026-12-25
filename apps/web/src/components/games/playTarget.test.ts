@@ -10,7 +10,6 @@ import {
 } from "./storyboard";
 import {
   gamePagePath,
-  phoneTestBrief,
   playLaunches,
   localActionPreview,
   resolvePlayTarget,
@@ -116,10 +115,6 @@ it("only opens a configured loopback preview after review", () => {
   }
 });
 
-it("keeps device transfers behind approval", () => {
-  expect(phoneTestBrief()).toContain("Do not change signing, install or transfer anything");
-});
-
 const godot = {
   id: "one",
   name: "Version 1",
@@ -209,35 +204,6 @@ it("keeps a delivered default and the current rivals while a newly selected roun
   expect(comparisonTakes([], mapped.versions, routes, new Set(), round).map((v) => v.path)).toEqual(
     [opus, sonnet],
   );
-});
-
-it("shows every build from the same round under a name that tells them apart", () => {
-  const routes = [
-    ["Tunnel", "Opus", 1],
-    ["Canyon", "Opus", 2],
-    ["Harbor", "Opus", 2],
-    ["Forest", "Sonnet", 2],
-  ].map(([place, model, round], i) => ({
-    ...web,
-    id: "v" + i,
-    path: "playable-" + String(place).toLowerCase() + "-ABC12" + i + "/index.html",
-    name: place + " · " + model + " · Round " + round,
-    preferred: i === 0,
-  }));
-  const launches = playLaunches(routes, [], [], [], "web", true);
-  const [tunnel, canyon, harbor, forest] = routes.map(({ path }) => path);
-  // The selected build stays even though a later round exists.
-  expect(
-    comparisonTakes([], launches.versions, routes, new Set()).map((v) => [v.name, v.path]),
-  ).toEqual([
-    ["Opus · Round 1", tunnel],
-    ["Canyon · Opus · Round 2", canyon],
-    ["Harbor · Opus · Round 2", harbor],
-    ["Sonnet · Round 2", forest],
-  ]);
-  // Feedback names a build the way the picker does.
-  expect(playEdition(launches.labels, harbor)).toBe("Harbor · Opus · Round 2");
-  expect(playEdition(launches.labels, forest)).toBe("Sonnet · Round 2");
 });
 
 it("leaves an unfinished worker out and follows the selected version across engine changes", () => {

@@ -6,18 +6,26 @@ import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
+import type { VcsError } from "@t3tools/contracts";
+
 import type * as VcsDriver from "./VcsDriver.ts";
 import * as VcsProcess from "./VcsProcess.ts";
 
 /**
- * Each checkpoint scope keeps the scratch index of its last capture, so the next capture's
- * `git add` trusts the stat data of files it already hashed instead of rehashing every untracked
- * or modified file. The index lives in the common Git directory, never in the worktree.
+ * Each checkpoint scope keeps the scratch index of its last capture, in the common Git directory, so
+ * the next `git add` trusts the stat data of files it already hashed. Scopes share the latest one of a
+ * folder: hashing a large folder in one capture never finishes, so a new scope would never get one.
  */
 const DIRECTORY = "t3-checkpoint-indexes";
 // Archived threads stop capturing; their indexes age out instead of waiting for a delete.
 const IDLE_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_INDEXES = 32;
+// Each index tried costs a comparison with HEAD, so a run of unusable ones ends in a rebuild.
+const MAX_CLAIM_ATTEMPTS = 2;
+// A timeout says the machine or the new files are slow, not that the index is wrong, and a large
+// folder cannot be rebuilt in time. But a sound index can lag so far behind a branch switch that a
+// rebuild from the user's index is quicker, so timeouts in a row still lead to one.
+const TIMEOUTS_BEFORE_REBUILD = 2;
 const LIST_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 /**
  * Crews keep playtest recordings and other scratch here, in the game and in each build's copy.
@@ -52,6 +60,9 @@ const hex = (value: string) => (Hash.string(value) >>> 0).toString(16).padStart(
 
 /** Names every capture index of a scope, whatever folder it captured. */
 export const scopeDirectoryPrefix = (scopeRefPrefix: string) => `${hex(scopeRefPrefix)}-`;
+
+/** The rest of the name: the captured folder, whatever scope captured it. */
+const folderOf = (entry: string) => entry.slice(entry.indexOf("-") + 1);
 
 export const storeRoot = (path: Path.Path, gitCommonDir: string) =>
   path.join(gitCommonDir, DIRECTORY);
@@ -128,6 +139,39 @@ export const make = (
     return { scope, cwd: input.cwd, directory };
   };
   type Location = ReturnType<typeof locate>;
+
+  /** Every index in the store, the latest saved first. */
+  const listLatest = Effect.fnUntraced(function* (root: string) {
+    const indexes = yield* Effect.forEach(yield* fileSystem.readDirectory(root), (entry) =>
+      fileSystem.stat(path.join(root, entry)).pipe(
+        Effect.map((info) => ({
+          entry,
+          at: Option.match(info.mtime, { onNone: () => 0, onSome: (at) => at.getTime() }),
+        })),
+        Effect.orElseSucceed(() => ({ entry, at: 0 })),
+      ),
+    );
+    return indexes.toSorted((left, right) => right.at - left.at);
+  });
+
+  // By folder, how many captures in a row failed on its shared indexes. At the limit the next one
+  // rebuilds, once; if that fails too, the one after starts from an index again.
+  const failures = new Map<string, number>();
+  const folderKey = ({ directory }: Location) =>
+    path.join(path.dirname(directory), folderOf(path.basename(directory)));
+  /** Notes that a capture from a kept index, or the check of one, failed. */
+  const noteFailure = (location: Location, error: VcsError) =>
+    Effect.sync(() => {
+      // Neither storing nor publishing objects reads the index.
+      if (error._tag === "VcsCheckpointStorageError") return;
+      const key = folderKey(location);
+      failures.set(
+        key,
+        error._tag === "VcsProcessTimeoutError"
+          ? (failures.get(key) ?? 0) + 1
+          : TIMEOUTS_BEFORE_REBUILD,
+      );
+    });
 
   /**
    * What decides the blob `git add` records for a file whose stat is unchanged, outside the files
@@ -344,43 +388,30 @@ export const make = (
     );
   });
 
+  interface ClaimInput {
+    readonly location: Location;
+    readonly fingerprint: string;
+    readonly topLevel: string;
+    readonly prefix: string;
+    readonly excludePaths: ReadonlyArray<string>;
+    readonly head: string;
+    readonly indexFile: string;
+    readonly env: NodeJS.ProcessEnv;
+    readonly indexConfig: ReadonlyArray<string>;
+    /** Never rebuilds because captures timed out: recovery extends the index they could not. */
+    readonly despiteFailures: boolean;
+  }
+
   /**
-   * Moves the scope's index to `indexFile` and makes it hold exactly what a rebuilt index would
-   * before `git add`: HEAD outside the staged pathspec, and inside it every previously captured
-   * path that `git add -A` would still stage, except a nested checkout HEAD does not track.
-   * Returns the tree it held, or undefined to rebuild.
+   * Makes the copied index of `tree` hold exactly what a rebuilt index would before `git add`:
+   * HEAD outside the staged pathspec, and inside it every previously captured path that
+   * `git add -A` would still stage, except a nested checkout HEAD does not track.
+   * False to rebuild.
    */
-  const claim = Effect.fn("GitVcsDriver.checkpoints.claimCaptureIndex")(
-    function* (input: {
-      readonly location: Location;
-      readonly fingerprint: string;
-      readonly topLevel: string;
-      readonly prefix: string;
-      readonly excludePaths: ReadonlyArray<string>;
-      readonly head: string;
-      readonly indexFile: string;
-      readonly env: NodeJS.ProcessEnv;
-      readonly indexConfig: ReadonlyArray<string>;
-    }) {
-      const metaFile = path.join(input.location.directory, "meta.json");
-      const raw = yield* fileSystem.readFileString(metaFile);
-      // Claimed before use: a capture that fails from here on leaves nothing to trust.
-      yield* fileSystem.remove(metaFile);
-      const meta = yield* decodeMeta(raw);
-      // A rename keeps the index's timestamp, which Git's racy-entry check depends on.
-      yield* fileSystem.rename(
-        path.join(input.location.directory, `index.${meta.tree}`),
-        input.indexFile,
-      );
-      if (
-        meta.scope !== input.location.scope ||
-        meta.cwd !== input.location.cwd ||
-        meta.fingerprint !== input.fingerprint
-      ) {
-        return undefined;
-      }
+  const reconcile = Effect.fn("GitVcsDriver.checkpoints.reconcileCaptureIndex")(
+    function* (input: ClaimInput & { readonly tree: string }) {
       const staged = stagedPaths(input);
-      if (staged === undefined) return undefined;
+      if (staged === undefined) return false;
 
       const diff = yield* execute({
         operation,
@@ -392,7 +423,7 @@ export const make = (
           "--raw",
           "--no-abbrev",
           "--no-renames",
-          meta.tree,
+          input.tree,
           input.head,
         ],
         maxOutputBytes: LIST_MAX_OUTPUT_BYTES,
@@ -408,7 +439,7 @@ export const make = (
           fields[field]!.slice(1).split(" ");
         const entryPath = fields[field + 1]!;
         // U+FFFD marks a name that is not UTF-8 and so cannot be fed back to Git from here.
-        if (entryPath.includes("�")) return undefined;
+        if (entryPath.includes("�")) return false;
         if (
           !staged(entryPath) ||
           oldMode === "000000" ||
@@ -428,44 +459,46 @@ export const make = (
         }
       }
 
-      if (candidates.length > 0) {
-        const candidatePaths = candidates.map((entry) => entry.path);
-        const dropped = yield* noLongerStaged(input.topLevel, candidatePaths);
-        if (dropped === undefined) return undefined;
-        const renamed = yield* respelled(
-          input.topLevel,
-          candidatePaths,
-          input.fingerprint,
-          input.head,
-        );
-        for (const entry of candidates) {
-          if (dropped.has(entry.path) || renamed.has(entry.path)) {
-            updates.push(`0 ${entry.oid}\t${entry.path}`);
-          } else {
-            kept.add(entry.oid);
-          }
+      const candidatePaths = candidates.map((entry) => entry.path);
+      // Only refs keep objects from gc; a blob whose checkpoint was deleted may be gone.
+      const oids = new Set([...kept, ...candidates.map((entry) => entry.oid)]);
+      const [dropped, renamed, objects] = yield* Effect.all(
+        [
+          candidates.length === 0
+            ? Effect.succeed(new Set<string>())
+            : noLongerStaged(input.topLevel, candidatePaths),
+          candidates.length === 0
+            ? Effect.succeed(new Set<string>())
+            : respelled(input.topLevel, candidatePaths, input.fingerprint, input.head),
+          oids.size === 0
+            ? Effect.succeed("")
+            : execute({
+                operation,
+                cwd: input.topLevel,
+                args: ["cat-file", "--batch-check=%(objectname) %(objecttype)"],
+                stdin: `${[...oids].join("\n")}\n`,
+                maxOutputBytes: oids.size * 128,
+                outputMode: "error",
+              }).pipe(Effect.map((result) => result.stdout)),
+        ],
+        { concurrency: "unbounded" },
+      );
+      if (dropped === undefined) return false;
+      for (const entry of candidates) {
+        if (dropped.has(entry.path) || renamed.has(entry.path)) {
+          updates.push(`0 ${entry.oid}\t${entry.path}`);
+        } else {
+          kept.add(entry.oid);
         }
       }
-
-      if (kept.size > 0) {
-        // Only refs keep objects from gc; a blob whose checkpoint was deleted may be gone.
-        const objects = yield* execute({
-          operation,
-          cwd: input.topLevel,
-          args: ["cat-file", "--batch-check=%(objectname) %(objecttype)"],
-          stdin: `${[...kept].join("\n")}\n`,
-          maxOutputBytes: kept.size * 128,
-          outputMode: "error",
-        });
-        const present = new Set(objects.stdout.split("\n"));
-        for (const oid of kept) if (!present.has(`${oid} blob`)) return undefined;
-      }
+      const present = new Set(objects.split("\n"));
+      for (const oid of kept) if (!present.has(`${oid} blob`)) return false;
 
       if (updates.length > 0) {
         // Restore the timestamp Git's racy check reads; update-index advances it.
         const { mtime } = yield* fileSystem.stat(input.indexFile);
         const indexTime = Option.isSome(mtime) ? Math.floor(mtime.value.getTime() / 1000) : 0;
-        if (indexTime <= 0) return undefined;
+        if (indexTime <= 0) return false;
         yield* execute({
           operation,
           cwd: input.topLevel,
@@ -475,9 +508,66 @@ export const make = (
         });
         yield* fileSystem.utimes(input.indexFile, indexTime, indexTime);
       }
-      return meta.tree;
+      return true;
     },
-    Effect.orElseSucceed(() => undefined),
+    // A check that runs out of time finds nothing wrong, and a rebuild would take longer still.
+    Effect.catchIf(
+      (error) => error._tag !== "VcsProcessTimeoutError",
+      () => Effect.succeed(false),
+    ),
+  );
+
+  /**
+   * Copies the latest index any scope saved for this folder to `indexFile` and reconciles it. Every
+   * index stays where it is until its scope's next capture replaces it, so one that fails costs no
+   * scope its index. Returns the tree the index held, or undefined to rebuild.
+   */
+  const claim = Effect.fn("GitVcsDriver.checkpoints.claimCaptureIndex")(
+    function* (input: ClaimInput) {
+      const { directory, cwd } = input.location;
+      const key = folderKey(input.location);
+      if (!input.despiteFailures && (failures.get(key) ?? 0) >= TIMEOUTS_BEFORE_REBUILD) {
+        failures.delete(key);
+        return undefined;
+      }
+      const root = path.dirname(directory);
+      let attempts = 0;
+      for (const { entry } of yield* listLatest(root)) {
+        if (folderOf(entry) !== folderOf(path.basename(directory))) continue;
+        const source = path.join(root, entry);
+        const tree = yield* Effect.gen(function* () {
+          const meta = yield* decodeMeta(
+            yield* fileSystem.readFileString(path.join(source, "meta.json")),
+          );
+          if (meta.cwd !== cwd || meta.fingerprint !== input.fingerprint) return undefined;
+          const saved = path.join(source, `index.${meta.tree}`);
+          // Git's racy-entry check depends on the index's timestamp, so the copy must not look
+          // newer. Read first: an index saved over this one meanwhile is newer still.
+          const { mtime } = yield* fileSystem.stat(saved);
+          const indexTime = Option.isSome(mtime)
+            ? Math.floor((mtime.value.getTime() - 1) / 1000)
+            : 0;
+          if (indexTime <= 0) return undefined;
+          yield* fileSystem.copyFile(saved, input.indexFile);
+          yield* fileSystem.utimes(input.indexFile, indexTime, indexTime);
+          return meta.tree;
+        }).pipe(Effect.orElseSucceed(() => undefined));
+        if (tree === undefined) continue;
+        if (yield* reconcile({ ...input, tree })) return tree;
+        yield* Effect.forEach(
+          [input.indexFile, `${input.indexFile}.lock`],
+          (file) => fileSystem.remove(file, { force: true }),
+          { discard: true },
+        );
+        attempts += 1;
+        if (attempts === MAX_CLAIM_ATTEMPTS) return undefined;
+      }
+      return undefined;
+    },
+    Effect.catchIf(
+      (error) => error._tag !== "VcsProcessTimeoutError",
+      () => Effect.undefined,
+    ),
   );
 
   /**
@@ -638,8 +728,10 @@ export const make = (
       yield* fileSystem.makeDirectory(directory, { recursive: true });
       // Named by its tree, so a racing save can never pair one capture's index with another's meta.
       const indexName = `index.${input.tree}`;
-      yield* fileSystem.rename(input.indexFile, path.join(directory, indexName));
       const metaFile = path.join(directory, "meta.json");
+      // The same tree reuses the name, so the old meta must not vouch for the new index.
+      yield* fileSystem.remove(metaFile, { force: true });
+      yield* fileSystem.rename(input.indexFile, path.join(directory, indexName));
       yield* fileSystem.writeFileString(
         `${metaFile}.tmp`,
         yield* encodeMeta({
@@ -650,6 +742,7 @@ export const make = (
         }),
       );
       yield* fileSystem.rename(`${metaFile}.tmp`, metaFile);
+      failures.delete(folderKey(input.location));
       yield* Effect.forEach(
         (yield* fileSystem.readDirectory(directory)).filter(
           (entry) => entry.startsWith("index.") && entry !== indexName,
@@ -659,22 +752,19 @@ export const make = (
       );
 
       const now = yield* Clock.currentTimeMillis;
-      const others = yield* Effect.forEach(
-        (yield* fileSystem.readDirectory(root)).filter(
-          (entry) => path.join(root, entry) !== directory,
-        ),
-        (entry) =>
-          fileSystem.stat(path.join(root, entry)).pipe(
-            Effect.map((info) => ({
-              entry,
-              at: Option.match(info.mtime, { onNone: () => 0, onSome: (at) => at.getTime() }),
-            })),
-            Effect.orElseSucceed(() => ({ entry, at: 0 })),
-          ),
+      // Scopes can start from each other's index of a folder, so its latest goes last.
+      const folders = new Set([folderOf(path.basename(directory))]);
+      const latest: Array<{ entry: string; at: number }> = [];
+      const spare: Array<{ entry: string; at: number }> = [];
+      for (const other of yield* listLatest(root)) {
+        if (other.entry === path.basename(directory)) continue;
+        const folder = folderOf(other.entry);
+        (folders.has(folder) ? spare : latest).push(other);
+        folders.add(folder);
+      }
+      const stale = [...latest, ...spare].filter(
+        (other, index) => index >= MAX_INDEXES - 1 || now - other.at > IDLE_MS,
       );
-      const stale = others
-        .toSorted((left, right) => right.at - left.at)
-        .filter((other, index) => index >= MAX_INDEXES - 1 || now - other.at > IDLE_MS);
       yield* Effect.forEach(
         stale,
         ({ entry }) =>
@@ -691,5 +781,5 @@ export const make = (
       ),
   );
 
-  return { locate, fingerprint, claim, unchanged, attributesChanged, save };
+  return { locate, fingerprint, claim, noteFailure, unchanged, attributesChanged, save };
 };

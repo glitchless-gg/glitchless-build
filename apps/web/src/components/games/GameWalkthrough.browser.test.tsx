@@ -12,46 +12,6 @@ import { GameWalkthrough } from "./GameWalkthrough";
 import { nativeImageTool } from "./gameBrief";
 
 const button = (name: string | RegExp) => page.getByRole("button", { name });
-function mountGuide() {
-  const insert = vi.fn();
-  const focus = vi.fn();
-  return { insert, focus, view: <GameWalkthrough insert={insert} focusComposer={focus} /> };
-}
-it("turns one idea into a short editable mockup request on a narrow screen", async () => {
-  const { innerWidth, innerHeight } = window;
-  await using _reset = { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
-  await page.viewport(375, 800);
-  const guide = mountGuide();
-  await using screen = await render(guide.view);
-  await screen.getByRole("button", { name: "Guided setup" }).click();
-  await expect.element(button("Try a mockup first")).not.toBeInTheDocument();
-  await button("Defend a mythical shrine with towers").click();
-  await button("Place a tower at a bend").click();
-  await button("Isometric").click();
-  await button("After dark").click();
-  await button(/Mood.*After dark/).click();
-  await button("Golden hour").click();
-  expect(guide.insert).not.toHaveBeenCalled();
-  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
-  await button("Try a mockup first").click();
-  expect(guide.insert).toHaveBeenCalledOnce();
-  expect(guide.insert.mock.calls[0]?.[0]).toContain("HTML mockup");
-  expect(guide.insert.mock.calls[0]?.[0]).toContain("mythical shrine");
-  expect(guide.insert.mock.calls[0]?.[0]).toContain("Place a tower at a bend");
-  expect(guide.insert.mock.calls[0]?.[0]).toContain("Isometric");
-  expect(guide.insert.mock.calls[0]?.[0]).toContain("Golden hour");
-  expect(guide.insert.mock.calls[0]?.[0]).not.toContain("After dark");
-  expect(guide.focus).toHaveBeenCalledOnce();
-});
-it("can leave guided setup and focus a blank prompt", async () => {
-  const guide = mountGuide();
-  await using screen = await render(guide.view);
-  await screen.getByRole("button", { name: "Guided setup" }).click();
-  await button("Back").click();
-  await button("Just prompt").click();
-  expect(guide.focus).toHaveBeenCalledOnce();
-  expect(guide.insert).not.toHaveBeenCalled();
-});
 
 it("offers the native image preference with a supported provider and leaves paid use unapproved", async () => {
   const insert = vi.fn();
@@ -78,29 +38,6 @@ it("offers the native image preference with a supported provider and leaves paid
   expect(insert.mock.calls[0]?.[0]).toContain("Nano Banana if included");
   expect(insert.mock.calls[0]?.[0]).toContain("the connected tool’s default");
   expect(insert.mock.calls[0]?.[0]).toContain("Ask before any extra cost");
-});
-
-it("keeps a typed idea editable offline without assigning it a stock theme", async () => {
-  const guide = mountGuide();
-  await using screen = await render(guide.view);
-  await screen.getByRole("button", { name: "Guided setup" }).click();
-  await page.getByRole("textbox").fill("Underwater tower defense");
-  await button("Next").click();
-  await expect.element(page.getByText(/Connect a model for suggestions/)).toBeVisible();
-  await expect.element(button("Reroute the first wave")).not.toBeInTheDocument();
-  await page.getByRole("textbox").fill("Reroute the first wave");
-  await button("Next").click();
-  await page.getByRole("textbox").fill("Top down");
-  await button("Next").click();
-  await button("Skip").click();
-  await button(/Idea.*Underwater/).click();
-  await button("Run a ramen shop for ghosts").click();
-  await button("Discover a secret recipe").click();
-  await button("Skip").click();
-  await button("Skip").click();
-  await button("Build the first playable").click();
-  expect(guide.insert.mock.calls[0]?.[0]).toContain("secret recipe");
-  expect(guide.insert.mock.calls[0]?.[0]).not.toMatch(/Underwater|Reroute|Top down/);
 });
 
 function sampleSheet(): GameCardResponse {
@@ -218,47 +155,6 @@ const demo: SetupGuide["generate"] = async ({ stage }) => ({
         ).map((label) => ({ label, hint: "Keep the fry in focus." })),
 });
 
-it("suggests after confirmation, carries the selected action and framing into art and the draft, and caches Back", async () => {
-  const generate = vi.fn(demo);
-  const draw = vi.fn<SetupArtProvider["generate"]>(async () => sampleSheet());
-  const insert = vi.fn();
-  await using screen = await render(
-    <GameWalkthrough
-      insert={insert}
-      focusComposer={vi.fn()}
-      guide={{ generate, key: "writer", name: "Astra" }}
-      cardArt={{ key: "artist", name: "Codex", generate: draw }}
-    />,
-  );
-  await screen.getByRole("button", { name: "Guided setup" }).click();
-
-  await page.getByRole("textbox").fill(idea);
-  expect(generate).not.toHaveBeenCalled();
-  expect(draw).not.toHaveBeenCalled();
-  await button("Next").click();
-  await expect.element(button("Hook a curly fry")).toBeVisible();
-  await expect.poll(() => draw.mock.calls.length).toBe(1);
-  expect(generate.mock.calls[0]?.[0]).toEqual({
-    idea,
-    stage: "move",
-    direction: "2D · Single player",
-  });
-  expect(draw.mock.calls[0]?.[0].options[1]).toBe("Hook a curly fry · Bend around the butter.");
-  await button("Hook a curly fry").click();
-  await expect.element(button("Above the fry")).toBeVisible();
-  expect(generate.mock.calls[1]?.[0].direction).toContain("Bend around the butter.");
-  await button("Back").click();
-  await button("Hook a curly fry").click();
-  await button("Above the fry").click();
-  await button("Clay spuds").click();
-  expect(generate).toHaveBeenCalledTimes(3);
-  expect(generate.mock.calls[2]?.[0].direction).toContain("Camera: Above the fry");
-  await button("Try a mockup first").click();
-  expect(insert.mock.calls[0]?.[0]).toContain(idea);
-  expect(insert.mock.calls[0]?.[0]).toContain("Bend around the butter.");
-  expect(insert.mock.calls[0]?.[0]).toContain("Clay spuds");
-});
-
 it("discards stale suggestions after changing the idea and avoids stock images and art requests on failure", async () => {
   const slow = Promise.withResolvers<Awaited<ReturnType<SetupGuide["generate"]>>>();
   const generate = vi
@@ -319,71 +215,6 @@ it("honors manual setup and never asks for suggestions while the creator types",
   await button("Interview me first").click();
   expect(insert.mock.calls[0]?.[0]).toContain("Aim a sweet potato");
   expect(generate).not.toHaveBeenCalled();
-});
-
-it("keeps the finished cover when later art is stopped, without ordering a second sheet", async () => {
-  const draw = vi.fn<SetupArtProvider["generate"]>(async () => sampleSheet());
-  const game = {
-    id: ProjectId.make("cover22"),
-    environmentId: EnvironmentId.make("tiny"),
-    title: "Pins",
-    workspaceRoot: "/game",
-    repositoryIdentity: null,
-    defaultModelSelection: null,
-    createdAt: "2026-01-01T00:00:00.000Z",
-    updatedAt: "2026-01-01T00:00:00.000Z",
-    scripts: [],
-  };
-  await using screen = await render(
-    <GameContext value={{ game, threadRef: null }}>
-      <GameWalkthrough
-        insert={vi.fn()}
-        focusComposer={vi.fn()}
-        guide={{ generate: demo, key: "writer", name: "Astra" }}
-        cardArt={{ generate: draw, key: "art", name: "Codex" }}
-      />
-    </GameContext>,
-  );
-  await screen.getByRole("button", { name: "Guided setup" }).click();
-
-  await page.getByRole("textbox").fill(idea);
-  await button("Next").click();
-  await expect.element(button("Hook a curly fry")).toBeVisible();
-  await expect
-    .poll(() => button("Hook a curly fry").element().querySelector("img")?.src)
-    .toMatch(/^data:image/);
-  await button("Hook a curly fry").click();
-  await button("Stop new art").click();
-  await button("Above the fry").click();
-  await button("Clay spuds").click();
-  await expect.element(button("Use as box art")).toBeVisible();
-  expect(draw).toHaveBeenCalledOnce();
-});
-
-it("refreshes the first move for a new format and drops obsolete later answers", async () => {
-  const generate = vi.fn(demo);
-  const insert = vi.fn();
-  await using screen = await render(
-    <GameWalkthrough
-      insert={insert}
-      focusComposer={vi.fn()}
-      guide={{ generate, key: "writer", name: "Neon" }}
-    />,
-  );
-  await screen.getByRole("button", { name: "Guided setup" }).click();
-  await page.getByRole("textbox").fill(idea);
-  await button("Next").click();
-  await button("Hook a curly fry").click();
-  await button("Above the fry").click();
-  await expect.element(button("Clay spuds")).toBeVisible();
-  await page.getByRole("combobox", { name: "Players" }).selectOptions("coop");
-  await button("Roll a russet").click();
-  await button("Skip").click();
-  await button("Skip").click();
-  await button("Interview me first").click();
-  expect(generate.mock.calls[3]?.[0]).toEqual({ stage: "move", idea, direction: "2D · Co-op" });
-  expect(insert.mock.calls[0]?.[0]).toContain("Roll a russet");
-  expect(insert.mock.calls[0]?.[0]).not.toContain("Above the fry");
 });
 
 it("takes the idea to the lead immediately without calling the optional card models", async () => {

@@ -6,6 +6,7 @@ import {
   expandCompactServerConfig,
   expandProviderModelCapabilities,
   worstHostPressureLevel,
+  type GameRecords,
   type ServerConfig,
   type ServerConfigStreamEvent,
 } from "@t3tools/contracts";
@@ -113,10 +114,11 @@ function withHeldProviderCatalogs(
 export function expandServerConfigStreamEvent(
   event: ServerConfigStreamEvent,
   currentConfig?: Pick<ServerConfig, "settings">,
+  heldGameRecords?: GameRecords,
 ): ServerConfigStreamEvent {
   switch (event.type) {
     case "compactSnapshot": {
-      const expanded = expandCompactServerConfig(event.config);
+      const expanded = expandCompactServerConfig(event.config, heldGameRecords);
       return {
         version: 1,
         type: "snapshot",

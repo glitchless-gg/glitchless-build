@@ -26,12 +26,14 @@ it("captures a voice note through the real worklet and detects the pause without
   const onError = vi.fn();
   let active = 0;
   let decision: ReturnType<typeof detect>;
+  const decided = Promise.withResolvers<typeof decision>();
   const capture = createBrowserPcmCapture(
     {
       getMicrophoneId: () => "",
       onLevel: (level) => {
         if (level > 0.2 && ++active === 10) tone.stop();
         decision ??= detect(level);
+        if (decision) decided.resolve(decision);
       },
       onError,
     },
@@ -42,7 +44,7 @@ it("captures a voice note through the real worklet and detects the pause without
     await capture.recorder.prepareToRecordAsync(new AbortController().signal);
     capture.recorder.record();
     tone.start();
-    await vi.waitFor(() => expect(decision).toBe("send"), { timeout: 7_000 });
+    expect(await decided.promise).toBe("send");
     await capture.recorder.stop();
     expect(microphone).toHaveBeenCalledOnce();
     expect(onError).not.toHaveBeenCalled();

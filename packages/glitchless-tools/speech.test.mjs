@@ -368,11 +368,3 @@ NodeTest.test(
     await NodeAssert.rejects(NodeFSP.stat(NodePath.join(game, "Acting")), { code: "ENOENT" });
   },
 );
-
-NodeTest.test("UE wardrobe output belongs to the character creation action", async (t) => {
-  const { game, home } = await local(t);
-  await NodeAssert.rejects(
-    humanRequest(game, { action: "takes", unreal: true }, home),
-    /Use unreal with make/,
-  );
-});

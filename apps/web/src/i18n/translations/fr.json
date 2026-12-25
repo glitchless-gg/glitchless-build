@@ -13205,14 +13205,6 @@
   "0bafdf01b3799538": "Commiter",
   "2d786f6466f42ba1": "Abandonner",
   "809d74fd98dd8b0f": "Basculer sur une branche de fonctionnalité et continuer",
-  "cfb1a85746fe42a4": "Ajout de l’étoile…",
-  "567b7f461cf778d0": "Merci pour l’étoile !",
-  "a2edd9d3eaa0d17c": "Ça aide vraiment Glitchless Build à grandir.",
-  "3c5be802ccc64b05": "Ouvrir GitHub",
-  "ff8c7ba0ba1b192e": "Vous aimez Glitchless Build ?",
-  "99020a2649fd8ba8": "Donnez-nous une étoile sur GitHub pour nous le faire savoir !",
-  "0bd1b8f50cb4b363": "Mettre une étoile sur GitHub",
-  "a9c009ddc444e832": "Ignorer",
   "6df5a5badc04a75a": "Cet ordinateur est éteint",
   "ae659281075cedc6": "Aucun ordinateur connecté",
   "3ad17519c118edf8": "Rallumez-le ou connectez un autre ordinateur.",
@@ -13310,6 +13302,7 @@
   ],
   "84e3d9146dd3e79f": "Cette connexion utilise encore les anciennes autorisations ; certaines actions peuvent donc ne plus être disponibles. Appairez-la à nouveau avec un nouveau lien qui a les autorisations nécessaires.",
   "0456cc6a5159b7f9": "Ouvrir Partage et accès",
+  "a9c009ddc444e832": "Ignorer",
   "5f1f54e42cd5b57a": "Worktree précédent",
   "68b22e747355ffc4": [
     "Clonage de ",
@@ -24428,6 +24421,26 @@
       }
     ]
   ],
+  "9ccb77687cef50b9": [
+    [
+      "skipped",
+      "plural",
+      {
+        "one": [
+          [
+            "skipped"
+          ],
+          " élément n’a pas été copié. Les liens et les noms qui ne fonctionnent pas sur tous les ordinateurs restent sur place."
+        ],
+        "other": [
+          [
+            "skipped"
+          ],
+          " éléments n’ont pas été copiés. Les liens et les noms qui ne fonctionnent pas sur tous les ordinateurs restent sur place."
+        ]
+      }
+    ]
+  ],
   "95144acf42ef307e": "La copie n’est pas terminée.",
   "bec5248765691978": "Ordinateurs",
   "914d0a2b0cfc73e9": "Cloud",
@@ -32754,19 +32767,13 @@
   "111dbc8f88feacff": "Aucune langue ne correspond.",
   "003aa9115365f752": "Trier par",
   "736406a96ddadcd8": "Téléchargés uniquement",
-  "e235f5c3d6d16c2e": [
+  "332e77d3b1a22673": [
     "Nous déconseillons de gérer plusieurs comptes ",
     {
       "i": 1,
       "v": "v"
     },
-    " dans Glitchless Build.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "En savoir plus"
-    }
+    " dans Glitchless Build."
   ],
   "f89e40552e4ff80e": "Alertes système quand un fil se termine, échoue ou attend une réponse ou une approbation. S’applique à cet appareil tant que Glitchless Build est ouvert.",
   "8f3543ce0f2efc8f": "Les notifications nécessitent un navigateur compatible via HTTPS, ou l’app de bureau. Le son seul reste disponible.",
@@ -40376,7 +40383,7 @@
     }
   ],
   "7934a79b6cf5cf3e": "Retour à la liste",
-  "783e616cb0476c17": [
+  "8d0d31a11ee3bc1f": [
     "Un workflow réunit agents, code, planifications et questions qui vous sont posées en une seule exécution qui survit aux redémarrages. Écrivez-en un dans",
     " ",
     {
@@ -40384,13 +40391,7 @@
       "i": 1,
       "c": "Définitions"
     },
-    ", ou demandez-le à un agent.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Lire le guide"
-    }
+    ", ou demandez-le à un agent."
   ],
   "4af0894e3bf41cce": "Chargement de l'exécution…",
   "5d8d278ff828102d": "Tous les workflows",

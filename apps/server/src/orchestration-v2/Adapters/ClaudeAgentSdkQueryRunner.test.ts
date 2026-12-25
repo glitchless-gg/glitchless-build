@@ -424,14 +424,15 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
     }),
   );
 
-  // A Bash call's shell leads its own group and exits at once, so its `nohup … &` job is
-  // re-parented, in the dead shell's group, before a poll records it.
+  // A Bash call's shell exits at once, so its `nohup … &` job is re-parented before a poll records
+  // it. macOS also hides the environment of its own programs, such as sleep.
   it.effect("stops a job the CLI detached before a poll saw it when the session closes", () =>
     Effect.gen(function* () {
       const cli = fakeClaudeCli(
         [
           'dir=$(dirname "$0")',
-          `perl -e 'setpgrp(0, 0); exec @ARGV' sh -c 'sleep 600 > "$1/alive" & echo $! > "$1/leftover.pid"' sh "$dir"`,
+          // As Claude Code does: a session per call, its env file first, and job control on.
+          `perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' bash -c '[ -z "$CLAUDE_ENV_FILE" ] || . "$CLAUDE_ENV_FILE"; set -m; sh -c "sleep 600 > \\"$1/alive\\" & echo \\$! > \\"$1/leftover.pid\\""' bash "$dir"`,
           "cat > /dev/null",
         ].join("\n"),
       );

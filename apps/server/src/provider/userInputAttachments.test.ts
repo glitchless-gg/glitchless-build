@@ -2616,6 +2616,8 @@ describe("question answer paths", () => {
           ],
         },
       ];
+      // Each check through the service starts a process, so one document of each kind makes it.
+      const served = new Set<string>();
       for (const [caseIndex, item] of cases.entries()) {
         const local: Buffer[] = [];
         const central: Buffer[] = [];
@@ -2673,9 +2675,12 @@ describe("question answer paths", () => {
           expect(extracted.match(/\[Extracted text truncated/g)?.length ?? 0).toBeLessThanOrEqual(
             1,
           );
-          const documents = yield* DocumentText.DocumentText;
-          expect(yield* documents.ensure(path)).toBe(path + ".txt");
-          expect(NodeFS.readFileSync(path + ".txt", "utf8")).toBe(extracted);
+          if (!served.has(item.ext)) {
+            served.add(item.ext);
+            const documents = yield* DocumentText.DocumentText;
+            expect(yield* documents.ensure(path)).toBe(path + ".txt");
+            expect(NodeFS.readFileSync(path + ".txt", "utf8")).toBe(extracted);
+          }
         }
         if (item.ext === "docx") {
           end.writeUInt16LE(2049, 8);

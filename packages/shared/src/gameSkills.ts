@@ -1050,7 +1050,8 @@ function selectGuides({
     );
   if (local && !setup && !telemetry && !(players && project !== "new")) add("game-debug");
   if (
-    /\b(?:hud|inventory|menus?|dialogue box|title screen|user interface|leaderboard|pause screen|ui|touch targets?|dialogue screen|skill tree|results screen|shop screen|cluttered screen|glitchless-ui)\b/.test(
+    asksForGameUi(request) ||
+    /\b(?:hud|inventory|menus?|dialogue box|title screen|user interface|leaderboard|pause screen|touch targets?|dialogue screen|skill tree|results screen|shop screen|cluttered screen|glitchless-ui)\b/.test(
       request,
     )
   )
@@ -1073,6 +1074,30 @@ function selectGuides({
   )
     add("game-media");
   return guides();
+}
+
+// "UI" also names code, tests and work to leave alone. Drop only those mentions, so the guide
+// still comes along when the same request changes a screen.
+const passingUiMentions = [
+  /(?:@|\.{1,2}\/|\b(?:src|app|lib|components|packages|scripts|assets|shadcn)\/)[\w@./-]*\bui\b[\w./-]*/g,
+  /\bui\/(?!ux\b)[\w./-]+|\bui\.(?:[cm]?[jt]sx?|gd|cs|cpp|h|lua|py|css|json|tscn)\b/g,
+  /\b(?:radix|shadcn|material|headless|base)[- ]ui\b/g,
+  /\bui (?:(?:unit|snapshot|e2e) )?(?:threads?|tests?|testing|packages?|librar(?:y|ies)|frameworks?|toolkit|scripts?|atlas(?:es)?|dev server|(?:\w+ )?folders?|director(?:y|ies)|branch(?:es)?|modules?|code|layer)\b/g,
+  /\btests? (?:for|of) (?:\w+ ){0,3}ui\b/g,
+  /\bcommit (?:\w+ ){0,3}ui\b|\b(?:push|merge|stash|rebase|revert) (?:\w+ ){0,3}ui (?:work|changes|fix(?:es)?|edits|commits?)\b/g,
+  /\bwhat changed in (?:\w+ ){0,2}ui\b/g,
+  /\b(?:don['’]?t|do not|never|without|avoid) (?:touch|chang|modify|edit|alter|rework|redesign|break|mess)\w*(?: \w+){0,3} ui\b/g,
+  /\bno (?:other |more )?ui (?:changes?|work|edits?)\b/g,
+  /\b(?:skip|ignore) (?:\w+ ){0,2}ui\b|\b(?:nothing|not (?:an?|the|counting)|isn['’]?t (?:an?|the)) ui\b/g,
+  /\b(?:leave|keep) (?:\w+ ){0,2}ui (?:alone|untouched|unchanged|as[- ]is|as it is|the same)\b/g,
+  /\b(?:ui (?:is|looks) (?:now )?(?:fine|good|great|ok|okay|perfect|done)|i (?:like|love) the ui)(?: now| already)?(?=\s*(?:[,.;!]|$))/g,
+];
+
+function asksForGameUi(request: string) {
+  return (
+    /\bui\b/.test(request) &&
+    /\bui\b/.test(passingUiMentions.reduce((text, mention) => text.replace(mention, " "), request))
+  );
 }
 
 function skipSetup(text: string) {

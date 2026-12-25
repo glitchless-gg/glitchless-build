@@ -254,6 +254,16 @@ export const LoopbackHost = Context.Reference<(host: string) => boolean>(
 const linkLimitsHold = (peer: { readonly capabilities: ExecutionEnvironmentCapabilities }) =>
   peer.capabilities.mcpModeLimitHeader === true && peer.capabilities.linkFence === true;
 
+/**
+ * For requests that carry the link's own token. Otherwise fetch answers a 401 by reading the sent
+ * body again, which throws on some Node versions (25.6), and a revoked link looks like a dropped one.
+ */
+export const withLinkToken = (httpClient: HttpClient.HttpClient) =>
+  HttpClient.transform(
+    httpClient,
+    Effect.provideService(FetchHttpClient.RequestInit, { credentials: "omit" }),
+  );
+
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const secrets = yield* ServerSecretStore.ServerSecretStore;

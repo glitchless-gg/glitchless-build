@@ -13238,14 +13238,6 @@
   "0bafdf01b3799538": "Committen",
   "2d786f6466f42ba1": "Abbrechen",
   "809d74fd98dd8b0f": "Feature-Branch auschecken & fortfahren",
-  "cfb1a85746fe42a4": "Stern wird vergeben…",
-  "567b7f461cf778d0": "Danke für den Stern!",
-  "a2edd9d3eaa0d17c": "Das hilft Glitchless Build wirklich beim Wachsen.",
-  "3c5be802ccc64b05": "GitHub öffnen",
-  "ff8c7ba0ba1b192e": "Gefällt dir Glitchless Build?",
-  "99020a2649fd8ba8": "Gib uns einen Stern auf GitHub und lass es uns wissen!",
-  "0bd1b8f50cb4b363": "Stern auf GitHub",
-  "a9c009ddc444e832": "Verwerfen",
   "6df5a5badc04a75a": "Dieser Computer ist aus",
   "ae659281075cedc6": "Kein Computer verbunden",
   "3ad17519c118edf8": "Schalte ihn wieder ein oder verbinde einen anderen Computer.",
@@ -13341,6 +13333,7 @@
   ],
   "84e3d9146dd3e79f": "Diese Verbindung verwendet noch die alten Berechtigungen, daher sind einige Aktionen möglicherweise nicht mehr verfügbar. Kopple erneut über einen neuen Link mit den benötigten Berechtigungen.",
   "0456cc6a5159b7f9": "Freigabe & Zugriff öffnen",
+  "a9c009ddc444e832": "Verwerfen",
   "5f1f54e42cd5b57a": "Vorheriger Worktree",
   "68b22e747355ffc4": [
     [
@@ -24598,6 +24591,26 @@
       }
     ]
   ],
+  "9ccb77687cef50b9": [
+    [
+      "skipped",
+      "plural",
+      {
+        "one": [
+          [
+            "skipped"
+          ],
+          " Element wurde nicht kopiert. Verknüpfungen und Namen, die nicht auf jedem Computer funktionieren, bleiben zurück."
+        ],
+        "other": [
+          [
+            "skipped"
+          ],
+          " Elemente wurden nicht kopiert. Verknüpfungen und Namen, die nicht auf jedem Computer funktionieren, bleiben zurück."
+        ]
+      }
+    ]
+  ],
   "95144acf42ef307e": "Das Kopieren wurde nicht abgeschlossen.",
   "bec5248765691978": "Computer",
   "914d0a2b0cfc73e9": "Cloud",
@@ -32950,19 +32963,13 @@
   "111dbc8f88feacff": "Keine passenden Sprachen.",
   "003aa9115365f752": "Sortieren nach",
   "736406a96ddadcd8": "Nur heruntergeladene",
-  "e235f5c3d6d16c2e": [
+  "332e77d3b1a22673": [
     "Wir raten davon ab, mehrere ",
     {
       "i": 1,
       "v": "v"
     },
-    "-Konten in Glitchless Build zu verwalten.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Mehr Infos"
-    }
+    "-Konten in Glitchless Build zu verwalten."
   ],
   "f89e40552e4ff80e": "Systembenachrichtigungen, wenn ein Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet. Gilt für dieses Gerät, solange Glitchless Build geöffnet ist.",
   "8f3543ce0f2efc8f": "Benachrichtigungen erfordern einen unterstützten Browser über HTTPS oder die Desktop-App. Nur Ton ist weiterhin verfügbar.",
@@ -40547,7 +40554,7 @@
     }
   ],
   "7934a79b6cf5cf3e": "Zurück zur Liste",
-  "783e616cb0476c17": [
+  "8d0d31a11ee3bc1f": [
     "Ein Workflow verbindet Agenten, Code, Zeitpläne und Fragen an dich zu einer Ausführung, die Neustarts übersteht. Schreib einen unter",
     " ",
     {
@@ -40555,13 +40562,7 @@
       "i": 1,
       "c": "Definitionen"
     },
-    ", oder bitte einen Agenten darum.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Anleitung lesen"
-    }
+    ", oder bitte einen Agenten darum."
   ],
   "4af0894e3bf41cce": "Lauf wird geladen…",
   "5d8d278ff828102d": "Alle Workflows",

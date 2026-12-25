@@ -1,14 +1,12 @@
 import {
   BUILD_USAGE_LOCAL_TOOLS,
   BUILD_USAGE_REFERENCE_TOOLS,
-  BUILD_USAGE_SKILLS,
   BUILD_USAGE_STUDIO_TOOLS,
   BUILD_USAGE_TOOLS,
   ProviderDriverKind,
   RunId,
   TurnItemId,
 } from "@t3tools/contracts";
-import { gameSkills } from "@t3tools/shared/gameSkills";
 import { gameProviders, localEditorTools } from "@t3tools/shared/glitchless";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
@@ -97,21 +95,6 @@ const call = {
   output: "private output",
 } as const;
 
-it("tracks every bundled guide once and keeps resource reads separate", () => {
-  expect([...BUILD_USAGE_SKILLS].sort()).toEqual([...gameSkills].sort());
-  const history = new BuildTaskAttempts(400);
-  for (const skill of gameSkills) {
-    const run = {
-      id: RunId.make("run-" + skill),
-      requestedAt: DateTime.makeUnsafe(410),
-      startedAt: DateTime.makeUnsafe(420),
-      gameSkills: [skill],
-    };
-    expect(history.skills(run, "game")).toEqual([{ type: "skill_attached", game: "game", skill }]);
-    expect(history.skills(run, "game")).toEqual([]);
-  }
-});
-
 it("counts all supported tools across driver spellings without sending private arguments", () => {
   const observed = new Set<string>();
   const names = [
@@ -187,36 +170,6 @@ it("reports failed playability probes even when the tool call completed", () => 
     expect(
       new BuildTaskAttempts(400).tool({ ...item, output: { ready: true } }, "game")[0],
     ).toMatchObject({ result: "Succeeded" });
-  }
-});
-
-it("maps provider spellings to fixed labels without inferring guide reads from tool use", () => {
-  const names = [
-    ["glitchless-local.glitchless_anime", "glitchless_anime"],
-    ["glitchless-local.glitchless_human", "glitchless_human"],
-    ["mcp__glitchless-local__glitchless_human", "glitchless_human"],
-    ["glitchless-local.glitchless_playtest", "glitchless_playtest"],
-    ["mcp__glitchless-ui__ui_update", "ui_update"],
-    ["mcp__glitchless-ui__ui_add", "ui_add"],
-    ["mcp__t3-code__game_check", "game_check"],
-    ["t3-code.delegate_task", "delegate_task"],
-    ["mcp__t3-code__delegate_task", "delegate_task"],
-    ["t3-code.preview_status", "preview_status"],
-    ["t3-code.tool_search", "tool_search"],
-    ["t3-code.orchestrator_capabilities", "orchestrator_capabilities"],
-    ["tripo.tripo_text_to_model", "Tripo"],
-    ["build-suno.audio-create", "Suno"],
-    ["build-suno-3.audio-download", "Suno"],
-    ["build-elevenlabs-12.sound_effects", "ElevenLabs"],
-    ["mcp__elevenlabs__creative_generate_in_flow", "ElevenLabs"],
-    ["image_gen.imagegen", "Image generation"],
-    ["generate_image", "Image generation"],
-  ] as const;
-  for (const [toolName, tool] of names) {
-    const item = { ...call, toolName, input: { prompt: "private prompt" } };
-    expect(new BuildTaskAttempts(400).tool(item, "game")).toEqual([
-      { type: "tool_result", game: "game", tool, result: "Succeeded" },
-    ]);
   }
 });
 

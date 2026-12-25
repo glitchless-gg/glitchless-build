@@ -1,22 +1,9 @@
 import { buildSkillKey, selectGameSkills } from "@t3tools/shared/gameSkills";
 import { it, expect } from "vite-plus/test";
-import { storySources, submittedSetup, storyEvidence } from "./storyBrief";
-import { guidedGameDraft, startGameDraft } from "./gameBrief";
+import { storySources, storyEvidence } from "./storyBrief";
+import { guidedGameDraft } from "./gameBrief";
 
 const initial = { role: "user", createdBy: "user", streaming: false } as const;
-it("recovers only the guided brief from older projects", () => {
-  const lines = [
-    "potato bowling",
-    "2D · Single player",
-    "First move · Roll a russet",
-    "Camera · Overhead",
-    "Mood · Moonlit clay",
-  ];
-  const text = startGameDraft("interview", lines.join("\n"), "Godot");
-  expect(submittedSetup([{ ...initial, text }])).toEqual(lines);
-  expect(submittedSetup([{ ...initial, text: "unrelated user message" }])).toEqual([]);
-  expect(submittedSetup([{ ...initial, text, streaming: true, role: "assistant" }])).toEqual([]);
-});
 it("follows the latest local gameplay image and keeps revisions separate", () => {
   const change = JSON.stringify({
     base: 1,
@@ -62,13 +49,6 @@ it("keeps an unsubmitted manual idea local even if a provider becomes available"
     setup: ["a bowling game"],
     share: true,
   });
-});
-
-it("reads the guided idea without turning its art instructions into story notes", () => {
-  const text = guidedGameDraft("Roll\na potato", "2D · Single player", false, false);
-  expect(submittedSetup([{ ...initial, text }])).toEqual(["Roll a potato", "2D · Single player"]);
-  expect(text).toContain("No image generation");
-  expect(text).not.toContain("clickable question");
 });
 it("only shows scoped library citations and safe links from finished assistant turns", () => {
   const line = "- [Focal point](https://example.org/press) · `example/castle` · One bright accent.";

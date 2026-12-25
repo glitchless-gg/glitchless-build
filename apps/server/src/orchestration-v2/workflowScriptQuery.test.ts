@@ -6,26 +6,23 @@ import { it as effectIt } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { afterAll, assert, describe } from "vite-plus/test";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { readWorkflowScript } from "./workflowScriptQuery.ts";
 
-const root = NodePath.join(NodeOS.homedir(), ".claude", "projects", "__wf_script_test__");
+const home = NodeFS.realpathSync(NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "wf-script-")));
+const root = NodePath.join(home, ".claude", "projects", "run");
 NodeFS.mkdirSync(root, { recursive: true });
 const scriptPath = NodePath.join(root, "run.js");
 NodeFS.writeFileSync(scriptPath, "export const meta = {};\n");
-const outside = NodePath.join(NodeOS.tmpdir(), "wf-outside.js");
+const outside = NodePath.join(home, "outside.js");
 NodeFS.writeFileSync(outside, "evil\n");
 const link = NodePath.join(root, "sneaky.js");
 if (symlinksSupported) {
-  NodeFS.rmSync(link, { force: true });
   NodeFS.symlinkSync(outside, link);
-  if (!NodeFS.lstatSync(link).isSymbolicLink()) {
-    throw new Error("test setup: sneaky.js must be a symlink");
-  }
 }
 
 afterAll(() => {
-  NodeFS.rmSync(root, { recursive: true, force: true });
-  NodeFS.rmSync(outside, { force: true });
+  NodeFS.rmSync(home, { recursive: true, force: true });
 });
 
 describe("workflow script containment", () => {
@@ -34,7 +31,7 @@ describe("workflow script containment", () => {
       const result = yield* readWorkflowScript({ scriptPath });
       assert.include(result.contents, "export const meta");
       assert.equal(result.truncated, false);
-    }),
+    }).pipe(Effect.provideService(HostProcess.HomeDirectory, home)),
   );
 
   effectIt.effect.skipIf(!symlinksSupported)(
@@ -53,6 +50,6 @@ describe("workflow script containment", () => {
         if (sneaky._tag === "Success") {
           assert.equal(sneaky.value, "outside-root");
         }
-      }),
+      }).pipe(Effect.provideService(HostProcess.HomeDirectory, home)),
   );
 });

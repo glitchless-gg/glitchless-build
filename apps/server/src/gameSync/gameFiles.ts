@@ -14,6 +14,7 @@ export const SET_ASIDE = ".glitchless/other-computer";
 
 const MAX_FILES = 250_000;
 const HASHERS = 4;
+const READ_BYTES = 1024 * 1024;
 const HEADER_BYTES = 72;
 
 /** Unchanged files are not read again: a second sync of a large game takes seconds. */
@@ -88,20 +89,33 @@ export const acceptsPath = (path: string) => {
   );
 };
 
-async function hashFile(path: string): Promise<string> {
+/** Reads through the caller's buffer: a new one per file costs far more than hashing a small file. */
+async function hashFile(path: string, buffer: Buffer): Promise<string> {
   const hash = NodeCrypto.createHash("sha256");
-  for await (const chunk of NodeFS.createReadStream(path, { highWaterMark: 1024 * 1024 }))
-    hash.update(chunk as Uint8Array);
-  return hash.digest("hex");
+  const file = await NodeFSP.open(path);
+  try {
+    for (;;) {
+      const { bytesRead } = await file.read(buffer);
+      if (bytesRead === 0) return hash.digest("hex");
+      hash.update(buffer.subarray(0, bytesRead));
+    }
+  } finally {
+    await file.close();
+  }
 }
 
-async function eachLimit<A>(items: Iterable<A>, limit: number, run: (item: A) => Promise<void>) {
+/** `worker` is below `limit`, and no two items share one at the same time. */
+async function eachLimit<A>(
+  items: Iterable<A>,
+  limit: number,
+  run: (item: A, worker: number) => Promise<void>,
+) {
   const queue = items[Symbol.iterator]();
   let failed = false;
   await Promise.all(
-    Array.from({ length: limit }, async () => {
+    Array.from({ length: limit }, async (_, worker) => {
       for (let next = queue.next(); !next.done && !failed; next = queue.next())
-        await run(next.value).catch((error: unknown) => {
+        await run(next.value, worker).catch((error: unknown) => {
           failed = true;
           throw error;
         });
@@ -118,7 +132,7 @@ export async function scanGame(
   cache: HashCache,
   options: { readonly only?: string | undefined; readonly signal?: AbortSignal } = {},
 ): Promise<{ readonly files: Map<string, GameSyncFile>; readonly skipped: number }> {
-  const found: { path: string; stat: NodeFS.Stats }[] = [];
+  const found: string[] = [];
   let skipped = 0;
   const walk = async (folder: string): Promise<void> => {
     options.signal?.throwIfAborted();
@@ -154,12 +168,7 @@ export async function scanGame(
       spelled.add(lower);
       if (entry.isDirectory()) await walk(path);
       else if (entry.isFile()) {
-        const stat = await NodeFSP.lstat(NodePath.join(root, path)).catch((error: unknown) => {
-          if (isGone(error)) return undefined;
-          throw fileProblem(path, error);
-        });
-        if (!stat?.isFile()) continue;
-        found.push({ path, stat });
+        found.push(path);
         if (found.length > MAX_FILES)
           throw new GameSyncError({
             reason: "too_many_files",
@@ -169,33 +178,38 @@ export async function scanGame(
     }
   };
   await walk("");
-  const hashes = new Map<string, string>();
-  await eachLimit(found, HASHERS, async ({ path, stat }) => {
+  const seen = new Map<string, { stat: NodeFS.Stats; hash: string }>();
+  const buffers = Array.from({ length: HASHERS }, () => Buffer.allocUnsafe(READ_BYTES));
+  await eachLimit(found, HASHERS, async (path, worker) => {
     options.signal?.throwIfAborted();
-    const known = cache.get(path);
-    if (known?.size === stat.size && known.mtimeMs === stat.mtimeMs) {
-      hashes.set(path, known.hash);
-      return;
-    }
-    const hash = await hashFile(NodePath.join(root, path)).catch((error: unknown) => {
+    const full = NodePath.join(root, path);
+    const gone = (error: unknown) => {
       if (isGone(error)) return undefined;
       throw fileProblem(path, error);
-    });
+    };
+    const stat = await NodeFSP.lstat(full).catch(gone);
+    if (!stat?.isFile()) return;
+    const known = cache.get(path);
+    if (known?.size === stat.size && known.mtimeMs === stat.mtimeMs) {
+      seen.set(path, { stat, hash: known.hash });
+      return;
+    }
+    const hash = await hashFile(full, buffers[worker]!).catch(gone);
     if (hash === undefined) return;
-    hashes.set(path, hash);
+    seen.set(path, { stat, hash });
     cache.set(path, { size: stat.size, mtimeMs: stat.mtimeMs, hash });
   });
   if (options.only === undefined)
-    for (const path of cache.keys()) if (!hashes.has(path)) cache.delete(path);
+    for (const path of cache.keys()) if (!seen.has(path)) cache.delete(path);
   const files = new Map<string, GameSyncFile>();
-  for (const { path, stat } of found) {
-    const hash = hashes.get(path);
-    if (hash !== undefined)
+  for (const path of found) {
+    const file = seen.get(path);
+    if (file !== undefined)
       files.set(path, {
         path,
-        size: stat.size,
-        hash,
-        ...((stat.mode & 0o111) !== 0 ? { executable: true } : {}),
+        size: file.stat.size,
+        hash: file.hash,
+        ...((file.stat.mode & 0o111) !== 0 ? { executable: true } : {}),
       });
   }
   return { files, skipped };
@@ -446,6 +460,7 @@ export async function applyChanges(
   const fromGame = needed.filter((file) => byHash.has(file.hash));
   if (fromGame.length > 0) {
     await NodeFSP.mkdir(NodePath.join(root, STAGE), { recursive: true });
+    const buffer = Buffer.allocUnsafe(READ_BYTES);
     for (const file of fromGame) {
       const staged = stagePath(root, file.hash);
       if (await NodeFSP.stat(staged).catch(() => undefined)) continue;
@@ -456,7 +471,7 @@ export async function applyChanges(
       ).catch((error: unknown) => {
         throw fileProblem(file.path, error);
       });
-      if ((await hashFile(staged)) !== file.hash) {
+      if ((await hashFile(staged, buffer)) !== file.hash) {
         await NodeFSP.rm(staged, { force: true });
         throw new GameSyncError({
           reason: "changed",

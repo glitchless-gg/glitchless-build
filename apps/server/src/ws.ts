@@ -122,6 +122,7 @@ import {
   RelayClientInstallFailedError,
   type RelayClientInstallProgressEvent,
   type CompactServerConfig,
+  ProjectId,
   type ResolvedKeybindingsConfig,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfig as ClientServerConfig,
@@ -131,7 +132,11 @@ import {
   type ServerProvider,
   type ServerSettings as ContractServerSettings,
   compactProviderModelCapabilities,
+  diffServerSettingsProjectsWire,
   diffServerSettingsWire,
+  gameRecordDigest,
+  gameRecordsOf,
+  withoutGameRecords,
   encodeSparseServerSettings,
   serverProviderCheckStamps,
   serverProviderDeltas,
@@ -811,6 +816,8 @@ const withCompactServerConfigStream = (options: {
   readonly keybindingsOverridesOnly: boolean;
   readonly modelCapabilityProfiles: boolean;
   readonly sparseSettings: boolean;
+  readonly projectSettingsDeltas: boolean;
+  readonly heldGameRecords: Readonly<Record<string, string>>;
 }) =>
   Stream.mapAccum(
     (): ContractServerSettings | undefined => undefined,
@@ -837,14 +844,37 @@ const withCompactServerConfigStream = (options: {
             return [nextSettings, [event]];
           }
           const { settings, ...restConfig } = event.config;
+          const revision = ServerSettings.settingsRevision(settings);
+          // Compared after redaction, so a match only stands for a record this client would be sent.
+          // Later snapshots send every record: the digests describe what the client held at first.
+          const heldGameRecords =
+            options.projectSettingsDeltas && lastSentSettings === undefined
+              ? Object.entries(gameRecordsOf(settings)).flatMap(([projectId, record]) =>
+                  Object.hasOwn(options.heldGameRecords, projectId) &&
+                  options.heldGameRecords[projectId] === gameRecordDigest(record)
+                    ? [ProjectId.make(projectId)]
+                    : [],
+                )
+              : [];
+          const heldIds = new Set<string>(heldGameRecords);
           const compactConfig: CompactServerConfig = {
             ...restConfig,
             keybindings: extractedKeybindings,
             ...(keybindingsCompacted ? { keybindingsOverridesOnly: true as const } : {}),
             providers: compactedProviders.providers,
             ...(options.sparseSettings
-              ? { sparseSettings: encodeSparseServerSettings(settings) }
+              ? {
+                  sparseSettings: encodeSparseServerSettings(
+                    heldIds.size === 0
+                      ? settings
+                      : withoutGameRecords(settings, (projectId) => heldIds.has(projectId)),
+                  ),
+                }
               : { settings }),
+            ...(heldGameRecords.length === 0 ? {} : { heldGameRecords }),
+            ...(options.projectSettingsDeltas && revision !== undefined
+              ? { settingsRevision: revision }
+              : {}),
             ...(compactedProviders.modelCapabilityProfiles === undefined
               ? {}
               : { modelCapabilityProfiles: compactedProviders.modelCapabilityProfiles }),
@@ -915,13 +945,19 @@ const withCompactServerConfigStream = (options: {
           if (!options.sparseSettings || lastSentSettings === undefined) {
             return [nextSettings, [event]];
           }
+          const revision = ServerSettings.settingsRevision(nextSettings);
           return [
             nextSettings,
             [
               {
                 version: 1,
                 type: "settingsPatched",
-                payload: diffServerSettingsWire(lastSentSettings, nextSettings),
+                payload: options.projectSettingsDeltas
+                  ? {
+                      ...diffServerSettingsProjectsWire(lastSentSettings, nextSettings),
+                      ...(revision === undefined ? {} : { revision }),
+                    }
+                  : diffServerSettingsWire(lastSentSettings, nextSettings),
               },
             ],
           ];
@@ -3820,6 +3856,7 @@ export const layerWsRpc = (
             providerInstanceMutation,
             sparseResult,
             settingsDefaultsDigest,
+            acknowledge,
           }) {
             const deviceHosts = patch.deviceHosts
               ? yield* remoteSshDeviceHosts(patch.deviceHosts).pipe(
@@ -3830,6 +3867,10 @@ export const layerWsRpc = (
             const settings = yield* providerInstanceMutation === undefined
               ? serverSettings.updateSettings(nextPatch)
               : serverSettings.updateProviderInstance(providerInstanceMutation, nextPatch);
+            const revision = ServerSettings.settingsRevision(settings);
+            if (acknowledge === true && revision !== undefined) {
+              return { _tag: "ServerSettingsSaved" as const, revision };
+            }
             const redacted = ServerSettings.redactServerSettingsForClient(settings, settingsClient);
             return sparseResult === true &&
               settingsDefaultsDigest === SERVER_SETTINGS_DEFAULTS_DIGEST
@@ -4651,6 +4692,7 @@ export const layerWsRpc = (
               const sparseSettings =
                 input.sparseSettings === true &&
                 input.settingsDefaultsDigest === SERVER_SETTINGS_DEFAULTS_DIGEST;
+              const projectSettingsDeltas = sparseSettings && input.projectSettingsDeltas === true;
               const usageLimitsCommand = input.usageLimitsCommand === true;
               const workspaceSnapshotsOnDemand = input.workspaceSnapshotsOnDemand === true;
               // Only providers that can scan a cwd answer the client's on-demand catalog fetch.
@@ -4841,6 +4883,8 @@ export const layerWsRpc = (
                       keybindingsOverridesOnly,
                       modelCapabilityProfiles,
                       sparseSettings,
+                      projectSettingsDeltas,
+                      heldGameRecords: input.heldGameRecords ?? {},
                     }),
                   )
                 : events;

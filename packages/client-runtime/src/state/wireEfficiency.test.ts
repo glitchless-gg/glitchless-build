@@ -808,7 +808,18 @@ const measureClientStreamAcks = Effect.fn("WireEfficiency.measureClientStreamAck
     return socket as unknown as globalThis.WebSocket;
   });
   const factory = yield* RpcSession.RpcSessionFactory.pipe(
-    Effect.provide(RpcSession.layer({}).pipe(Layer.provide(layerConstructor))),
+    Effect.provide(
+      RpcSession.layer({}).pipe(
+        Layer.provide(
+          Layer.merge(
+            layerConstructor,
+            Layer.succeed(Persistence.EnvironmentCacheStore, {
+              loadServerConfig: () => Effect.succeedNone,
+            } as unknown as Persistence.EnvironmentCacheStore["Service"]),
+          ),
+        ),
+      ),
+    ),
   );
   const session = yield* factory.connect(PREPARED);
   const readyFiber = yield* Effect.forkChild(session.ready);

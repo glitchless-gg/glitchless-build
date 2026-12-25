@@ -11,3 +11,9 @@ if (HostProcess.Platform.defaultValue() === "win32") {
     process.env.TMP = longForm;
   } catch {}
 }
+
+// macOS keeps its temporary folder behind a symlink, so a path a test makes there would differ from
+// the resolved one the code under test reports.
+if (HostProcess.Platform.defaultValue() === "darwin") {
+  process.env.TMPDIR = NodeFS.realpathSync(NodeOS.tmpdir());
+}

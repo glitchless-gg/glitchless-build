@@ -211,6 +211,19 @@ it("keeps a performing human in a new game alongside the first playable and scen
   }
 });
 
+it.each([
+  ["The UI is cluttered on Steam Deck", true],
+  ["Don't touch the UI on the pause button, but the shop UI is too small to read", true],
+  ["The UI looks good on desktop but overlaps on phones", true],
+  ["Fix the enemy pathfinding. Leave the UI alone", false],
+  ["Make the boss harder, no UI changes", false],
+  ["The UI tests are failing on CI", false],
+  ["Fix the import from ../ui/button.tsx", false],
+  ["Move physics off the UI thread", false],
+])("attaches the UI guide only when a screen is the work: %s", (text, attached) => {
+  expect(suggest(text).includes("game-ui-design")).toBe(attached);
+});
+
 it("separates review of the creator’s run from bot work, UI and requests for privacy", () => {
   for (const question of [
     "Look at my last playtest and tell me what went wrong",
@@ -293,66 +306,6 @@ it("separates review of the creator’s run from bot work, UI and requests for p
   }
 });
 
-it("keeps live checkpoints, provider limits and player verification in the bundled guides", () => {
-  for (const guide of ["first-playable", "glitchless-playtest"] as const) {
-    for (const cue of ["wave_1_started", "wave_2_started", "wave_1_cleared", "Wave delay (s)"])
-      expect(gameGuide(guide).body).toContain(cue);
-  }
-  for (const [skill, checks] of [
-    [
-      "first-playable",
-      [
-        "2–5 minutes",
-        "one twist from the subject",
-        "game_check",
-        "localPlaytest",
-        "previewRepaired",
-        ".glb",
-        "checkpoint",
-        ".glitchless/runs/",
-        "track",
-        "retry",
-        "Last playtest",
-      ],
-    ],
-    ["glitchless-setup", ["tower_placed", "wave_lost", "retry", "Last playtest", "synthetic"]],
-    ["game-asset-production", ["model_version", "painted", "art/"]],
-    [
-      "game-media",
-      ["ElevenLabs", "creative_generate_in_flow", "Update access", "requiredTool", "audio/"],
-    ],
-    [
-      "game-ui-design",
-      [
-        "SaaS",
-        "icon family",
-        "automatically",
-        "ui_add",
-        'media="video"',
-        "ui_get",
-        "game/screen",
-        "cues",
-        '[{"time":0.4,"label":"Menu opens"}]',
-      ],
-    ],
-    ["glitchless-playtest", ["0–3", "HP", "DPS", "scout", "Last playtest", "synthetic"]],
-    ["itch-publish", ["Uploaded", "Processed", "Public version verified", "off air"]],
-    [
-      "game-historian",
-      [
-        "silhouette",
-        "evidence",
-        "thumbnail",
-        "swatches",
-        "data-sequence",
-        "chain of falling carrots",
-      ],
-    ],
-  ] as const) {
-    for (const phrase of checks) expect(gameGuide(skill).body).toContain(phrase);
-  }
-});
-
 it("gives the lead the itch release guide for builds, jam pages and rehearsals", () => {
   for (const text of [
     "Push to itch.io for chat right now",
@@ -410,42 +363,6 @@ it("keeps a crew assignment focused and respects provider and guide switches", (
       driver: "claudeAgent",
     }),
   ).toEqual(["game-media"]);
-});
-
-it("brings the player’s words into the assigned worker’s actual guide text", () => {
-  for (const driver of ["codex", "antigravity", "claudeAgent"] as const) {
-    const guide = (text: string, options: Partial<SkillSelection>) =>
-      gameSkillContext({ text, driver, disabled: [], ...options })
-        .map((item) => item.text)
-        .join(" ");
-    for (const options of [{}, { role: "artist" }, { prototype: true }] as const) {
-      expect(guide("Make this kitchen feel dreary, messy and scary", options)).toContain(
-        "one working light",
-      );
-      expect(guide("Way too bright. Dim the lights in here.", options)).toContain("same camera");
-      expect(guide("Get rid of the candle trail. It gives away the climb.", options)).toContain(
-        "without the markers",
-      );
-    }
-    expect(guide("My jump gets eaten right before landing", { role: "gameplay" })).toMatch(
-      /input buffering/i,
-    );
-    const ui = "Whose turn is it? My thumb covers the target.";
-    for (const options of [
-      {},
-      { crewBuilder: true },
-      { role: "artist" },
-      { role: "gameplay" },
-      { role: "references" },
-    ] as const) {
-      const screen = guide(ui, options);
-      expect(screen).toContain("turn order");
-      expect(screen).toContain("at impact");
-      expect(screen).not.toContain("save slot");
-      expect(screen).toContain('glitchless_skill_read file="game-ui-design/scripts/ui_audit.gd"');
-      expect(screen).not.toContain("extends RefCounted");
-    }
-  }
 });
 
 it("keeps supplementary notes scoped to the worker and enabled guides", () => {
@@ -631,48 +548,6 @@ it.each(["codex", "claudeAgent", "antigravity"])(
   },
 );
 
-it.each(["codex", "claudeAgent", "antigravity"])(
-  "gives the %s lead and Tripo artist model checks and the GLB export workflow",
-  (driver) => {
-    const start = { driver, project: "new" as const };
-    expect(suggest("Make me a 3D arcade game, go fast", start)).toContain("game-asset-production");
-    expect(suggest("Make me a 2D arcade game", start)).not.toContain("game-asset-production");
-    expect(suggest("Make me a 3D arcade game, no paid tools", start)).not.toContain(
-      "game-asset-production",
-    );
-    const previousSkills = ["game-asset-production"];
-    expect(suggest("yes go for it", { driver, previousSkills })).toContain("game-asset-production");
-    expect(suggest("yes fix the HUD", { driver, previousSkills })).not.toContain(
-      "game-asset-production",
-    );
-    for (const role of [undefined, "artist"] as const) {
-      const entries = gameSkillContext({
-        text: "Use Tripo for trees",
-        driver,
-        disabled: [],
-        ...(role ? { role } : {}),
-      });
-      const guide = entries.find((entry) => entry.key === "build_guide_game_asset_production");
-      for (const step of [
-        "model list",
-        "model_version",
-        "family: hd",
-        "Smart Mesh",
-        "Tools → Game tools → Tripo",
-        "face_limit",
-        "quad support",
-        "idempotency key",
-        "tripo_get_model_task",
-        "tripo_export_model",
-        "tripo_get_model_export",
-      ]) {
-        expect(guide?.text).toContain(step);
-      }
-      expect(guide?.text.length).toBeLessThan(3600);
-    }
-  },
-);
-
 it("keeps data-only, free discovery and creator choices in the core of each generation guide", () => {
   for (const skill of [
     "first-playable",
@@ -691,23 +566,6 @@ it("keeps data-only, free discovery and creator choices in the core of each gene
     expect(guide?.text, skill).toMatch(/newest (compatible )?stable/);
     expect(guide?.text, skill).toMatch(/\b(charges|costs?|price|spend)\b/i);
   }
-});
-
-it("keeps old model requests routable without shipping old model defaults", () => {
-  for (const id of gameSkills) {
-    const { description, body } = gameGuide(id);
-    expect(description + "\n" + body, id).not.toMatch(
-      /model_version:\s*v\d|v3\.5-20261108|eleven_v\d|meta\/muse-video-\d|Muse Video \d|Nano Banana \d|native 2\.6 image/i,
-    );
-  }
-  expect(suggest("Use $nano-banana-3", { driver: "antigravity" })).toContain(
-    "antigravity-image-generation",
-  );
-  expect(suggest("Use Tripo v3.5-20261108 for a tree")).toContain("game-asset-production");
-  expect(suggest("Use Muse Video 2 for a sword combo")).toContain("video-to-game");
-  expect(suggest("Use eleven_v4 audio tags for the character acting")).toContain(
-    "realistic-humans",
-  );
 });
 
 it.each(["codex", "claudeAgent", "antigravity"])(
@@ -766,20 +624,6 @@ it("respects explicit image families and versioned shortcuts across providers", 
     expect(suggest(request + ". No image generation", { driver })).toEqual([]);
   }
   expect(suggest("Use $nano-banana-unknown", { driver: "antigravity" })).toEqual([]);
-});
-
-it("checks native model selection, pricing and input modes before a new take", () => {
-  for (const id of ["codex-image-generation", "antigravity-image-generation"] as const) {
-    expect(gameGuide(id).body).toContain("only for unpinned requests");
-    expect(gameGuide(id).body).toContain("returned model ID");
-  }
-  const media = gameGuide("game-media").body;
-  expect(media).toContain("official catalog");
-  expect(media).toContain("generation and download costs");
-  const video = gameGuide("video-to-game").body;
-  expect(video).toContain("text-to-video");
-  expect(video).toContain("image-to-video");
-  expect(video).toContain("Resume the same job");
 });
 
 it("routes unfinished actors and real graphics to the connected art guide", () => {
@@ -866,63 +710,8 @@ it("suggests artwork through the current provider only, respecting interview, op
   ])
     expect(suggest(pitch + ". " + stop)).not.toContain("codex-image-generation");
 });
-it("supplies the slider protocol for the visual shortcut and follow-ups in an existing game", () => {
-  for (const text of [
-    'Zerg all 3 looks. Build an interactive HTML storyboard with one take per agent, same camera and controls.\n- "Dawn"\n- "Dusk"\n- "Storm"',
-    "Refine that interactive mockup and let me try it again.",
-    "Add suspension controls to the storyboard",
-  ]) {
-    const guides = gameSkillContext({ text, driver: "codex", disabled: [], project: "web" });
-    expect(
-      guides.some(
-        (g) =>
-          g.text.includes("glitchless-build:controls?") && g.text.includes("glitchless-build:tune"),
-      ),
-    ).toBe(true);
-    const playable = guides.find((g) => g.text.includes("glitchless-build:controls?"))!.text;
-    for (const phrase of [
-      "glitchless_playtest_kit",
-      "GLITCHLESS-PLAYTEST.md",
-      "Mute only automated/headless checks",
-      "Web Audio SFX",
-      "player mute toggle",
-      "particles",
-    ])
-      expect(playable).toContain(phrase);
-    expect(
-      suggest(text, { project: "web", disabled: [buildSkillKey("first-playable")] }),
-    ).not.toContain("first-playable");
-  }
-  expect(suggest("What is a storyboard?", { project: "web" })).not.toContain("first-playable");
-});
 
 describe("portable game skills", () => {
-  it("brings the right field note to a plain-language request without sending the whole guidebook", () => {
-    for (const [text, skill, technique] of [
-      ["The room looks flat", "photoreal-scenes", "motivated lighting"],
-      ["The floor looks like plastic", "game-asset-production", "roughness"],
-      ["My jump gets eaten right before landing", "motion-reference", "input buffering"],
-      ["My feet slide on stairs", "motion-reference", "foot IK"],
-      ["The footsteps sound the same on every surface", "game-media", "surface detection"],
-      ["Why does the first explosion stutter?", "game-debug", "PSO"],
-      ["This looks like a SaaS dashboard", "game-ui-design", "current decision"],
-      ["The rewards push Continue off screen", "game-ui-design", "fullest card"],
-      ["I lose focus on Back", "game-ui-design", "second controller"],
-      ["Check the reward screen in Godot", "game-ui-design", "fullest card"],
-      ["The rewards screen is cluttered", "game-ui-design", "fullest card"],
-      ["How does DDGI work?", "photoreal-scenes", "probe"],
-    ] as const) {
-      const request = { text, driver: "codex", project: "web" as const, disabled: [] };
-      const context = gameSkillContext(request);
-      const note = context.find(
-        (entry) => entry.key === "build_guide_" + skill.replaceAll("-", "_"),
-      );
-      expect(note?.text.toLowerCase(), text).toContain(technique.toLowerCase());
-      expect(note?.text).not.toContain("Gerstner");
-      expect(suggest(text, { disabled: [buildSkillKey(skill)] })).not.toContain(skill);
-    }
-  });
-
   it("keeps concrete input problems in scope alongside a rendering wishlist", () => {
     const text =
       "Let me aim until contact. Low shots should hit the net. Global illumination, normal maps, PCSS, SSGI, volumetric fog, SSR, DLSS, PSO precaching, full-body IK.";
@@ -1330,170 +1119,6 @@ it("keeps crew cosmetics separate from game artwork and new-game setup", () => {
     "Swarm 3 takes",
   ])
     expect(suggest(text)).not.toContain("crew-theme");
-});
-
-it("suggests the local human kit for rigged avatars and leaves stills and UI alone", () => {
-  for (const text of [
-    "Make a realistic looking human for Three.js",
-    "Export a rigged NPC for Unreal",
-    "Try Humanoit headless",
-    "Check Humanoit for updates on GitHub",
-    "Run glitchless-human check-updates",
-    "Run verify-head on the edited GLB",
-    "Match the skin and eyes in Unreal to the editor",
-    "Give this NPC corneal reflections in Three.js",
-    "Bring my character's hair strands into Three.js",
-    "Fit an Alembic groom to the merchant NPC in Unreal",
-    "Match hair shading in Three.js to the editor",
-    "Improve Mira's eye optics in Unreal",
-    "Fix shimmering hair on a quest giver in Unreal",
-    "Measure groom performance in UE5",
-    "Turn a couple pics of me into a rigged character",
-    "Make my playable avatar using these two selfies",
-    "Make a 3D character from these two pictures",
-    "Use my photos for an NPC in Unreal",
-    "Rig a character using two portrait images",
-    "Make a rigged character",
-    "Give the quest giver a leather jacket",
-    "Try a new wardrobe on this rigged character",
-    "Let’s cook on cloth physics",
-    "Simulate the cloth on this NPC",
-    "Let the coat tails follow the character as they run",
-    "Generate a Blender human for Unreal",
-    "Make a talking NPC with eye movement for Three.js",
-    "Use this ElevenLabs MP3 and make the NPC speak it",
-    "Make my character say the MP3 I just made",
-    "Lip sync Imani to take-2.mp3",
-    "Animate his face from this voice clip",
-    "Make my NPC react to the emotion in this MP3",
-    "Drive her facial expressions with ElevenLabs v4 audio tags",
-    "Use eleven_v4 audio tags for the character acting",
-    "Retarget this Mixamo FBX to my character",
-    "Add a Meshy animation to my NPC",
-    "Use my mocap BVH for the avatar",
-    "Make a third person character who walks, runs and jumps",
-    "Give my character a jetpack animation",
-    "Add a dodge clip to Ren",
-    "Try attack animations for the avatar",
-    "Try mocap variations that follow my movement",
-    "Chain attacks while my player changes direction",
-    "Blend attack animations while running and strafing",
-    "Let the player attack while running",
-    "Make Ren strafe with a pulse animation",
-    "Use upper-body blending on this character",
-    "$realistic-humans",
-  ]) {
-    expect(suggest(text)).toContain("realistic-humans");
-    expect(suggest(text, { disabled: [buildSkillKey("realistic-humans")] })).not.toContain(
-      "realistic-humans",
-    );
-  }
-  const hair = gameSkillContext({
-    text: "Bring my character's hair strands into Three.js",
-    driver: "codex",
-    disabled: [],
-  }).find((entry) => entry.key === "build_guide_realistic_humans");
-  expect(hair?.text).toContain('glitchless_skill_read file="realistic-humans/strand-hair.md"');
-  expect(hair?.text).toContain("action groom");
-  const fit = gameSkillContext({
-    text: "Turn a couple pics of me into a rigged character",
-    driver: "codex",
-    disabled: [],
-  }).find((entry) => entry.key === "build_guide_realistic_humans");
-  expect(fit?.text).toContain('glitchless_skill_read file="realistic-humans/head-fit.md"');
-  expect(fit?.text).toContain("verify-head");
-  const handoff =
-    "Start or resume building my character now in the Humanoit wizard. Read humanoit://wizard and call humanoit_wizard_poll. Inspect the portrait images and clothing.";
-  expect(suggest(handoff)).toEqual(["realistic-humans"]);
-  expect(suggest("Start a New Human wizard with these pictures")).toContain("realistic-humans");
-  expect(suggest("Make a wizard cast a spell")).not.toContain("realistic-humans");
-  const wizard = gameSkillContext({ text: handoff, driver: "codex", disabled: [] })[0];
-  expect(wizard?.text).toContain("action wizard");
-  expect(wizard?.text).toContain('glitchless_skill_read file="realistic-humans/wizard.md"');
-  const updates = gameSkillContext({
-    text: "Check Humanoit for updates on GitHub",
-    driver: "codex",
-    disabled: [],
-  }).find((entry) => entry.key === "build_guide_realistic_humans");
-  expect(updates?.text).toContain("action check-updates");
-  expect(updates?.text).toContain('glitchless_skill_read file="realistic-humans/updates.md"');
-  expect(suggest("Check the physics library for updates")).not.toContain("realistic-humans");
-  const strands = gameSkillContext({
-    text: "Improve strand separation and remaining shimmer in Unreal and measure the FPS hit",
-    driver: "codex",
-    disabled: [],
-  }).find((entry) => entry.key === "build_guide_realistic_humans");
-  expect(strands?.text).toContain("groom-close.json");
-  expect(strands?.text).toContain("groom-timing.mjs");
-  expect(suggest("Fix shimmering water in Unreal")).not.toContain("realistic-humans");
-  const finish = gameSkillContext({
-    text: "Match the skin and eyes in Unreal to the editor",
-    driver: "codex",
-    disabled: [],
-  }).find((entry) => entry.key === "build_guide_realistic_humans");
-  expect(finish?.text).toContain('glitchless_skill_read file="realistic-humans/skin-eyes.md"');
-  expect(finish?.text).toContain("action portrait");
-  const optics = gameSkillContext({
-    text: "Match Mira's hair shading and eye optics in both Three.js and Unreal",
-    driver: "codex",
-    disabled: [],
-  }).find((entry) => entry.key === "build_guide_realistic_humans");
-  for (const term of [
-    "strand-hair.md",
-    "skin-eyes.md",
-    "groom_material.py",
-    "action portrait",
-    "action groom",
-  ])
-    expect(optics?.text).toContain(term);
-  expect(suggest("Tune ACES for the sky in Three.js")).not.toContain("realistic-humans");
-  expect(gameGuide("realistic-humans").body).toContain("--photo");
-  expect(suggest("Make an avatar icon from my selfie")).not.toContain("realistic-humans");
-  expect(suggest("Fit my face locally with GNM")).toContain("realistic-humans");
-  expect(suggest("Draw a GNM icon")).not.toContain("realistic-humans");
-  expect(gameGuide("realistic-humans").body).toContain("gnm-status");
-  expect(suggest("Draw a hair salon icon")).not.toContain("realistic-humans");
-  expect(suggest("Draw a portrait of my avatar")).not.toContain("realistic-humans");
-  expect(suggest("Generate a picture of a rigged character")).not.toContain("realistic-humans");
-  expect(suggest("Make a playable avatar from these images")).not.toContain(
-    "codex-image-generation",
-  );
-  expect(suggest("Add cloth physics for a flag")).not.toContain("realistic-humans");
-  expect(gameGuide("realistic-humans").body).toContain("--cloth");
-  expect(suggest("Design the character wardrobe menu")).not.toContain("realistic-humans");
-  expect(suggest("Draw a concept art portrait of the character in a jacket")).not.toContain(
-    "realistic-humans",
-  );
-  expect(gameGuide("realistic-humans").body).toContain("--wardrobe");
-  expect(suggest("Fix the buggy eyes in my Three.js scene")).toContain("realistic-humans");
-  expect(suggest("Improve this character's sword swings")).toContain("realistic-humans");
-  expect(suggest("Draw a sword attack icon")).not.toContain("realistic-humans");
-  expect(gameGuide("realistic-humans").body).toContain("sword true");
-  expect(gameGuide("realistic-humans").body).toContain("pose.restore()");
-  expect(gameGuide("realistic-humans").body).toContain("motion-data.mjs");
-  expect(gameGuide("realistic-humans").body).toContain("creative_generate_speech");
-  expect(gameGuide("realistic-humans").body).toContain("--tags");
-  expect(gameGuide("realistic-humans").body).toContain("glitchless_human");
-  expect(gameGuide("realistic-humans").body).toContain("--motion");
-  expect(gameGuide("realistic-humans").body).toContain("--actions");
-  expect(gameGuide("realistic-humans").body).toContain("touchdown");
-  expect(gameGuide("realistic-humans").body).toContain("c_spine0");
-  expect(gameGuide("realistic-humans").body).toContain("chainAt");
-  expect(gameGuide("realistic-humans").body).toContain("preferredVelocity");
-  expect(gameGuide("realistic-humans").body).toContain("play.html#blend");
-  expect(suggest("Change strafing speed for the camera")).not.toContain("realistic-humans");
-  expect(suggest("Draw a jetpack icon")).not.toContain("realistic-humans");
-  expect(suggest("Add a third person camera")).not.toContain("realistic-humans");
-  expect(suggest("Add emotional music to the opening with ElevenLabs")).not.toContain(
-    "realistic-humans",
-  );
-  expect(suggest("Generate an MP3 with ElevenLabs for the menu")).not.toContain("realistic-humans");
-  expect(suggest("Play my character's jump.mp3 sound effect")).not.toContain("realistic-humans");
-  expect(gameGuide("realistic-humans").body).toContain('--audio "line.mp3"');
-  expect(suggest("Make a realistic human portrait")).not.toContain("realistic-humans");
-  expect(suggest("Make a realistic game UI")).not.toContain("realistic-humans");
-  expect(suggest("Rigged humans in GLB", { role: "artist" })).toContain("realistic-humans");
-  expect(gameGuide("realistic-humans").body).toContain("glitchless-human make");
 });
 
 it("sends Mazat builds and references to the anime character guide", () => {

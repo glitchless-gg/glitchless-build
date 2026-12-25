@@ -1,5 +1,6 @@
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 
+import { isLoopbackHost } from "@t3tools/shared/preview";
 import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";
 
 export interface HostedPairingRequest {
@@ -12,6 +13,15 @@ export type HostedAppChannel = "latest" | "nightly";
 
 export function configuredHostedAppUrl(): string {
   return import.meta.env.VITE_HOSTED_APP_URL?.trim() || DEFAULT_HOSTED_APP_URL;
+}
+
+/** Where copied links open: a web app others can reach, else undefined for the installed app. */
+export function sharedLinkOrigin(): string | undefined {
+  const configured = import.meta.env.VITE_HOSTED_APP_URL?.trim();
+  if (configured) return configured;
+  if (typeof window === "undefined" || window.location === undefined) return undefined;
+  const { protocol, hostname, origin } = window.location;
+  return /^https?:$/u.test(protocol) && !isLoopbackHost(hostname) ? origin : undefined;
 }
 
 function configuredBackendUrl(): string {

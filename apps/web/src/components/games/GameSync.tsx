@@ -666,7 +666,7 @@ function Copying({ progress }: { progress: Extract<Progress, { type: "copying" }
 function Done({ progress, job }: { progress: Extract<Progress, { type: "done" }>; job: Job }) {
   const gt = useGT();
   const broadcast = useBroadcastMode();
-  const { changed, conflictFolder } = progress;
+  const { changed, conflictFolder, skipped = 0 } = progress;
   const { name } = job;
   const both = progress.conflicts.length;
   const sending = job.direction === "send";
@@ -676,7 +676,7 @@ function Done({ progress, job }: { progress: Extract<Progress, { type: "done" }>
         <CheckCircle2Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-success-foreground" />
         <span className="min-w-0">
           {changed === 0
-            ? both
+            ? both || skipped
               ? gt`No other files changed.`
               : gt`Both computers already match.`
             : sending
@@ -691,6 +691,11 @@ function Done({ progress, job }: { progress: Extract<Progress, { type: "done" }>
             : conflictFolder && !broadcast
               ? gt`${plural({ both }, { one: part`You both changed ${{ both }} file. Yours is kept, theirs is in ${{ folder: conflictFolder }}`, other: part`You both changed ${{ both }} files. Yours are kept, theirs are in ${{ folder: conflictFolder }}` })}`
               : gt`${plural({ both }, { one: part`You both changed ${{ both }} file. Yours is kept, theirs is in a separate folder in your game.`, other: part`You both changed ${{ both }} files. Yours are kept, theirs are in a separate folder in your game.` })}`}
+        </p>
+      )}
+      {skipped > 0 && (
+        <p className="text-muted-foreground">
+          {gt`${plural({ skipped }, { one: part`${{ skipped }} item wasn’t copied. Links and names that don’t work on every computer stay behind.`, other: part`${{ skipped }} items weren’t copied. Links and names that don’t work on every computer stay behind.` })}`}
         </p>
       )}
     </>

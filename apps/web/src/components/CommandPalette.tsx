@@ -2649,9 +2649,10 @@ function OpenCommandPaletteDialog(props: {
     newProjectSubmittingRef.current = false;
     setIsCreatingNewProject(false);
     if (created._tag === "Failure") throw squashAtomCommandFailure(created);
+    if (!created.value) return;
     const kept = readUnsent(UNSTARTED_IDEA);
     if (typeof kept === "string" && kept.trim() === start.idea) forgetUnsent(UNSTARTED_IDEA);
-    if (created.value) closeProjectView();
+    closeProjectView();
   }
 
   function getDefaultCloneDestination(

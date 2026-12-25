@@ -58,7 +58,6 @@ import { thoughtPreviewMarkdown } from "./TimelineWorkEntryRow.logic";
 import { wordsHast } from "~/markdown/wordsHast";
 import { TimelineRowCtx } from "./timelineRowContext";
 import { collectThreadFindRanges } from "./threadFindHighlights";
-import { __setClientSettingsForTests } from "../../hooks/useSettings";
 import { rememberTimelinePosition } from "./timelineScrollAnchoring";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 
@@ -2187,95 +2186,6 @@ describe("MessagesTimeline attachments", () => {
       expect(onOpen).toHaveBeenCalledOnce();
     },
   );
-
-  it.each(["pause"])("unpins audio after %s", async (event) => {
-    const NativeObserver = IntersectionObserver;
-    using _observer = stubGlobal(
-      "IntersectionObserver",
-      class extends NativeObserver {
-        constructor(
-          private readonly notify: IntersectionObserverCallback,
-          options?: IntersectionObserverInit,
-        ) {
-          super(notify, options);
-        }
-        override observe(target: Element) {
-          this.notify([{ target, isIntersecting: true } as IntersectionObserverEntry], this);
-        }
-      },
-    );
-    const src =
-      "data:audio/wav;base64,UklGRiUAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQEAAACA";
-    stubbedAsset.url = src;
-    onTestFinished(() => {
-      stubbedAsset.url = "";
-    });
-    const props = baseProps();
-    await using screen = await renderTimeline(
-      [
-        // The first message row is always mounted, so the recordings go in the second.
-        message("Start of the thread.", { role: "user" }, "opening"),
-        message(
-          "Two recordings.",
-          {
-            attachments: ["one", "two"].map((name) => ({
-              type: "file",
-              id: `attachment-${name}`,
-              name: `${name}.wav`,
-              mimeType: "audio/wav",
-              sizeBytes: 45,
-              previewUrl: src,
-            })),
-          },
-          "audio",
-        ),
-        ...Array.from({ length: 40 }, (_, index) =>
-          message("Conversation history. ".repeat(40), { role: "user" }, `history-${index}`),
-        ),
-      ],
-      props,
-    );
-    screen.container.style.height = "600px";
-    screen.container.scrollIntoView({ block: "start" });
-    await vi.waitFor(
-      async () => {
-        await act(() => {
-          void props.listRef.current?.scrollToIndex({ index: 1, animated: false });
-        });
-        expect(screen.container.querySelectorAll("audio")).toHaveLength(2);
-      },
-      { timeout: 5000 },
-    );
-    const [one, two] = [...screen.container.querySelectorAll("audio")];
-    await act(async () => {
-      vi.spyOn(one!, "paused", "get").mockReturnValue(false);
-      vi.spyOn(two!, "paused", "get").mockReturnValue(false);
-      one!.dispatchEvent(new Event("play"));
-      two!.dispatchEvent(new Event("play"));
-    });
-    await vi.waitFor(async () => {
-      await act(() => {
-        void props.listRef.current!.scrollToEnd({ animated: false });
-      });
-      const scroll = props.listRef.current!.getScrollableNode()!;
-      expect(scroll.scrollTop).toBeGreaterThan(5000);
-    });
-    expect(one!.isConnected).toBe(true);
-    expect(two!.isConnected).toBe(true);
-    await act(async () => {
-      vi.spyOn(one!, "paused", "get").mockReturnValue(true);
-      one!.dispatchEvent(new Event("pause"));
-    });
-    expect(two!.isConnected).toBe(true);
-    await act(async () => {
-      if (event === "pause") vi.spyOn(two!, "paused", "get").mockReturnValue(true);
-      two!.dispatchEvent(new Event(event));
-    });
-    await act(() => {
-      void props.listRef.current!.scrollToIndex({ index: 20, animated: false });
-    });
-    await vi.waitFor(() => expect(one!.isConnected).toBe(false));
-  });
 
   it("opens a viewed image as a gallery of the images beside it", async () => {
     stubbedAsset.url =

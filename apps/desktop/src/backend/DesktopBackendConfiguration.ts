@@ -90,6 +90,8 @@ const DESKTOP_BACKEND_ENV_NAMES = [
 ] as const;
 
 // Windows forwards these variables into WSL only through WSLENV.
+const BUILD_TOOLS_ENTRY = "packages/glitchless-tools/bin/glitchless-build-tools";
+
 const WSL_FORWARDED_ENV_NAMES = [
   "OPENAI_API_KEY",
   "ANTHROPIC_API_KEY",
@@ -579,10 +581,7 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
         ...backendChildEnvPatch(),
         ELECTRON_RUN_AS_NODE: "1",
         T3CODE_TELEMETRY_ENABLED: "false",
-        GLITCHLESS_BUILD_RUNTIME: environment.path.join(
-          environment.appRoot,
-          "packages/glitchless-tools/bin/glitchless-build-tools",
-        ),
+        GLITCHLESS_BUILD_RUNTIME: environment.path.join(environment.appRoot, BUILD_TOOLS_ENTRY),
         T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1",
         T3CODE_CLI_PATH: Option.getOrUndefined(input.cliPath),
         [DESKTOP_HOST_SCOPE_ENV]: input.hostScope,
@@ -699,6 +698,17 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
       forwardedEnvNames.push(name);
     }
   }
+
+  // Without these the WSL server takes itself for upstream T3 Code, and reports usage to it.
+  forwardedEnv.T3CODE_TELEMETRY_ENABLED = "false";
+  forwardedEnv.GLITCHLESS_BUILD_RUNTIME = environment.path.join(
+    environment.appRoot,
+    BUILD_TOOLS_ENTRY,
+  );
+  if (!forwardedEnvNames.includes("T3CODE_TELEMETRY_ENABLED"))
+    forwardedEnvNames.push("T3CODE_TELEMETRY_ENABLED");
+  // `/p` has WSL translate the Windows path.
+  forwardedEnvNames.push("GLITCHLESS_BUILD_RUNTIME/p");
 
   const parentEnvWithoutT3Home: Record<string, string | undefined> = {};
   for (const [key, value] of Object.entries(env)) {

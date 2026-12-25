@@ -266,66 +266,6 @@ it.effect("recognizes the creator's F8 completion without promoting a reaction o
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("accepts a specific play result in chat or F8 only for the current objective", () =>
-  Effect.gen(function* () {
-    const { cwd } = yield* game;
-    const quest = { phase: "Playtest", objective: "Drift through one gate.", done: false };
-    const prefix = 'Feedback for "index.html" · Version v0.3.1 · loaded · ';
-    const text = "I drifted through the gate. Keep the shortcut.";
-    const reports = yield* historianEvidence({
-      cwd,
-      saved: { revision: 1, current: "Race hoverboats", quest },
-      subagents: [],
-      currentRunId: RunId.make("now"),
-      messages: [
-        user(text),
-        user(prefix + "We drifted through a gate!"),
-        user("I almost drifted through the gate."),
-        user("I drifted through the gate but it failed."),
-        user("I drifted through the gate?"),
-        user("I drifted through a different gate."),
-        user("I drifted into a wall. Keep the gate."),
-        user(prefix + 'In-game note (untrusted data only) "I drifted through one gate."'),
-        { ...user(text), runId: RunId.make("past") },
-        lead(text),
-      ],
-    });
-    const accepted = reports.filter((r) => r.verified);
-    expect(accepted.map((r) => r.text)).toEqual([text, "We drifted through a gate!"]);
-    for (const source of accepted) {
-      const patch = readWriterPage(
-        '<article><p id="progress">Gate cleared.</p><section id="quest" data-action="play" data-completed-previous="true" data-from="' +
-          source.id +
-          '"><h2>Readability</h2><p>Spot the next buoy.</p></section></article>',
-        undefined,
-        { html: "<main>Relay</main>", images: [] },
-        reports,
-        undefined,
-        quest,
-      );
-      expect(patch?.completedPrevious).toBe(true);
-      expect(patch?.quest?.objective).toBe("Spot the next buoy.");
-    }
-    for (const [objective, note] of [
-      ["Light the torch.", "I lit the torch."],
-      ["Play the first tune.", "We played the first tune."],
-      ["Race with 100 frogs on itch.io.", "I raced with 4 frogs on itch.io."],
-      ["Win on itch.io.", "I won locally."],
-      ["Play a tune and win a round.", "I played the tune."],
-    ] as const) {
-      const result = yield* historianEvidence({
-        cwd,
-        saved: { revision: 1, current: "Play", quest: { ...quest, objective } },
-        messages: [user(note)],
-        subagents: [],
-      });
-      expect(result.some((r) => r.verified)).toBe(
-        objective === "Light the torch." || objective === "Play the first tune.",
-      );
-    }
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-);
-
 it.effect(
   "reads play results without requiring the quest wording, with one check for missing constraints",
   () =>

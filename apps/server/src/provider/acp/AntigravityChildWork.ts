@@ -50,6 +50,8 @@ const MAX_MESSAGE_FILES = 8_192;
 const MAX_INBOX_DIRECTORY_FILES = 16_384;
 const MAX_DETACHED_CHILDREN = 1_024;
 const INBOX_READ_CONCURRENCY = 32;
+// Each child opens up to INBOX_READ_CONCURRENCY files at once.
+const CHILD_READ_CONCURRENCY = 4;
 
 /** T3's title for a batch whose launch text it never saw. */
 export const ANTIGRAVITY_SUBAGENT_BATCH_TITLE = "Antigravity subagent batch";
@@ -1288,6 +1290,72 @@ async function readManagedChildFile(
 
 type ChildMessage = Option.Option.Value<ReturnType<typeof decodeChildMessage>>;
 
+const MESSAGE_CACHE_BYTES = 16 * 1024 * 1024;
+// A rewrite within one timestamp tick leaves the stamp unchanged, and ticks last up to 2 s.
+const SETTLED_FILE_MS = 3_000;
+
+/** Decoded inbox messages by path, least recently used first. */
+const messageCache = new Map<
+  string,
+  { readonly stamp: string; readonly message: ChildMessage; readonly bytes: number }
+>();
+let messageCacheBytes = 0;
+
+function forgetMessage(filePath: string) {
+  const entry = messageCache.get(filePath);
+  if (entry === undefined) return;
+  messageCache.delete(filePath);
+  messageCacheBytes -= entry.bytes;
+}
+
+function rememberMessage(
+  filePath: string,
+  stamp: string,
+  message: ChildMessage,
+  characters: number,
+) {
+  forgetMessage(filePath);
+  // Two bytes per character, and an allowance for the objects.
+  const bytes = 512 + 2 * (filePath.length + characters);
+  messageCache.set(filePath, { stamp, message, bytes });
+  messageCacheBytes += bytes;
+  for (const oldest of messageCache.keys()) {
+    if (messageCacheBytes <= MESSAGE_CACHE_BYTES) break;
+    forgetMessage(oldest);
+  }
+}
+
+/** One inbox message, decoded again only when its file changed. Throws when it is unreadable. */
+async function readInboxMessage(directoryPath: string, name: string): Promise<ChildMessage> {
+  const filePath = NodePath.join(directoryPath, name);
+  const info = await NodeFSP.lstat(filePath).catch(() => undefined);
+  // oxlint-disable-next-line effecttsgo/global-date -- compared with file times, which come from the real clock
+  const now = Date.now();
+  const stamp =
+    info?.isFile() === true && now - Math.max(info.mtimeMs, info.ctimeMs) > SETTLED_FILE_MS
+      ? `${info.dev}:${info.ino}:${info.size}:${info.mtimeMs}:${info.ctimeMs}`
+      : undefined;
+  const known = messageCache.get(filePath);
+  if (known !== undefined && known.stamp === stamp) {
+    messageCache.delete(filePath);
+    messageCache.set(filePath, known);
+    return known.message;
+  }
+  const raw = await readManagedChildFile(directoryPath, name);
+  if (raw === undefined) throw new Error("Unreadable");
+  const decoded = Option.getOrThrow(decodeChildMessage(raw));
+  if (stamp === undefined) return decoded;
+  // Only launches and stop notices are read for their text; reports can be long.
+  const keepsText = decoded.sourceMetadata?.tool !== undefined || isStopNotice(decoded);
+  rememberMessage(
+    filePath,
+    stamp,
+    keepsText ? decoded : { ...decoded, content: undefined },
+    raw.length - (keepsText ? 0 : (decoded.content?.length ?? 0)),
+  );
+  return decoded;
+}
+
 /** Streams a conversation's inbox in bounded batches. Throws past a bound or on an unreadable file. */
 async function forEachInboxMessage(
   profileRoot: string,
@@ -1304,11 +1372,9 @@ async function forEachInboxMessage(
   if (names.length > MAX_MESSAGE_FILES) throw new Error("Too many messages");
   for (let offset = 0; offset < names.length; offset += INBOX_READ_CONCURRENCY) {
     const batch = await Promise.all(
-      names.slice(offset, offset + INBOX_READ_CONCURRENCY).map(async (name) => {
-        const raw = await readManagedChildFile(inbox.path, name);
-        if (raw === undefined) throw new Error("Unreadable");
-        return Option.getOrThrow(decodeChildMessage(raw));
-      }),
+      names
+        .slice(offset, offset + INBOX_READ_CONCURRENCY)
+        .map((name) => readInboxMessage(inbox.path, name)),
     );
     for (const message of batch) {
       onMessage(message);
@@ -1326,6 +1392,21 @@ async function readInbox(
     messages.push(message);
   });
   return messages;
+}
+
+/** Visits children a few at a time and keeps their order. */
+async function visitChildren<A>(
+  childIds: ReadonlyArray<string>,
+  visit: (childId: string) => Promise<ReadonlyArray<A>>,
+): Promise<ReadonlyArray<A>> {
+  const results: Array<A> = [];
+  for (let offset = 0; offset < childIds.length; offset += CHILD_READ_CONCURRENCY) {
+    const batch = await Promise.all(
+      childIds.slice(offset, offset + CHILD_READ_CONCURRENCY).map(visit),
+    );
+    results.push(...batch.flat());
+  }
+  return results;
 }
 
 async function listDetachedChildIds(
@@ -1901,18 +1982,10 @@ export const readAntigravityChildrenAtWork = Effect.fn("readAntigravityChildrenA
       for (const convId of detachedChildIds ?? []) {
         childIds.add(convId);
       }
-      let parent: ParentInbox | null | undefined;
-      const getParent = async (): Promise<ParentInbox | null> => {
-        if (parent === undefined) {
-          try {
-            parent = await readParentInbox(profileRoot, input.rootSessionId);
-          } catch {
-            // Fail closed for classic children without discarding confirmed roster matches.
-            parent = null;
-          }
-        }
-        return parent;
-      };
+      let parent: Promise<ParentInbox | null> | undefined;
+      // Fail closed for classic children without discarding confirmed roster matches.
+      const getParent = () =>
+        (parent ??= readParentInbox(profileRoot, input.rootSessionId).catch(() => null));
       const taskIdsByChildSessionId = new Map<string, Array<string>>();
       if (input.childSessionIds !== undefined) {
         for (const [taskId, childSessionId] of input.childSessionIds) {
@@ -1922,33 +1995,33 @@ export const readAntigravityChildrenAtWork = Effect.fn("readAntigravityChildrenA
           else list.push(taskId);
         }
       }
-      const atWork = new Set<string>();
-      for (const childId of childIds) {
+      const atWork = await visitChildren([...childIds], async (childId) => {
+        const taskIds: Array<string> = [];
         const swarmMember = swarmMembers.get(childId);
         if (
           swarmMember !== undefined &&
           (swarmMember.killed || swarmMember.parked || swarmMember.stopped)
         ) {
-          continue;
+          return taskIds;
         }
         // `manage_subagents` kill only marks the record; a killed child never reports.
         const subagent = await readDetachedSubagent(profileRoot, input.rootSessionId, childId);
-        if (subagent?.state === "SUBAGENT_STATE_KILLED") continue;
+        if (subagent?.state === "SUBAGENT_STATE_KILLED") return taskIds;
         let childMessages: ReadonlyArray<ChildMessage> | undefined;
         // Swarm workers report board notices into the coordinator inbox while still active;
         // live roster state in members.json takes precedence over historical inbox entries.
         if (swarmMember === undefined) {
           const parentInbox = await getParent();
-          if (parentInbox === null) continue;
+          if (parentInbox === null) return taskIds;
           const { reported, stoppedAt } = parentInbox;
           if (reported.has(childId)) {
             try {
               childMessages = await readInbox(profileRoot, childId);
             } catch {
-              continue;
+              return taskIds;
             }
             if (!instructedSinceReport(reported, childId, childMessages, input.rootSessionId)) {
-              continue;
+              return taskIds;
             }
           }
           if (stoppedAt !== undefined) {
@@ -1957,36 +2030,37 @@ export const readAntigravityChildrenAtWork = Effect.fn("readAntigravityChildrenA
               childMessages !== undefined &&
               (await stoppedByNotice(profileRoot, childId, childMessages, stoppedAt))
             ) {
-              continue;
+              return taskIds;
             }
           }
         }
         let matchedDirectly = false;
         const directTaskId = `swarm:${childId}`;
         if (input.toolCallIds.includes(directTaskId)) {
-          atWork.add(directTaskId);
+          taskIds.push(directTaskId);
           matchedDirectly = true;
         }
         for (const taskId of taskIdsByChildSessionId.get(childId) ?? []) {
-          atWork.add(taskId);
+          taskIds.push(taskId);
           matchedDirectly = true;
         }
-        if (swarmMember !== undefined && matchedDirectly) continue;
+        if (swarmMember !== undefined && matchedDirectly) return taskIds;
         if (childMessages === undefined) {
           try {
             childMessages = await readInbox(profileRoot, childId);
           } catch {
-            continue;
+            return taskIds;
           }
         }
         for (const message of childMessages) {
           const launch = detachedLaunchCall(message, input.rootSessionId);
           if (launch !== undefined && input.toolCallIds.includes(launch.id)) {
-            atWork.add(launch.id);
+            taskIds.push(launch.id);
           }
         }
-      }
-      return [...atWork];
+        return taskIds;
+      });
+      return [...new Set(atWork)];
     };
     return yield* Effect.tryPromise({
       try: read,
@@ -2005,32 +2079,26 @@ export const readAntigravityDetachedChildrenAtWork = Effect.fn(
 )(function* (input: { readonly profileDirectory: string; readonly rootSessionId: string }) {
   if (!NATIVE_ID.test(input.rootSessionId)) return [];
   const read = async () => {
-    const children: Array<{
-      readonly nativeTaskId: string;
-      readonly childSessionId: string;
-      readonly title: string;
-      readonly prompt: string;
-    }> = [];
     const profileRoot = await antigravityProfileRoot(input.profileDirectory);
-    if (profileRoot === undefined) return children;
+    if (profileRoot === undefined) return [];
     const childIds = await listDetachedChildIds(profileRoot, input.rootSessionId);
-    if (childIds === undefined || childIds.length === 0) return children;
-    let parent: ParentInbox | undefined;
-    for (const childId of childIds) {
+    if (childIds === undefined || childIds.length === 0) return [];
+    let parentInbox: Promise<ParentInbox> | undefined;
+    return visitChildren(childIds, async (childId) => {
       const record = await readDetachedSubagent(profileRoot, input.rootSessionId, childId);
-      if (record === undefined || record.state === "SUBAGENT_STATE_KILLED") continue;
-      parent ??= await readParentInbox(profileRoot, input.rootSessionId);
+      if (record === undefined || record.state === "SUBAGENT_STATE_KILLED") return [];
+      const parent = await (parentInbox ??= readParentInbox(profileRoot, input.rootSessionId));
       const childInbox = await readInbox(profileRoot, childId).catch(() => undefined);
-      if (childInbox === undefined) continue;
+      if (childInbox === undefined) return [];
       if (!instructedSinceReport(parent.reported, childId, childInbox, input.rootSessionId)) {
-        continue;
+        return [];
       }
-      if (await stoppedByNotice(profileRoot, childId, childInbox, parent.stoppedAt)) continue;
+      if (await stoppedByNotice(profileRoot, childId, childInbox, parent.stoppedAt)) return [];
       const launchMessage = childInbox.find(
         (message) => detachedLaunchCall(message, input.rootSessionId)?.name === "invoke_subagent",
       );
       const call = launchMessage?.sourceMetadata?.tool?.toolCall;
-      if (launchMessage === undefined || call === undefined) continue;
+      if (launchMessage === undefined || call === undefined) return [];
       const args =
         call.argumentsJson === undefined
           ? undefined
@@ -2041,13 +2109,14 @@ export const readAntigravityDetachedChildrenAtWork = Effect.fn(
           prompt: launchMessage.content ?? "",
         },
       ];
-      children.push({
-        nativeTaskId: call.id,
-        childSessionId: childId,
-        ...describeAntigravitySubagentLaunches(launches),
-      });
-    }
-    return children;
+      return [
+        {
+          nativeTaskId: call.id,
+          childSessionId: childId,
+          ...describeAntigravitySubagentLaunches(launches),
+        },
+      ];
+    });
   };
   return yield* Effect.tryPromise({
     try: read,
