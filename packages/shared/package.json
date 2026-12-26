@@ -302,6 +302,10 @@
       "types": "./src/telemetryId.ts",
       "import": "./src/telemetryId.ts"
     },
+    "./fileContentRevision": {
+      "types": "./src/fileContentRevision.ts",
+      "import": "./src/fileContentRevision.ts"
+    },
     "./relayAuth": {
       "types": "./src/relayAuth.ts",
       "import": "./src/relayAuth.ts"
@@ -513,6 +517,18 @@
     "./usageFormat": {
       "types": "./src/usageFormat.ts",
       "import": "./src/usageFormat.ts"
+    },
+    "./wrappedKinds": {
+      "types": "./src/wrappedKinds.ts",
+      "import": "./src/wrappedKinds.ts"
+    },
+    "./wrappedReport": {
+      "types": "./src/wrappedReport.ts",
+      "import": "./src/wrappedReport.ts"
+    },
+    "./wrappedYear": {
+      "types": "./src/wrappedYear.ts",
+      "import": "./src/wrappedYear.ts"
     },
     "./usageLimits": {
       "types": "./src/usageLimits.ts",

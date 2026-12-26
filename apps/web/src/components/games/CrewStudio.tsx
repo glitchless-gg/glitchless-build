@@ -1,18 +1,30 @@
 import {
   isOrchestrationV2WorkActive,
   type GlitchlessCrew,
+  type ModelSelection,
   type OrchestrationV2Subagent,
+  type ServerProvider,
 } from "@t3tools/contracts";
 import { isGameSkill } from "@t3tools/shared/gameSkills";
 import { useAssistantMessageText, useQuietThreadVisibleTurnItems } from "~/state/entities";
 import { useBroadcastMode } from "~/broadcast/broadcastMode";
 import { useSkillLabels } from "../game-tools/GameSkills";
 import { T, useGT, Var } from "gt-react";
-import { use, useState, useEffect, useRef, type CSSProperties } from "react";
+import {
+  cloneElement,
+  use,
+  useState,
+  useEffect,
+  useRef,
+  type ComponentProps,
+  type CSSProperties,
+} from "react";
 import { createPortal } from "react-dom";
 import { usePortalContainer } from "../ui/portal-container";
 import { RelativeTime } from "../RelativeTime";
 import { AgentElapsed } from "../chat/AgentElapsed";
+import { SubagentTooltipContent } from "../chat/SubagentTooltipContent";
+import { ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { cn } from "~/lib/utils";
 import { ComputerName } from "./ComputerName";
 import {
@@ -339,10 +351,60 @@ export function CrewStatus({ row, brief = false }: { row: Seat; brief?: boolean 
   );
 }
 
-function CrewTask({ row, brief }: { row: Seat; brief: boolean }) {
-  const assignment = row.assignment?.trim().slice(0, 120);
+/** Who a worker is and how it is doing, for the hover card on its desk or row. */
+export function CrewCard({
+  subagent,
+  title,
+  model,
+  threadSelection,
+  providers,
+  status,
+  timing,
+}: {
+  subagent: OrchestrationV2Subagent;
+  title: string;
+  model: SeatModel;
+  threadSelection: ModelSelection | undefined;
+  providers: readonly ServerProvider[] | undefined;
+  status: ComponentProps<typeof SubagentTooltipContent>["status"];
+  timing: ComponentProps<typeof AgentElapsed>["agent"];
+}) {
+  const broadcast = useBroadcastMode();
   return (
-    <span className="flex items-start gap-2 px-2 py-1.5">
+    <SubagentTooltipContent
+      title={title}
+      model={subagent.model}
+      modelName={model.label}
+      providerInstanceId={model.instanceId}
+      origin={subagent.origin}
+      modelSelection={subagent.origin === "app_owned" ? threadSelection : subagent.modelSelection}
+      provider={providers?.find((entry) => entry.instanceId === model.instanceId)}
+      providers={broadcast ? undefined : providers}
+      driver={model.driver}
+      elapsed={<AgentElapsed agent={timing} />}
+      status={status}
+      result={subagent.result}
+      progress={subagent.progress}
+    />
+  );
+}
+
+type RowProps = (row: Seat) => ComponentProps<"button"> | undefined;
+
+function CrewTask({
+  row,
+  brief,
+  rowProps,
+}: {
+  row: Seat;
+  brief: boolean;
+  rowProps?: RowProps | undefined;
+}) {
+  const assignment = row.assignment?.trim().slice(0, 120);
+  const press = rowProps?.(row);
+  const layout = "flex w-full items-start gap-2 px-2 py-1.5 text-start";
+  const content = (
+    <>
       {row.model && <CrewLogo model={row.model} className="mt-0.5 size-6" />}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-baseline justify-between gap-2">
@@ -359,7 +421,26 @@ function CrewTask({ row, brief }: { row: Seat; brief: boolean }) {
         </span>
         <CrewStatus row={row} brief={brief} />
       </span>
-    </span>
+    </>
+  );
+  const element = press ? (
+    <button
+      type="button"
+      {...press}
+      className={cn(
+        layout,
+        "cursor-pointer first:rounded-t-lg last:rounded-b-lg hover:bg-primary/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+      )}
+    />
+  ) : (
+    <span className={layout} />
+  );
+  return row.card ? (
+    <ThreadHoverCardTrigger card={row.card} side="left" render={element}>
+      {content}
+    </ThreadHoverCardTrigger>
+  ) : (
+    cloneElement(element, undefined, content)
   );
 }
 
@@ -392,10 +473,14 @@ export function CrewWork({
   rows,
   leadBusy,
   brief = false,
+  rowProps,
+  onMore,
 }: {
   rows: readonly Seat[];
   leadBusy: boolean;
   brief?: boolean;
+  rowProps?: RowProps | undefined;
+  onMore?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const tasks = rows.filter(workPriority).toSorted((a, b) => workPriority(a) - workPriority(b));
@@ -411,15 +496,24 @@ export function CrewWork({
       {tasks.length > 0 && (
         <span className="mt-1.5 block w-full divide-y divide-border rounded-lg bg-primary/5 text-xs">
           {tasks.slice(0, collapsedTasks).map((row) => (
-            <CrewTask key={row.key} row={row} brief={brief} />
+            <CrewTask key={row.key} row={row} brief={brief} rowProps={rowProps} />
           ))}
         </span>
       )}
-      {hidden > 0 && (
-        <span className="text-xs text-primary">
-          {gt`View crew studio`} (+{hidden})
-        </span>
-      )}
+      {hidden > 0 &&
+        (onMore ? (
+          <button
+            type="button"
+            onClick={onMore}
+            className="cursor-pointer self-start rounded-sm text-xs text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {gt`View crew studio`} (+{hidden})
+          </button>
+        ) : (
+          <span className="text-xs text-primary">
+            {gt`View crew studio`} (+{hidden})
+          </span>
+        ))}
     </>
   );
 }

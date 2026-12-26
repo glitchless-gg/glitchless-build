@@ -5,6 +5,7 @@ import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { projectEnvironment } from "~/state/projects";
 import { usePreparedConnection } from "~/state/session";
 import { serverEnvironment } from "~/state/server";
+import { recordWrapped } from "./wrappedCounts";
 import { gameEngineName } from "@t3tools/shared/gameSkills";
 import { isLoopbackHost } from "@t3tools/shared/preview";
 import { toastManager } from "../ui/toast";
@@ -15,6 +16,7 @@ import type {
   PlayableCheckpoint,
   ScopedThreadRef,
   PlayVersion,
+  PlayVersionProblem,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import {
@@ -46,6 +48,7 @@ import { GamePlayOptions } from "./GamePlayOptions";
 import { PlaytestErrors } from "./LocalPlaytest";
 import { playtestKey } from "./playtestContext";
 import { GamePlayStage } from "./GamePlayStage";
+import { PlayNotes } from "./PlayNotes";
 import { GameVersionMenu, type VersionChoice } from "./GameVersionMenu";
 import {
   numberedTake,
@@ -152,6 +155,10 @@ export const PlayContext = createContext<{
   opening: boolean;
   /** The other computer a native game opens on. */
   opensOn?: { name: string; opened: boolean } | undefined;
+  problems?: readonly PlayVersionProblem[] | undefined;
+  /** The game folder is a link whose target, often another drive, is not there. */
+  linkUnavailable?: boolean | undefined;
+  checkAgain?: (() => void) | undefined;
 } | null>(null);
 
 export function useGamePlay() {
@@ -165,12 +172,20 @@ export function GamePlayButton({ rail = false }: { rail?: boolean }) {
   if (!controls || (!rail && context?.showRail)) return null;
   const label = controls.opening ? gt`Opening…` : controls.playLabel;
   const pick = rail ? gt`Versions` : gt`Play a version`;
+  const troubled = !!controls.linkUnavailable || !!controls.problems?.length;
+  const attention = controls.linkUnavailable
+    ? gt`This game’s folder isn’t available.`
+    : troubled
+      ? gt`Some versions need attention.`
+      : undefined;
   const title =
     controls.canPlay || controls.opening
       ? label
-      : controls.native
-        ? gt`Play unlocks when there’s a version this connection can launch.`
-        : gt`Play unlocks when the game passes its load check.`;
+      : controls.linkUnavailable && attention
+        ? attention
+        : controls.native
+          ? gt`Play unlocks when there’s a version this connection can launch.`
+          : gt`Play unlocks when the game passes its load check.`;
   const snapshotTitle = controls.busy
     ? gt`Preparing a copy…`
     : controls.canSnapshot
@@ -211,7 +226,7 @@ export function GamePlayButton({ rail = false }: { rail?: boolean }) {
     </Button>
   );
   const hasVersions =
-    controls.versions.length > 0 || (!context?.firstBuild && !!context?.onCompare);
+    controls.versions.length > 0 || troubled || (!context?.firstBuild && !!context?.onCompare);
   const trigger = (
     <Button
       size={rail ? "sm-multiline" : "icon-sm"}
@@ -228,6 +243,16 @@ export function GamePlayButton({ rail = false }: { rail?: boolean }) {
     <GameVersionMenu
       choices={controls.versions}
       compare={context?.onCompare}
+      notes={
+        troubled ? (
+          <PlayNotes
+            problems={controls.problems}
+            linkUnavailable={controls.linkUnavailable}
+            checkAgain={controls.checkAgain}
+            divided={controls.versions.length > 0}
+          />
+        ) : undefined
+      }
       trigger={trigger}
       onOpen={rail ? () => recordPanelUse(context?.game, "Versions") : undefined}
     />
@@ -266,6 +291,11 @@ export function GamePlayButton({ rail = false }: { rail?: boolean }) {
             {controls.testing && (
               <span role="status" className="truncate text-center text-xs text-muted-foreground">
                 {controls.testing}
+              </span>
+            )}
+            {attention && (
+              <span role="status" className="text-center text-xs text-muted-foreground">
+                {attention}
               </span>
             )}
             {(chooser || snapshot) && (
@@ -360,8 +390,12 @@ export function GamePlayProvider({
   routes = [],
   primary,
   onLaunchChanged,
+  problems,
+  linkUnavailable,
   ...actions
 }: PlayProps & {
+  problems?: readonly PlayVersionProblem[] | undefined;
+  linkUnavailable?: boolean;
   versions?: ReturnType<typeof playableVersions>;
   versionLookup?: "ready" | "pending" | "failed";
   routes?: readonly PlayVersion[];
@@ -480,6 +514,9 @@ export function GamePlayProvider({
   const snapshots =
     !!main &&
     (web || context?.project === "new" || context?.project === "unknown" || !!context?.lastBuild);
+  const countPlay = () => {
+    if (game) recordWrapped(game.environmentId, { type: "play", game: game.id });
+  };
   const copies = useBuildCopies(
     scope,
     snapshots ? main : undefined,
@@ -499,6 +536,7 @@ export function GamePlayProvider({
         known: checked,
         revision: pageRevision(opened.sourcePath),
       });
+      countPlay();
       if (opened.kind === "tested" && context?.firstBuild && game)
         completeFirstBuild(game.environmentId, game.id);
     },
@@ -523,6 +561,7 @@ export function GamePlayProvider({
       known: checked,
       revision: view.kind === "page" ? pageRevision(view.path) : undefined,
     });
+    if (view.kind === "page") countPlay();
   };
   const close = () => {
     request?.usage?.finish("Unconfirmed");
@@ -588,6 +627,7 @@ export function GamePlayProvider({
               : "Failed",
       );
     if (status === "opened") {
+      countPlay();
       if (elsewhere)
         toastManager.add({ type: "success", title: gt`Opened on ${{ name: elsewhere }}` });
       return;
@@ -922,6 +962,9 @@ export function GamePlayProvider({
               versions: choices,
               busy,
               native,
+              problems,
+              linkUnavailable,
+              checkAgain: onLaunchChanged,
               feedbackVersion: launched,
               opening: opening === scope,
               opensOn:
@@ -1057,6 +1100,7 @@ export function GamePlayProvider({
                 throw error;
               }
               if (view.kind === "script" && view.route && view.route.action === script.id) {
+                if (started) countPlay();
                 context?.nativeReview?.launched?.(view.route);
                 setLastLaunch({ scope, route: view.route });
               }

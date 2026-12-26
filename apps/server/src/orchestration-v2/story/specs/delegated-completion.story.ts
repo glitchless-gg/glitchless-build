@@ -226,6 +226,52 @@ describe("Spec: Delegated Completion Delivery", () => {
     );
   });
 
+  it.effect.each([
+    { action: "interrupting a later turn keeps", options: {}, rows: ["running"] },
+    {
+      action: "stopping only the lead's later turn keeps",
+      options: { holdQueue: true, keepDelegatedTasks: true },
+      rows: ["running"],
+    },
+    {
+      action: "Stop on a later turn ends",
+      options: { holdQueue: true },
+      rows: ["interrupted"],
+    },
+  ])("[#64706] $action the row of a task an earlier turn delegated", ({ options, rows }) => {
+    const stop = rows[0] === "interrupted";
+    const key = Object.keys(options).join("-");
+    const parent = Thread.ref(`interrupt-later-parent-${key}`);
+    const child = Thread.ref(`interrupt-later-child-${key}`);
+    return story(
+      Story.runningTurn(parent, "delegate a review"),
+      Story.when(Thread.delegate(parent, "review diff", { as: child, completionWake: "always" })),
+      Story.turnStarts(child, /review diff/),
+      Story.emit(Provider.turnCompleted(parent)),
+      Story.when(Thread.send(parent, "something else")),
+      Story.turnStarts(parent, "something else"),
+
+      Story.when(Thread.interrupt(parent, options)),
+      Story.turnInterrupts(parent),
+      ...(stop ? [Story.turnInterrupts(child)] : []),
+      Story.runs(parent, ["completed", "interrupted"]),
+      Story.projection(parent, (p) => {
+        assert.deepEqual(
+          p.turnItems.flatMap((item) => (item.type === "subagent" ? [item.status] : [])),
+          rows,
+        );
+      }),
+      ...(stop
+        ? []
+        : [
+            Story.emit(Provider.assistantMessage(child, "DIFF_REVIEWED")),
+            Story.emit(Provider.turnCompleted(child)),
+            Story.turnStarts(parent, /DIFF_REVIEWED/),
+            Story.emit(Provider.turnCompleted(parent)),
+          ]),
+    );
+  });
+
   it.effect("stopping only the lead keeps two builders running and delivers their results", () => {
     const parent = Thread.ref("lead-only");
     const first = Thread.ref("first-builder");

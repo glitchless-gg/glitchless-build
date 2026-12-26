@@ -87,6 +87,7 @@ import {
   DEFAULT_HANDOFF_TOKEN_CAP,
   handoffTokenCapConfig,
   handoffBudget,
+  handoffWindow,
   attachmentTokenAllowance,
   estimateTextTokens,
   contextUsageForHandoff,
@@ -941,7 +942,7 @@ export const layer: Layer.Layer<
       captureStartingRun: (run: OrchestrationV2Run) => void,
     ) {
       const { runId, threadId } = input;
-      const projection = yield* projectionStore.getTurnStartContext(input.threadId, runId);
+      let projection = yield* projectionStore.getTurnStartContext(input.threadId, runId);
       const run = projection.runs.find((candidate) => candidate.id === runId);
       if (run === undefined) {
         return yield* new ProviderTurnStartError({ runId, cause: `Run ${runId} was not found.` });
@@ -1930,30 +1931,31 @@ export const layer: Layer.Layer<
         );
         // Row identity survives recovery; only accepted native input and delivered history occupy the new session.
         const nativeContextEstimate = Effect.gen(function* () {
-          return sameNativeThread
-            ? (yield* projectionStore.getTurnStartHistory(input.threadId)).reduce((sum, item) => {
-                const acceptedNatively =
-                  item.providerThreadId === providerThread.id &&
-                  item.runId !== null &&
-                  (nativeInputRunIds.has(item.runId) ||
-                    (legacyInputRunIds.has(item.runId) &&
-                      !coveredItemIds.has(item.id) &&
-                      !legacyRecoveredRunIds.has(item.runId) &&
-                      !rolledBackRunIds.has(item.runId)));
-                if (item.runId === run.id || (!acceptedNatively && !deliveredItemIds.has(item.id)))
-                  return sum;
-                const historical = historicalMessage(item);
-                const nativeAttachments =
-                  item.type === "user_message" && acceptedNatively
-                    ? attachmentTokenAllowance(item.attachments)
-                    : 0;
-                return (
-                  sum +
-                  (historical === null ? 0 : estimateTextTokens(historical.text)) +
-                  nativeAttachments
-                );
-              }, 0)
-            : 0;
+          if (!sameNativeThread) return 0;
+          return yield* projectionStore.sumTurnStartHistory(
+            input.threadId,
+            (item) => {
+              const acceptedNatively =
+                item.providerThreadId === providerThread.id &&
+                item.runId !== null &&
+                (nativeInputRunIds.has(item.runId) ||
+                  (legacyInputRunIds.has(item.runId) &&
+                    !coveredItemIds.has(item.id) &&
+                    !legacyRecoveredRunIds.has(item.runId) &&
+                    !rolledBackRunIds.has(item.runId)));
+              if (item.runId === run.id || (!acceptedNatively && !deliveredItemIds.has(item.id)))
+                return 0;
+              const historical = historicalMessage(item);
+              const nativeAttachments =
+                item.type === "user_message" && acceptedNatively
+                  ? attachmentTokenAllowance(item.attachments)
+                  : 0;
+              return (
+                (historical === null ? 0 : estimateTextTokens(historical.text)) + nativeAttachments
+              );
+            },
+            handoffWindow({ providerThread: budgetProviderThread, modelContextWindow }),
+          );
         });
         const modelContextWindow =
           knownModelWindow ??
@@ -3355,7 +3357,7 @@ export const layer: Layer.Layer<
       const deliverySession = carriesPendingContext
         ? makeDeliverySession(session, startWithHandoffs)
         : session;
-      return runExecution.startRootRun({
+      const launch = runExecution.startRootRun({
         commandId: CommandId.make(`command:effect:provider-turn.start:${run.id}`),
         appThread: projection.thread,
         leadContext:
@@ -3433,6 +3435,15 @@ export const layer: Layer.Layer<
         modelSelection: run.modelSelection,
         runtimePolicy: resolvedRuntimePolicy,
       });
+      return launch.pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            // Provider startup and its one native-session retry are done. Event consumers
+            // can outlive the turn and only need the handoffs that were actually offered.
+            projection = { ...projection, contextHandoffs: [] };
+          }),
+        ),
+      );
     });
 
     const startWithWorkspaceLease: ProviderTurnStartServiceV2Shape["start"] = Effect.fn(

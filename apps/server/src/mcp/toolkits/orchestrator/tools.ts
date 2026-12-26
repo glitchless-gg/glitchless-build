@@ -83,7 +83,7 @@ const threadMetadataDependencies = [
 
 const OrchestratorCapabilitiesTool = Tool.make("orchestrator_capabilities", {
   description:
-    "List providers, models, options, and runtime modes for `delegate_task`. Use `search` to find more. In Build, pass requiredTool and use only artist.targets for that tool. Availability grants no permission to spend.",
+    "List providers, models, options, and runtime modes for `delegate_task`. Use `search` to find more. A full name also finds a hidden model, which `target` accepts. In Build, pass requiredTool: artist.targets can use that tool, and artist.outsideCrew can when the creator asks for one. Availability grants no permission to spend.",
   parameters: OrchestratorMcpCapabilitiesInput,
   success: OrchestratorMcpCapabilitiesResult,
   failure: OrchestratorMcpFailure,
@@ -97,7 +97,7 @@ const OrchestratorCapabilitiesTool = Tool.make("orchestrator_capabilities", {
 
 const DelegateTaskTool = Tool.make("delegate_task", {
   description:
-    "Start one child agent with only `task`. No parent history. In Glitchless Build bundle related work. Use 'gameplay' to playtest, rebalance when requested and retest. Use 'artist' for visuals and/or sound in a separate folder, 'story' for game narrative and dialogue on the Writer model, 'writer' for Game design, 'references' to inspect gameplay and save UI examples without game edits, 'implementation' for code with isolation 'prototype' per separate playable. 'research' and 'review' are read-only. Separate checkout or PR per child: `isolation:'worktree'`. Keep `taskId` for `task_status` and `task_cancel`. No secrets in `task`.",
+    "Start one child agent with only `task`. No parent history. In Glitchless Build bundle related work. Use 'gameplay' to playtest, rebalance when requested and retest. Use 'artist' for visuals and/or sound in a separate folder, 'story' for game narrative and dialogue on the Writer model, 'writer' for Game design, 'references' to inspect gameplay and save UI examples without game edits, 'implementation' for code with isolation 'prototype' per separate playable. 'research' and 'review' are read-only. Leave `target` unset unless the user asked for a model; then target it, in the crew or not. Separate checkout or PR per child: `isolation:'worktree'`. Keep `taskId` for `task_status` and `task_cancel`. No secrets in `task`.",
   parameters: OrchestratorMcpDelegateTaskInput,
   success: OrchestratorMcpDelegateTaskResult,
   failure: OrchestratorMcpFailure,
@@ -194,6 +194,7 @@ const BackgroundWaitTool = Tool.make("t3_background_wait", {
   success: Schema.Struct({
     matched: Schema.Array(Schema.String),
     unmatched: Schema.Array(Schema.String),
+    note: Schema.optional(Schema.String),
   }),
   failure: OrchestratorMcpFailure,
   failureMode: "return",

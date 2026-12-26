@@ -5,7 +5,7 @@ const modes = `
     <button aria-pressed="true" id="grid-mode">Grid</button>
     <button aria-pressed="false" id="live-mode">Live</button>
   </div>
-  <button class="pillbtn" id="keep-all" title="Keep the latest unmarked take for each asset. Existing decisions stay as they are." disabled>Keep all</button>`;
+  <button class="pillbtn" id="keep-all" title="Keep the latest unmarked take for each asset shown on this page. Existing decisions stay as they are." disabled>Keep all</button>`;
 
 const panel = `
   <div id="feed" hidden>
@@ -295,10 +295,10 @@ const feed = (() => {
       paint();
     }
   }
-  async function match(take, index, button) {
+  async function match(id, take, index, button) {
     button.disabled = true;
     try {
-      const response = await post('/api/match?take=' + take.key + '&file=' + index, {});
+      const response = await post('/api/match?take=' + take.key + '&file=' + index + '&item=' + encodeURIComponent(id), {});
       if (response.status === 413 || response.status === 415) {
         toast('Choose a PNG, JPEG or WebP up to 12 MB and 48 megapixels.');
         return;
@@ -315,13 +315,13 @@ const feed = (() => {
       paint();
     }
   }
-  function gridMatch(box, take) {
+  function gridMatch(box, take, id) {
     const index = take.files.findIndex(matching);
     if (index < 0 || !take.available) return;
     const button = el('button', 'btn match-btn', 'Compare in Play');
     button.title = "Pin a reference to compare with gameplay in F8. Nothing is sent.";
     button.onclick = () => {
-      if (take.files.length === 1) return match(take, index, button);
+      if (take.files.length === 1) return match(id, take, index, button);
       toggle(true);
       const frame = frames.find(f => f.take.key === take.key);
       if (frame) { pause(); select(frame); }
@@ -342,22 +342,23 @@ const feed = (() => {
   let keeping = false;
   function pending(all) {
     const keys = [];
+    const items = [];
     for (const item of all) {
       const take = item.takes.at(-1);
-      if (take?.available && !marks[item.id]?.v) keys.push(take.key);
+      if (take?.available && !marks[item.id]?.v) { keys.push(take.key); items.push(item.id); }
     }
     bulk.disabled = keeping || offline || !keys.length;
     bulk.textContent = keeping ? 'Saving…' : keys.length ? 'Keep all · ' + keys.length : 'Keep all';
-    return keys;
+    return { keys, items };
   }
   bulk.onclick = async () => {
     if (offline || keeping || !DATA) return;
-    const pendingKeys = pending(DATA.sections.flatMap(section => section.items));
-    if (!pendingKeys.length) return;
+    const { keys, items } = pending(DATA.sections.flatMap(section => section.items));
+    if (!keys.length) return;
     keeping = true;
     count();
     try {
-      const response = await post('/api/verdict', { v:'keep', take:{ pending:pendingKeys } });
+      const response = await post('/api/verdict', { v:'keep', take:{ pending:keys, items } });
       if (!response.ok) throw new Error();
       const { kept } = await response.json();
       toast(kept === 1 ? 'Kept one asset' : 'Kept ' + kept + ' assets');
@@ -387,7 +388,7 @@ const feed = (() => {
   $('take-note').oninput = () => drafts.set(current.take.key, $('take-note').value);
   $('keep').onclick = () => review('keep');
   $('redo').onclick = () => review('redo');
-  $('match').onclick = () => { pause(); match(current.take, fileIndex, $('match')); };
+  $('match').onclick = () => { pause(); match(current.id, current.take, fileIndex, $('match')); };
   $('review').addEventListener('pointerdown', pause, true);
   return { active, update, paint, refresh, connected, disconnected, gridMatch, pending };
 })();
@@ -421,7 +422,7 @@ export function liveBoard(html) {
         "painters[m.item](); count();",
         "painters[m.item](); count(); if(feed.active()) feed.paint();",
       )
-      .replace("c.note, c.stale);", "c.note, c.stale); feed.gridMatch(box, newest);")
+      .replace("c.note, c.stale);", "c.note, c.stale); feed.gridMatch(box, newest, it.id);")
       .replace(
         "redo.classList.toggle('on', v === 'redo');",
         "redo.classList.toggle('on', v === 'redo' && m.take === latest);",

@@ -31,12 +31,14 @@ export function GameVersionMenu({
   trigger,
   leave,
   compare,
+  notes,
   onOpen,
 }: {
   choices: readonly VersionChoice[];
   trigger: ReactElement;
   leave?: (play: () => void) => void;
   compare?: (() => void) | undefined;
+  notes?: ReactNode;
   onOpen?: (() => void) | undefined;
 }) {
   const gt = useGT();
@@ -113,6 +115,7 @@ export function GameVersionMenu({
               </MenuItem>
             )}
           </div>
+          {notes}
           {!!choices.length && compare && <MenuSeparator />}
           {compare && (
             <MenuItem onClick={() => (leave ? leave(compare) : compare())}>

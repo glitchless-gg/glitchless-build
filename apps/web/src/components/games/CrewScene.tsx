@@ -231,6 +231,7 @@ export function CrewRoom({
   return (
     <div
       data-crew="room"
+      className="container-unskipped"
       aria-hidden={preview || undefined}
       data-effect={entrance}
       style={

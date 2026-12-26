@@ -1,5 +1,5 @@
 import type { ProjectListEntriesInput, ProjectListEntriesResult } from "@t3tools/contracts";
-import { discoverPlayVersions } from "./PlayVersions.ts";
+import { discoverPlayVersions, gameRoot } from "./PlayVersions.ts";
 import { inspectStarter } from "./NewGame.ts";
 import { inspectGameTech } from "./GameTech.ts";
 import { GAME_BOARD_PATH_LIMIT, GameDesignImage, GameDesignVersion } from "@t3tools/contracts";
@@ -16,15 +16,22 @@ const allowed = Schema.is(Schema.Union([GameDesignImage, GameDesignVersion]));
 const isVersion = Schema.is(GameDesignVersion);
 const isImage = Schema.is(GameDesignImage);
 
+// Chat text is read more strictly than a file name: a short made-up key is dropped too.
 export const privateText =
-  /(?:bearer|token|password|passwd|secret|api[ _-]?key|authorization|credentials?|private[ _-]?key|session[ _-]?id|cookies?)\b|(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-|AKIA)[a-z0-9_-]{6,}|[a-z0-9_+-]{40,}|https?:|file:|data:|@|\\|[<>]|(?:^|\s)\$\w+|\.env\b/iu;
+  /(?:bearer|token|password|passwd|secret|api[ _-]?key|authorization|credentials?|private[ _-]?key|session[ _-]?id|cookies?)\b|(?<![a-z0-9])(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-|AKIA)[a-z0-9_-]{6,}|[a-z0-9_+-]{40,}|https?:|file:|data:|@|\\|[<>]|(?:^|\s)\$\w+|\.env\b/iu;
 
-function sensitive(name: string) {
-  return (
-    privateText.test(name) ||
-    privateText.test(name.replaceAll("_", " ")) ||
-    /\bprivate\b/i.test(name.replaceAll("_", " "))
-  );
+// "secret-level" and "token_hunt" are places in a game. "secret.png", "secret-key" and
+// "access-token" may show something private.
+const gameWord =
+  /(?<!(?:access|api|auth|client|refresh)[ _-]?)(?<![a-z])(?:secret|token|cookie)[ _-](?=[a-z]{3})(?!(?:api|access|auth|keys?|token|secret|value)\b)/giu;
+
+export function privateFile(path: string) {
+  // Build named the playable folder, so its length says nothing about a key.
+  const name = path
+    .replace(/^playable-([a-z0-9-]{1,48})-[a-zA-Z0-9]{6}(?=\/)/, "$1")
+    .replace(gameWord, "");
+  const words = name.replaceAll("_", " ");
+  return privateText.test(name) || privateText.test(words) || /\bprivate\b/i.test(words);
 }
 
 // Only inspect the game's designated capture and art folders. Never
@@ -61,7 +68,7 @@ async function storyFiles(root: string, dir: string, art = false) {
   const choices = (await namesIn(root, dir))
     .filter(
       (name) =>
-        !sensitive(name) &&
+        !privateFile(name) &&
         isImage(dir + "/" + name) &&
         (art
           ? /[-_]preview\./i.test(name)
@@ -83,12 +90,8 @@ async function storyFiles(root: string, dir: string, art = false) {
 // Do not combine different versions into a fictional sequence. A creator's
 // chosen version takes precedence, even if a different take was edited later.
 export const storyVisuals = Effect.fn("storyVisuals")(function* (cwd: string, version?: string) {
-  const root = yield* Effect.promise(async () => {
-    if (!NodePath.isAbsolute(cwd) || !(await NodeFSP.lstat(cwd).catch(() => null))?.isDirectory())
-      return;
-    return NodeFSP.realpath(cwd).catch(() => "");
-  });
-  if (!root || root === NodePath.parse(root).root) return [];
+  const root = yield* Effect.promise(() => gameRoot(cwd).catch(() => undefined));
+  if (!root) return [];
   const versions =
     version && isVersion(version)
       ? [version]
@@ -105,7 +108,7 @@ export const storyVisuals = Effect.fn("storyVisuals")(function* (cwd: string, ve
       Effect.promise(async () => {
         const prefix = file.slice(0, file.lastIndexOf("/") + 1);
         const slug = prefix.replace(/^playable-/, "").replace(/-[a-zA-Z0-9]{6}\/$/, "");
-        if (prefix && (sensitive(slug) || !(await ordinaryFile(root, file)))) return [];
+        if (prefix && (privateFile(slug) || !(await ordinaryFile(root, file)))) return [];
         return storyFiles(root, prefix + "captures");
       }),
     { concurrency: 3 },
@@ -134,7 +137,7 @@ export const storyVisuals = Effect.fn("storyVisuals")(function* (cwd: string, ve
 export const designArtFiles = (root: string) =>
   Effect.promise(async () =>
     (await namesIn(root, "art"))
-      .filter((name) => !sensitive(name) && isImage("art/" + name))
+      .filter((name) => !privateFile(name) && isImage("art/" + name))
       .sort()
       .slice(0, 12)
       .map((name) => "art/" + name),
@@ -232,11 +235,18 @@ export const inspectGameEntries = Effect.fn("inspectGameEntries")(function* (
         )
       : undefined;
   const visuals = directoryPath === "" && (designAssets?.length || storyVersion);
+  const play =
+    directoryPath === "" && (input.includePlayVersions || input.includeGameTech)
+      ? yield* Effect.promise(() => discoverPlayVersions(cwd).catch(() => undefined))
+      : undefined;
   return {
     ...listing,
     ...(starter ? { gameStarter: starter } : {}),
-    ...(input.includePlayVersions && directoryPath === ""
-      ? { playVersions: yield* Effect.promise(() => discoverPlayVersions(cwd).catch(() => [])) }
+    ...(input.includePlayVersions && play
+      ? {
+          playVersions: play.versions,
+          ...(play.problems.length ? { playProblems: play.problems } : {}),
+        }
       : {}),
     ...(visuals ? { designAssets: yield* verifyDesignAssets(path, cwd, designAssets ?? []) } : {}),
     ...(visuals && storyVersion ? { storyVisuals: yield* storyVisuals(cwd, storyVersion) } : {}),
@@ -247,6 +257,7 @@ export const inspectGameEntries = Effect.fn("inspectGameEntries")(function* (
             cwd,
             directoryPath ?? "",
             listing.entries.filter((e) => !e.ignored).map((e) => path.basename(e.path)),
+            play?.versions,
           ),
         }
       : {}),

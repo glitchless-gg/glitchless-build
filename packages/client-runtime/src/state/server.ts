@@ -30,6 +30,7 @@ import {
   UsageSummary,
   type UsageSummaryInput,
   type WorkflowRunsSnapshot,
+  WrappedHistory,
   WS_METHODS,
 } from "@t3tools/contracts";
 import {
@@ -2664,6 +2665,17 @@ export function createServerEnvironmentAtoms<R, E>(
         key: ({ environmentId, input }) =>
           JSON.stringify([environmentId, input.threadId, input.turnItemId]),
       },
+    }),
+    /** Saved, so a computer that is offline still counts with what it last answered. */
+    wrappedHistory: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:wrapped-history",
+      tag: WS_METHODS.serverGetWrappedHistory,
+      persistence: persistQuery(WrappedHistory),
+      staleTimeMs: 5 * 60_000,
+    }),
+    recordWrapped: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:record-wrapped",
+      tag: WS_METHODS.serverRecordWrapped,
     }),
     refreshUsageRates: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:refresh-usage-rates",

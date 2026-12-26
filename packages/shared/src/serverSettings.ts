@@ -394,6 +394,11 @@ function patchedIdleCompaction(
   return globalIdleCompaction(current) === "off" ? "off" : "onReturn";
 }
 
+function setMembership(names: readonly string[], name: string, include: boolean) {
+  if (names.includes(name) === include) return names;
+  return include ? [...names, name] : names.filter((entry) => entry !== name);
+}
+
 export function applyServerSettingsPatch(
   current: ServerSettings,
   rawPatch: ServerSettingsPatch,
@@ -419,6 +424,7 @@ export function applyServerSettingsPatch(
     usagePriceOverrides: usagePriceOverridesPatch,
     usageModelAliases: usageModelAliasesPatch,
     mcpServers: mcpServersPatch,
+    setMcpServerEager,
     // Entry replacement: deepMerge would keep keys the client meant to clear.
     projectSettingsOverrides: projectSettingsOverridesPatch,
     projectAgentBrowserAccessOverrides: _legacyBrowserAccess,
@@ -516,6 +522,9 @@ export function applyServerSettingsPatch(
   const next = deepMerge(current, patchForMerge);
   const nextWithReplacementsBase = {
     ...next,
+    eagerMcpServers: setMcpServerEager
+      ? setMembership(next.eagerMcpServers, setMcpServerEager.name, setMcpServerEager.eager)
+      : next.eagerMcpServers,
     favorites,
     providerModelPreferences: nextModelPreferences,
     ...(worktreeCleanupPatch === undefined

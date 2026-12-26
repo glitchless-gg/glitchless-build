@@ -4330,7 +4330,7 @@ export const OrchestrationV2Command = Schema.Union([
     runtimeMode: RuntimeMode,
     interactionMode: ProviderInteractionMode,
     glitchlessReview: Schema.optional(Schema.Boolean),
-    /** An explicit local target for this job. Dispatch rechecks the crew and current creator request. */
+    /** The lead named this job's model, so it may differ from the crew's defaults. */
     glitchlessTargeted: Schema.optional(Schema.Boolean),
     glitchlessPrototype: Schema.optional(Schema.Boolean),
     glitchlessKeepAwake: Schema.optional(Schema.Boolean),
@@ -4609,6 +4609,8 @@ const OrchestrationV2InternalCommand = Schema.Union([
     providerTurnId: ProviderTurnId,
     /** Replaces the Stop's own reason on the result, as Force stop does. */
     reason: Schema.optional(Schema.String),
+    /** Set when only the turn was interrupted: its delegated tasks still work, unlike after Stop. */
+    keepDelegatedTasks: Schema.optional(Schema.Literal(true)),
     subagent: Schema.optional(
       Schema.Struct({
         id: NodeId,

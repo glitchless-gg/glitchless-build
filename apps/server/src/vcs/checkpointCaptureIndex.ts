@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema";
 import type { VcsError } from "@t3tools/contracts";
 
 import type * as VcsDriver from "./VcsDriver.ts";
+import * as CheckpointLeftOut from "./checkpointLeftOut.ts";
 import * as VcsProcess from "./VcsProcess.ts";
 
 /**
@@ -45,6 +46,14 @@ const Meta = Schema.Struct({
 const MetaJson = Schema.fromJsonString(Meta);
 const decodeMeta = Schema.decodeEffect(MetaJson);
 const encodeMeta = Schema.encodeEffect(MetaJson);
+
+/** Engine caches a capture skips but for the files Git tracks there; from the working-tree root. */
+export interface LeftOut {
+  readonly folders: ReadonlyArray<string>;
+  readonly tracked: ReadonlySet<string>;
+}
+const isLeftOut = ({ folders, tracked }: LeftOut, entryPath: string) =>
+  CheckpointLeftOut.isInside(folders, entryPath) && !tracked.has(entryPath);
 
 /** The capture index no longer matches what a rebuilt index would stage; capture again without it. */
 export class StaleCaptureIndex extends Schema.TaggedError<StaleCaptureIndex>()(
@@ -394,6 +403,7 @@ export const make = (
     readonly topLevel: string;
     readonly prefix: string;
     readonly excludePaths: ReadonlyArray<string>;
+    readonly leftOut: LeftOut;
     readonly head: string;
     readonly indexFile: string;
     readonly env: NodeJS.ProcessEnv;
@@ -443,6 +453,8 @@ export const make = (
         if (
           !staged(entryPath) ||
           oldMode === "000000" ||
+          // Saved before the folder was left out, or since untracked.
+          isLeftOut(input.leftOut, entryPath) ||
           // A kept gitlink HEAD lacks makes add -A run git status inside that nested checkout.
           (oldMode === "160000" && newMode === "000000")
         ) {
@@ -583,6 +595,7 @@ export const make = (
       readonly topLevel: string;
       readonly prefix: string;
       readonly excludePaths: ReadonlyArray<string>;
+      readonly leftOut: LeftOut;
       /** The commit the index was captured on. */
       readonly head: string;
       readonly tree: string;
@@ -638,7 +651,8 @@ export const make = (
           continue;
         }
         if (record.startsWith("? ")) {
-          if (staged(record.slice(2))) return false;
+          const entryPath = record.slice(2);
+          if (staged(entryPath) && !isLeftOut(input.leftOut, entryPath)) return false;
           continue;
         }
         // "1 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <path>"; an unmerged entry is a change.
@@ -651,7 +665,7 @@ export const make = (
           if (state[0] !== ".") return false;
           continue;
         }
-        if (state[1] !== ".") return false;
+        if (state[1] !== "." || isLeftOut(input.leftOut, entryPath)) return false;
         if (state[0] !== "A" && state[0] !== "D") continue;
         // U+FFFD marks a name that is not UTF-8, which the checks below could not look up.
         if (entryPath.includes("\uFFFD")) return false;

@@ -43,7 +43,16 @@ export type {
 export type OptimisticProjectFile = {
   readonly data: ProjectReadFileResult;
 } & (
-  | { readonly saved: false }
+  | {
+      readonly saved: false;
+      /**
+       * Revisions of the texts a save may replace: what the person saw before the edit, and what a
+       * save that got no answer may have left. Null is the person's decision to replace anything.
+       */
+      readonly replaces: ReadonlyArray<string> | null;
+      /** The file has another text on disk, so only a save that the person decided on goes out. */
+      readonly changedOnDisk: boolean;
+    }
   | {
       readonly saved: true;
       /** Only this query's next successful answer can replace the saved contents. */
@@ -271,6 +280,14 @@ export function createProjectEnvironmentAtoms<R, E>(
     gameComputers: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:projects:game-computers",
       tag: WS_METHODS.projectsGameComputers,
+    }),
+    undoHistoryUsage: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:undo-history-usage",
+      tag: WS_METHODS.projectsUndoHistoryUsage,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => environmentId + ":" + input.projectId,
+      },
     }),
     assetBoard: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:asset-board",

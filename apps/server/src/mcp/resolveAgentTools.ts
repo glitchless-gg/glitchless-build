@@ -41,6 +41,10 @@ export function resolveAgentTools(
   const servers: ResolvedMcpServer[] = Object.entries(effective.mcpServers)
     .filter(([, server]) => server.enabled)
     .map(([name, { transport }]) => {
+      const eager =
+        transport.type === "stdio" && settings.eagerMcpServers.includes(name)
+          ? { eager: true }
+          : {};
       // Launch our tools from this Build install, independent of the game or agent's PATH.
       const entry = process.env.GLITCHLESS_BUILD_RUNTIME;
       if (entry && transport.type === "stdio" && transport.command === "glitchless-build-tools") {
@@ -60,6 +64,7 @@ export function resolveAgentTools(
             : transport.env;
         return {
           name,
+          ...eager,
           transport: {
             ...transport,
             command: process.execPath,
@@ -73,7 +78,7 @@ export function resolveAgentTools(
           },
         };
       }
-      return { name, transport };
+      return { name, transport, ...eager };
     })
     .toSorted((left, right) => left.name.localeCompare(right.name));
   // A server T3 itself gives the agent has its own switch; the list only reaches the agent's own.
@@ -185,6 +190,23 @@ export function scopeLocalGameTools(
     ];
   });
   return agentTools(servers, tools.disabledSkills, tools.disabledAgentMcpServers);
+}
+
+/** One of Build's own tools as settings define it, without what `scopeLocalGameTools` added. */
+export function unscopedGameTool(server: ResolvedMcpServer): ResolvedMcpServer {
+  const { transport } = server;
+  if (!isLocalGameTool(server) || transport.type !== "stdio") return server;
+  let end = transport.args.length;
+  if (transport.args[end - 2] === "--board-root") end -= 2;
+  if (transport.args[end - 2] !== "--game-root") return server;
+  return {
+    ...server,
+    transport: {
+      ...transport,
+      args: transport.args.slice(0, end - 2),
+      env: transport.env.filter(({ name }) => name !== "GLITCHLESS_BOARD_SESSION"),
+    },
+  };
 }
 
 export function agentTools(

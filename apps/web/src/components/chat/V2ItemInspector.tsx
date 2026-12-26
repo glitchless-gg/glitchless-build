@@ -1,5 +1,5 @@
 import { displayBuildError } from "@t3tools/shared/buildErrorMessage";
-import { T, Var, useGT } from "gt-react";
+import { T, Var, useGT, useMessages } from "gt-react";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import type {
   EnvironmentId,
@@ -28,6 +28,7 @@ import { isElectron } from "../../env";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
+import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { useDiffThemeName } from "../../lib/diffRendering";
 import { getSyntaxHighlighterPromise } from "../../lib/syntaxHighlighting";
 import { useTurnItemDetail } from "../../state/queries";
@@ -43,6 +44,7 @@ import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 import type { TurnItemSource } from "./timelineRowContext";
 import {
+  codexImageFailure,
   fileChangeInspectorPaths,
   fileReadNotFoundText,
   fileSearchInspectorShowsPattern,
@@ -376,6 +378,28 @@ function ToolCallBody(
   );
 }
 
+function CodexImageFailure({
+  limited,
+  resetsAt,
+}: NonNullable<ReturnType<typeof codexImageFailure>>) {
+  const m = useMessages();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  return (
+    <div className="font-sans text-destructive">
+      {!limited ? (
+        <T>Codex didn’t make this image and gave no reason.</T>
+      ) : resetsAt ? (
+        <T>
+          Codex image limit reached. Reset time:{" "}
+          <Var>{formatUpcomingTimestamp(resetsAt, timestampFormat, undefined, undefined, m)}</Var>
+        </T>
+      ) : (
+        <T>Codex image limit reached.</T>
+      )}
+    </div>
+  );
+}
+
 export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspectorProps) {
   const gt = useGT();
   // Command rows stream their output, including the final output, from the server.
@@ -399,6 +423,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
   const rowNamesFile =
     filePaths?.filePath != null && labelNamesFile(props.rowLabel ?? "", filePaths.filePath);
   const fileSearchFailure = item.type === "file_search" ? fileSearchFailureText(item) : null;
+  const imageFailure = codexImageFailure(item);
   const outputState = fetched.output;
   return (
     <div className="space-y-2 text-xs" data-v2-item-inspector={item.type}>
@@ -550,6 +575,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
           args={item.input}
           {...outputState}
           onImageExpand={props.onImageExpand}
+          outputSlot={imageFailure ? <CodexImageFailure {...imageFailure} /> : undefined}
         />
       ) : null}
 

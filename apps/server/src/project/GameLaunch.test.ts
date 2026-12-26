@@ -42,7 +42,7 @@ it.live("launches only the requested version in its own folder and refuses stale
       );
       yield* fs.writeFileString(path.join(folder, "Main.tscn"), "scene");
     }
-    const picks = yield* Effect.promise(() => discoverPlayVersions(root));
+    const { versions: picks } = yield* Effect.promise(() => discoverPlayVersions(root));
     const a = picks.find((item) => item.name === "Version 1");
     const b = picks.find((item) => item.name === "Version 2");
     expect(picks).toHaveLength(2);
@@ -60,8 +60,8 @@ it.live("launches only the requested version in its own folder and refuses stale
           "foo & bar",
         ],
       }));
-    const launch = (selection: NonNullable<typeof a>) =>
-      launchGame(root, selection).pipe(
+    const launch = (selection: NonNullable<typeof a>, cwd = root) =>
+      launchGame(cwd, selection).pipe(
         Effect.provideService(HostProcess.Environment, { HOME: root, EXAMPLE_API_KEY: "test" }),
       );
     expect(yield* launch(b!)).toBe("opened");
@@ -85,6 +85,11 @@ it.live("launches only the requested version in its own folder and refuses stale
       opensEditor: true,
     });
     expect(yield* launch(b!)).toBe("editor");
+    const linked = path.join(yield* fs.makeTempDirectoryScoped(), "game");
+    yield* fs.symlink(root, linked);
+    yield* fs.remove(path.join(two, "started"));
+    expect(yield* launch(b!, linked)).toBe("opened");
+    expect(yield* fs.exists(path.join(two, "started"))).toBe(true);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -101,7 +106,9 @@ it.live("only a paired Studio launch installs the bundled plugin, once and outsi
     const win = path.join(base, "Roblox", "Plugins", filename);
     yield* fs.makeDirectory(take, { recursive: true });
     yield* fs.writeFileString(place, "<roblox/>");
-    const [pick] = yield* Effect.promise(() => discoverPlayVersions(root));
+    const {
+      versions: [pick],
+    } = yield* Effect.promise(() => discoverPlayVersions(root));
     const executable = yield* HostProcess.ExecutablePath;
     using resolve = vi.spyOn(EngineLauncher, "resolveEngineLauncher").mockResolvedValue({
       command: executable,

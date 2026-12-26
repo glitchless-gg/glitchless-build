@@ -64,11 +64,15 @@ export function usedGameTools(activity: readonly GameActivity[]) {
       item.output.isError
     )
       continue;
+    const toolName = item.toolName.replace(
+      /^(mcp__)?build-([a-z-]+?)(?:-\d+)?(?=__|\.|\/)/i,
+      "$1$2",
+    );
     const server =
       /^(?:mcp__)?([a-z-]+)(?:__|\.|\/)(?!list_tools$|get_account$|check_auth$).+$/i.exec(
-        item.toolName,
+        toolName,
       )?.[1];
-    const name = /^(?:mcp__)?glitchless-local(?:__|\.|\/)glitchless_board$/i.test(item.toolName)
+    const name = /^(?:mcp__)?glitchless-local(?:__|\.|\/)glitchless_board$/i.test(toolName)
       ? "Assets"
       : server && providers.get(server.toLowerCase());
     if (name) tools.add(name);

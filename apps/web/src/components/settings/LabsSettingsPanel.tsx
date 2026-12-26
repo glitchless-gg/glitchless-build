@@ -333,7 +333,7 @@ function McpGatewayRow() {
       serverScoped
       {...searchableSetting("mcp-gateway-beta")}
       settingKeys={["mcpGatewayEnabled"]}
-      description={gt`Agents reach HTTP MCP servers through Glitchless Build, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.`}
+      description={gt`Glitchless Build handles HTTP MCP sign-in. Sign in again here if you signed in elsewhere. Once Glitchless Build knows the tools, command servers start on first use. To start a server every session, use Settings → Tools. Turning this on applies when the agent restarts. Turning it off removes these tools from running agents at once, until they restart.`}
       control={
         <ScopedSwitch
           settingKeys={["mcpGatewayEnabled"]}

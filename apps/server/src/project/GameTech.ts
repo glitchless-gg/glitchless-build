@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import type * as Path from "effect/Path";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- reject redirected version folders before inspecting regular files.
 import * as NodeFSP from "node:fs/promises";
+import type { PlayVersion } from "@t3tools/contracts";
 import { readHead } from "./NewGame.ts";
 
 const libraries = new Map([
@@ -18,7 +19,15 @@ const libraries = new Map([
   ["howler", "Howler.js"],
   ["vite", "Vite"],
   ["typescript", "TypeScript"],
+  ["com.unity.render-pipelines.universal", "Universal Render Pipeline"],
+  ["com.unity.render-pipelines.high-definition", "High Definition Render Pipeline"],
+  ["com.unity.inputsystem", "Input System"],
+  ["com.unity.cinemachine", "Cinemachine"],
+  ["com.unity.netcode.gameobjects", "Netcode for GameObjects"],
+  ["gg.glitchless.sdk", "Glitchless SDK"],
 ]);
+const engines = ["Godot", "Unity", "Unreal Engine", "Roblox", "GameMaker"];
+const versionFolder = /^playable-[a-z0-9-]{1,48}-[a-zA-Z0-9]{6}$/;
 
 function dependencies(text: string) {
   try {
@@ -35,7 +44,7 @@ function dependencies(text: string) {
 
 // Use positive project signals. Never send source, unknown package names,
 // project strings or environment values to the browser.
-function technologies(files: readonly string[], source: string, manifest: string) {
+function technologies(files: readonly string[], source: string, manifests: readonly string[]) {
   const names = new Set(files);
   const stack = new Set<string>();
   if (names.has("project.godot")) stack.add("Godot");
@@ -56,7 +65,7 @@ function technologies(files: readonly string[], source: string, manifest: string
   if (/\bgetContext\(\s*["']2d["']/.test(code)) stack.add("Canvas 2D");
   if (/\bgetContext\(\s*["'](?:experimental-)?webgl2?["']/.test(code)) stack.add("WebGL");
   if (/\b(?:AudioContext|webkitAudioContext|AudioWorkletNode)\b/.test(code)) stack.add("Web Audio");
-  const packages = new Set(dependencies(manifest));
+  const packages = new Set(manifests.flatMap(dependencies));
   for (const [, spec] of code.matchAll(
     /\b(?:from\s*|import\s*(?:\(\s*)?|require\(\s*)["']([^"'\s]{1,120})["']/g,
   ))
@@ -78,25 +87,72 @@ function technologies(files: readonly string[], source: string, manifest: string
 
 const scripts = ["main.js", "game.js", "index.js", "main.ts", "game.ts", "index.ts", "main.tsx"];
 
+async function isFolder(directory: string) {
+  return !!(await NodeFSP.lstat(directory).catch(() => null))?.isDirectory();
+}
+
+async function list(directory: string) {
+  const names: string[] = [];
+  let budget = 512;
+  for await (const entry of await NodeFSP.opendir(directory)) {
+    if (entry.isFile() || entry.isDirectory()) names.push(entry.name);
+    if (--budget === 0) break;
+  }
+  return names;
+}
+
+async function inspectFolder(path: Path.Path, directory: string, files: readonly string[]) {
+  const names = new Set(files);
+  const read = async (file: string, bytes: number) =>
+    (await readHead(path.join(directory, file), bytes).catch(() => "")) ?? "";
+  const html = names.has("index.html") ? await read("index.html", 65536) : "";
+  const manifests = names.has("package.json") ? [await read("package.json", 32768)] : [];
+  if (names.has("Packages") && (await isFolder(path.join(directory, "Packages"))))
+    manifests.push(await read("Packages/manifest.json", 32768));
+  let source = html;
+  for (const file of scripts.filter((name) => names.has(name)).slice(0, 2)) {
+    source += "\n" + (await read(file, 32768));
+  }
+  return technologies(files, source, manifests);
+}
+
+// The folder of a version Play already checked, unless the version has its own
+// entry in the Tech tab or is only a built program.
+function projectFolder({ engine, path }: PlayVersion) {
+  if (!path || engine === "custom" || versionFolder.test(path.split("/")[0]!)) return "";
+  const file = engine === "unity" ? "/ProjectSettings/ProjectVersion.txt" : /\/[^/]*$/;
+  return ("/" + path).replace(file, "").slice(1);
+}
+
+/** `versions` is set for the game's root, whose project may be in a subfolder. */
 export function inspectGameTech(
   path: Path.Path,
   cwd: string,
   folder: string,
   files: readonly string[],
+  versions?: readonly PlayVersion[],
 ) {
   return Effect.promise(async () => {
-    if (folder && !/^playable-[a-z0-9-]{1,48}-[a-zA-Z0-9]{6}$/.test(folder)) return [];
+    if (folder && !versionFolder.test(folder)) return [];
     const directory = path.join(cwd, folder);
-    if (folder && !(await NodeFSP.lstat(directory).catch(() => null))?.isDirectory()) return [];
-    const names = new Set(files);
-    const read = (file: string, bytes: number) =>
-      names.has(file) ? readHead(path.join(directory, file), bytes).catch(() => "") : "";
-    const html = await read("index.html", 65536);
-    const manifest = await read("package.json", 32768);
-    let source = html ?? "";
-    for (const file of scripts.filter((name) => names.has(name)).slice(0, 2)) {
-      source += "\n" + ((await read(file, 32768)) ?? "");
+    if (folder && !(await isFolder(directory))) return [];
+    const stack = new Set(await inspectFolder(path, directory, files));
+    if (!versions) return [...stack];
+    const inspect = async (name: string) => {
+      const child = path.join(cwd, name);
+      if (!(await isFolder(child))) return [];
+      return inspectFolder(path, child, await list(child));
+    };
+    const folders = new Set(versions.map(projectFolder).filter(Boolean));
+    for (const name of folders)
+      for (const tech of await inspect(name).catch(() => [])) stack.add(tech);
+    if (folders.size || files.includes("index.html") || engines.some((name) => stack.has(name)))
+      return [...stack];
+    // Nothing names the game, so look one level down for an engine's project.
+    for (const name of files.filter((n) => !/^\.|^playable-/.test(n)).slice(0, 64)) {
+      const found = await inspect(name).catch(() => []);
+      if (found.some((tech) => engines.includes(tech))) for (const tech of found) stack.add(tech);
     }
-    return technologies(files, source, manifest ?? "");
+    return [...stack];
   });
 }

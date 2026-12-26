@@ -2,6 +2,7 @@ import type { OrchestrationV2FileChangeDetail, OrchestrationV2TurnItem } from "@
 import { turnItemHasDetail } from "@t3tools/client-runtime/work-log/item-detail";
 import { isHostPath, resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import { collectToolFilePaths } from "@t3tools/shared/toolActivity";
+import * as Predicate from "effect/Predicate";
 
 export function fileReadNotFoundText(
   item: OrchestrationV2TurnItem,
@@ -26,6 +27,27 @@ export function fileReadNotFoundText(
       : undefined;
   const resolvedPath = absoluteInput ?? (cwd ? resolveWorkspaceFilePath(path, cwd) : path);
   return `${match[1]} ${resolvedPath}`;
+}
+
+/** Codex names a cause only for its image limit, with the reset time in Unix seconds. */
+export function codexImageFailure(
+  item: OrchestrationV2TurnItem,
+): { readonly limited: boolean; readonly resetsAt: string | null } | null {
+  if (
+    item.type !== "dynamic_tool" ||
+    item.toolName !== "image_gen.imagegen" ||
+    item.status !== "failed" ||
+    !Predicate.isObject(item.output)
+  )
+    return null;
+  const failure = "failure" in item.output ? item.output.failure : undefined;
+  if (!Predicate.hasProperty(failure, "type") || failure.type !== "usageLimitExceeded")
+    return { limited: false, resetsAt: null };
+  const seconds = "resetsAt" in failure ? failure.resetsAt : undefined;
+  return {
+    limited: true,
+    resetsAt: typeof seconds === "number" ? new Date(seconds * 1000).toISOString() : null,
+  };
 }
 
 function editPath(path: string, workspaceRoot: string | undefined): string {

@@ -53,6 +53,7 @@ import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
+import { useWrappedNotice } from "~/state/wrappedNotice";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
@@ -199,10 +200,12 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
 function SidebarUtilityItem({
   icon,
   label,
+  hasNews = false,
   onClick,
 }: {
   icon: ReactNode;
   label: string;
+  hasNews?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -211,6 +214,9 @@ function SidebarUtilityItem({
         render={
           <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
             {icon}
+            {hasNews ? (
+              <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" />
+            ) : null}
           </SidebarMenuButton>
         }
         label={label}
@@ -230,6 +236,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
   const [hiddenEntries] = useHiddenNavigationEntries();
+  const isWrappedReady = useWrappedNotice();
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -307,7 +314,8 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           {!hiddenEntries.includes("usage") ? (
             <SidebarUtilityItem
               icon={<ChartNoAxesColumnIcon />}
-              label={gt`Usage`}
+              label={isWrappedReady ? gt`Usage. Glitchless Wrapped is ready.` : gt`Usage`}
+              hasNews={isWrappedReady}
               onClick={handleUsageClick}
             />
           ) : null}

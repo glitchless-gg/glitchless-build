@@ -1039,6 +1039,8 @@ export interface AcpAdapterV2Options {
   readonly instanceId: ProviderInstanceId;
   readonly flavor: AcpAdapterV2Flavor;
   readonly selfInvocation: SelfInvocation;
+  /** What the agent process inherits, for command servers T3 starts in its place. Default: this server's own. */
+  readonly environment?: NodeJS.ProcessEnv;
   readonly clientTerminals?: {
     readonly environment?: NodeJS.ProcessEnv;
     readonly shellCommands?: boolean;
@@ -1356,6 +1358,8 @@ export function acpMcpContext(
   deferMcpTools: boolean | "proxy" | undefined,
   callLauncher: string | undefined,
   resolveCommand: (server: string, command: string) => string = (_server, command) => command,
+  /** The user's servers for an agent that takes HTTP, where T3 can start a command on first use. */
+  relayedServers: ReadonlyArray<ResolvedMcpServer> = session?.tools?.servers ?? [],
 ): AcpMcpContext {
   if (session === undefined) {
     return { servers: [], acpServers: [], httpServers: [] };
@@ -1364,7 +1368,7 @@ export function acpMcpContext(
   const bridgeToolExposure = exposure === "deferred-proxy" ? exposure : undefined;
   // Both lists carry them: an agent that takes T3's server over ACP or HTTP
   // gets only that list, so the user's servers would otherwise be lost.
-  const userServers = acpUserMcpServers(session.tools?.servers ?? [], resolveCommand);
+  const userServers = acpUserMcpServers(relayedServers, resolveCommand);
   // The MCP gateway serves servers T3 signed in to at `<endpoint>/up/<name>`, with the session's
   // own bearer. Agents without HTTP MCP drop those, so they reach them through the stdio bridge.
   const sourceServers = session.tools?.servers ?? [];
@@ -2814,7 +2818,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           }
         }),
     ).pipe(Effect.map((pairs) => new Map(pairs)));
-  const readMcpContext = (threadId: ThreadId | null) =>
+  const readMcpContextIn = (cwd: string, threadId: ThreadId | null) =>
     threadId === null
       ? Effect.succeed(
           acpMcpContext(undefined, self, flavor.mcpOverHttp, flavor.deferMcpTools, callLauncher),
@@ -2822,6 +2826,13 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
       : Effect.gen(function* () {
           const session = yield* mcpSessions.read(threadId);
           const commands = yield* resolveCommands(session);
+          // An agent without HTTP keeps the commands: a stdio bridge to each would cost as much.
+          const relayed = flavor.mcpOverHttp
+            ? yield* McpProviderSession.withCommandsOnFirstUse(session, {
+                cwd,
+                environment: options.environment ?? hostEnvironment,
+              })
+            : session;
           return acpMcpContext(
             session,
             self,
@@ -2829,6 +2840,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             flavor.deferMcpTools,
             callLauncher,
             (server, command) => commands.get(server) ?? command,
+            relayed?.tools?.servers,
           );
         });
   const driver = flavor.driver;
@@ -2882,6 +2894,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             driver,
             nativeItemId: providerNativeId(nativeItemId),
           });
+        const sessionCwd = input.runtimePolicy.cwd ?? process.cwd();
+        const readMcpContext = (threadId: ThreadId | null) =>
+          readMcpContextIn(sessionCwd, threadId);
         const deriveProviderTurnId = (nativeTurnId: string) =>
           idAllocator.derive.providerTurn({
             driver,
@@ -3967,7 +3982,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             handleRuntimeTerminationAtGeneration(runtimeGeneration),
         ): AcpAdapterV2RuntimeInput => {
           return {
-            cwd: input.runtimePolicy.cwd ?? process.cwd(),
+            cwd: sessionCwd,
             runtimePolicy: input.runtimePolicy,
             ...(input.runtimePolicy.workspace === undefined
               ? {}
@@ -10762,7 +10777,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           driver,
           providerInstanceId: options.instanceId,
           status: "ready",
-          cwd: input.runtimePolicy.cwd ?? process.cwd(),
+          cwd: sessionCwd,
           model: input.modelSelection.model,
           capabilities: {
             ...capabilities,

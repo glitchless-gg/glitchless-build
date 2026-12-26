@@ -9,6 +9,8 @@ Before each job check Codex’s live schema or model list for free. Look for the
 
 Check usage limits. Confirm uploads, costs and account changes first. If the tool is blocked, keep the brief and tell the creator. Never start another CLI agent to work around it.
 
+If a request fails, read the error. Retry the same prompt, one at a time, after 30 seconds, 1, 2 and 4 minutes, then stop. Never retry a usage limit or refusal. Report missing images and any reset time.
+
 1. Read the game's art direction. Inspect references explicitly supplied for this task and assign each a purpose such as palette, identity or framing. Include only the necessary inputs.
 2. Describe the subject, pose, silhouette, materials, lighting, composition, palette, output use and exclusions. For a square cover keep one focal point readable as a small library tile. For a sprite use a stable baseline and request transparency when supported. For a model reference show the complete object with even lighting and a clear outline.
 3. Request one original result unless the creator asked for variants. Check the returned artifact or reported save path for this invocation. Avoid looking for the newest file across all user sessions. Preserve the original in the game's designated art location without overwriting an approved take.

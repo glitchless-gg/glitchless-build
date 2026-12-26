@@ -663,6 +663,23 @@ function hasUniqueViolation(cause: Cause.Cause<unknown>): boolean {
   return false;
 }
 
+// SQLite's primary codes for BUSY, LOCKED, NOMEM, READONLY, IOERR, FULL and CANTOPEN: the storage
+// refused the write, not the row, so the same write can succeed later.
+const STORAGE_UNAVAILABLE_CODES: ReadonlySet<number> = new Set([5, 6, 7, 8, 10, 13, 14]);
+
+function isStorageUnavailable(cause: Cause.Cause<unknown>): boolean {
+  const seen = new Set<unknown>();
+  let value: unknown = Cause.squash(cause);
+  while (Predicate.isObject(value) && !seen.has(value)) {
+    seen.add(value);
+    // Extended result codes keep the primary code in their low byte.
+    if (typeof value.errcode === "number" && STORAGE_UNAVAILABLE_CODES.has(value.errcode & 0xff))
+      return true;
+    value = value.cause;
+  }
+  return false;
+}
+
 export const RunExecutionServiceV2Error = Schema.Union([
   RunExecutionStartError,
   RunExecutionIngestError,
@@ -1851,8 +1868,42 @@ export const layer: Layer.Layer<
           }
           return { event, accepted };
         });
+        const eventArrivals = yield* Queue.sliding<void>(1);
+        // From the first held write on, later events of this stream can be stale when stored too.
+        let writesDelayed = false;
+        // A finalized run can no longer be failed, and ending its consumer would strand the
+        // children it still tracks. Hold the stream on a write that can succeed later, so order is
+        // kept, and pass over one that never can.
+        const outliveFailedWrite = <E, R>(
+          write: Effect.Effect<number, E, R>,
+          retryDelayMs = 1_000,
+        ): Effect.Effect<number, E, R> =>
+          write.pipe(
+            Effect.catchCauseIf(
+              (cause) => !Cause.hasInterruptsOnly(cause),
+              (cause) =>
+                Effect.gen(function* () {
+                  if (!(yield* Ref.get(rootRunFinalized))) return yield* Effect.failCause(cause);
+                  const retrying = isStorageUnavailable(cause);
+                  // One warning per held write: repeating it would flood the same full disk.
+                  if (!retrying || retryDelayMs === 1_000) {
+                    yield* Effect.logWarning(
+                      "orchestration V2 provider event write failed after its run ended",
+                      { runId: input.run.id, retrying, cause },
+                    );
+                  }
+                  if (!retrying) return 0;
+                  writesDelayed = true;
+                  yield* Effect.raceFirst(
+                    Effect.sleep(Duration.millis(retryDelayMs)),
+                    Queue.take(eventArrivals),
+                  );
+                  return yield* outliveFailedWrite(write, Math.min(retryDelayMs * 2, 30_000));
+                }),
+            ),
+          );
         // Per-event ingestion avoids adding a span for every provider snapshot.
-        const ingestDelivered = Effect.fnUntraced(function* (
+        const storeDelivered = Effect.fnUntraced(function* (
           event: ProviderAdapter.ProviderAdapterV2Event,
           deliveredEvent: ProviderAdapter.ProviderAdapterV2Event,
         ) {
@@ -1892,6 +1943,7 @@ export const layer: Layer.Layer<
             runId: input.run.id,
             nodeId: input.rootNode.id,
             event: deliveredEvent,
+            ...(writesDelayed ? { keepLaterEnd: true } : {}),
             ...(isRootProviderThreadUpdate
               ? rootTerminalAlreadySeen
                 ? {
@@ -1916,6 +1968,8 @@ export const layer: Layer.Layer<
           }
           return storedEvents.length;
         });
+        const ingestDelivered = (...events: Parameters<typeof storeDelivered>) =>
+          outliveFailedWrite(storeDelivered(...events));
         // The timer only wakes ingestion. The flush runs as an ingestion step outside any provider
         // batch, so it stays ordered with routing and snapshots, and a write has committed when
         // it returns.
@@ -2039,11 +2093,13 @@ export const layer: Layer.Layer<
             event.turnItem.streaming &&
             !reservedHeldTurnItemIds.has(event.turnItem.id)
           ) {
-            yield* turnItemPositions.allocate({
-              threadId: event.turnItem.threadId,
-              turnItemId: event.turnItem.id,
-              runId: event.turnItem.runId,
-            });
+            yield* outliveFailedWrite(
+              turnItemPositions.allocate({
+                threadId: event.turnItem.threadId,
+                turnItemId: event.turnItem.id,
+                runId: event.turnItem.runId,
+              }),
+            );
             reservedHeldTurnItemIds.add(event.turnItem.id);
           }
           if (event.type === "provider_thread.updated") {
@@ -2086,6 +2142,7 @@ export const layer: Layer.Layer<
         const providerEventFiber = yield* eventSink
           .consumeProviderEvents(
             eventSubscription.events.pipe(
+              Stream.tap(() => Queue.offer(eventArrivals, undefined)),
               Stream.merge(Stream.fromQueue(idleFlushTicks), { haltStrategy: "left" }),
             ),
             (event) =>

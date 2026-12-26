@@ -314,14 +314,15 @@ NodeTest.test(
   },
 );
 NodeTest.test(
-  "does not create a board through a linked game root or remove another game's marker on shutdown",
+  "opens one board for a linked game root and never removes another game's marker on shutdown",
   async (t) => {
     const { game, boards, temp, config } = fixture(t);
     const link = NodePath.join(temp, "link");
     NodeFS.symlinkSync(game, link, "junction");
-    await NodeAssert.rejects(boards.open(link, true));
-    NodeAssert.equal(NodeFS.existsSync(config), false);
-    await boards.open(game, true);
+    const port = await boards.open(link, true);
+    NodeAssert.equal(NodeFS.existsSync(config), true);
+    NodeAssert.equal(await boards.open(game, true), port);
+    NodeAssert.notEqual((await boards.review(link, { action: "list" })).status, "closed");
     const records = NodePath.join(game, ".glitchless", "board");
     NodeFS.renameSync(records, records + "-moved");
     NodeFS.symlinkSync(temp, records, "junction");
@@ -355,6 +356,53 @@ NodeTest.test(
   },
 );
 
+NodeTest.test(
+  "a helper's renders are grouped, decisions stay, and an edited config keeps Build's checks",
+  async (t) => {
+    const { temp, game, config, boards } = fixture(t);
+    const crew = "playable-level-Bd34eF";
+    const put = (file) => {
+      NodeFS.mkdirSync(NodePath.dirname(NodePath.join(game, file)), { recursive: true });
+      NodeFS.writeFileSync(NodePath.join(game, file), "fixture");
+    };
+    for (let i = 10; i < 50; i++) put(crew + "/renders/frame_" + i + ".png");
+    put(crew + "/poster.png");
+    put(crew + "/tmp/crop.png");
+    const base = "http://127.0.0.1:" + (await boards.open(game, true));
+    const look = async () => {
+      const view = await (await fetch(base + "/api/state")).json();
+      const items = view.sections.flatMap((section) => section.items);
+      return { view, ids: items.map((item) => item.id).sort() };
+    };
+    const first = await look();
+    const run = crew + "/renders/frame_####.png";
+    NodeAssert.deepEqual(first.ids, [crew + "/poster.png", run]);
+    NodeAssert.deepEqual(first.view.left, [
+      { section: crew, frames: 40, runs: 1, ignored: 1, over: 0 },
+    ]);
+    const token = /"token":"([a-f0-9]+)"/.exec(await (await fetch(base)).text())[1];
+    const vote = await fetch(base + "/api/verdict", {
+      method: "POST",
+      headers: { "x-board-owner": token },
+      body: JSON.stringify({ item: crew + "/poster.png", v: "keep" }),
+    });
+    NodeAssert.equal(vote.status, 200);
+
+    const settings = JSON.parse(NodeFS.readFileSync(config, "utf8"));
+    NodeFS.writeFileSync(config, JSON.stringify({ ...settings, ignore: ["*.png", "!tmp"] }));
+    const edited = await look();
+    NodeAssert.deepEqual(edited.ids, [crew + "/poster.png"]);
+    NodeAssert.equal(edited.view.marks[crew + "/poster.png"].v, "keep");
+
+    NodeFS.symlinkSync(temp, NodePath.join(game, "external"), "junction");
+    const sections = [{ title: "Outside", kind: "pictures", folder: "external" }];
+    NodeFS.writeFileSync(config, JSON.stringify({ sections, buildCrewFolders: true }));
+    const refused = await look();
+    NodeAssert.deepEqual(refused.ids, edited.ids);
+    NodeAssert.match(refused.view.problems[0], /last good settings.*linked/);
+  },
+);
+
 NodeTest.test("the first artist can exit without closing the creator's board", async (t) => {
   const { game } = fixture(t);
   let worker;
@@ -384,6 +432,7 @@ NodeTest.test("the first artist can exit without closing the creator's board", a
   await worker.terminate();
   NodeAssert.equal(NodeFS.existsSync(marker), false);
   const reopened = await openHostedBoard(artist, false);
+  NodeAssert.equal(reopened, port, "an open tab must find the board again");
   NodeAssert.equal(JSON.parse(NodeFS.readFileSync(marker, "utf8")).port, reopened);
   NodeAssert.ok((await fetch("http://127.0.0.1:" + reopened + "/api/ping")).ok);
   await host.close();

@@ -47,6 +47,7 @@ import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { Switch } from "../ui/switch";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { useMcpServerDialog } from "./McpServerDialog";
@@ -228,6 +229,37 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
       ) : null}
       {servers.dialog}
     </SettingsPageContainer>
+  );
+}
+
+function ServerStartup({
+  environmentId,
+  name,
+  disabled,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly name: string;
+  readonly disabled: boolean;
+}) {
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
+  const update = useAtomCommand(serverEnvironment.updateSettings);
+  const policy = useManagedPolicy(environmentId);
+  if (!settings?.mcpGatewayEnabled) return null;
+  return (
+    <label className="mt-1 flex w-fit items-center gap-2 text-xs text-muted-foreground">
+      <Switch
+        size="sm"
+        disabled={disabled || isManagedSettingPath(policy, "eagerMcpServers")}
+        checked={settings.eagerMcpServers.includes(name)}
+        onCheckedChange={(eager) =>
+          void update({
+            environmentId,
+            input: { patch: { setMcpServerEager: { name, eager } } },
+          })
+        }
+      />
+      <T>Start with every session</T>
+    </label>
   );
 }
 
@@ -652,6 +684,13 @@ function McpGatewayServerRow({
           )}
         >
           <ServerAddressText summary={server.summary} />
+          {canManage && config?.transport.type === "stdio" ? (
+            <ServerStartup
+              environmentId={environmentId}
+              name={server.name}
+              disabled={!canEdit || lockedReason !== undefined}
+            />
+          ) : null}
         </div>
 
         {note === null ? null : (
@@ -779,7 +818,7 @@ function mcpServerNoteCopy(
     case "local":
       return {
         label: gt({ context: "MCP server runs locally as a command" })`Local`,
-        detail: gt`Runs on this machine; agents start it themselves.`,
+        detail: gt`Runs on this machine.`,
       };
     case "insecure":
       return {

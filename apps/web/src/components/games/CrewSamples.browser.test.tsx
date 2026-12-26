@@ -8,15 +8,20 @@ import {
   EnvironmentId,
   MessageId,
   NodeId,
+  type OrchestrationV2Subagent,
   type OrchestrationV2TurnItem,
   PlanId,
   ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
   ThreadId,
   RunId,
   RuntimeRequestId,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import type { ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import "~/index.css";
@@ -27,6 +32,7 @@ import {
   makeThreadFixture,
   makeThreadProjectionFixture,
 } from "~/test-fixtures";
+import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
 import { GameContext } from "./gameContext";
 import { LiveCrew } from "./LiveCrew";
 import { useCrewStop } from "./CrewStop";
@@ -271,3 +277,88 @@ it("follows the active child run, on broadcast too, and never shows commands or 
   await expect.element(screen.getByText(/Needs approval/)).toBeVisible();
   await card.click();
 });
+
+it.each([
+  [false, 620],
+  [false, 375],
+  [true, 320],
+])(
+  "shows each swarm worker's details and shrinks to one line (rail %s, %i px)",
+  async (rail, width) => {
+    const original = [innerWidth, innerHeight] as const;
+    await page.viewport(rail ? 900 : width, 820);
+    await using _viewport = { [Symbol.asyncDispose]: () => page.viewport(...original) };
+    const key = rail
+      ? "glitchless-build:crew-card-expanded"
+      : "glitchless-build:composer-crew-expanded";
+    localStorage.removeItem(key);
+    useRightPanelStore.setState(useRightPanelStore.getInitialState());
+    using _stored = { [Symbol.dispose]: () => localStorage.removeItem(key) };
+    const onStudio = vi.fn();
+    const threadRef = scopeThreadRef(game.environmentId, ThreadId.make("swarm-lead"));
+    const run = {
+      id: RunId.make("lead-run"),
+      glitchlessCrew: { mode: "swarm", workers: [] },
+    } as unknown as NonNullable<ComponentProps<typeof GameContext>["value"]>["gameRun"];
+    const now = DateTime.nowUnsafe();
+    const helpers = [
+      "Party stage",
+      "Boss fight",
+      "Opening movie",
+      "Driving stage",
+      "Voice lines",
+      "Talking drum",
+    ].map((title): OrchestrationV2Subagent => ({
+      id: NodeId.make(title),
+      threadId: threadRef.threadId,
+      runId: RunId.make("lead-run"),
+      parentNodeId: NodeId.make("lead"),
+      origin: "app_owned",
+      createdBy: "agent",
+      driver: ProviderDriverKind.make("codex"),
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerThreadId: null,
+      childThreadId: ThreadId.make(title.replace(" ", "-")),
+      nativeTaskRef: null,
+      prompt: title,
+      title,
+      progress: "Working on " + title,
+      model: "gpt-5.6",
+      status: "running",
+      result: null,
+      startedAt: now,
+      completedAt: null,
+      updatedAt: now,
+    }));
+    const card = (
+      <GameContext value={{ game, threadRef, gameRun: run, helpers, research: helpers, onStudio }}>
+        <div style={{ width, marginInlineStart: "auto" }}>
+          <LiveCrew rail={rail} />
+        </div>
+      </GameContext>
+    );
+    const swarm = page.getByRole("button", { name: /^Swarm/ });
+    const boss = page.getByRole("button", { name: /^Boss fight/ });
+    {
+      await using _screen = await render(card);
+      await boss.hover();
+      await expect.element(page.getByText("running", { exact: true })).toBeVisible();
+      await boss.click();
+      expect(
+        selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef),
+      ).toMatchObject({ isOpen: true, activeSurfaceId: "thread:Boss-fight" });
+      expect(onStudio).not.toHaveBeenCalled();
+      await swarm.click();
+      await expect.element(boss).not.toBeInTheDocument();
+      await page.getByText("6 active").unhover();
+      await swarm.hover();
+      await expect.element(page.getByText("Boss fight", { exact: true })).toBeVisible();
+    }
+    await using _screen = await render(card);
+    await expect.element(swarm).toHaveAttribute("aria-expanded", "false");
+    await swarm.click();
+    await page.getByRole("button", { name: "View crew studio (+1)" }).click();
+    await page.getByRole("button", { name: "View crew studio", exact: true }).click();
+    expect(onStudio).toHaveBeenCalledTimes(2);
+  },
+);

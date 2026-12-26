@@ -28,6 +28,7 @@ import { playtestForQuestion } from "./playtestContext";
 import { matchFeedback, photoAttachment, useMatchShot, type MatchProps } from "./MatchShot";
 import { useStudyControls } from "./useStudyControls";
 import { toastManager } from "../ui/toast";
+import { recordWrapped } from "./wrappedCounts";
 import { forgetUnsent, useMounted, useUnsent } from "~/unsentDraft";
 
 type Pin = { x: number; y: number };
@@ -240,7 +241,14 @@ export function FeedbackForm({
           : images
             ? await deliver(caption, images)
             : await deliver(caption);
-      if (context) feedbackDispatched(context.game.id, id);
+      if (context) {
+        feedbackDispatched(context.game.id, id);
+        recordWrapped(context.game.environmentId, {
+          type: "feedback",
+          game: context.game.id,
+          input: input ?? "Other",
+        });
+      }
       if (current() === snapshot && currentImage() === image) {
         if (screenshot) match.removeScreenshot();
         clear();

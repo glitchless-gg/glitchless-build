@@ -143,6 +143,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverRetryResourceTelemetry]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverGetUsageSummary]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverRefreshUsageRates]: AuthDiagnosticsReadScope,
+  [WS_METHODS.serverGetWrappedHistory]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverSignalProcess]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverReportClientActivity]: AuthOrchestrationReadScope,
   [WS_METHODS.scheduledTasksSubscribe]: AuthOrchestrationReadScope,
@@ -206,6 +207,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.projectsGameLibrary]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectsSyncGame]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsGameComputers]: AuthOrchestrationReadScope,
+  [WS_METHODS.projectsUndoHistoryUsage]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectsAssetBoard]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsAssetReview]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsSpectator]: AuthPreviewOperateScope,
@@ -350,6 +352,9 @@ const requiredScopesForRpcCall = (
   if (method === WS_METHODS.serverRetryResourceTelemetry) {
     return [AuthEnvironmentMaintainScope, AuthDiagnosticsReadScope];
   }
+  // It names games and says when someone works, so reading either alone is not enough.
+  if (method === WS_METHODS.serverGetWrappedHistory)
+    return [AuthDiagnosticsReadScope, AuthOrchestrationReadScope];
   if (method === WS_METHODS.assetsCreateUrl) {
     const { resource } = decodeAssetCreateUrlInput(payload);
     return [

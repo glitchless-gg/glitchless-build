@@ -458,8 +458,10 @@ import {
   UsageSummaryInput,
   UsageTokenTotals,
 } from "./usage.ts";
+import { WrappedHistory, WrappedHistoryInput, WrappedReadError, WrappedSignal } from "./wrapped.ts";
 import {
   StorageCleanupReport,
+  UndoHistoryUsage,
   DatabaseReclaimError,
   DatabaseStorageStatus,
   GameDirection,
@@ -552,6 +554,7 @@ export const WS_METHODS = {
   projectsGameLibrary: "projects.gameLibrary",
   projectsSyncGame: "projects.syncGame",
   projectsGameComputers: "projects.gameComputers",
+  projectsUndoHistoryUsage: "projects.undoHistoryUsage",
   projectsAssetBoard: "projects.assetBoard",
   projectsAssetReview: "projects.assetReview",
   projectsPlayable: "projects.playable",
@@ -717,6 +720,8 @@ export const WS_METHODS = {
   serverReportClientActivity: "server.reportClientActivity",
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
+  serverGetWrappedHistory: "server.getWrappedHistory",
+  serverRecordWrapped: "server.recordWrapped",
 
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
@@ -1377,6 +1382,17 @@ const WsServerRefreshUsageRatesRpc = Rpc.make(WS_METHODS.serverRefreshUsageRates
   error: EnvironmentAuthorizationError,
 });
 
+const WsServerGetWrappedHistoryRpc = Rpc.make(WS_METHODS.serverGetWrappedHistory, {
+  payload: WrappedHistoryInput,
+  success: WrappedHistory,
+  error: Schema.Union([EnvironmentAuthorizationError, WrappedReadError]),
+});
+
+const WsServerRecordWrappedRpc = Rpc.make(WS_METHODS.serverRecordWrapped, {
+  payload: WrappedSignal,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsServerSignalProcessRpc = Rpc.make(WS_METHODS.serverSignalProcess, {
   payload: ServerSignalProcessInput,
   success: ServerSignalProcessResult,
@@ -1940,6 +1956,12 @@ const WsProjectsGameComputersRpc = Rpc.make(WS_METHODS.projectsGameComputers, {
   success: GameComputers,
   error: EnvironmentAuthorizationError,
   stream: true,
+});
+// Reads the project's whole Git folder, for up to a minute: only when someone asks.
+const WsProjectsUndoHistoryUsageRpc = Rpc.make(WS_METHODS.projectsUndoHistoryUsage, {
+  payload: Schema.Struct({ projectId: ProjectId }),
+  success: UndoHistoryUsage,
+  error: EnvironmentAuthorizationError,
 });
 const WsProjectsAssetBoardRpc = Rpc.make(WS_METHODS.projectsAssetBoard, {
   payload: Schema.Struct({ projectId: ProjectId }),
@@ -3188,6 +3210,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerPrepareTriageRpc,
   WsServerGetUsageSummaryRpc,
   WsServerRefreshUsageRatesRpc,
+  WsServerGetWrappedHistoryRpc,
+  WsServerRecordWrappedRpc,
   WsServerSignalProcessRpc,
   WsWorkflowsSubscribeRpc,
   WsWorkflowsCountsRpc,
@@ -3272,6 +3296,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsAssetBoardRpc,
   WsProjectsSyncGameRpc,
   WsProjectsGameComputersRpc,
+  WsProjectsUndoHistoryUsageRpc,
   WsProjectsAssetReviewRpc,
   WsProjectsPlayableRpc,
   WsProjectsPlayableHeadsRpc,

@@ -215,7 +215,7 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   requiredTool: Schema.optional(
     CrewTool.annotate({
       description:
-        "Tool the worker must use. Check orchestrator_capabilities with requiredTool first. Leave target unset for Build to route it. This grants no spending or upload permission.",
+        "Tool the worker must use. Check orchestrator_capabilities with requiredTool first. Leave target unset for Build to route it, unless the user asked for a model. This grants no spending or upload permission.",
     }),
   ),
   keepAwake: Schema.optional(
@@ -810,6 +810,8 @@ export const OrchestratorMcpProviderCapability = Schema.Struct({
       options: Schema.optional(Schema.Array(OrchestratorMcpModelOption)),
       /** Set only on the user's favorite models. */
       favorite: Schema.optional(Schema.Literal(true)),
+      /** Hidden from the user's model picker, but still usable when they ask for it by name. */
+      hidden: Schema.optional(Schema.Literal(true)),
     }),
   ),
   /** Models left out of `models`: unlisted visible models, or matches past the cap with `search`. */
@@ -957,6 +959,15 @@ export const OrchestratorMcpCapabilitiesResult = Schema.Struct({
           providerInstanceId: ProviderInstanceId,
           model: Schema.String,
         }),
+      ),
+      /** Other connected accounts with the tool, for when the creator asks for one. */
+      outsideCrew: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            providerInstanceId: ProviderInstanceId,
+            model: Schema.String,
+          }),
+        ),
       ),
     }),
   ),

@@ -173,6 +173,18 @@ it("reports failed playability probes even when the tool call completed", () => 
   }
 });
 
+it("credits a renamed Antigravity server to the tool it stands for", () => {
+  for (const [toolName, tool] of [
+    ["build-glitchless-ui.ui_add", "ui_add"],
+    ["build-glitchless-local-2.glitchless_board", "glitchless_board"],
+    ["build-suno-2.run", "Suno"],
+  ] as const) {
+    expect(new BuildTaskAttempts(400).tool({ ...call, toolName }, "game")[0]).toMatchObject({
+      tool,
+    });
+  }
+});
+
 it("skips unapproved tools, unfinished calls, non-executions and calls across consent windows", () => {
   for (const toolName of [
     null,
@@ -182,7 +194,7 @@ it("skips unapproved tools, unfinished calls, non-executions and calls across co
     "build-suno-1.run",
     "build-suno-personal.run",
     "build-private.run",
-    "build-glitchless-ui.ui_add",
+    "build-glitchless-ui.private",
   ]) {
     expect(new BuildTaskAttempts(400).tool({ ...call, toolName }, "game")).toEqual([]);
   }

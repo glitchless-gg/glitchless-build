@@ -50,8 +50,15 @@ import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as ServerConfig from "../config.ts";
+import { FetchHttpClient } from "effect/http";
+import * as CommandRelay from "../mcp/CommandRelay.ts";
+import * as McpClientOAuth from "../mcp/McpClientOAuth.ts";
+import * as McpGateway from "../mcp/McpGateway.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
   CodexProviderCapabilitiesV2,
@@ -440,6 +447,7 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
     readonly scopeCloseReached?: Deferred.Deferred<void>;
     readonly scopeCloseGate?: Deferred.Deferred<void>;
     readonly eventStreamsEnded?: Queue.Queue<ProviderSessionId>;
+    readonly runtime?: Partial<ProviderAdapter.ProviderAdapterV2SessionRuntime>;
   } = {},
 ) {
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
@@ -601,6 +609,7 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
               ),
               Effect.andThen(archive === true ? (options.archive ?? Effect.void) : Effect.void),
             ),
+          ...options.runtime,
           respondToRuntimeRequest: () => Effect.void,
           readThreadSnapshot: () => unimplemented("readThreadSnapshot unused in test"),
           rollbackThread: () => unimplemented("rollbackThread unused in test"),
@@ -650,6 +659,7 @@ function layerTest(input: {
   readonly scopeCloseReached?: Deferred.Deferred<void>;
   readonly scopeCloseGate?: Deferred.Deferred<void>;
   readonly eventStreamsEnded?: Queue.Queue<ProviderSessionId>;
+  readonly runtime?: Partial<ProviderAdapter.ProviderAdapterV2SessionRuntime>;
   readonly retired?: Deferred.Deferred<void>;
   readonly releaseRecorded?: Deferred.Deferred<void>;
   readonly pauseReleaseStatusWrite?: {
@@ -657,6 +667,7 @@ function layerTest(input: {
     readonly resume: Deferred.Deferred<void>;
   };
   readonly serverSettingsLayer?: ReturnType<typeof ServerSettings.layerTest>;
+  readonly gatewayLayer?: Layer.Layer<McpGateway.McpGateway | CommandRelay.CommandRelay>;
   readonly installationGateLayer?: Layer.Layer<ProviderInstallationGate.ProviderInstallationGate>;
   readonly portDiscoveryLayer?: Layer.Layer<PortScanner.PortDiscovery>;
 }) {
@@ -721,6 +732,7 @@ function layerTest(input: {
       ...(input.eventStreamsEnded === undefined
         ? {}
         : { eventStreamsEnded: input.eventStreamsEnded }),
+      ...(input.runtime && { runtime: input.runtime }),
     }).pipe(
       Effect.map((adapter) =>
         ProviderAdapterRegistry.layerSingle(
@@ -785,6 +797,7 @@ function layerTest(input: {
           input.installationGateLayer ?? ProviderInstallationGate.layer,
           ThreadCommandExecutor.layer,
           ...(input.serverSettingsLayer === undefined ? [] : [input.serverSettingsLayer]),
+          ...(input.gatewayLayer === undefined ? [] : [input.gatewayLayer]),
           layerTestProjectService,
           ...(input.portDiscoveryLayer === undefined ? [] : [input.portDiscoveryLayer]),
         ),
@@ -885,6 +898,15 @@ const unreadableSettings =
       }),
     ).pipe(Layer.provide(layer));
 
+const layerTestGateway = CommandRelay.layer.pipe(
+  Layer.provideMerge(McpGateway.layer),
+  Layer.provide(McpClientOAuth.layer),
+  Layer.provide(ServerSecretStore.layer),
+  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-session-gateway-test-" })),
+  Layer.provide(Layer.mergeAll(FetchHttpClient.layer, NodeServices.layer, NodeCrypto.layer)),
+  Layer.orDie,
+);
+
 function runBrowserAccessScenario(input: {
   readonly enableAgentBrowserAccess: boolean;
   readonly projectOverride: boolean;
@@ -901,6 +923,7 @@ function runBrowserAccessScenario(input: {
   readonly mcpServers?: ServerSettingsType["mcpServers"];
   readonly projectMcpServers?: McpServerProjectOverrides;
   readonly disabledAgentMcpServers?: ReadonlyArray<string>;
+  readonly mcpGatewayEnabled?: boolean;
 }) {
   return Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);
@@ -946,12 +969,14 @@ function runBrowserAccessScenario(input: {
           state,
           idleTimeoutMs: 1_000,
           mcpConfigs,
+          gatewayLayer: layerTestGateway,
           serverSettingsLayer: (input.settingsUnreadable === true ||
             input.settingsReadsBeforeFailure !== undefined
             ? unreadableSettings(input.settingsReadsBeforeFailure ?? 0)
             : (layer: ReturnType<typeof ServerSettings.layerTest>) => layer)(
             ServerSettings.layerTest({
               enableAgentBrowserAccess: input.enableAgentBrowserAccess,
+              mcpGatewayEnabled: input.mcpGatewayEnabled ?? false,
               ...(input.mcpServers === undefined ? {} : { mcpServers: input.mcpServers }),
               ...(input.disabledAgentMcpServers === undefined
                 ? {}
@@ -1151,6 +1176,125 @@ it.effect("ProviderSessionManagerV2 releases sessions when their provider instan
 
     yield* effect.pipe(
       Effect.provide(layerTest({ state, idleTimeoutMs: 60_000, eventStreamsEnded, retired })),
+    );
+  }),
+);
+
+const NO_MAC = "00:00:00:00:00:00";
+it.effect.each<{
+  readonly outcome: string;
+  readonly address: string | undefined;
+  /** Hardware address by IP address of the interfaces that are up after the change. */
+  readonly up?: Readonly<Record<string, string>>;
+  readonly reopens?: boolean;
+  readonly shared?: boolean;
+  readonly listening?: boolean;
+  readonly unmarked?: boolean;
+  readonly wakingUp?: boolean;
+  readonly working?: boolean;
+  readonly hidden?: boolean;
+}>([
+  { outcome: "reopens an idle session", address: "192.168.7.5", reopens: true },
+  {
+    outcome: "reopens an idle session behind a new VPN",
+    address: "10.9.0.2",
+    up: { "10.0.1.2": "aa:00:00:00:00:01", "10.9.0.2": NO_MAC },
+    reopens: true,
+  },
+  {
+    outcome: "keeps a session whose network is still up",
+    address: "10.0.1.3",
+    up: { "10.0.1.2": "aa:00:00:00:00:01", "10.0.1.3": "aa:00:00:00:00:02" },
+  },
+  { outcome: "keeps a session with a dev server", address: "192.168.7.5", listening: true },
+  { outcome: "keeps a session not marked for this", address: "192.168.7.5", unmarked: true },
+  { outcome: "keeps a session while offline", address: undefined },
+  { outcome: "keeps a session in a sandbox", address: "192.168.7.5", hidden: true },
+  { outcome: "keeps a session that just woke up", address: "192.168.7.5", wakingUp: true },
+  {
+    outcome: "keeps a shared thread that still works",
+    address: "192.168.7.5",
+    shared: true,
+    working: true,
+  },
+  { outcome: "unloads its own thread from a shared one", address: "192.168.7.5", shared: true },
+])("after a network change the next turn $outcome", (row) =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    const address = yield* Ref.make<string | undefined>("10.0.1.2");
+    yield* Effect.gen(function* () {
+      const eventSink = yield* EventSink.EventSinkV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const now = yield* DateTime.now;
+      const providerSessionId = idAllocator.derive.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+      });
+      const start = Effect.fnUntraced(function* (nativeThreadId: string) {
+        const threadId = ThreadId.make(`thread-provider-session-manager-${nativeThreadId}`);
+        yield* eventSink.write({
+          events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+        });
+        const open = manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+        const runtime = yield* open;
+        const providerThread = makeProviderThread({
+          idAllocator,
+          threadId,
+          providerSessionId,
+          now,
+          nativeThreadId,
+        });
+        yield* runtime.resumeThread({ providerThread });
+        return { open, runtime, providerThread };
+      });
+      const idle = yield* start("idle");
+      const nextTurns = Effect.gen(function* () {
+        if (!row.reopens) assert.strictEqual(yield* idle.open, idle.runtime);
+        yield* Ref.set(address, row.address);
+        assert.equal((yield* idle.open) !== idle.runtime, row.reopens === true);
+      });
+      if (row.shared) {
+        const busy = yield* start("busy");
+        yield* manager.holdForTurnStart(
+          { providerSessionId, providerThreadId: busy.providerThread.id, runOrdinal: 1 },
+          nextTurns,
+        );
+      } else {
+        yield* nextTurns;
+      }
+      const { unloadedNativeThreadIds } = yield* Ref.get(state);
+      assert.deepEqual(unloadedNativeThreadIds, row.shared && !row.working ? ["idle"] : []);
+    }).pipe(
+      Effect.provide(
+        layerTest({
+          state,
+          idleTimeoutMs: 60_000,
+          ...(!row.shared && { capabilities: ExclusiveCapabilities }),
+          runtime: {
+            ...(!row.unmarked && { releaseOnNetworkChange: Effect.succeed(!row.wakingUp) }),
+            ...(row.working && { hasPendingBackgroundWorkForThread: () => Effect.succeed(true) }),
+          },
+          portDiscoveryLayer: PortScanner.layerTestWith({
+            hasAgentServerForThreads: () => Effect.succeed(row.listening === true),
+          }),
+        }),
+      ),
+      Effect.provideService(HostProcess.InternetAddress, Ref.get(address)),
+      Effect.provideService(HostProcess.NetworkInterfaces, () => {
+        if (row.hidden) throw new Error("Unknown system error 97");
+        return {
+          up: Object.entries(row.up ?? { [row.address ?? ""]: "aa:00:00:00:00:03" }).map(
+            ([ip, mac]) => ({
+              address: ip,
+              mac,
+              netmask: "255.255.255.0",
+              family: "IPv4" as const,
+              internal: false,
+              cidr: null,
+            }),
+          ),
+        };
+      }),
     );
   }),
 );
@@ -2305,6 +2449,20 @@ it.effect.each(["missing", "file"] as const)(
         );
       }).pipe(Effect.provide(layerTest({ state, idleTimeoutMs: 60_000 })));
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+
+it.effect("offers to start command servers on first use only with the MCP gateway on", () =>
+  Effect.gen(function* () {
+    for (const mcpGatewayEnabled of [false, true]) {
+      const session = yield* runBrowserAccessScenario({
+        enableAgentBrowserAccess: false,
+        projectOverride: false,
+        mcpGatewayEnabled,
+      });
+      assert.isDefined(session);
+      assert.strictEqual(session.relayCommands !== undefined, mcpGatewayEnabled);
+    }
+  }),
 );
 
 it.effect(

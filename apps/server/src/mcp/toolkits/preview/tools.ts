@@ -43,7 +43,7 @@ const PreviewToolFailure = Schema.Union([PreviewAutomationError, OrchestratorMcp
 export const GameCheckToolkit = Toolkit.make(
   Tool.make("game_check", {
     description:
-      "Check startup and SDK by relative HTML path in muted Play. previewRepaired means SDK fix. testMovement checks a speaking rig with cast-check.mjs (jaw, both eyes, lips, action), Mazat controls or a swordCheck parry, foot drift and grip.",
+      "Check startup and SDK by relative HTML path in muted Play. previewRepaired means SDK fix. testMovement checks a speaking rig with cast-check.mjs (jaw, both eyes, lips, action), Mazat controls or a swordCheck parry, foot drift and grip. Path .glitchless/play.json checks the version list: fix playMap.skipped.",
     parameters: Schema.Struct({
       path: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(512)),
       testMovement: Schema.optionalKey(Schema.Boolean),

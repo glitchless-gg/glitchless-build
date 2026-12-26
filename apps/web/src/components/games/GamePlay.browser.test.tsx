@@ -868,6 +868,82 @@ it.each([1320, 375])(
   },
 );
 
+it.each([1320, 375])(
+  "keeps good versions, names the skipped ones and says when the folder is gone at %i px",
+  async (width) => {
+    const { innerWidth, innerHeight } = window;
+    await using _size = { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };
+    await page.viewport(width, 800);
+    const send = vi.fn(async (_text: string) => {});
+    const refresh = vi.fn();
+    const good: PlayVersion = {
+      id: "one",
+      name: "Version 1",
+      engine: "godot",
+      path: "project.godot",
+      stamp: "a".repeat(32),
+    };
+    const view = (props: Partial<React.ComponentProps<typeof GamePlayProvider>>) => (
+      <GameContext
+        value={{
+          game,
+          threadRef: scopeThreadRef(game.environmentId, ThreadId.make("fixture")),
+          project: "godot",
+          onSendFeedback: send,
+        }}
+      >
+        <GamePlayProvider
+          enabled
+          cwd={game.workspaceRoot}
+          isServerThread
+          scripts={[]}
+          canOperateTerminal
+          canOperateThread={false}
+          previewTabId={null}
+          onRun={vi.fn()}
+          saveProjectScript={vi.fn()}
+          updateProjectScript={vi.fn()}
+          deleteProjectScript={vi.fn()}
+          onLaunchChanged={refresh}
+          {...props}
+        >
+          <GamePlayButton rail />
+        </GamePlayProvider>
+      </GameContext>
+    );
+    await using screen = await render(
+      view({
+        routes: [good],
+        primary: good,
+        problems: [
+          { entry: "Mask Powers", position: 2, reason: "missing" },
+          { position: 3, field: "name", reason: "secret" },
+          { reason: "default" },
+        ],
+      }),
+    );
+    await expect.element(screen.getByText("Some versions need attention.")).toBeVisible();
+    await screen.getByRole("button", { name: "Versions" }).click();
+    await expect.element(page.getByText("Version 1", { exact: true })).toBeVisible();
+    for (const text of [
+      "Mask Powers",
+      "Its file isn’t in the game folder.",
+      "Entry 3",
+      "Its name looks like a password or key. Give it another name.",
+      "Version list",
+    ])
+      await expect.element(page.getByText(text, { exact: true })).toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+    await page.getByRole("menuitem", { name: "Fix with Glitchy" }).click();
+    expect(send).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("playMap.skipped"));
+    await screen.rerender(view({ linkUnavailable: true }));
+    await expect.element(screen.getByText("This game’s folder isn’t available.")).toBeVisible();
+    await screen.getByRole("button", { name: "Versions" }).click();
+    await page.getByRole("menuitem", { name: "Check again" }).click();
+    expect(refresh).toHaveBeenCalledOnce();
+  },
+);
+
 it.each([1320, 375])("says which computer a game opens on at %i px", async (width) => {
   const { innerWidth, innerHeight } = window;
   await using _size = { [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight) };

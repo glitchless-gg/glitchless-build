@@ -52,7 +52,7 @@ export function RailTip({
   render,
   children,
 }: {
-  tip: string | undefined;
+  tip: ReactNode;
   side?: "left" | "top";
   render: ReactElement;
   children: ReactNode;

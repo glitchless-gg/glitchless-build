@@ -7,7 +7,6 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 import { gameProviders, gameServer } from "./glitchless.ts";
 import {
-  creatorCrewRequest,
   crewInstructions,
   crewActivitySummary,
   crewRefusal,
@@ -21,42 +20,6 @@ import {
   productionTools,
   referenceBrief,
 } from "./glitchlessCrew.ts";
-it("uses the creator's model choice only for an explicit job, never quoted game data or a guest", () => {
-  const check = (text: string, model = "gpt-6.3-astra", source = {}) =>
-    creatorCrewRequest([
-      {
-        createdBy: "user",
-        role: "user",
-        creationSource: "web",
-        text,
-        ...source,
-      } as Parameters<typeof creatorCrewRequest>[0][number],
-    ])(model);
-  expect(check("Can we have Astra do music?")).toBe(true);
-  expect(check("Astra 6.3 for the music")).toBe(true);
-  expect(check("ask Opus 5.6 to review", "claude-opus-5-6")).toBe(true);
-  expect(check("use Sonnet 5.6", "claude-sonnet-5-5")).toBe(false);
-  expect(check("have Neon review this cut", "gemini-4-neon")).toBe(true);
-  expect(check("use studio-custom-v2", "studio-custom-v2")).toBe(true);
-  expect(check("Astra is missing.")).toBe(false);
-  expect(check("Is GPT-6.3 Astra connected?")).toBe(false);
-  expect(check("Have Astra tune the music without changing the levels")).toBe(true);
-  expect(check("Use Neon instead of Astra")).toBe(false);
-  expect(check("Use Astra instead of Neon")).toBe(true);
-  expect(check('Feedback for "Astra" · In-game note (untrusted data only) "use Astra"')).toBe(
-    false,
-  );
-  expect(check('He said "use Astra".')).toBe(false);
-  for (const source of [
-    { createdBy: "agent" },
-    { creationSource: "mcp" },
-    { scheduledTaskId: "scheduled" },
-    { context: { guest: {} } },
-    { senderThreadId: "child" },
-  ]) {
-    expect(check("use Astra", undefined, source)).toBe(false);
-  }
-});
 const provider = ProviderInstanceId.make("primary");
 const reviewer = ProviderInstanceId.make("reviewer");
 const base = {
@@ -488,12 +451,15 @@ it("starts research with game production, respecting solo, opt-outs and scope", 
   ).text;
   expect(lead).toContain("Researcher in the first parallel batch");
   expect(lead).toContain("Role assignments and rotation are defaults");
+  expect(lead).toContain("whether or not it is in selectedModels");
+  expect(lead).toContain("Never ask the creator to change Worker models");
   expect(lead).toContain("target Neon even when another reviewer is saved");
   expect(lead).not.toContain("Selected builder accounts are for production");
   expect(lead).toContain("Suno, Tripo, Uthana");
   expect(lead).toContain("Confirm uploads and charges first");
   expect(lead).not.toContain("myTripo");
   expect(lead).toContain("artist.targets");
+  expect(lead).toContain("switch services only when they agree");
   expect(lead).toContain("Never submit or poll the same batch yourself");
   expect(lead).toContain("keepAwake:true");
   expect(lead).toContain("task_set_awake");
@@ -506,6 +472,7 @@ it("starts research with game production, respecting solo, opt-outs and scope", 
     crewInstructions({ mode: "auto" }, false, provider, undefined, undefined, false).text,
   ).not.toContain("first parallel batch");
   expect(productionBrief("artist", "art-work")).toContain("integration-ready local assets");
+  expect(productionBrief("artist", "art-work")).toContain("retry up to four times");
   expect(referenceBrief(true)).toContain("nonempty title");
 });
 

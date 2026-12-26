@@ -109,6 +109,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -913,6 +914,12 @@ export interface ProjectionStoreV2Shape {
     threadId: ThreadId,
     runIds?: ReadonlyArray<RunId>,
   ) => Effect.Effect<ReadonlyArray<OrchestrationV2TurnItem>, ProjectionStoreV2Error>;
+  /** Sums a cost over the turn-start history. Stops reading once the sum reaches `limit`. */
+  readonly sumTurnStartHistory: (
+    threadId: ThreadId,
+    cost: (item: OrchestrationV2TurnItem) => number,
+    limit: number,
+  ) => Effect.Effect<number, ProjectionStoreV2Error>;
   readonly getProviderSwitchHistory: (
     threadId: ThreadId,
     runIds?: ReadonlyArray<RunId>,
@@ -1574,6 +1581,7 @@ const shellIndexLineage = (row: {
 });
 
 const encodeIdList = Schema.encodeSync(Schema.fromJsonString(Schema.Array(Schema.String)));
+const encodeRowIdList = Schema.encodeSync(Schema.fromJsonString(Schema.Array(Schema.Number)));
 
 // Empty filters still scan SQLite rows; short-circuit them, including turnItemTypes: [].
 const matchesNothing = (...filters: ReadonlyArray<ReadonlyArray<unknown> | undefined>) =>
@@ -2671,6 +2679,9 @@ const isInlineWorkOutput = (payloadJson: string) => {
     INLINE_TOOL_NAME.test(payloadJson.slice(toolName.index + toolName[0].length))
   );
 };
+
+/** Past this many runs, reading one item type across the thread can cost less than their items. */
+const MAX_RUN_INDEX_RUNS = 4;
 
 type ProjectionStoreServices = SqlClient.SqlClient | Digest.Digest;
 
@@ -4468,20 +4479,31 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       return { query, turnDeferredWorkByAnchorId };
     });
 
-    const turnItemPredicates = (threadId: ThreadId, filter: ProjectionRecordFilter | undefined) =>
+    const turnItemPredicates = (
+      threadId: ThreadId,
+      filter: ProjectionRecordFilter | undefined,
+      typeColumn = "type",
+    ) =>
       sql`
         ${filter?.turnItemRequestIds === undefined ? sql`` : sql`AND json_extract(payload_json, '$.requestId') IN (SELECT value FROM json_each(${encodeIdList(filter.turnItemRequestIds)}))`}
-        ${filter?.turnItemTypes === undefined ? sql`` : sql`AND type IN (SELECT value FROM json_each(${encodeIdList(filter.turnItemTypes)}))`}
+        ${filter?.turnItemTypes === undefined ? sql`` : sql`AND ${sql.literal(typeColumn)} IN (SELECT value FROM json_each(${encodeIdList(filter.turnItemTypes)}))`}
         ${filter?.turnItemStatuses === undefined ? sql`` : sql`AND status IN (SELECT value FROM json_each(${encodeIdList(filter.turnItemStatuses)}))`}
         ${filter?.turnItemRunId === undefined ? sql`` : sql`AND run_id = ${filter.turnItemRunId}`}
         ${filter?.turnItemNodeIds === undefined ? sql`` : sql`AND node_id IN (SELECT value FROM json_each(${encodeIdList(filter.turnItemNodeIds)}))`}
         ${filter?.turnItemRunIds === undefined ? sql`` : turnItemRunIdsMatch(threadId, filter.turnItemRunIds)}
       `;
 
-    const turnItemMatch = (threadId: ThreadId, filter: ProjectionRecordFilter | undefined) => sql`
-      ${threadColumn(filter?.turnItemNodeIds)} = ${threadId}
-        ${turnItemPredicates(threadId, filter)}
-    `;
+    // For a few runs, the unary + keeps SQLite on the run index. It rates the type index as good,
+    // and that one visits every item of the type in the thread.
+    const turnItemMatch = (threadId: ThreadId, filter: ProjectionRecordFilter | undefined) => {
+      const runIds = filter?.turnItemRunIds;
+      const fewRuns =
+        runIds !== undefined && runIds.length <= MAX_RUN_INDEX_RUNS && !runIds.includes(null);
+      return sql`
+        ${threadColumn(filter?.turnItemNodeIds)} = ${threadId}
+          ${turnItemPredicates(threadId, filter, fewRuns ? "+type" : "type")}
+      `;
+    };
 
     // SQLite seeks no OR of `run_id IN (...)` and `run_id IS NULL` on the run index and walks the
     // whole thread instead, so a mixed list seeks each part on its own.
@@ -6171,13 +6193,14 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
     const getLimitRecoveryCandidates = Effect.fn("ProjectionStore.getLimitRecoveryCandidates")(
       function* (options: Parameters<ProjectionStoreV2Shape["getLimitRecoveryCandidates"]>[0]) {
         const rows = yield* sql<{
+          readonly thread_id: string;
           readonly payload_json: string;
           readonly run_id: string;
           readonly completed_at: string | null;
           readonly failure_payload_json: string;
           readonly last_error: string | null;
         }>`
-          SELECT t.payload_json, r.run_id, r.completed_at,
+          SELECT t.thread_id, t.payload_json, r.run_id, r.completed_at,
             item.payload_json AS failure_payload_json,
             (
               SELECT json_extract(session.payload_json, '$.lastError')
@@ -6279,8 +6302,20 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         `;
         const candidates: Array<ProjectionLimitRecoveryCandidate> = [];
         for (const row of rows) {
-          const thread = yield* decodeThreadPayload(row.payload_json);
-          const item = yield* decodeTurnItemPayload(row.failure_payload_json);
+          const decoded = yield* Effect.all([
+            decodeThreadPayload(row.payload_json),
+            decodeTurnItemPayload(row.failure_payload_json),
+          ]).pipe(
+            Effect.tapError((cause) =>
+              Effect.logWarning("Skipped an unreadable thread during usage-limit recovery", {
+                threadId: row.thread_id,
+                cause,
+              }),
+            ),
+            Effect.option,
+          );
+          if (Option.isNone(decoded)) continue;
+          const [thread, item] = decoded.value;
           const summary = threadErrorSummary(
             item.type === "error" ? item.failure : null,
             row.last_error,
@@ -6746,8 +6781,28 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               SELECT payload_json FROM orchestration_v2_projection_checkpoint_scopes
               WHERE thread_id = ${threadId} AND scope_id IN ${sql.in(nodes.flatMap((node) => (node.checkpointScopeId === null ? [] : [node.checkpointScopeId])))} ORDER BY ordinal_within_parent ASC, scope_id ASC
             `.pipe(Effect.flatMap(decodeRows(decodeCheckpointScopePayload, threadId)));
+            const run = runs.find((source) => source.id === runId);
+            const startProviderThreadId = run?.providerThreadId ?? null;
+            const startNativeThreadId =
+              providerThreads.find((candidate) => candidate.id === startProviderThreadId)
+                ?.nativeThreadRef?.nativeId ?? null;
+            // A long thread's handoffs list megabytes of omitted item IDs. Cut them in SQLite unless this
+            // start can deliver the handoff, count it as covered or write it back: a rewind resends fork
+            // history on any provider thread, and settling a cut turn rewrites what its session took.
             const contextHandoffs = yield* sql<PayloadRow>`
-              SELECT payload_json FROM orchestration_v2_projection_context_handoffs
+              SELECT CASE
+                WHEN target_run_id = ${runId}
+                  OR to_provider_thread_id IS ${startProviderThreadId}
+                  OR json_type(payload_json, '$.delivery') IS NULL
+                  OR json_extract(payload_json, '$.delivery.nativeThreadId') IS ${startNativeThreadId}
+                  OR json_extract(payload_json, '$.transferId') IN (
+                    SELECT context_transfer_id FROM orchestration_v2_projection_context_transfers
+                    WHERE target_thread_id = ${threadId} AND type = 'fork'
+                  )
+                THEN payload_json
+                ELSE json_remove(payload_json, '$.history.omittedItemIds', '$.delivery.omittedItemIds')
+              END AS payload_json
+              FROM orchestration_v2_projection_context_handoffs
               WHERE thread_id = ${threadId} ORDER BY rowid ASC
             `.pipe(Effect.flatMap(decodeRows(decodeContextHandoffPayload, threadId)));
             // The fork into this thread and the transfers its handoffs came from, not the thousands of delegated results.
@@ -6773,7 +6828,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               WHERE bindings.thread_id = ${threadId}
               ORDER BY sessions.updated_at ASC, sessions.provider_session_id ASC
             `.pipe(Effect.flatMap(decodeRows(decodeProviderSessionPayload, threadId)));
-            const run = runs.find((source) => source.id === runId);
             const unsentSource = unsentManualContinuationSource(run, {
               runs,
               attempts,
@@ -6854,6 +6908,45 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         return yield* decodeRows(decodeTurnItemPayload, threadId)(rows);
       },
       (effect, threadId, _runIds) =>
+        effect.pipe(Effect.mapError((cause) => new ProjectionStoreReadError({ threadId, cause }))),
+    );
+
+    const sumTurnStartHistory: ProjectionStoreV2Shape["sumTurnStartHistory"] = Effect.fn(
+      "ProjectionStore.sumTurnStartHistory",
+    )(
+      function* (threadId, cost, limit) {
+        // One SQLite snapshot keeps rowids stable across the pages.
+        return yield* sql.withTransaction(
+          Effect.gen(function* () {
+            const keys = yield* sql<{ readonly rowid: number; readonly bytes: number }>`
+              SELECT rowid, octet_length(payload_json) AS bytes
+              FROM orchestration_v2_projection_turn_items
+              WHERE thread_id = ${threadId}
+                AND type IN ${sql.literal(HANDOFF_HISTORY_ITEM_TYPES_LIST)}
+              ORDER BY ordinal ASC, turn_item_id ASC
+            `;
+            let sum = 0;
+            for (let start = 0; start < keys.length && sum < limit;) {
+              const rowIds: Array<number> = [];
+              let bytes = 0;
+              while (start < keys.length && rowIds.length < 1024) {
+                const key = keys[start]!;
+                if (rowIds.length > 0 && bytes + key.bytes > 4 * 1024 * 1024) break;
+                bytes += key.bytes;
+                rowIds.push(key.rowid);
+                start++;
+              }
+              const items = yield* sql<PayloadRow>`
+                SELECT payload_json FROM orchestration_v2_projection_turn_items
+                WHERE rowid IN (SELECT value FROM json_each(${encodeRowIdList(rowIds)}))
+              `.pipe(Effect.flatMap(decodeRows(decodeTurnItemPayload, threadId)));
+              for (const item of items) sum += cost(item);
+            }
+            return sum;
+          }),
+        );
+      },
+      (effect, threadId) =>
         effect.pipe(Effect.mapError((cause) => new ProjectionStoreReadError({ threadId, cause }))),
     );
 
@@ -12430,6 +12523,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       getThreadProjection: readOnReader(getThreadProjection),
       getTurnStartContext: readOnReader(getTurnStartContext),
       getTurnStartHistory: readOnReader(getTurnStartHistory),
+      sumTurnStartHistory: readOnReader(sumTurnStartHistory),
       getProviderSwitchHistory: readOnReader(getProviderSwitchHistory),
       getInheritedBackgroundTurnItems: readOnReader(getInheritedBackgroundTurnItems),
       getRuntimeRecoveryProjection: readOnReader(getRuntimeRecoveryProjection),

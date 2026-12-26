@@ -19,6 +19,7 @@ import { ActivityIcon, ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 import { use, useEffect, useState, useSyncExternalStore, type RefObject } from "react";
 import { recordPanelUse } from "../../buildUsage";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { countPlayTime } from "./wrappedCounts";
 import { ComposerBanner } from "../chat/ComposerBanner";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
@@ -416,6 +417,8 @@ export function FrameReadout({
   const context = use(GameContext);
   const game = context?.game;
   const key = game && playtestKey(game);
+  const environmentId = game?.environmentId;
+  const gameId = game?.id;
   const [sample, setSample] = useState<Readout>();
   const [report, update] = useState<Report>();
   // Keep the signed asset paired with the frame's original URL across refreshes.
@@ -428,6 +431,7 @@ export function FrameReadout({
   useEffect(() => {
     const owner = frame.current?.ownerDocument.defaultView ?? window;
     let latest: Report | undefined;
+    const countTime = environmentId && gameId && countPlayTime(environmentId, gameId);
     const listeners = new Set<() => void>();
     let focused = false;
     let misses = 0;
@@ -515,6 +519,7 @@ export function FrameReadout({
         events: Array.from(counts, ([name, count]) => ({ name, count })),
       };
       update(latest);
+      if (countTime) countTime(launched.run.sessionId, seconds);
       for (const notify of listeners) notify();
       if (signal.fps > 0) usage?.running(launched.fileRevision, version, launched.path);
       complete();
@@ -547,6 +552,7 @@ export function FrameReadout({
     };
     const save = () => {
       if (key && (latest || focused)) savePlaytest(key, launched.run, latest);
+      if (latest && countTime) countTime(launched.run.sessionId, latest.seconds, true);
     };
     owner.addEventListener("pagehide", save);
     owner.addEventListener("message", receive);
@@ -565,7 +571,7 @@ export function FrameReadout({
       owner.removeEventListener("pagehide", save);
       save();
     };
-  }, [frame, key, sessionRef, usage, launched]);
+  }, [frame, key, sessionRef, usage, launched, environmentId, gameId]);
   if (report) return <ReportButton report={report} />;
   const text =
     sample === "focus"

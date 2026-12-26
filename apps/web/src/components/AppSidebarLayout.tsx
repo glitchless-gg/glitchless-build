@@ -439,7 +439,11 @@ export function AppSidebarLayout({
   // its route renders, and suppressing from there rendered the outgoing thread once more.
   const renderedPathname = useMatches({ select: (matches) => matches.at(-1)?.pathname ?? "" });
   const broadcast = useBroadcastMode();
-  const showThreads = showSidebar && !(broadcast && /^\/studio\/?$/.test(renderedPathname));
+  // Wrapped fills the window, so nothing behind it may take keys or focus.
+  const showThreads =
+    showSidebar &&
+    !/^\/wrapped\/?$/.test(renderedPathname) &&
+    !(broadcast && /^\/studio\/?$/.test(renderedPathname));
   const panelAnimationsSuppressed = usePanelNavigationSuppression(
     renderedPathname,
     panelAnimationsActive,

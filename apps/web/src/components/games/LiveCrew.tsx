@@ -1,6 +1,6 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { subagentRequest } from "@t3tools/client-runtime/state/threads";
-import { isOrchestrationV2WorkActive } from "@t3tools/contracts";
+import { isOrchestrationV2WorkActive, type ThreadId } from "@t3tools/contracts";
 import { crewRole } from "@t3tools/shared/glitchlessCrew";
 import * as Schema from "effect/Schema";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -12,14 +12,22 @@ import { BotIcon, ChevronRightIcon } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { ComposerBanner } from "../chat/ComposerBanner";
 import { Button } from "../ui/button";
-import { availableCrew, CrewActivity, CrewWork, CrewRoom } from "./CrewStudio";
+import { availableCrew, CrewCard, CrewActivity, CrewWork, CrewRoom } from "./CrewStudio";
 import { useStudioPreference } from "./crewThemes";
 import { crewSeatModel } from "./crewSeat";
 import { GameContext } from "./gameContext";
 import { useRemoteHelpers } from "./remoteHelpers";
 import { RailTip, railRow } from "./GameLinks";
+import { AgentElapsed } from "../chat/AgentElapsed";
+import { useNavigate } from "@tanstack/react-router";
+import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
+import { openSideThread } from "~/lib/sideChatPane";
+import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatCompactPreview, toSubagentElapsedInput } from "../chat/threadSubagentsPanel.logic";
-import { subagentDetailPreview } from "@t3tools/client-runtime/state/subagent-display";
+import {
+  formatSubagentDisplayTitle,
+  subagentDetailPreview,
+} from "@t3tools/client-runtime/state/subagent-display";
 import * as DateTime from "effect/DateTime";
 
 export function LiveCrew({ rail = false, models = false }: { rail?: boolean; models?: boolean }) {
@@ -27,8 +35,10 @@ export function LiveCrew({ rail = false, models = false }: { rail?: boolean; mod
   const gt = useGT();
   const m = useMessages();
   const effect = useStudioPreference();
+  const navigate = useNavigate();
+  const trigger = useSideThreadTrigger();
   const [open, setOpen] = useLocalStorage(
-    "glitchless-build:crew-card-expanded",
+    rail ? "glitchless-build:crew-card-expanded" : "glitchless-build:composer-crew-expanded",
     true,
     Schema.Boolean,
   );
@@ -47,7 +57,6 @@ export function LiveCrew({ rail = false, models = false }: { rail?: boolean; mod
   );
   if (!context || (!rail && (!context.onStudio || !run || !crew))) return null;
   const byId = new Map(shells.map((s) => [s.id, s]));
-  const Panel = context.onStudio ? "button" : "div";
   const mode = tasks.length > 1 ? "swarm" : "auto";
   const leadBusy = !!context.leadBusy;
   const count = crew?.helpers;
@@ -64,6 +73,7 @@ export function LiveCrew({ rail = false, models = false }: { rail?: boolean; mod
   );
   if (!rail && !tasks.length && !incomplete && !failures.length) return null;
   const { environmentId } = context.game;
+  const { threadRef, onStudio } = context;
   const providers = providersByEnvironment.get(environmentId);
   const records = new Map(context.research?.map((task) => [task.id, task]));
   const rows = [...tasks, ...retained].map((task, index) => {
@@ -74,8 +84,29 @@ export function LiveCrew({ rail = false, models = false }: { rail?: boolean; mod
         ? byId.get(task.childThreadId)
         : undefined;
     const record = records.get(task.id);
+    const title = formatSubagentDisplayTitle(task.title?.trim() || gt`Subagent`);
+    const seatProviders = remote ? providersByEnvironment.get(remote.environmentId) : providers;
+    const model = crewSeatModel({
+      task: record,
+      threadSelection: shell?.modelSelection,
+      providers: seatProviders,
+      resolve: m,
+    });
+    const timing = record && toSubagentElapsedInput(record);
     return {
       key: task.id,
+      thread: remote ? undefined : (task.childThreadId ?? undefined),
+      card: record && timing && model && (
+        <CrewCard
+          subagent={record}
+          title={title}
+          model={model}
+          threadSelection={shell?.modelSelection}
+          providers={seatProviders}
+          status={task.status}
+          timing={timing}
+        />
+      ),
       role: crewRole(task) ?? ("builder" as const),
       assignment: task.title,
       progress: task.progress,
@@ -88,22 +119,35 @@ export function LiveCrew({ rail = false, models = false }: { rail?: boolean; mod
         : undefined,
       computer: remote && remoteHelpers.computerOf(remote),
       gameSkills: task.gameSkills,
-      title: task.title ?? "",
+      title,
       status: task.status,
       active: index < tasks.length,
       available: index >= tasks.length,
       sortTimeMs: index,
-      model: crewSeatModel({
-        task: record,
-        threadSelection: shell?.modelSelection,
-        providers: remote ? providersByEnvironment.get(remote.environmentId) : providers,
-        resolve: m,
-      }),
+      model,
       update: record && formatCompactPreview(subagentDetailPreview(record)),
-      timing: record && toSubagentElapsedInput(record),
+      timing,
       updatedAt: record && DateTime.formatIso(record.completedAt ?? record.updatedAt),
     };
   });
+  // A worker without its own chat here opens in Crew studio.
+  const threads = new Map<string, ThreadId | undefined>(rows.map((row) => [row.key, row.thread]));
+  const rowProps = (row: { readonly key: string }) => {
+    const thread = threads.get(row.key);
+    if (!thread || !threadRef) return onStudio && { onClick: onStudio };
+    return trigger((intent) =>
+      openSideThread({
+        threadRef: scopeThreadRef(environmentId, thread),
+        panelRef: threadRef,
+        intent,
+        navigate: (ref) =>
+          void navigate({
+            to: "/$environmentId/$threadId",
+            params: buildThreadRouteParams(ref),
+          }),
+      }),
+    );
+  };
   const status = tasks.length ? (
     <CrewActivity workers={tasks} />
   ) : leadBusy ? (
@@ -111,60 +155,79 @@ export function LiveCrew({ rail = false, models = false }: { rail?: boolean; mod
   ) : (
     gt`Glitchy idle`
   );
-  const expanded = !rail || open;
   // Collapsing never hides a worker that waits on the user.
-  const shownRows = expanded ? rows : rows.filter((row) => row.attention);
+  const shownRows = open ? rows : rows.filter((row) => row.attention);
   const heading = (
     <>
       {rail && <BotIcon aria-hidden />}
       <strong className={rail ? "font-medium" : "text-sm text-primary"}>
         {tasks.length > 1 ? gt`Swarm` : gt`Crew studio`}
       </strong>
-      <span className={cn("text-muted-foreground tabular-nums", rail && "ms-auto font-normal")}>
-        {status}
-      </span>
+      <span className="ms-auto font-normal text-muted-foreground tabular-nums">{status}</span>
     </>
   );
-  return (
+  const Room = onStudio ? "button" : "div";
+  const crewCard = (
     <>
-      {rail && (
+      {(rail || tasks.length > 0 || incomplete) && (
         <RailTip
-          tip={gt`See who’s working on what. Click to show or hide the crew.`}
+          side={rail ? "left" : "top"}
+          tip={
+            !open && tasks.length > 0 ? (
+              <span className="flex flex-col gap-1 py-1">
+                {rows.slice(0, tasks.length).map((row) => (
+                  <span key={row.key} className="flex items-baseline justify-between gap-3">
+                    <span className="truncate">{row.title}</span>
+                    {row.timing && (
+                      <span className="shrink-0 text-muted-foreground tabular-nums">
+                        <AgentElapsed agent={row.timing} compact />
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </span>
+            ) : (
+              gt`See who’s working on what. Click to show or hide the crew.`
+            )
+          }
           render={
             <button
               type="button"
-              aria-expanded={expanded}
+              aria-expanded={open}
               onClick={() => setOpen(!open)}
-              className={cn(railRow, "flex-wrap")}
+              className={cn(railRow, "flex-wrap", !rail && "px-1.5 text-xs")}
             />
           }
         >
           {heading}
           <ChevronRightIcon
             aria-hidden
-            className={cn("size-3.5 shrink-0 text-muted-foreground", expanded && "rotate-90")}
+            className={cn("size-3.5 shrink-0 text-muted-foreground", open && "rotate-90")}
           />
         </RailTip>
       )}
-      {(rail ? expanded || shownRows.length > 0 : tasks.length > 0 || incomplete) && (
-        <Panel
-          type={context.onStudio ? "button" : undefined}
-          aria-label={context.onStudio ? gt`View crew studio` : gt`Crew studio`}
-          onClick={context.onStudio}
+      {(shownRows.length > 0 || (open && (rail || incomplete))) && (
+        <div
+          role="group"
+          aria-label={gt`Crew studio`}
           className={cn(
-            "mb-1 flex w-full items-center gap-2 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-ring",
-            context.onStudio && "cursor-pointer hover:bg-primary/10",
-            rail ? "flex-col pb-1 text-sm" : "mt-1 bg-primary/5 p-1.5 text-xs",
+            "flex w-full items-center gap-2 text-left",
+            rail ? "mb-1 flex-col pb-1 text-sm" : "p-1.5 pt-0 text-xs",
           )}
         >
-          {expanded && (rail || tasks.length > 0) && (
-            <div
-              aria-hidden
-              className={
+          {open && (rail || tasks.length > 0) && (
+            <Room
+              type={onStudio ? "button" : undefined}
+              aria-label={onStudio && gt`View crew studio`}
+              aria-hidden={!onStudio}
+              onClick={onStudio}
+              className={cn(
+                onStudio &&
+                  "cursor-pointer rounded-xl hover:brightness-110 focus-visible:outline-2 focus-visible:outline-ring",
                 rail
                   ? "w-full overflow-hidden rounded-xl max-sm:[&>[data-crew=room]:has(>[data-crew=row]:only-child)]:-mt-5"
-                  : "w-48 max-w-[46%] shrink-0"
-              }
+                  : "w-48 max-w-[46%] shrink-0",
+              )}
             >
               <CrewRoom
                 key={run?.id}
@@ -181,28 +244,38 @@ export function LiveCrew({ rail = false, models = false }: { rail?: boolean; mod
                   resolve: m,
                 })}
               />
-            </div>
+            </Room>
           )}
           <span
             role="status"
             className={cn("flex w-full min-w-0 flex-col gap-0.5", rail && "px-1")}
           >
-            {!rail && <span className="flex flex-wrap justify-between gap-1">{heading}</span>}
             <CrewWork
               rows={shownRows}
-              leadBusy={expanded && leadBusy && tasks.length > 0 && !incomplete}
+              leadBusy={open && leadBusy && tasks.length > 0 && !incomplete}
               brief={!rail}
+              rowProps={rowProps}
+              onMore={onStudio}
             />
-            {expanded && incomplete && (
+            {open && incomplete && (
               <span className="text-muted-foreground">
                 <T>Glitchy working</T>
                 {gt` · ${{ started: scheduled }} of ${{ count }} started`}
               </span>
             )}
           </span>
-        </Panel>
+        </div>
       )}
-      {models && expanded && context.crewModels}
+    </>
+  );
+  return (
+    <>
+      {rail ? (
+        crewCard
+      ) : (
+        <div className="mt-1 mb-1 rounded-lg bg-primary/5 empty:hidden">{crewCard}</div>
+      )}
+      {models && open && context.crewModels}
       {failures.length > 0 && context.onStudio && (
         <HelperNotice
           storageKey={

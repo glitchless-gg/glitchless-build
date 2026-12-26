@@ -14,10 +14,14 @@ export class WorkspaceRootNotExistsError extends Schema.TaggedError<WorkspaceRoo
   {
     workspaceRoot: Schema.String,
     normalizedWorkspaceRoot: Schema.String,
+    // The folder, or one above it, is a link whose target is gone, such as an unplugged drive.
+    brokenLink: Schema.optional(Schema.Boolean),
   },
 ) {
   override get message(): string {
-    return `Workspace root does not exist: ${this.normalizedWorkspaceRoot}`;
+    return this.brokenLink
+      ? `The project folder is a link to a place that is not available: ${this.normalizedWorkspaceRoot}. If it is on another drive, connect the drive and try again.`
+      : `Workspace root does not exist: ${this.normalizedWorkspaceRoot}`;
   }
 }
 
@@ -131,6 +135,14 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const isBrokenLink = Effect.fn("WorkspacePaths.isBrokenLink")(function* (missing: string) {
+    for (let at = missing; at !== path.dirname(at); at = path.dirname(at)) {
+      if (yield* fileSystem.readLink(at).pipe(Effect.isSuccess)) return true;
+      if (yield* fileSystem.exists(at).pipe(Effect.orElseSucceed(() => true))) return false;
+    }
+    return false;
+  });
+
   const normalizeWorkspaceRoot: WorkspacePaths["Service"]["normalizeWorkspaceRoot"] = Effect.fn(
     "WorkspacePaths.normalizeWorkspaceRoot",
   )(function* (workspaceRoot, options) {
@@ -163,6 +175,7 @@ const make = Effect.gen(function* () {
       return yield* new WorkspaceRootNotExistsError({
         workspaceRoot,
         normalizedWorkspaceRoot,
+        ...((yield* isBrokenLink(normalizedWorkspaceRoot)) ? { brokenLink: true } : {}),
       });
     }
     if (workspaceStat.type !== "Directory") {

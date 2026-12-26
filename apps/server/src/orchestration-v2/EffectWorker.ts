@@ -9,6 +9,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Metric from "effect/Metric";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as SqlError from "effect/sql/SqlError";
@@ -358,6 +359,9 @@ export const layerExecutor: Layer.Layer<
                           threadId: effect.threadId,
                           providerThreadId: request.providerThreadId,
                           providerTurnId: request.providerTurnId,
+                          ...(request.keepDelegatedTasks === undefined
+                            ? {}
+                            : { keepDelegatedTasks: request.keepDelegatedTasks }),
                         }),
                 ),
                 Effect.mapError(
@@ -421,6 +425,8 @@ export const layerExecutor: Layer.Layer<
                     const message = projection.messages.find((item) => item.id === messageId);
                     const run = projection.runs.find((item) => item.id === message?.runId);
                     if (message === undefined || run === undefined) return yield* error;
+                    // The end of the turn already requeued this steer as its own run.
+                    if (run.userMessageId === message.id) return;
                     // Notifications must be queued messages.
                     const queued =
                       message.delegatedCompletion !== undefined ||
@@ -811,13 +817,17 @@ const isOrchestrationEffectWorkerError = Schema.is(OrchestrationEffectWorkerErro
 
 // Only the claiming worker settles its row, and a running row blocks every later effect on its
 // thread until the server restarts. onError masks interruption, so retries must restore it.
-const isLockTimeout = (error: EffectOutbox.EffectOutboxError) =>
-  SqlError.isSqlError(error.cause) && error.cause.reason._tag === "LockTimeoutError";
-const lockRetrySchedule = Schedule.spaced(Duration.millis(100));
-const retryWhileLocked = <A>(settlement: Effect.Effect<A, EffectOutbox.EffectOutboxError>) =>
+const SQLITE_FULL = 13;
+const isLockedOrFull = ({ cause }: EffectOutbox.EffectOutboxError) =>
+  SqlError.isSqlError(cause) &&
+  (cause.reason._tag === "LockTimeoutError" ||
+    (Predicate.hasProperty(cause.reason.cause, "errcode") &&
+      cause.reason.cause.errcode === SQLITE_FULL));
+const settlementRetrySchedule = Schedule.spaced(Duration.millis(100));
+const retryWhileLockedOrFull = <A>(settlement: Effect.Effect<A, EffectOutbox.EffectOutboxError>) =>
   Effect.interruptible(
-    // oxlint-disable-next-line t3code/no-unbounded-retry -- an unsettled row blocks its thread until restart, so this waits out the lock
-    Effect.retry(settlement, { schedule: lockRetrySchedule, while: isLockTimeout }),
+    // oxlint-disable-next-line t3code/no-unbounded-retry -- an unsettled row blocks its thread until restart, so this waits out the lock or the full disk
+    Effect.retry(settlement, { schedule: settlementRetrySchedule, while: isLockedOrFull }),
   );
 
 type ClaimFilter = Omit<Parameters<EffectOutbox.EffectOutboxV2Shape["claimNext"]>[0], "workerId">;
@@ -881,7 +891,7 @@ export const layerWithOptions = (
                 delayMs: 0,
               })
               .pipe(
-                retryWhileLocked,
+                retryWhileLockedOrFull,
                 Effect.flatMap((requeued) =>
                   requeued
                     ? Effect.logWarning("Requeued effect after unexpected worker failure", {
@@ -913,7 +923,7 @@ export const layerWithOptions = (
             error: `Worker failed to settle a process-bound effect after execution started: ${Cause.pretty(cause)}`,
           })
           .pipe(
-            retryWhileLocked,
+            retryWhileLockedOrFull,
             Effect.flatMap((failed) =>
               failed
                 ? Effect.logError("Terminalized process-bound effect after settlement failure", {

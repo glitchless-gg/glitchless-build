@@ -415,7 +415,8 @@ export function inspectStarter(
     return Effect.undefined;
   return Effect.tryPromise({
     try: async (): Promise<GameStarter | undefined> => {
-      if (!(await NodeFSP.lstat(cwd)).isDirectory()) return undefined;
+      // The creator can keep a game on another drive and leave a link here.
+      if (!(await NodeFSP.stat(cwd)).isDirectory()) return undefined;
       const config = await readHead(path.join(cwd, manifest), 512);
       if (!config) return undefined;
       const parsed = decodeConfig(config);

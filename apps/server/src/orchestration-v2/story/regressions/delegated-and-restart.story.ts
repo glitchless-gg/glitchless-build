@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import { RuntimeRequestId } from "@t3tools/contracts";
 
 import { Provider, Story, Thread } from "../Story.ts";
 
@@ -40,6 +41,59 @@ describe("Regressions: Delegated Completion & Restart Recovery", () => {
         Story.emit(Provider.turnCompleted(child)),
         Story.turnStarts(parent, /RESUMED_AUDIT_RESULT/),
         Story.emit(Provider.turnCompleted(parent)),
+      );
+    },
+  );
+
+  it.effect.each([{ end: "an answer" }, { end: "Stop" }])(
+    "[PR #61344] keeps a restart-cancelled child's task open on its question until $end",
+    ({ end }) => {
+      const parent = Thread.ref(`question-parent-${end}`);
+      const child = Thread.ref(`question-child-${end}`);
+      const requestId = RuntimeRequestId.make(`question-${end}`);
+      return autoContinueStory(
+        Story.runningTurn(parent, "delegate a level"),
+        Story.when(Thread.delegate(parent, "build a level", { as: child })),
+        Story.turnStarts(child, /build a level/),
+        Story.emit(Provider.turnCompleted(parent)),
+        Story.emit(Provider.userInputRequest(child, { id: requestId })),
+        Story.emit(
+          Provider.turnItem(child, {
+            type: "user_input_request",
+            id: `item-${requestId}`,
+            status: "waiting",
+            requestId,
+            questions: [{ id: "biome", header: "Biome", question: "Desert or snow?", options: [] }],
+          }),
+        ),
+
+        Story.reconcile("startup"),
+        Story.runs(child, ["cancelled"]),
+        Story.runs(parent, ["completed"]),
+        Story.projection(child, (p) => {
+          assert.equal(p.runtimeRequests[0]?.status, "pending");
+          assert.equal(p.runtimeRequests[0]?.responseCapability.type, "message");
+        }),
+        Story.projection(parent, (p) => assert.equal(p.subagents[0]?.status, "running")),
+
+        ...(end === "Stop"
+          ? [
+              Story.when(Thread.stop(child)),
+              ...Story.turnStarts(parent),
+              Story.emit(Provider.turnCompleted(parent)),
+              Story.projection(parent, (p) => assert.notEqual(p.subagents[0]?.status, "running")),
+              Story.projection(child, (p) =>
+                assert.notEqual(p.runtimeRequests[0]?.status, "pending"),
+              ),
+            ]
+          : [
+              Story.when(Thread.respond(child, requestId, { answers: { biome: "Snow" } })),
+              ...Story.turnStarts(child, /Snow/),
+              Story.emit(Provider.assistantMessage(child, "SNOW_LEVEL_READY")),
+              Story.emit(Provider.turnCompleted(child)),
+              ...Story.turnStarts(parent, /SNOW_LEVEL_READY/),
+              Story.emit(Provider.turnCompleted(parent)),
+            ]),
       );
     },
   );

@@ -50,6 +50,43 @@ describe("acpMcpContext", () => {
       url: `${endpoint}/up/notes`,
     });
   });
+
+  it("starts commands on first use only for an agent that takes HTTP", () => {
+    const endpoint = "http://127.0.0.1:3773/mcp";
+    const command = { type: "stdio" as const, command: "notes-mcp", args: [], env: [] };
+    const url = `${endpoint}/up/~notes`;
+    const context = acpMcpContext(
+      {
+        environmentId: EnvironmentId.make("environment"),
+        threadId: ThreadId.make("thread"),
+        providerSessionId: "session",
+        providerInstanceId: ProviderInstanceId.make("fx"),
+        endpoint,
+        authorizationHeader: "Bearer session",
+        browserToolsAvailable: false,
+        tools: {
+          servers: [{ name: McpServerName.make("notes"), transport: command }],
+          disabledSkills: [],
+          fingerprint: "",
+        },
+      },
+      { command: "/usr/bin/t3", entrypoint: undefined },
+      true,
+      undefined,
+      undefined,
+      undefined,
+      [{ name: McpServerName.make("notes"), transport: { type: "http", url, headers: [] } }],
+    );
+    expect(context.httpServers.find((server) => server.name === "notes")).toMatchObject({
+      type: "http",
+      url,
+    });
+    expect(context.servers.find((server) => server.name === "notes")).toMatchObject({
+      command: "notes-mcp",
+    });
+    // Approval rules read the user's own command, not T3's address for it.
+    expect(context.sourceTools?.servers[0]?.transport).toEqual(command);
+  });
 });
 
 describe("acpUnnamedTextEndsInsideCode", () => {

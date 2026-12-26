@@ -37,6 +37,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.projectsGameHistory]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectsSyncGame]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsGameComputers]: AuthOrchestrationReadScope,
+  [WS_METHODS.projectsUndoHistoryUsage]: AuthOrchestrationOperateScope,
   [WS_METHODS.projectsAssetBoard]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsAssetReview]: AuthFilesystemWriteScope,
   [WS_METHODS.projectsPlayable]: AuthSourceControlWriteScope,
@@ -44,6 +45,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Stopping a server signals its processes, as closing a terminal does.
   [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
   [WS_METHODS.serverRunStorageCleanup]: AuthSettingsWriteScope,
+  [WS_METHODS.serverRecordWrapped]: AuthOrchestrationOperateScope,
   // Restarts the server, as an update does.
   [WS_METHODS.serverReclaimDatabaseSpace]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverCheckOtlpEndpoint]: AuthSettingsWriteScope,

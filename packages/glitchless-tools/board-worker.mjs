@@ -10,16 +10,23 @@ parentPort.on("message", async ({ id, method, args }) => {
     await boards.close();
     process.exit();
   }
+  // A slow disk is not a hang. Speak up while a call waits, for five minutes at most.
+  let beats = 0;
+  const beat = setInterval(() => {
+    if (++beats <= 60) parentPort.postMessage({});
+  }, 5000);
   try {
     parentPort.postMessage({ id, value: await boards[method](...args) });
   } catch (error) {
     const uninitialized = error instanceof BoardNotInitialized;
     parentPort.postMessage({ id, error: String(error?.message ?? error), uninitialized });
+  } finally {
+    clearInterval(beat);
   }
 });
 
 // Agents post straight to a board's own port. Say that this thread is alive between their
-// requests, so a queue of slow scans is not taken for a hang.
+// requests, so a queue of them is not taken for a hang.
 let told = 0;
 NodeDiagnosticsChannel.subscribe("http.server.request.start", () => {
   if (performance.now() - told < 1000) return;

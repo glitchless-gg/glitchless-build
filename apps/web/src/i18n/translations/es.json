@@ -12376,6 +12376,7 @@
   "6ce97ba29c4551e7": "Añadir un equipo",
   "5391def2909b10de": "Abrir en el teléfono",
   "cb786d50180baabf": "Abrir uso",
+  "74ef4eb229ca9c34": "Abrir Glitchless Wrapped",
   "43bf8f748f083289": "Enfocar la siguiente área de trabajo",
   "b67bb846c01caafa": "Enfocar el área de trabajo anterior",
   "534ca1f3a56c84db": "Abrir ajustes",
@@ -20421,6 +20422,16 @@
       "v": "v"
     }
   ],
+  "ba58082949f4b9aa": "Codex no creó esta imagen y no indicó el motivo.",
+  "18f4d5663428725f": [
+    "Se alcanzó el límite de imágenes de Codex. Se restablece:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "f06e949b714ccf14": "Se alcanzó el límite de imágenes de Codex.",
   "55b936e3014e16c8": "Abrir diff",
   "61ec59d311a6d89f": "En cola",
   "faafe7a671300409": "En ejecución",
@@ -22417,6 +22428,8 @@
   "bc03e11dd5872fd5": "No se puede cargar la imagen del espacio de trabajo.",
   "fa1583b41113bf2e": "Comprobando el acceso a los archivos...",
   "94e68b57b9d38925": "Conexión de solo lectura. Las ediciones sin guardar se conservan hasta que vuelva el acceso de escritura.",
+  "5912d817be03247a": "El archivo cambió en disco mientras lo editabas. Al guardar se reemplaza ese cambio.",
+  "0b1e6f5608826387": "Cargar el archivo y descartar mis cambios",
   "4e6e18388a5ac6da": [
     "Ruta intentada",
     {
@@ -22734,6 +22747,12 @@
   "aaf2510c07249f3b": "La ruta lleva a una ubicación fuera del espacio de trabajo.",
   "18f26fa9b4f77e2a": "No se pudo acceder a la carpeta del espacio de trabajo.",
   "623482ca8f86ccef": "No se pudo acceder al archivo ni leerlo. Puede que falte o que no sea accesible.",
+  "f05f9e7ce750bfdf": [
+    [
+      "path"
+    ],
+    " cambió en disco mientras lo editabas. Ábrelo de nuevo para elegir qué versión conservar."
+  ],
   "ae5369a4ed8ad286": "Cargando el archivo",
   "e94ce5cca0d498b3": "Cargar de todos modos",
   "f1437ead1647b865": "No se pudo cargar el archivo. Ciérralo y vuelve a intentarlo.",
@@ -22844,6 +22863,7 @@
   "7f44e2f331919f16": "Esta orientación TIFF no es compatible.",
   "77e51e090c81e25f": "Este formato de color TIFF no es compatible.",
   "924699a1eb7a361b": "La decodificación de imágenes no está disponible.",
+  "ac3303f0b44c6f6f": "Esta carpeta enlaza a una ubicación que no está disponible. Si está en otra unidad, conéctala e inténtalo de nuevo.",
   "6040bfe66c32b5d2": "Falló la consulta al espacio de trabajo.",
   "ba30c99f384b47e2": [
     "'",
@@ -23996,6 +24016,8 @@
   "cab9d6c5b5ecc0be": "No se pudo enviar. Tu nota sigue aquí.",
   "14b8e3458b710192": "El cuadro de mensaje está ocupado. Inténtalo de nuevo cuando esté disponible.",
   "038bdc098421207f": "Jugar a una versión",
+  "2a79164cbf4487a6": "La carpeta de este juego no está disponible.",
+  "c513bcb6c8ce5bed": "Algunas versiones requieren atención.",
   "a873cf3e767b67ea": "Podrás jugar cuando haya una versión que esta conexión pueda iniciar.",
   "17b4b4e9076d5640": "Podrás jugar cuando el juego pase la prueba de carga.",
   "dfcdd363185a8ebd": "Preparando una copia…",
@@ -24943,6 +24965,37 @@
   "a9c4a02c09012725": "Apunta al código con la cámara del teléfono para ver, aprobar y jugar desde él.",
   "4f1b8212c5f4c0af": "La voz y las notificaciones necesitan Tailscale. Para ver, aprobar y jugar basta con la Wi-Fi normal.",
   "47adf797a29dd2a9": "Consejo para iPhone: para tener una app a pantalla completa, escanea el código, añade la página a la pantalla de inicio y ábrela desde allí. Si te pide un código, crea un enlace nuevo aquí y escribe su código, porque es posible que la app de la pantalla de inicio no comparta el inicio de sesión de Safari.",
+  "b13bddbdd25856d7": "Lista de versiones",
+  "3bfbac24e037f28e": [
+    "Entrada ",
+    [
+      "position"
+    ]
+  ],
+  "b03e02275799c6ef": "El ID parece una contraseña o una clave. Ponle otro ID.",
+  "e8c0d1a58693cfd1": "El nombre parece una contraseña o una clave. Ponle otro nombre.",
+  "5bd28bac22aa2d67": "La ruta del archivo parece contener una contraseña o una clave.",
+  "c6c04e5e81ad6ef5": "La acción de inicio parece una contraseña o una clave.",
+  "b68e1948dc180105": "La lista no es un JSON válido, así que Build no puede leerla.",
+  "b7243354fb2121b2": "La lista no contiene versiones que Build pueda leer.",
+  "7c5195c4c2012d49": "La lista es demasiado grande para Build.",
+  "9cdc054790942389": "La lista es un enlace. Build necesita el archivo real en la carpeta del juego.",
+  "cad8bb07a40ef4c8": "Build no ha podido abrir la lista. Inténtalo de nuevo.",
+  "b4226e6a38f344c1": "Esta entrada está vacía.",
+  "cf4f06bf19c72b2c": "Falta el ID o tiene caracteres que Build no puede usar.",
+  "eecaa4fd14632921": "Otra versión ya tiene el mismo ID.",
+  "b0e59c0d1ff83ed1": "Falta el motor del juego o Build no lo reconoce.",
+  "f94639bd8a416c90": "Necesita un archivo del juego o una acción de inicio, pero no ambos.",
+  "392e2b8c94d78a4e": "Build no puede abrir esta ruta de archivo de forma segura.",
+  "768da6aeb0192777": "La acción de inicio tiene caracteres que Build no puede usar.",
+  "d528f7ca597ef24e": "El archivo no está en la carpeta del juego.",
+  "2bdb0cb741f63a32": "Se llega al archivo a través de un enlace. Build necesita el archivo real en la carpeta del juego.",
+  "004cc55133ba33e2": "Este equipo no puede abrir el archivo como un juego.",
+  "c78b4eb97724fe90": "Otra versión ya abre el mismo archivo.",
+  "568408f2707e5ea0": "Build muestra las primeras 32 versiones de la lista.",
+  "7cbc6af19b3b33dd": "La versión predeterminada elegida no está en la lista, así que Build ha elegido otra.",
+  "e47656cc6dc86ee8": "La carpeta de este juego enlaza a una ubicación que no está disponible. Si está en otra unidad, conéctala y vuelve a comprobarlo.",
+  "9ec433045537acfc": "Volver a comprobar",
   "49bc8b2d6d57b853": "En un juego conectado, usa el botón «Feedback» o la tecla que aparece en él para ajustar los controles en vivo.",
   "e0806bcc8d0a4378": [
     "En un juego conectado, pulsa ",
@@ -25804,7 +25857,6 @@
       "environments"
     ]
   ],
-  "9ec433045537acfc": "Volver a comprobar",
   "88f60e3d23ebcdd8": "Comprobando T3 Connect…",
   "5492129175e04f8d": "Tu cuenta de T3 Connect se quedó sin túneles.",
   "028f29f82718fb23": [
@@ -32508,7 +32560,7 @@
   "b02798098387a77e": "Ejecuciones omitidas conservadas",
   "bb45f1f3e73b1a88": "Mixto",
   "bfe8496c33b2169d": "Compactación en segundo plano",
-  "a04781d7d028951f": "Los agentes acceden a los servidores MCP HTTP a través de Glitchless Build, que inicia sesión en ellos y mantiene la sesión fuera de la configuración del agente. Los servidores con sesión iniciada en otro lugar vuelven a iniciarla aquí. Los hilos abiertos cambian cuando su agente se reinicia.",
+  "7ff01d6f97462416": "Glitchless Build gestiona el inicio de sesión en servidores MCP HTTP. Si iniciaste sesión en otro lugar, vuelve a hacerlo aquí. Una vez que Glitchless Build conoce las herramientas, los servidores de comandos se inician al usarlos por primera vez. Para iniciar un servidor en cada sesión, ve a Configuración → Herramientas. Al activarlo, se aplica cuando se reinicia el agente. Al desactivarlo, los agentes en ejecución pierden estas herramientas de inmediato hasta que se reinicien.",
   "889c35cc22f62748": "Pasarela MCP",
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
   "852caba091be79ab": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de T3 en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
@@ -33293,6 +33345,58 @@
   "d2ad2df4c015f417": "La regla de agrupación decide cómo se une cada checkout a los grupos de proyectos de la barra lateral. Cambiarla puede mover un checkout a otro proyecto.",
   "0bdf6ae2117b6c23": "¿No encuentras un ajuste? Mantén este proyecto seleccionado arriba y ve a cualquier otra página de ajustes.",
   "3310e10f1efdc9bd": "Elegir icono",
+  "57cc67e1baa9d0ed": "Historial para deshacer",
+  "ce4f783f0089d57c": "Espacio en disco usado",
+  "36356cd3ac2b2beb": "Tu proyecto se guarda mientras trabajas con un agente para que puedas deshacer cambios. Comprobar cuánto espacio ocupa puede tardar hasta un minuto.",
+  "1e2923616907e887": [
+    "Aún no hay historial para deshacer. La carpeta de Git de este proyecto ocupa unos ",
+    [
+      "bytes"
+    ],
+    "."
+  ],
+  "600d02d6f2a3c319": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Unos ",
+          [
+            "undo"
+          ],
+          " en ",
+          [
+            "formatted"
+          ],
+          " punto guardado. Todo lo demás en la carpeta de Git de este proyecto ocupa unos ",
+          [
+            "other"
+          ],
+          "."
+        ],
+        "other": [
+          "Unos ",
+          [
+            "undo"
+          ],
+          " en ",
+          [
+            "formatted"
+          ],
+          " puntos guardados. Todo lo demás en la carpeta de Git de este proyecto ocupa unos ",
+          [
+            "other"
+          ],
+          "."
+        ]
+      }
+    ]
+  ],
+  "e9fddb75efb0ae6b": "Este proyecto no usa Git, así que no tiene historial para deshacer.",
+  "50fa735df7113151": "El historial de este proyecto es demasiado grande para medirlo en un minuto.",
+  "bbb3b4b7abc481c1": "No se pudo comprobar el historial para deshacer. Inténtalo de nuevo.",
+  "901353009dc6d345": "Comprobar",
   "c2a156c79373dce9": "Comando de creación",
   "bdcdd717b7d6bdb4": "Comando de eliminación",
   "fde32582280275c3": "Diseño de worktrees",
@@ -37575,9 +37679,10 @@
   "f32721eb9465ffc3": "Usa los encabezados definidos aquí. Todos los agentes lo reciben.",
   "599789f783e8fee1": "Sin inicio de sesión",
   "9eac33b5dfe37339": "No necesita iniciar sesión. Todos los agentes lo reciben.",
-  "df44fd2648fe2216": "Se ejecuta en esta máquina; los agentes lo inician ellos mismos.",
+  "ad480c858a398334": "Se ejecuta en esta máquina.",
   "c4773996efc68fb6": "HTTP sin cifrar a otra máquina; Glitchless Build no le enviará un inicio de sesión.",
   "87f474254f5564fe": "Desactivado en la configuración.",
+  "2d6a035295600e4f": "Iniciar con cada sesión",
   "d7bf7c4fdd617190": "Comprobando tus servidores MCP…",
   "0b5843cf39b250c2": "No se pudieron comprobar tus servidores MCP",
   "91024f68f8908901": "No hay servidores MCP",
@@ -38447,6 +38552,7 @@
   "2188f8c4a49df39f": "pull request pr revisión guiada guía preferencias gusto prompt personalizado",
   "461a015c5a76d153": "comandos scripts configuración ejecutar servidor de desarrollo checkout worktree t3.json importar",
   "fa837fdbe5649031": "carpetas seguidas multi repo espacio de trabajo code-workspace volver a escanear añadir carpeta",
+  "ad8bdade281b0f1a": "disco almacenamiento espacio tamaño carpeta git archivos grandes puntos de control puntos guardados",
   "56530cce23d87a06": "Icono del entorno",
   "1101a5eddb2993e3": "máquina glifo barra lateral mac mini studio portátil escritorio servidor nube vm",
   "5c848638dd4603b3": "apagar encender desactivar activar servidor local agentes solo remoto reiniciar",
@@ -38595,6 +38701,7 @@
   "2fbd421139ce3c29": "Atrás",
   "c4828c33d09ed09c": "Adelante",
   "7f45d66bf3f3516f": "Inicio de Glitchless Build",
+  "6b185bdaaf645e06": "Uso. Glitchless Wrapped está listo.",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -40438,8 +40545,6 @@
   ],
   "d94eb9ab3201b641": "Eliminar",
   "84c900d1ae72adc6": "Guardar",
-  "5912d817be03247a": "El archivo cambió en disco mientras lo editabas. Al guardar se reemplaza ese cambio.",
-  "0b1e6f5608826387": "Cargar el archivo y descartar mis cambios",
   "f47b4c06aeb77c1c": "Cargando los archivos de flujos de trabajo…",
   "c7e4523200298174": [
     "Cada archivo de",
@@ -41003,6 +41108,515 @@
       "t": "Link",
       "i": 1,
       "c": "Ajustes → Labs"
+    },
+    "."
+  ],
+  "82675063df545684": "Juegos trabajados",
+  "3496182fb30d039e": "Días creando juegos",
+  "436e984601ea90b2": "Pruebas de juego",
+  "8c9f5a159869824d": "Notas dadas",
+  "3afe9e052789f94d": "Misiones completadas",
+  "239794106674124c": "Tareas del equipo",
+  "9998622d8e85c9da": "Más agentes a la vez",
+  "775b4f8a87de7f5c": "Mi año en juegos",
+  "710acd325432a462": "Mi juego más trabajado",
+  "634e868a65c67968": [
+    "Tarjeta para compartir: ",
+    [
+      "headline"
+    ],
+    ", ",
+    [
+      "name"
+    ]
+  ],
+  "7e9ef84e49894074": "Forma de la tarjeta",
+  "c997e9ff7e68f887": "Ancha",
+  "e23424312538f2ec": "Alta",
+  "4d0ef29d3d7ef041": "Colores de la tarjeta",
+  "a88285462c1c11ca": "Oscuro",
+  "2b1314e9bb312654": "Claro",
+  "bcc80f59c2e830d7": "Así fue tu año.",
+  "bd12c5faf7f03805": "Así va tu año.",
+  "44a8fbf9bf9d3740": "Tu juego queda oculto mientras transmites.",
+  "d7ac17aa71420bba": "Mostrar el nombre y la portada de mi juego",
+  "7bd0b4e85c75c8ae": "Copiar imagen",
+  "7f7eb0f36dd34d1b": "Guardar imagen",
+  "59c735773cac1be6": "Copiada. Pégala donde quieras.",
+  "e109112d9f59ce97": "Guardada en tus descargas.",
+  "1f8560c76b2683c4": "No ha funcionado. Prueba el otro botón.",
+  "c4e1466e27285252": "Abrir Glitchless Wrapped",
+  "cd2d19ce3645fbea": "contado",
+  "51d1e8fdc9e1a47d": "leyendo…",
+  "94e96e4757487924": "sin conexión",
+  "f1feeecacaedbd03": "necesita un Build más reciente",
+  "2788a99221afc42b": "sin permiso para leer su historial",
+  "376bf97e90a3413a": "no se pudo leer",
+  "10455d86a7958f3d": "Tus ordenadores",
+  "733ce256f52df838": "Buscando tus juegos…",
+  "b20146209e0788ec": "Build está leyendo tu año desde tus propios ordenadores.",
+  "46e37cd30ff2d0e8": "No hay ningún ordenador que leer.",
+  "578c98bc6c7355c3": "Conecta el ordenador donde haces juegos para ver tu año.",
+  "ae32f3051a2f9744": "No podemos llegar a tu año.",
+  "17dc636378722977": "Build no ha podido leer ninguno de tus ordenadores ahora mismo.",
+  "0f61368872af1d79": "Tu año en juegos.",
+  "a00b91c73158f910": "Los juegos en los que trabajaste, las notas que diste y el equipo que ayudó. Se cuenta en tus propios ordenadores y ahí se queda.",
+  "a7f991a1c6146e1e": "Tu estantería acaba de empezar.",
+  "8a6f45d2159c2dc9": "Aún no hay suficiente para una historia completa. Sigue haciendo juegos y vuelve más adelante.",
+  "cf24fa0c162a1b03": "Tu estantería está vacía por ahora.",
+  "20b5cd962e383fce": "Los juegos en los que trabajes en Build aparecen aquí.",
+  "647c2b9fc3faa803": "El año no ha terminado, así que estos son tus números hasta ahora.",
+  "5d89e8d9fd5b84a7": "Leyendo tus ordenadores…",
+  "7a4e5e17bc86fd03": "Empezar",
+  "d5fe19402f2e3068": "Conectar un ordenador",
+  "b1300aafd1f80e70": "Empezar igualmente",
+  "933e97bc5726298e": "Volver a Build",
+  "b04f4e02cf06b967": [
+    "Ver ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e815139b4c27b027": [
+    "Imagen ",
+    [
+      "number"
+    ],
+    " de ",
+    [
+      "total"
+    ]
+  ],
+  "05020bd96c350d14": "Controles de la historia",
+  "ff8fde7b4f8643da": "Seguir",
+  "6848686ec40ee487": "Pausa",
+  "0921b1fcaa6a7463": "Juego secreto",
+  "95e3f491cc31c1bc": "Juego sin título",
+  "db81345adc07c2b5": "Acción",
+  "7bf7910495a7802e": "Aventura",
+  "0933c1f6117e415b": "Cartas",
+  "7275f08e79ab9af1": "Lucha",
+  "1abf9fe96fb3af5c": "Terror",
+  "390e3d0bca3b7925": "Fiesta",
+  "2d639f824f014c86": "Plataformas",
+  "e83e5f8d9834dea5": "Puzle",
+  "55111c14aee239e7": "Carreras",
+  "1ff42d3b6a3879c9": "Ritmo",
+  "6be279cca58591fa": "Roguelike",
+  "7cd46c32e4dac05e": "Rol",
+  "aaf87101fce9a36b": "Disparos",
+  "e616583401d57ff1": "Simulación",
+  "c6d56b4b272930bf": "Deportes",
+  "84d222d740daf37c": "Estrategia",
+  "e2a80366a9ec02c0": "Otra cosa",
+  "80f21e65eca57a53": "Navegador",
+  "fed81c077223df04": "Otros",
+  "eed42824efdd3859": "Desarrolladores",
+  "65d31fd6b36cf41f": "Artistas",
+  "8fed763fd87fd3c1": "Guionistas",
+  "4fd434b2d9c7807f": "Investigadores",
+  "6f4a7a2c16460972": "Ayudantes",
+  "233e9eafa0e681f8": "Otros",
+  "69a0a4f0141db08a": "Prueba tras prueba",
+  "369350c1af49322a": "Jugaste a tus versiones varias veces por cada día de trabajo.",
+  "a4da927ce2d32541": "Con nota para todo",
+  "80174fa91ec8fd42": "Diste al menos una nota por cada cuatro mensajes que enviaste.",
+  "4b55460a9b0fd021": "Al mando del equipo",
+  "78443ea122558920": "Tu equipo terminó más tareas que mensajes enviaste.",
+  "ae6f47d6ad0f2fef": "Máquina de prototipos",
+  "6e1313d69d4c2808": "Hubo al menos una versión jugable por cada día que trabajaste.",
+  "940f3f45dd3ef838": "Misión cumplida",
+  "26a8518c36a95f59": "Completaste una misión al menos cada dos días de trabajo.",
+  "cd27f09c9f6d9ba3": "Turno de noche",
+  "d88c323309be9cd3": "Gran parte de tu trabajo fue después de las 10 de la noche.",
+  "50348003f50fc4fa": "Madrugador",
+  "6e961a084cb679aa": "Gran parte de tu trabajo estaba hecho antes de las 9 de la mañana.",
+  "64b90185c7ce3e96": "Creador de fin de semana",
+  "29957917510c1d15": "La mayor parte de tu trabajo fue en fin de semana.",
+  "881d6344289fd29b": "Un solo juego",
+  "148d87262ad1f6b5": "Casi todo lo que hiciste fue para un juego.",
+  "4c8a059580b15082": "Creador de juegos",
+  "8167964fd190f20e": "Hiciste un poco de todo.",
+  "072c5818afce2e34": [
+    "Contado desde ",
+    [
+      "month"
+    ],
+    "."
+  ],
+  "8b7d0471b1563155": "más",
+  "cd53c7a5eda1e585": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Trabajaste en ",
+          [
+            "formatted"
+          ],
+          " juego."
+        ],
+        "other": [
+          "Trabajaste en ",
+          [
+            "formatted"
+          ],
+          " juegos."
+        ]
+      }
+    ]
+  ],
+  "d69af828c19983f4": [
+    "Tu primer día en Build fue en ",
+    [
+      "month"
+    ],
+    "."
+  ],
+  "7aec50416ed2295e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Lo sabemos de ",
+          [
+            "count"
+          ],
+          " de tus ",
+          [
+            "total"
+          ],
+          " juegos."
+        ],
+        "other": [
+          "Lo sabemos de ",
+          [
+            "count"
+          ],
+          " de tus ",
+          [
+            "total"
+          ],
+          " juegos."
+        ]
+      }
+    ]
+  ],
+  "89af60a13528020c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " juego"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " juegos"
+        ]
+      }
+    ]
+  ],
+  "3e2e83205776c2f3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " forma de crear un juego."
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " formas de crear un juego."
+        ]
+      }
+    ]
+  ],
+  "c3910ed51a54a3e0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "versión",
+        "other": "versiones"
+      }
+    ]
+  ],
+  "982e2fa637fa2a4b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "misión completada",
+        "other": "misiones completadas"
+      }
+    ]
+  ],
+  "af6f085c8d16f532": [
+    [
+      "plays"
+    ],
+    " fueron de ",
+    [
+      "game"
+    ],
+    "."
+  ],
+  "4562ee3c9d5b3348": [
+    "Al menos ",
+    [
+      "time"
+    ],
+    " de juego, según las pruebas que miden el tiempo."
+  ],
+  "a3eb36950c25e205": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "prueba de juego",
+        "other": "pruebas de juego"
+      }
+    ]
+  ],
+  "b8df192867a8c897": "en voz alta",
+  "9fc1c03bed61a772": "por escrito",
+  "73752362f731774e": "más",
+  "82818589891580a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Diste ",
+          [
+            "formatted"
+          ],
+          " nota."
+        ],
+        "other": [
+          "Diste ",
+          [
+            "formatted"
+          ],
+          " notas."
+        ]
+      }
+    ]
+  ],
+  "69ac388beb7e9cef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Tu equipo terminó ",
+          [
+            "formatted"
+          ],
+          " tarea."
+        ],
+        "other": [
+          "Tu equipo terminó ",
+          [
+            "formatted"
+          ],
+          " tareas."
+        ]
+      }
+    ]
+  ],
+  "7b786128b409916e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " agente a la vez."
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " agentes a la vez."
+        ]
+      }
+    ]
+  ],
+  "cf5f1901c3af565b": [
+    "Tu momento más ajetreado en un ordenador: ",
+    [
+      "date"
+    ],
+    ", ",
+    [
+      "time"
+    ],
+    "."
+  ],
+  "7d5ed5dcd1ab0c51": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Fue tu modelo más usado durante ",
+          [
+            "formatted"
+          ],
+          " día."
+        ],
+        "other": [
+          "Fue tu modelo más usado durante ",
+          [
+            "formatted"
+          ],
+          " días."
+        ]
+      }
+    ]
+  ],
+  "2cced2ac87715401": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Hiciste juegos ",
+          [
+            "formatted"
+          ],
+          " día."
+        ],
+        "other": [
+          "Hiciste juegos ",
+          [
+            "formatted"
+          ],
+          " días."
+        ]
+      }
+    ]
+  ],
+  "d453bd979c5e57f8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Enviaste ",
+          [
+            "formatted"
+          ],
+          " mensaje por el camino."
+        ],
+        "other": [
+          "Enviaste ",
+          [
+            "formatted"
+          ],
+          " mensajes por el camino."
+        ]
+      }
+    ]
+  ],
+  "3118995a4f391a5c": [
+    "Tu hora favorita empieza a las ",
+    [
+      "time"
+    ],
+    "."
+  ],
+  "110b15d1602c12d0": [
+    [
+      "game"
+    ],
+    " el ",
+    [
+      "date"
+    ],
+    ", de ",
+    [
+      "from"
+    ],
+    " a ",
+    [
+      "until"
+    ],
+    "."
+  ],
+  "5af545acdd834017": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "formatted"
+          ],
+          " mensaje, sin una hora de pausa."
+        ],
+        "other": [
+          [
+            "formatted"
+          ],
+          " mensajes, sin una hora de pausa entre ellos."
+        ]
+      }
+    ]
+  ],
+  "f60c4d5c47557052": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "juego",
+        "other": "juegos"
+      }
+    ]
+  ],
+  "72bc660dbb1ab8e5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "mensaje",
+        "other": "mensajes"
+      }
+    ]
+  ],
+  "111165c29430c7ad": "Esto es lo que más creas.",
+  "c4213171311eeac5": "No te quedas con un solo tipo de juego.",
+  "f96bf9a349f61088": "Un motor lo hizo todo.",
+  "5710661139184a35": "Tu año tuvo un juego.",
+  "d9fd105ce815cb61": "Volviste a este una y otra vez.",
+  "2792ce6693e367a8": "Jugaste a lo que creaste.",
+  "1151ce4d50e7aace": "Comentarios que enviaste a tu equipo mientras jugabas.",
+  "6caf0366608c1619": "Tu modelo de confianza",
+  "3b7823152c613adb": "Cada torre es una hora del día. Cuanto más alta, más enviaste.",
+  "95a4afca9c92b569": "Tu sesión más larga.",
+  "38e6b66033391527": "Tu título de este año",
+  "84e167a63626e0d8": [
+    "Desde el ",
+    {
+      "i": 1,
+      "v": "v"
     },
     "."
   ],

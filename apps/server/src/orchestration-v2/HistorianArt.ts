@@ -20,6 +20,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Compare against the native canonical project root.
 import * as NodePath from "node:path";
+import { gameRoot } from "../project/PlayVersions.ts";
 import { cardResponse } from "../provider/CodexGameCards.ts";
 import type * as ServerSettings from "../serverSettings.ts";
 import { evidenceExcerpt } from "./HistorianEvidence.ts";
@@ -78,12 +79,6 @@ const eligible = Effect.fn("HistorianArt.eligible")(function* (ctx: Context, acc
     !exhaustedUsageWindow(state, DateTime.toEpochMillis(yield* DateTime.now))
   );
 });
-
-async function projectRoot(cwd: string) {
-  if (!NodePath.isAbsolute(cwd) || !(await NodeFSP.lstat(cwd)).isDirectory()) return;
-  const root = await NodeFSP.realpath(cwd);
-  if (root !== NodePath.parse(root).root) return root;
-}
 
 async function usableFolder(root: string) {
   const dir = NodePath.join(root, folder);
@@ -178,7 +173,7 @@ export const makeHistorianArt = Effect.fn("GameHistorian.makeArt")(
       available.find((a) => a.instanceId === "codex") ??
       (available.length === 1 ? available[0] : undefined);
     if (!chosen) return;
-    const root = yield* Effect.promise(() => projectRoot(ctx.cwd).catch(() => undefined));
+    const root = yield* Effect.promise(() => gameRoot(ctx.cwd).catch(() => undefined));
     if (!root) return;
     const allowed = new Set(
       ctx.evidence.flatMap((entry) =>

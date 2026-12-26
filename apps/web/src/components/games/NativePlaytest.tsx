@@ -21,6 +21,7 @@ import { openPlaytestWindow } from "../../threadPopoutStore";
 import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { countPlayTime, recordWrapped } from "./wrappedCounts";
 import { ComposerBanner } from "../chat/ComposerBanner";
 import { Button } from "../ui/button";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
@@ -129,6 +130,31 @@ export function playtestFolders(entries: readonly ProjectEntry[], playing?: stri
     .slice(0, 7);
 }
 
+interface TimedRun {
+  readonly game: string;
+  readonly session: string;
+  /** The game's clock when Build first heard from it, unless Build started it. */
+  readonly from: number;
+  readonly seconds: number;
+}
+
+/** A game keeps running while its chat is closed, so its clock tells whether this is a new run. */
+function timedRun(
+  previous: TimedRun | undefined,
+  game: string,
+  seconds: number,
+  launched: boolean,
+): TimedRun {
+  if (previous?.game === game && seconds >= previous.seconds) return { ...previous, seconds };
+  const isRestart = previous?.game === game;
+  return {
+    game,
+    session: SecureRandom.uuidV4Unsafe(),
+    from: launched || isRestart ? 0 : seconds,
+    seconds,
+  };
+}
+
 // Keep the lease with the game, even when the rail is hidden. No file or
 // pairing data travels through the page, and no engine can send a chat turn.
 export function useNativePlaytest(
@@ -160,6 +186,7 @@ export function useNativePlaytest(
   const latest = useRef<{ folder: string; run: PlaytestRun; seconds: number } | undefined>(
     undefined,
   );
+  const lastTimed = useRef<TimedRun>(undefined);
   const [sample, setSample] = useState<{ owner: string; value: PlaytestInbox["sample"] }>();
   const sampleRun = useEffectEvent((folder: string) => {
     const routes = versions?.filter((item) => nativeFolder(item.path) === folder);
@@ -183,6 +210,8 @@ export function useNativePlaytest(
     let received: Note | undefined;
     let pendingRun: string | undefined;
     let sampled: string | undefined;
+    const countTime = countPlayTime(environmentId, projectId);
+    let timed: TimedRun | undefined;
     // Re-register new versions under the same session so a builder landing a
     // second take cannot drop a pending note about the first.
     let registered: string | undefined;
@@ -222,6 +251,14 @@ export function useNativePlaytest(
               ? launch.run
               : sampleRun(folder);
           latest.current = { folder, run, seconds: report.seconds };
+          timed = timedRun(
+            lastTimed.current,
+            JSON.stringify([projectId, folder]),
+            report.seconds,
+            run === launch?.run,
+          );
+          lastTimed.current = timed;
+          countTime(timed.session, timed.seconds - timed.from);
           const recorded = { ...report, ...run };
           savePlaytest(playtestKey({ environmentId, id: projectId }), run, recorded);
           setSample({ owner, value: { ...reply.sample, report: recorded } });
@@ -265,6 +302,7 @@ export function useNativePlaytest(
       live = false;
       acknowledge.current = undefined;
       window.clearTimeout(timeout);
+      if (timed) countTime(timed.session, timed.seconds - timed.from, true);
       void control(environmentId, { session, projectId, action: "stop" });
     };
   }, [owner, environmentId, projectId, enabled]);
@@ -546,12 +584,8 @@ function Review({
       .join("\n");
     setSending(true);
     setProblem(undefined);
-    const id = beginFeedbackUsage(
-      game.id,
-      context.threadRef?.threadId,
-      origin,
-      dictated ? "Voice" : summary ? "Text" : "Other",
-    );
+    const input = dictated ? "Voice" : summary ? "Text" : "Other";
+    const id = beginFeedbackUsage(game.id, context.threadRef?.threadId, origin, input);
     try {
       const report = question ? playtestForQuestion(game, note, currentReport) : undefined;
       const status = id
@@ -562,6 +596,7 @@ function Review({
             ? await send(message, [attachment])
             : await send(message);
       feedbackDispatched(game.id, id);
+      recordWrapped(game.environmentId, { type: "feedback", game: game.id, input });
       toastManager.add({
         type: "success",
         title: status === "queued" ? gt`Queued` : gt`Sent to Glitchy`,

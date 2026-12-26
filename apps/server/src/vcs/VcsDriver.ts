@@ -38,6 +38,11 @@ export interface VcsCheckpointRange {
   readonly endHead: string;
   /** `to` holds the same files as `from`, so the turn changed nothing. */
   readonly unchanged: boolean;
+  /**
+   * Engine cache folders, from the working-tree root, that only one of the two left out. What a
+   * diff shows in them is how checkpoints are taken, not what the turn did.
+   */
+  readonly leftOutByOne?: ReadonlyArray<string>;
 }
 
 export interface VcsCaptureHeadCheckpointInput {

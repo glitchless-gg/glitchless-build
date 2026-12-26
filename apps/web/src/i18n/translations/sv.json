@@ -12355,6 +12355,7 @@
   "6ce97ba29c4551e7": "Lägg till en dator",
   "5391def2909b10de": "Öppna på telefonen",
   "cb786d50180baabf": "Öppna användning",
+  "74ef4eb229ca9c34": "Öppna Glitchless Wrapped",
   "43bf8f748f083289": "Fokusera nästa område i arbetsytan",
   "b67bb846c01caafa": "Fokusera föregående område i arbetsytan",
   "534ca1f3a56c84db": "Öppna inställningar",
@@ -20380,6 +20381,16 @@
       "v": "v"
     }
   ],
+  "ba58082949f4b9aa": "Codex skapade inte bilden och angav ingen orsak.",
+  "18f4d5663428725f": [
+    "Bildgränsen för Codex har nåtts. Återställs:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "f06e949b714ccf14": "Bildgränsen för Codex har nåtts.",
   "55b936e3014e16c8": "Öppna diff",
   "61ec59d311a6d89f": "I kö",
   "faafe7a671300409": "Körs",
@@ -22374,6 +22385,8 @@
   "bc03e11dd5872fd5": "Det gick inte att läsa in bilden från arbetsytan.",
   "fa1583b41113bf2e": "Kontrollerar filåtkomst...",
   "94e68b57b9d38925": "Skrivskyddad anslutning. Osparade ändringar behålls tills skrivåtkomsten är tillbaka.",
+  "5912d817be03247a": "Filen ändrades på disken medan du redigerade. Om du sparar ersätts den ändringen.",
+  "0b1e6f5608826387": "Läs in filen och släng mina ändringar",
   "4e6e18388a5ac6da": [
     "Försökte med sökvägen",
     {
@@ -22691,6 +22704,12 @@
   "aaf2510c07249f3b": "Sökvägen leder till en plats utanför arbetsytan.",
   "18f26fa9b4f77e2a": "Det gick inte att komma åt arbetsytans mapp.",
   "623482ca8f86ccef": "Det gick inte att komma åt eller läsa filen. Den kan saknas eller vara otillgänglig.",
+  "f05f9e7ce750bfdf": [
+    [
+      "path"
+    ],
+    " ändrades på disken medan du redigerade. Öppna filen igen för att välja vilken version du vill behålla."
+  ],
   "ae5369a4ed8ad286": "Läser in fil",
   "e94ce5cca0d498b3": "Läs in ändå",
   "f1437ead1647b865": "Filen kunde inte läsas in. Stäng den och försök igen.",
@@ -22801,6 +22820,7 @@
   "7f44e2f331919f16": "Den här TIFF-orienteringen stöds inte.",
   "77e51e090c81e25f": "Det här TIFF-färgformatet stöds inte.",
   "924699a1eb7a361b": "Bildavkodning är inte tillgänglig.",
+  "ac3303f0b44c6f6f": "Den här mappen länkar till en plats som inte är tillgänglig. Om den finns på en annan enhet ansluter du den och försöker igen.",
   "6040bfe66c32b5d2": "Frågan mot arbetsytan misslyckades.",
   "ba30c99f384b47e2": [
     "'",
@@ -23956,6 +23976,8 @@
   "cab9d6c5b5ecc0be": "Det gick inte att skicka. Anteckningen finns kvar.",
   "14b8e3458b710192": "Meddelandefältet är upptaget. Försök igen när det är ledigt.",
   "038bdc098421207f": "Spela en version",
+  "2a79164cbf4487a6": "Spelets mapp är inte tillgänglig.",
+  "c513bcb6c8ce5bed": "Några versioner behöver åtgärdas.",
   "a873cf3e767b67ea": "Du kan spela när det finns en version som går att starta via den här anslutningen.",
   "17b4b4e9076d5640": "Du kan spela när spelet har klarat inläsningstestet.",
   "dfcdd363185a8ebd": "Förbereder en kopia…",
@@ -24904,6 +24926,37 @@
   "a9c4a02c09012725": "Rikta telefonens kamera mot koden för att titta, godkänna och spela från telefonen.",
   "4f1b8212c5f4c0af": "Röst och aviseringar kräver Tailscale. Vanligt Wi-Fi räcker för att titta, godkänna och spela.",
   "47adf797a29dd2a9": "iPhone-tips: för en app i helskärm skannar du koden, lägger till sidan på hemskärmen och öppnar den därifrån. Om den ber om en kod skapar du en ny länk här och skriver dess kod, eftersom appen på hemskärmen kanske inte delar inloggningen i Safari.",
+  "b13bddbdd25856d7": "Versionslista",
+  "3bfbac24e037f28e": [
+    "Post ",
+    [
+      "position"
+    ]
+  ],
+  "b03e02275799c6ef": "ID:t ser ut som ett lösenord eller en nyckel. Välj ett annat ID.",
+  "e8c0d1a58693cfd1": "Namnet ser ut som ett lösenord eller en nyckel. Välj ett annat namn.",
+  "5bd28bac22aa2d67": "Filsökvägen verkar innehålla ett lösenord eller en nyckel.",
+  "c6c04e5e81ad6ef5": "Startåtgärden ser ut som ett lösenord eller en nyckel.",
+  "b68e1948dc180105": "Listan är inte giltig JSON, så Build kan inte läsa den.",
+  "b7243354fb2121b2": "Listan har inga versioner som Build kan läsa.",
+  "7c5195c4c2012d49": "Listan är för stor för Build.",
+  "9cdc054790942389": "Listan är en länk. Build behöver den riktiga filen i spelmappen.",
+  "cad8bb07a40ef4c8": "Build kunde inte öppna listan. Försök igen.",
+  "b4226e6a38f344c1": "Den här posten är tom.",
+  "cf4f06bf19c72b2c": "ID saknas eller har tecken som Build inte kan använda.",
+  "eecaa4fd14632921": "En annan version har redan samma ID.",
+  "b0e59c0d1ff83ed1": "Spelmotorn saknas eller är okänd för Build.",
+  "f94639bd8a416c90": "Det behövs antingen en spelfil eller en startåtgärd, inte båda.",
+  "392e2b8c94d78a4e": "Build kan inte öppna filsökvägen på ett säkert sätt.",
+  "768da6aeb0192777": "Startåtgärden har tecken som Build inte kan använda.",
+  "d528f7ca597ef24e": "Filen finns inte i spelmappen.",
+  "2bdb0cb741f63a32": "Filen ligger bakom en länk. Build behöver den riktiga filen i spelmappen.",
+  "004cc55133ba33e2": "Den här datorn kan inte öppna filen som ett spel.",
+  "c78b4eb97724fe90": "En annan version öppnar redan samma fil.",
+  "568408f2707e5ea0": "Build visar de första 32 versionerna i listan.",
+  "7cbc6af19b3b33dd": "Den valda standardversionen finns inte i listan, så Build valde en annan.",
+  "e47656cc6dc86ee8": "Spelets mapp länkar till en plats som inte är tillgänglig. Om den finns på en annan enhet ansluter du den och kontrollerar igen.",
+  "9ec433045537acfc": "Kontrollera igen",
   "49bc8b2d6d57b853": "I ett anslutet spel använder du knappen ”Feedback” eller tangenten som visas på den för att justera inställningarna medan du spelar.",
   "e0806bcc8d0a4378": [
     "Tryck på ",
@@ -25759,7 +25812,6 @@
       "environments"
     ]
   ],
-  "9ec433045537acfc": "Kontrollera igen",
   "88f60e3d23ebcdd8": "Kontrollerar T3 Connect…",
   "5492129175e04f8d": "Ditt T3 Connect-konto har slut på tunnlar.",
   "028f29f82718fb23": [
@@ -32449,7 +32501,7 @@
   "b02798098387a77e": "Sparade överhoppade körningar",
   "bb45f1f3e73b1a88": "Blandat",
   "bfe8496c33b2169d": "Komprimering i bakgrunden",
-  "a04781d7d028951f": "Agenter når HTTP MCP-servrar via Glitchless Build, som loggar in på dem och håller inloggningen borta från agentens konfiguration. Servrar som är inloggade någon annanstans loggar in här igen. Öppna trådar byter när deras agent startar om.",
+  "7ff01d6f97462416": "Glitchless Build hanterar inloggning på MCP-servrar via HTTP. Om du loggade in någon annanstans loggar du in igen här. När Glitchless Build känner till verktygen startar kommandoservrar vid första användningen. Om en server ska starta vid varje session väljer du Inställningar → Verktyg. Aktivering gäller när agenten startas om. Vid avstängning förlorar agenter som körs verktygen direkt tills de startas om.",
   "889c35cc22f62748": "MCP-gateway",
   "a9a30551ce8c448f": "Simlock-enhetsvärdar",
   "852caba091be79ab": "På en Mac klonas nya worktrees från en utcheckning som cachas i T3-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
@@ -33241,6 +33293,58 @@
   "d2ad2df4c015f417": "Grupperingsregeln avgör hur varje utcheckning ansluter till projektgrupper i sidofältet. Om du ändrar den kan en utcheckning flyttas till ett annat projekt.",
   "0bdf6ae2117b6c23": "Hittar du inte en inställning? Behåll projektet valt ovan och gå till valfri annan inställningssida.",
   "3310e10f1efdc9bd": "Välj ikon",
+  "57cc67e1baa9d0ed": "Ångra-historik",
+  "ce4f783f0089d57c": "Använt diskutrymme",
+  "36356cd3ac2b2beb": "Projektet sparas medan du arbetar med en agent, så att du kan ångra ändringar. Det kan ta upp till en minut att kontrollera hur mycket utrymme det använder.",
+  "1e2923616907e887": [
+    "Ingen ångra-historik ännu. Projektets Git-mapp använder ungefär ",
+    [
+      "bytes"
+    ],
+    "."
+  ],
+  "600d02d6f2a3c319": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Ungefär ",
+          [
+            "undo"
+          ],
+          " för ",
+          [
+            "formatted"
+          ],
+          " sparad punkt. Allt annat i projektets Git-mapp använder ungefär ",
+          [
+            "other"
+          ],
+          "."
+        ],
+        "other": [
+          "Ungefär ",
+          [
+            "undo"
+          ],
+          " för ",
+          [
+            "formatted"
+          ],
+          " sparade punkter. Allt annat i projektets Git-mapp använder ungefär ",
+          [
+            "other"
+          ],
+          "."
+        ]
+      }
+    ]
+  ],
+  "e9fddb75efb0ae6b": "Det här projektet använder inte Git och har därför ingen ångra-historik.",
+  "50fa735df7113151": "Projektets historik är för stor för att mätas på en minut.",
+  "bbb3b4b7abc481c1": "Det gick inte att kontrollera ångra-historiken. Försök igen.",
+  "901353009dc6d345": "Kontrollera",
   "c2a156c79373dce9": "Kommando för att skapa",
   "bdcdd717b7d6bdb4": "Kommando för att ta bort",
   "fde32582280275c3": "Worktree-layout",
@@ -37517,9 +37621,10 @@
   "f32721eb9465ffc3": "Använder rubrikerna som anges här. Alla agenter får den.",
   "599789f783e8fee1": "Ingen inloggning",
   "9eac33b5dfe37339": "Behöver ingen inloggning. Alla agenter får den.",
-  "df44fd2648fe2216": "Körs på den här datorn; agenter startar den själva.",
+  "ad480c858a398334": "Körs på den här datorn.",
   "c4773996efc68fb6": "Okrypterad HTTP till en annan dator; Glitchless Build skickar ingen inloggning dit.",
   "87f474254f5564fe": "Avstängd i inställningarna.",
+  "2d6a035295600e4f": "Starta med varje session",
   "d7bf7c4fdd617190": "Kontrollerar dina MCP-servrar …",
   "0b5843cf39b250c2": "Kunde inte kontrollera dina MCP-servrar",
   "91024f68f8908901": "Inga MCP-servrar",
@@ -38389,6 +38494,7 @@
   "2188f8c4a49df39f": "pull request pr guidad granskning guide inställningar smak prompt anpassad",
   "461a015c5a76d153": "kommandon skript konfiguration kör dev-server utcheckning worktree t3.json importera",
   "fa837fdbe5649031": "spårade mappar multi repo arbetsyta code-workspace skanna om lägg till mapp",
+  "ad8bdade281b0f1a": "disk lagring utrymme storlek git mapp stora filer kontrollpunkter sparade punkter",
   "56530cce23d87a06": "Miljöns ikon",
   "1101a5eddb2993e3": "dator symbol sidofält mac mini studio laptop skrivbord server moln vm",
   "5c848638dd4603b3": "stäng av slå på inaktivera aktivera lokal server agenter bara fjärr starta om",
@@ -38537,6 +38643,7 @@
   "2fbd421139ce3c29": "Gå tillbaka",
   "c4828c33d09ed09c": "Gå framåt",
   "7f45d66bf3f3516f": "Glitchless Build start",
+  "6b185bdaaf645e06": "Användning. Glitchless Wrapped är klart.",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -40347,8 +40454,6 @@
   ],
   "d94eb9ab3201b641": "Ta bort",
   "84c900d1ae72adc6": "Spara",
-  "5912d817be03247a": "Filen ändrades på disken medan du redigerade. Om du sparar ersätts den ändringen.",
-  "0b1e6f5608826387": "Läs in filen och släng mina ändringar",
   "f47b4c06aeb77c1c": "Läser in arbetsflödesfilerna…",
   "c7e4523200298174": [
     "Varje fil i",
@@ -40912,6 +41017,515 @@
       "t": "Link",
       "i": 1,
       "c": "Inställningar → Labs"
+    },
+    "."
+  ],
+  "82675063df545684": "Spel du jobbat med",
+  "3496182fb30d039e": "Dagar med spelbygge",
+  "436e984601ea90b2": "Speltest",
+  "8c9f5a159869824d": "Anteckningar",
+  "3afe9e052789f94d": "Klarade uppdrag",
+  "239794106674124c": "Teamets klara uppgifter",
+  "9998622d8e85c9da": "Flest agenter samtidigt",
+  "775b4f8a87de7f5c": "Mitt år i spel",
+  "710acd325432a462": "Spelet jag jobbat mest med",
+  "634e868a65c67968": [
+    "Kort att dela: ",
+    [
+      "headline"
+    ],
+    ", ",
+    [
+      "name"
+    ]
+  ],
+  "7e9ef84e49894074": "Kortets form",
+  "c997e9ff7e68f887": "Brett",
+  "e23424312538f2ec": "Högt",
+  "4d0ef29d3d7ef041": "Kortets färger",
+  "a88285462c1c11ca": "Mörkt",
+  "2b1314e9bb312654": "Ljust",
+  "bcc80f59c2e830d7": "Det var ditt år.",
+  "bd12c5faf7f03805": "Det är ditt år hittills.",
+  "44a8fbf9bf9d3740": "Ditt spel är dolt medan du sänder.",
+  "d7ac17aa71420bba": "Visa mitt spels namn och omslag",
+  "7bd0b4e85c75c8ae": "Kopiera bild",
+  "7f7eb0f36dd34d1b": "Spara bild",
+  "59c735773cac1be6": "Kopierad. Klistra in var du vill.",
+  "e109112d9f59ce97": "Sparad bland dina hämtade filer.",
+  "1f8560c76b2683c4": "Det gick inte. Prova den andra knappen.",
+  "c4e1466e27285252": "Öppna Glitchless Wrapped",
+  "cd2d19ce3645fbea": "räknad",
+  "51d1e8fdc9e1a47d": "läser…",
+  "94e96e4757487924": "offline",
+  "f1feeecacaedbd03": "behöver ett nyare Build",
+  "2788a99221afc42b": "får inte läsa historiken",
+  "376bf97e90a3413a": "gick inte att läsa",
+  "10455d86a7958f3d": "Dina datorer",
+  "733ce256f52df838": "Letar efter dina spel…",
+  "b20146209e0788ec": "Build läser ditt år från dina egna datorer.",
+  "46e37cd30ff2d0e8": "Ingen dator att läsa.",
+  "578c98bc6c7355c3": "Anslut datorn där du gör spel för att se ditt år.",
+  "ae32f3051a2f9744": "Ditt år är utom räckhåll.",
+  "17dc636378722977": "Build kunde inte läsa någon av dina datorer just nu.",
+  "0f61368872af1d79": "Ditt år i spel.",
+  "a00b91c73158f910": "Spelen du jobbade med, anteckningarna du gav och teamet som hjälpte till. Allt räknas på dina egna datorer och stannar där.",
+  "a7f991a1c6146e1e": "Din hylla har precis börjat fyllas.",
+  "8a6f45d2159c2dc9": "Det räcker inte till en hel berättelse än. Fortsätt göra spel och titta in igen senare.",
+  "cf24fa0c162a1b03": "Din hylla är tom än så länge.",
+  "20b5cd962e383fce": "Spel du jobbar med i Build visas här.",
+  "647c2b9fc3faa803": "Året är inte slut, så det här är dina siffror hittills.",
+  "5d89e8d9fd5b84a7": "Läser dina datorer…",
+  "7a4e5e17bc86fd03": "Starta",
+  "d5fe19402f2e3068": "Anslut en dator",
+  "b1300aafd1f80e70": "Starta ändå",
+  "933e97bc5726298e": "Tillbaka till Build",
+  "b04f4e02cf06b967": [
+    "Se ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e815139b4c27b027": [
+    "Bild ",
+    [
+      "number"
+    ],
+    " av ",
+    [
+      "total"
+    ]
+  ],
+  "05020bd96c350d14": "Kontroller för berättelsen",
+  "ff8fde7b4f8643da": "Spela upp",
+  "6848686ec40ee487": "Pausa",
+  "0921b1fcaa6a7463": "Hemligt spel",
+  "95e3f491cc31c1bc": "Spel utan titel",
+  "db81345adc07c2b5": "Action",
+  "7bf7910495a7802e": "Äventyr",
+  "0933c1f6117e415b": "Kort",
+  "7275f08e79ab9af1": "Fighting",
+  "1abf9fe96fb3af5c": "Skräck",
+  "390e3d0bca3b7925": "Party",
+  "2d639f824f014c86": "Plattform",
+  "e83e5f8d9834dea5": "Pussel",
+  "55111c14aee239e7": "Racing",
+  "1ff42d3b6a3879c9": "Rytm",
+  "6be279cca58591fa": "Roguelike",
+  "7cd46c32e4dac05e": "Rollspel",
+  "aaf87101fce9a36b": "Skjutspel",
+  "e616583401d57ff1": "Simulering",
+  "c6d56b4b272930bf": "Sport",
+  "84d222d740daf37c": "Strategi",
+  "e2a80366a9ec02c0": "Något annat",
+  "80f21e65eca57a53": "Webbläsare",
+  "fed81c077223df04": "Övrigt",
+  "eed42824efdd3859": "Utvecklare",
+  "65d31fd6b36cf41f": "Konstnärer",
+  "8fed763fd87fd3c1": "Skribenter",
+  "4fd434b2d9c7807f": "Researchers",
+  "6f4a7a2c16460972": "Medhjälpare",
+  "233e9eafa0e681f8": "Övriga",
+  "69a0a4f0141db08a": "Speltestaren",
+  "369350c1af49322a": "Du spelade dina versioner flera gånger för varje dag du jobbade.",
+  "a4da927ce2d32541": "Antecknaren",
+  "80174fa91ec8fd42": "Du gav minst en anteckning för vart fjärde meddelande du skickade.",
+  "4b55460a9b0fd021": "Teamkaptenen",
+  "78443ea122558920": "Ditt team blev klart med fler uppgifter än du skickade meddelanden.",
+  "ae6f47d6ad0f2fef": "Prototypmaskinen",
+  "6e1313d69d4c2808": "Det kom minst en spelbar version för varje dag du jobbade.",
+  "940f3f45dd3ef838": "Fullföljaren",
+  "26a8518c36a95f59": "Du klarade ett uppdrag minst varannan dag du jobbade.",
+  "cd27f09c9f6d9ba3": "Nattskiftet",
+  "d88c323309be9cd3": "Mycket av ditt arbete gjordes efter klockan 22.",
+  "50348003f50fc4fa": "Morgonpigg",
+  "6e961a084cb679aa": "Mycket av ditt arbete var klart före klockan 9.",
+  "64b90185c7ce3e96": "Helgbyggaren",
+  "29957917510c1d15": "Det mesta av ditt arbete gjordes på helger.",
+  "881d6344289fd29b": "Ett spel för året",
+  "148d87262ad1f6b5": "Nästan allt du gjorde gick in i ett spel.",
+  "4c8a059580b15082": "Spelmakaren",
+  "8167964fd190f20e": "Du gjorde lite av allt.",
+  "072c5818afce2e34": [
+    "Räknat sedan ",
+    [
+      "month"
+    ],
+    "."
+  ],
+  "8b7d0471b1563155": "till",
+  "cd53c7a5eda1e585": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Du jobbade med ",
+          [
+            "formatted"
+          ],
+          " spel."
+        ],
+        "other": [
+          "Du jobbade med ",
+          [
+            "formatted"
+          ],
+          " spel."
+        ]
+      }
+    ]
+  ],
+  "d69af828c19983f4": [
+    "Din första dag i Build var i ",
+    [
+      "month"
+    ],
+    "."
+  ],
+  "7aec50416ed2295e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Känt för ",
+          [
+            "count"
+          ],
+          " av dina ",
+          [
+            "total"
+          ],
+          " spel."
+        ],
+        "other": [
+          "Känt för ",
+          [
+            "count"
+          ],
+          " av dina ",
+          [
+            "total"
+          ],
+          " spel."
+        ]
+      }
+    ]
+  ],
+  "89af60a13528020c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " spel"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " spel"
+        ]
+      }
+    ]
+  ],
+  "3e2e83205776c2f3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " sätt att bygga ett spel."
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " sätt att bygga ett spel."
+        ]
+      }
+    ]
+  ],
+  "c3910ed51a54a3e0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "version",
+        "other": "versioner"
+      }
+    ]
+  ],
+  "982e2fa637fa2a4b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "klarat uppdrag",
+        "other": "klarade uppdrag"
+      }
+    ]
+  ],
+  "af6f085c8d16f532": [
+    [
+      "game"
+    ],
+    " fick ",
+    [
+      "plays"
+    ],
+    " av dem."
+  ],
+  "4562ee3c9d5b3348": [
+    "Minst ",
+    [
+      "time"
+    ],
+    " speltid, från de speltest som tar tid."
+  ],
+  "a3eb36950c25e205": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "speltest",
+        "other": "speltest"
+      }
+    ]
+  ],
+  "b8df192867a8c897": "högt",
+  "9fc1c03bed61a772": "skrivna",
+  "73752362f731774e": "till",
+  "82818589891580a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Du gav ",
+          [
+            "formatted"
+          ],
+          " anteckning."
+        ],
+        "other": [
+          "Du gav ",
+          [
+            "formatted"
+          ],
+          " anteckningar."
+        ]
+      }
+    ]
+  ],
+  "69ac388beb7e9cef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Ditt team blev klart med ",
+          [
+            "formatted"
+          ],
+          " uppgift."
+        ],
+        "other": [
+          "Ditt team blev klart med ",
+          [
+            "formatted"
+          ],
+          " uppgifter."
+        ]
+      }
+    ]
+  ],
+  "7b786128b409916e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " agent samtidigt."
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " agenter samtidigt."
+        ]
+      }
+    ]
+  ],
+  "cf5f1901c3af565b": [
+    "Din mest hektiska stund på en dator: ",
+    [
+      "date"
+    ],
+    ", ",
+    [
+      "time"
+    ],
+    "."
+  ],
+  "7d5ed5dcd1ab0c51": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Det var din mest använda modell ",
+          [
+            "formatted"
+          ],
+          " dag."
+        ],
+        "other": [
+          "Det var din mest använda modell ",
+          [
+            "formatted"
+          ],
+          " dagar."
+        ]
+      }
+    ]
+  ],
+  "2cced2ac87715401": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Du gjorde spel ",
+          [
+            "formatted"
+          ],
+          " dag."
+        ],
+        "other": [
+          "Du gjorde spel ",
+          [
+            "formatted"
+          ],
+          " dagar."
+        ]
+      }
+    ]
+  ],
+  "d453bd979c5e57f8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Du skickade ",
+          [
+            "formatted"
+          ],
+          " meddelande längs vägen."
+        ],
+        "other": [
+          "Du skickade ",
+          [
+            "formatted"
+          ],
+          " meddelanden längs vägen."
+        ]
+      }
+    ]
+  ],
+  "3118995a4f391a5c": [
+    "Din favorittimme börjar ",
+    [
+      "time"
+    ],
+    "."
+  ],
+  "110b15d1602c12d0": [
+    [
+      "game"
+    ],
+    " den ",
+    [
+      "date"
+    ],
+    ", från ",
+    [
+      "from"
+    ],
+    " till ",
+    [
+      "until"
+    ],
+    "."
+  ],
+  "5af545acdd834017": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "formatted"
+          ],
+          " meddelande, aldrig en timmes paus."
+        ],
+        "other": [
+          [
+            "formatted"
+          ],
+          " meddelanden, aldrig en timmes paus."
+        ]
+      }
+    ]
+  ],
+  "f60c4d5c47557052": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "spel",
+        "other": "spel"
+      }
+    ]
+  ],
+  "72bc660dbb1ab8e5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "meddelande",
+        "other": "meddelanden"
+      }
+    ]
+  ],
+  "111165c29430c7ad": "Det här gör du mest av.",
+  "c4213171311eeac5": "Du nöjer dig inte med en sorts spel.",
+  "f96bf9a349f61088": "En motor gjorde allt.",
+  "5710661139184a35": "Ditt år hade ett spel i sig.",
+  "d9fd105ce815cb61": "Du kom alltid tillbaka till det här.",
+  "2792ce6693e367a8": "Du spelade det du gjorde.",
+  "1151ce4d50e7aace": "Feedback du skickade till ditt team medan du spelade.",
+  "6caf0366608c1619": "Din favoritmodell",
+  "3b7823152c613adb": "Varje torn är en timme på dygnet. Ju högre det är, desto mer skickade du.",
+  "95a4afca9c92b569": "Ditt längsta pass.",
+  "38e6b66033391527": "I år var du",
+  "84e167a63626e0d8": [
+    "Sedan den ",
+    {
+      "i": 1,
+      "v": "v"
     },
     "."
   ],

@@ -920,7 +920,6 @@ function SubagentRowItem(props: {
   );
 }
 
-import { useBroadcastMode } from "~/broadcast/broadcastMode";
 import {
   AttachedGuides,
   availableCrew,
@@ -928,6 +927,7 @@ import {
   CrewStudio,
   IdleCrewToggle,
   workPriority,
+  CrewCard,
 } from "../games/CrewStudio";
 import { OnComputer, type Seat } from "../games/CrewScene";
 import { useRemoteHelpers } from "../games/remoteHelpers";
@@ -1104,7 +1104,6 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
   );
   const crew = crewRun?.glitchlessCrew ?? currentThread?.glitchlessCrew;
   const game = use(GameContext);
-  const broadcast = useBroadcastMode();
   const [expanded, setExpanded] = useState<string | null>(null);
   const rosterKey = JSON.stringify([environmentId, threadId, crewRun?.id]);
   const [openedDesk, setOpenedDesk] = useState<string | null>(null);
@@ -1193,24 +1192,14 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
                 : undefined,
             card:
               subagent && model ? (
-                <SubagentTooltipContent
+                <CrewCard
+                  subagent={subagent}
                   title={title}
-                  model={subagent.model}
-                  modelName={model.label}
-                  providerInstanceId={model.instanceId}
-                  origin={subagent.origin}
-                  modelSelection={
-                    subagent.origin === "app_owned"
-                      ? childShell?.modelSelection
-                      : subagent.modelSelection
-                  }
-                  provider={seatProviders?.find((entry) => entry.instanceId === model.instanceId)}
-                  providers={broadcast ? undefined : seatProviders}
-                  driver={model.driver}
-                  elapsed={<AgentElapsed agent={timing} />}
+                  model={model}
+                  threadSelection={childShell?.modelSelection}
+                  providers={seatProviders}
                   status={row.status}
-                  result={subagent.result}
-                  progress={subagent.progress}
+                  timing={timing}
                 />
               ) : undefined,
             ...(local

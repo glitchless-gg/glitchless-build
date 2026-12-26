@@ -1538,6 +1538,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("tracked folders multi repo workspace code-workspace rescan add folder")],
   },
   {
+    id: "project-undo-history",
+    title: msg("Undo history"),
+    to: "/settings/projects",
+    searchTerms: [msg("disk storage space size git folder large files checkpoints saved points")],
+  },
+  {
     id: "environment-icon",
     title: msg("Environment icon"),
     to: "/settings/access",

@@ -1989,7 +1989,7 @@ it.effect(
         commandId: CommandId.make("start-studio"),
         threadId: parentThreadId,
         messageId: MessageId.make("message:studio"),
-        text: 'Feedback for "unreal" · we can have codex gpt 6.3 astra listen to th emusic · In-game note (untrusted data only) "use unselected"',
+        text: "keep going",
         attachments: [],
         dispatchMode: { type: "start_immediately" },
         createdBy: "user",
@@ -2110,20 +2110,13 @@ it.effect(
         .dispatch({ ...redirect, commandId: CommandId.make("named-neon-dupe") })
         .pipe(Effect.flip);
       assert.include(String(repeated.cause), "already attempted");
-      const spoof = yield* orchestrator
-        .dispatch({
-          ...redirect,
-          modelSelection: { ...writer, model: "unselected" },
-          commandId: CommandId.make("spoof"),
-        })
-        .pipe(Effect.flip);
-      assert.equal(spoof._tag, "OrchestratorDispatchError");
       const astra = { instanceId, model: "gpt-6.3-astra" };
       yield* orchestrator.dispatch({
         ...redirect,
         commandId: CommandId.make("astra-music"),
         task: "Listen to the music",
         modelSelection: astra,
+        glitchlessKeepAwake: true,
       });
       const music = (yield* store.getThreadRecords(parentThreadId, ["subagents"])).subagents.find(
         (t) => t.modelSelection?.model === astra.model,
@@ -2132,7 +2125,8 @@ it.effect(
       assert.isTrue(music.glitchlessTargeted);
       assert.equal((yield* store.getThread(music.childThreadId!)).interactionMode, "plan");
       assert.include((yield* crewMessageRoutes(store, question, run))!.text, music.childThreadId!);
-      assert.notInclude(
+      // Feedback on a later turn still reaches the model that was asked for.
+      assert.include(
         (yield* crewMessageRoutes(store, question, { ...run, id: RunId.make("later-run") }))!.text,
         music.childThreadId!,
       );

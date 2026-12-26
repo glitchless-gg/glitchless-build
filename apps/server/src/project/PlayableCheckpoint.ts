@@ -26,8 +26,8 @@ export const playableHead = Effect.fn("PlayableCheckpoint.head")(
     const path = yield* Path.Path;
     const fs = yield* FileSystem.FileSystem;
     if (path.dirname(path.resolve(project)) !== path.resolve(projectsRoot)) return;
-    const cwd = path.join(yield* fs.realPath(projectsRoot), path.basename(project));
-    if ((yield* fs.realPath(project)) !== cwd) return;
+    // The project itself may be a link to another drive. Nothing below it may be.
+    const cwd = yield* fs.realPath(project);
     const read = (name: string, limit: number) =>
       Effect.scoped(
         Effect.gen(function* () {
@@ -240,12 +240,9 @@ export const playableCheckpoint = Effect.fn("PlayableCheckpoint.apply")(
       return { history: [] } satisfies Result;
     }
     const cwd = yield* fs.realPath(project);
-    if (path.join(yield* fs.realPath(path.dirname(project)), path.basename(project)) !== cwd)
-      return null;
     if (request.action !== "snapshot") {
       const starter = yield* inspectStarter(path, projectsRoot, project, ["glitchless.build.json"]);
       if (!starter || (starter.engine !== "web" && starter.engine !== "undecided")) return null;
-      if (path.dirname(cwd) !== (yield* fs.realPath(projectsRoot))) return null;
     }
     const dotGit = path.join(cwd, ".git");
     if (request.action === "snapshot" && !(yield* fs.exists(dotGit)))

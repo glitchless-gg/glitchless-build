@@ -3,7 +3,6 @@ import {
   crewRole,
   crewRoleModel,
   crewTargets,
-  creatorCrewRequest,
   isDirectCrewChild,
   roleTitles,
   workerCeiling,
@@ -399,6 +398,7 @@ function visibleModels(provider: ServerProvider, preferences: ModelPreferences) 
 /**
  * Lists visible models, keeping pinned models and limiting large catalogs by default.
  * Whole provider words select the provider; partial words filter models when any match.
+ * A hidden model is listed only when the search is its whole id or name.
  */
 function listCapabilityModels(input: {
   readonly provider: ServerProvider;
@@ -424,13 +424,25 @@ function listCapabilityModels(input: {
       !providerWords.has(term) &&
       (!providerText.includes(term) || visible.some((model) => modelText(model).includes(term))),
   );
+  const nameKey = (text: string) =>
+    text
+      .normalize("NFD")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
+      .trim();
+  const searched = [input.searchTerms, modelTerms].map((terms) => nameKey(terms.join(" ")));
+  const hidden = input.provider.models.filter(
+    (model) =>
+      !visible.includes(model) &&
+      [model.slug, model.name].some((name) => searched.includes(nameKey(name))),
+  );
   if (modelTerms.length > 0) {
     const matches = visible.filter((model) => {
       const text = modelText(model);
       return modelTerms.every((term) => text.includes(term));
     });
     const listed = matches.slice(0, LISTED_MODEL_LIMIT);
-    return { listed, omitted: matches.length - listed.length };
+    return { listed, hidden, omitted: matches.length - listed.length };
   }
   const current = visible.filter((model) => !model.isLegacy);
   const shown = new Set(
@@ -439,7 +451,7 @@ function listCapabilityModels(input: {
       : current.slice(0, LISTED_MODEL_LIMIT),
   );
   const listed = visible.filter((model) => input.isPinned(model) || shown.has(model));
-  return { listed, omitted: visible.length - listed.length };
+  return { listed, hidden, omitted: visible.length - listed.length };
 }
 
 /** Names advertised slugs to retry with: same last `/` segment first, else a short list. */
@@ -1616,12 +1628,6 @@ const make = Effect.gen(function* () {
         ),
       );
 
-  const creatorRequest = (threadId: ThreadId, runId: RunId) =>
-    loadThreadRecords(threadId, ["messages"], {
-      messageRoles: ["user"],
-      messageRunIds: [runId],
-    }).pipe(Effect.map(({ messages }) => creatorCrewRequest(messages)));
-
   // Runs on every MCP call, and long threads hold thousands of records; callers need only active runs.
   const loadCallerRecords = <K extends "runs">(threadId: ThreadId, fields: ReadonlyArray<K>) =>
     loadThreadRecords(threadId, fields, {
@@ -2201,6 +2207,145 @@ const make = Effect.gen(function* () {
     );
   });
 
+  /**
+   * Fills in the account or model a crew lead left out of `delegate_task.target`. The crew decides
+   * only between equal matches: a named model is never swapped for another one.
+   */
+  const selectCrewTarget = Effect.fn("OrchestratorMcpService.selectCrewTarget")(function* (input: {
+    readonly target: OrchestratorMcpTarget;
+    readonly picks: ReadonlyArray<ModelSelection>;
+    readonly tool: OrchestratorMcpDelegateTaskInput["requiredTool"];
+    readonly thread: OrchestrationV2ThreadProjection["thread"];
+    readonly providers: ReadonlyArray<ServerProvider>;
+    readonly isReplay: boolean;
+  }): Effect.fn.Return<ModelSelection | undefined, OrchestratorMcpFailure> {
+    const { target, picks, providers, thread } = input;
+    const { model, providerInstanceId, driverKind } = target;
+    const settings = yield* serverSettings.getSettings.pipe(
+      Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+    );
+    const capable = yield* loadOrchestrationCapableInstanceIds();
+    const isOn = (provider: ServerProvider) =>
+      provider.enabled &&
+      resolveProjectProviderInstanceEnabled(settings, thread.projectId, provider.instanceId);
+    const isReady = (provider: ServerProvider) =>
+      providerConstraints(provider, capable.has(provider.instanceId)).length === 0;
+    const slugOn = (provider: ServerProvider, slug: string) =>
+      antigravitySuffixedModel(provider, slug)?.model ?? advertisedModel(provider, slug)?.slug;
+    const pickFor = (provider: ServerProvider) =>
+      picks.find(
+        (pick) =>
+          pick.instanceId === provider.instanceId &&
+          (model === undefined ||
+            pick.model === model ||
+            (slugOn(provider, pick.model) ?? pick.model) === slugOn(provider, model)),
+      );
+    // Hiding a model tidies the picker. It breaks ties between accounts but never refuses one.
+    const isHidden = (provider: ServerProvider) =>
+      model !== undefined &&
+      settings.providerModelPreferences?.[provider.instanceId]?.hiddenModels.includes(
+        slugOn(provider, model) ?? model,
+      ) === true;
+    const rank = (provider: ServerProvider) => {
+      const pick = pickFor(provider);
+      if (pick !== undefined) return picks.indexOf(pick);
+      const account = picks.findIndex(({ instanceId }) => instanceId === provider.instanceId);
+      return picks.length + (account === -1 ? picks.length : account);
+    };
+    const accounts = providers
+      .filter(
+        (provider) =>
+          (providerInstanceId === undefined || provider.instanceId === providerInstanceId) &&
+          (driverKind === undefined || provider.driver === driverKind) &&
+          (model === undefined ||
+            providerInstanceId !== undefined ||
+            slugOn(provider, model) !== undefined),
+      )
+      .toSorted((a, b) => rank(a) - rank(b) || Number(isHidden(a)) - Number(isHidden(b)));
+    const allowed = input.isReplay ? accounts : accounts.filter(isOn);
+    const ready = allowed.filter(isReady);
+    if (allowed.length === 0) {
+      const account = providers.find((provider) => provider.instanceId === providerInstanceId);
+      // Two halves of one target that disagree are a mistake in the call, which resolveTarget names.
+      if (input.isReplay || (accounts.length === 0 && account !== undefined)) return undefined;
+      if (accounts.length === 0) {
+        return yield* providerInstanceId !== undefined || model === undefined
+          ? failure(
+              "provider_unavailable",
+              `No account ${providerInstanceId ?? driverKind} is connected.`,
+            )
+          : failure("model_unavailable", `No connected account offers ${model}.`);
+      }
+      return yield* failure(
+        "provider_unavailable",
+        `${providerInstanceId ?? model ?? driverKind} is turned off in settings.`,
+      );
+    }
+    // An account that looks signed out is still resolved, because that checks it again first.
+    const candidates = yield* Effect.forEach(
+      ready.length > 0 ? ready : allowed.slice(0, 1),
+      Effect.fnUntraced(function* (provider) {
+        const pick = pickFor(provider);
+        const slug = model ?? pick?.model ?? (yield* instanceDefaultModel(provider));
+        if (slug === undefined) return [];
+        // A thinking level in the model's name is part of the request, so saved options yield to it.
+        const suffixed = antigravitySuffixedModel(provider, slug);
+        const saved = suffixed === undefined ? (pick?.options ?? []) : [suffixed.thinking];
+        const options =
+          target.options === undefined
+            ? saved
+            : target.options.length === 0
+              ? []
+              : [
+                  ...saved.filter(
+                    ({ id }) => !target.options?.some((requested) => requested.id === id),
+                  ),
+                  ...target.options,
+                ];
+        return [{ instanceId: provider.instanceId, model: slug, options }];
+      }),
+    ).pipe(Effect.map((selections) => selections.flat()));
+    if (input.tool && candidates.length > 1) {
+      const { models } = yield* crewToolOptions(input.tool, thread, candidates, providers);
+      if (models[0]) return models[0];
+    }
+    return candidates[0];
+  });
+
+  /** Says that a named model cannot run and what can, so the lead can tell the creator. */
+  const crewTargetUnavailable = Effect.fn("OrchestratorMcpService.crewTargetUnavailable")(
+    function* (
+      error: OrchestratorMcpFailure,
+      projectId: ProjectId,
+      providers: ReadonlyArray<ServerProvider>,
+    ): Effect.fn.Return<never, OrchestratorMcpFailure> {
+      const settings = yield* serverSettings.getSettings.pipe(Effect.mapError(() => error));
+      const capable = yield* loadOrchestrationCapableInstanceIds();
+      const available = providers.flatMap((provider) => {
+        if (
+          !resolveProjectProviderInstanceEnabled(settings, projectId, provider.instanceId) ||
+          providerConstraints(provider, capable.has(provider.instanceId)).length > 0
+        )
+          return [];
+        const models = visibleModels(
+          provider,
+          settings.providerModelPreferences?.[provider.instanceId],
+        ).filter((model) => !model.isLegacy);
+        const listed = models.slice(0, LISTED_MODEL_LIMIT).map((model) => model.slug);
+        const omitted = models.length - listed.length;
+        return listed.length === 0
+          ? []
+          : [
+              `${provider.instanceId}: ${listed.join(", ")}${omitted > 0 ? ` and ${omitted} more` : ""}`,
+            ];
+      });
+      return yield* failure(
+        error.code,
+        `${error.message} No helper started. Tell the creator and let them choose; do not switch models yourself. Available now: ${available.join("; ") || "none"}.`,
+      );
+    },
+  );
+
   const requestKey = (clientRequestId: string | undefined): Effect.Effect<string> =>
     clientRequestId === undefined ? random.uuidV4() : Effect.succeed(clientRequestId);
 
@@ -2285,7 +2430,12 @@ const make = Effect.gen(function* () {
     const followupRuns =
       childRun?.delegatedTaskId === task.id ? delegatedTaskRuns(childControls, task.id) : undefined;
     const taskResultRun =
-      followupRuns === undefined ? progress.resultRun : delegatedTaskResultRun(followupRuns);
+      followupRuns === undefined
+        ? progress.resultRun
+        : delegatedTaskResultRun(
+            followupRuns,
+            task.cancelledRunId === undefined ? childControls.messages : [],
+          );
     const taskWorkState =
       followupRuns === undefined
         ? progress.state
@@ -2299,6 +2449,11 @@ const make = Effect.gen(function* () {
       taskWorkState === "result_available" &&
       (yield* threadManagement
         .delegatedTaskResultPending(task.childThreadId, childRun?.delegatedTaskId)
+        .pipe(Effect.mapError(threadManagementFailure)));
+    const recoveredQuestion =
+      taskResultRun !== undefined &&
+      (yield* threadManagement
+        .recoveredQuestionPending(task.childThreadId, taskResultRun, childControls.runtimeRequests)
         .pipe(Effect.mapError(threadManagementFailure)));
     const terminalRun = latestTerminalResultRun(
       childControls,
@@ -2443,12 +2598,13 @@ const make = Effect.gen(function* () {
           : latestTerminalResultContextTransferId,
       hasPendingQuestion:
         !isTerminalTaskStatus(status) &&
-        childControls.runtimeRequests.some(
-          (request) =>
-            request.kind === "user_input" &&
-            request.status === "pending" &&
-            request.responseCapability.type === "live",
-        ),
+        (recoveredQuestion ||
+          childControls.runtimeRequests.some(
+            (request) =>
+              request.kind === "user_input" &&
+              request.status === "pending" &&
+              request.responseCapability.type === "live",
+          )),
       pendingApproval:
         isTerminalTaskStatus(status) || task.completionDelivery?.state === "disposed"
           ? null
@@ -3298,33 +3454,43 @@ const make = Effect.gen(function* () {
       const inherited = parent?.thread.modelSelection;
       let artist;
       if (input.requiredTool && parent && crew && leadRun) {
-        const requested = yield* creatorRequest(parent.thread.id, leadRun.id);
-        const candidates = crewTargets(crew, parent.thread.modelSelection);
-        for (const provider of providers) {
-          if (!isProviderAvailable(provider) || !enabledForCaller(provider)) continue;
-          for (const model of provider.models) {
-            if (requested(model.slug))
-              candidates.push({ instanceId: provider.instanceId, model: model.slug });
-          }
-        }
-        artist = yield* crewToolOptions(input.requiredTool, parent.thread, candidates, providers);
+        const roster = crewTargets(crew, parent.thread.modelSelection);
+        // A tool belongs to the account, so one model stands for each account outside the crew.
+        const others = yield* Effect.forEach(
+          providers.filter(
+            (provider) =>
+              provider.enabled &&
+              enabledForCaller(provider) &&
+              !roster.some((pick) => pick.instanceId === provider.instanceId),
+          ),
+          (provider) =>
+            instanceDefaultModel(provider).pipe(
+              Effect.map((model) =>
+                model === undefined ? [] : [{ instanceId: provider.instanceId, model }],
+              ),
+            ),
+        );
+        const { state, models } = yield* crewToolOptions(
+          input.requiredTool,
+          parent.thread,
+          [...roster, ...others.flat()],
+          providers,
+        );
+        const listed = (selections: ReadonlyArray<ModelSelection>) =>
+          selections.map(({ instanceId, model }) => ({ providerInstanceId: instanceId, model }));
+        const outsideCrew = listed(models.filter((model) => !roster.includes(model)));
+        artist = {
+          requiredTool: input.requiredTool,
+          state,
+          targets: listed(models.filter((model) => roster.includes(model))),
+          ...(outsideCrew.length === 0 ? {} : { outsideCrew }),
+        };
       }
       const searchTerms =
         input.search?.normalize("NFD").toLowerCase().split(/\s+/).filter(Boolean) ?? [];
       return {
         parentThreadId: parent?.thread.id ?? null,
-        ...(artist && input.requiredTool
-          ? {
-              artist: {
-                requiredTool: input.requiredTool,
-                state: artist.state,
-                targets: artist.models.map(({ instanceId, model }) => ({
-                  providerInstanceId: instanceId,
-                  model,
-                })),
-              },
-            }
-          : {}),
+        ...(artist ? { artist } : {}),
         inheritedProviderInstanceId: inherited?.instanceId ?? null,
         inheritedModel: inherited?.model ?? null,
         inheritedOptions:
@@ -3349,7 +3515,7 @@ const make = Effect.gen(function* () {
                 favorite.provider === provider.instanceId &&
                 resolveModelFavoriteSlug([provider], favorite) === model.slug,
             );
-          const { listed, omitted } = listCapabilityModels({
+          const { listed, hidden, omitted } = listCapabilityModels({
             provider,
             preferences: settings.providerModelPreferences?.[provider.instanceId],
             searchTerms,
@@ -3362,7 +3528,7 @@ const make = Effect.gen(function* () {
             providerInstanceId: provider.instanceId,
             driverKind: provider.driver,
             displayName: provider.displayName ?? null,
-            models: listed.map((model) => {
+            models: [...hidden, ...listed].map((model) => {
               const options = model.capabilities?.optionDescriptors ?? [];
               return {
                 id: model.slug,
@@ -3371,6 +3537,7 @@ const make = Effect.gen(function* () {
                   : { label: model.name }),
                 ...(options.length === 0 ? {} : { options: options.map(capabilityModelOption) }),
                 ...(isFavorite(model) ? { favorite: true as const } : {}),
+                ...(hidden.includes(model) ? { hidden: true as const } : {}),
               };
             }),
             ...(omitted === 0 ? {} : { omittedModels: omitted }),
@@ -3487,8 +3654,8 @@ const make = Effect.gen(function* () {
         );
       // The coordinator chooses tasks, the creator chooses which models can
       // see them. Resolve through the regular project and account checks.
-      // An explicit target is local to this one job. The default and rotation
-      // stay on the parent. Reviews always remain read-only.
+      // An explicit target is local to this one job, on or off the crew. The default
+      // and rotation stay on the parent. Reviews always remain read-only.
       const role = input.role === "review" ? "review" : implement ? creative : undefined;
       const roleModel = crew && crew.mode !== "solo" ? crewRoleModel(crew, role) : undefined;
       const followLead =
@@ -3531,101 +3698,62 @@ const make = Effect.gen(function* () {
             ? workers.find((w) => /^gpt-\d+(?:\.\d+)?-astra$/.test(w.model))
             : undefined) ?? workers[assigned % workers.length])
         : undefined;
-      // Complete a partial target only when the roster makes it unambiguous.
-      // Otherwise resolution could pick the lead's account or a provider default.
-      const hint = input.target;
       const named =
         crew &&
         crew.mode !== "solo" &&
-        hint &&
-        (hint.model || hint.providerInstanceId || hint.driverKind)
-          ? crewTargets(crew, parent.thread.modelSelection).filter(
-              (w) =>
-                (!hint.model || w.model === hint.model) &&
-                (!hint.providerInstanceId || hint.providerInstanceId === w.instanceId) &&
-                (!hint.driverKind ||
-                  providers.some(
-                    (p) => p.instanceId === w.instanceId && p.driver === hint.driverKind,
-                  )),
-            )
+        input.target &&
+        (input.target.model || input.target.providerInstanceId || input.target.driverKind)
+          ? input.target
           : undefined;
-      let requestedWorker = named?.find((pick) => pick === roleModel) ?? named?.[0];
-      if (
-        named?.length === 0 &&
-        hint?.model &&
-        (yield* creatorRequest(parent.thread.id, parentRun.id))(hint.model)
-      ) {
-        const model = hint.model;
-        const candidates = toolProviders.filter(
-          (p) =>
-            (!hint.driverKind || hint.driverKind === p.driver) &&
-            advertisedModel(p, model) &&
-            isProviderAvailable(p),
-        );
-        const instanceId =
-          hint.providerInstanceId ??
-          (candidates.length === 1 ? candidates[0]?.instanceId : undefined);
-        if (
-          hint.driverKind &&
-          !toolProviders.some((p) => p.instanceId === instanceId && p.driver === hint.driverKind)
-        ) {
-          return yield* failure(
-            "invalid_request",
-            "The named account and provider do not match. No helper started.",
-          );
-        }
-        if (!instanceId)
-          return yield* failure(
-            "provider_unavailable",
-            "Specify the exact available account and model from orchestrator_capabilities. No helper started.",
-          );
-        requestedWorker = { instanceId, model };
-      }
-      if (
-        named &&
-        (!requestedWorker ||
-          named.some(
-            (m) => m.instanceId !== requestedWorker.instanceId || m.model !== requestedWorker.model,
-          ))
-      )
-        return yield* failure(
-          "capability_denied",
-          named.length
-            ? "More than one crew model matches. Specify the exact model and account from selectedModels. No helper started."
-            : "For a model outside the crew, the creator must name it for this task. Use its exact account and model ID from orchestrator_capabilities. No helper started.",
-        );
-      const worker =
-        requestedWorker ??
-        (followLead ? parent.thread.modelSelection : roleModel) ??
-        (pinned
-          ? undefined
-          : !tool
-            ? preferred
-            : yield* matchCrewTool(
-                tool,
-                parent.thread,
-                [
-                  ...(preferred ? [preferred] : []),
-                  ...(workers?.filter((w) => w !== preferred) ?? []),
-                  parent.thread.modelSelection,
-                ],
-                toolProviders,
-              ));
+      const explainUnavailable = (error: OrchestratorMcpFailure) =>
+        named && (error.code === "provider_unavailable" || error.code === "model_unavailable")
+          ? crewTargetUnavailable(error, parent.thread.projectId, toolProviders)
+          : Effect.fail(error);
+      const requestedWorker =
+        crew && named
+          ? yield* selectCrewTarget({
+              target: named,
+              picks: [
+                ...(roleModel ? [roleModel] : []),
+                ...crewTargets(crew, parent.thread.modelSelection),
+              ],
+              tool,
+              thread: parent.thread,
+              providers: toolProviders,
+              isReplay: isRetryOfAcceptedDelegation,
+            }).pipe(Effect.catch(explainUnavailable))
+          : undefined;
+      const worker = named
+        ? requestedWorker
+        : ((followLead ? parent.thread.modelSelection : roleModel) ??
+          (pinned
+            ? undefined
+            : !tool
+              ? preferred
+              : yield* matchCrewTool(
+                  tool,
+                  parent.thread,
+                  [
+                    ...(preferred ? [preferred] : []),
+                    ...(workers?.filter((w) => w !== preferred) ?? []),
+                    parent.thread.modelSelection,
+                  ],
+                  toolProviders,
+                )));
       const target = yield* resolveTargetRechecking({
         parent,
         target: worker
           ? {
               providerInstanceId: worker.instanceId,
               model: worker.model,
-              options:
-                worker.options ?? (requestedWorker ? input.target?.options : undefined) ?? [],
+              options: worker.options ?? [],
             }
           : input.target,
         providers,
         cwd,
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
         skipAgentModeRefusal: isRetryOfAcceptedDelegation,
-      });
+      }).pipe(Effect.catch(explainUnavailable));
       if (tool && (pinned || roleModel)) {
         // Check the named model itself. Never redirect a missing tool to a different artist.
         yield* matchCrewTool(tool, parent.thread, [target.modelSelection], toolProviders);
@@ -3708,7 +3836,7 @@ const make = Effect.gen(function* () {
             ...(prototype ? { glitchlessPrototype: true } : {}),
             ...(implement && creative ? { glitchlessRole: creative } : {}),
             ...(input.role === "review" ? { glitchlessReview: true } : {}),
-            ...(requestedWorker ? { glitchlessTargeted: true } : {}),
+            ...(named ? { glitchlessTargeted: true } : {}),
             completionWake: input.mode === "wait" ? "settled_only" : "always",
           });
           return yield* input.mode === "wait"
@@ -3809,7 +3937,7 @@ const make = Effect.gen(function* () {
               ...(crew ? { glitchlessKeepAwake: input.keepAwake ?? false } : {}),
               ...(implement && creative ? { glitchlessRole: creative } : {}),
               ...(crew && input.role === "review" ? { glitchlessReview: true } : {}),
-              ...(requestedWorker ? { glitchlessTargeted: true } : {}),
+              ...(named ? { glitchlessTargeted: true } : {}),
               ...(creative && implement
                 ? { title: title ?? roleTitles[creative] }
                 : title === undefined
@@ -3979,6 +4107,18 @@ const make = Effect.gen(function* () {
                   ),
                 ),
               );
+      // An answer to the open original task's question starts a run without a task id.
+      const isTaskRun = (
+        child: Pick<OrchestrationV2ThreadProjection, "thread">,
+        run: OrchestrationV2Run,
+      ) =>
+        run.delegatedTaskId === input.taskId ||
+        run.id === current.childRunId ||
+        (!isTerminalTaskStatus(current.status) &&
+          run.delegatedTaskId === undefined &&
+          run.userMessageId.startsWith("async-answer:") &&
+          child.thread.forkedFrom?.type === "node" &&
+          child.thread.forkedFrom.nodeId === input.taskId);
       const stopChild = Effect.gen(function* () {
         const commandId = stableCommandId({ scope, requestKey: key, operation: "cancel-task" });
         const reason = agentStopReason(input.reason);
@@ -4021,9 +4161,7 @@ const make = Effect.gen(function* () {
         for (const run of stopped.runs) {
           if (
             run.status !== "queued" ||
-            (run.delegatedTaskId !== input.taskId &&
-              run.id !== current.childRunId &&
-              !parentMessageIds.has(run.userMessageId))
+            (!isTaskRun(stopped, run) && !parentMessageIds.has(run.userMessageId))
           )
             continue;
           // Stop preserves the queue for Resume. Cancelling a task must also
@@ -4101,13 +4239,10 @@ const make = Effect.gen(function* () {
       }
       const child = yield* loadThreadRecords(childThreadId, ["runs"]);
       if (
+        !current.hasPendingQuestion &&
         current.workState !== "waiting_for_children" &&
         ThreadManagementService.latestActiveRun(child) === undefined &&
-        !child.runs.some(
-          (run) =>
-            run.status === "queued" &&
-            (run.delegatedTaskId === input.taskId || run.id === current.childRunId),
-        )
+        !child.runs.some((run) => run.status === "queued" && isTaskRun(child, run))
       ) {
         if (yield* cancelOrphan) return { taskId: input.taskId, status: "cancelled" };
         return yield* failure(
@@ -4665,7 +4800,7 @@ const make = Effect.gen(function* () {
         const task = subagents.findLast(
           (t) => t.childThreadId === child.id && t.origin === "app_owned",
         );
-        if (!task || !canMessageCrewAssignment(parent.thread, crew, child, task, leadRun.id))
+        if (!task || !canMessageCrewAssignment(parent.thread, crew, child, task))
           return yield* failure(
             "capability_denied",
             "This worker is unavailable. Message a current active or retained helper with t3_thread_send in auto mode.",

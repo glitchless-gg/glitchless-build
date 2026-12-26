@@ -1,8 +1,184 @@
+diff --git a/README.md b/README.md
+index a8873eeea90d8f33ead1d51f6cd7b3ac544b507f..3b8ec2f1fe9d9f25bb2b09c953c6a31d0435cd53 100644
+--- a/README.md
++++ b/README.md
+@@ -184,6 +184,8 @@ The guess is a starting point. Edit the file to match how you think about the ga
+ | `kind` | `pictures` (a grid of cards), `captures` (wide cards, for screenshots of the game) or `sounds` (rows with a play button). |
+ | `title` | The section's heading, and the first part of each item's id (`Characters/knight.png`). Each section needs its own. |
+ | `split` | `"subfolders"` makes one section per folder inside, titled `Characters: bosses`, `Characters: enemies` and so on. |
++| `ignore` | Optional. Files and folders to leave out, such as `["renders", "*_thumb.png"]` (below). A section can have its own list too. |
++| `frames` | Optional. How many numbered pictures in one folder make a run of frames, shown as one item (below). Default `100`; `false` shows every one. A section can set its own. |
+ | `logs` | Optional. Files that say how things were made (below). |
+ | `codex` | Optional. `{ "send": true }` turns on Send to Codex (below). |
+ | `root` | Optional. The game's folder, if it is not the folder this file is in. |
+@@ -192,6 +194,18 @@ Pictures are `.png`, `.jpg`, `.jpeg`, `.webp` and `.gif`. Sounds are `.wav`, `.m
+ 
+ Add `.glitchless/` to `.gitignore`. The board keeps its record there.
+ 
++The file is read again when it changes, so a running board picks up new sections, `ignore`, `frames`, `logs` and `name` the next time the page loads or an agent lists the board. If the file has a mistake, the board keeps its last good settings and says so on the page. `port` and `codex` need a restart.
++
++### Big games
++
++A game can hold tens of thousands of pictures that nobody means to judge one by one.
++
++- **Frames of a render.** A long run of evenly numbered pictures in one folder (`frame_0001.png`, `frame_0002.png`...) is one item with one verdict, shown by its middle picture. `frames` sets how long a run has to be.
++- **Folders to leave out.** In `ignore`, a pattern without `/` is a file or folder name anywhere (`renders`, `*_thumb.png`). One with `/` is a path from the game's root (`art/old/**`). `*` stands for part of a name, `**` for any folders. A pattern that starts with `!` takes an earlier one back. `node_modules` is never searched.
++- **Long sections.** The page shows the newest 100 pictures or 400 sounds of a section, with a button for more.
++
++The page says how many files were grouped or left out, by section. Anything you marked or noted, and anything an agent posted, always stays an item of its own.
++
+ ### Logs: how a thing was made
+ 
+ If your tools keep a log of what they generated, name it under `logs` and a verdict will carry the row for that file: the tool, the prompt, the date, whatever columns the log has.
+diff --git a/docs/record.md b/docs/record.md
+index c9406061b4eaff0626fe4eb8e06fabd9d044da2c..e015309a1882479a9be3aaccb74d3933c0c7be6a 100644
+--- a/docs/record.md
++++ b/docs/record.md
+@@ -57,7 +57,7 @@ A tool that can make HTTP requests on the same computer can use these, at `http:
+ 
+ | Request | Answer |
+ | --- | --- |
+-| `GET /api/state` | Everything the page shows: sections, items, takes, marks, messages, who is waiting. |
++| `GET /api/state` | Everything the page shows: sections, items, takes, marks, messages, who is waiting. A long section comes with its newest items, and its `rest` counts the others: ask for more with `?show={"Section title":300}`. `left` counts the files grouped as frames or left out. |
+ | `GET /api/wait?as=<name>&timeout=<s>&settle=<s>` | Stays open until a verdict or a message arrives for that name, then answers with it. |
+ | `POST /mcp` | JSON-RPC 2.0: `initialize`, `tools/list`, `tools/call`. One JSON answer per request; no session. |
+ | `GET /api/ping` | `{ "board": "glitchless-board", ... }` if a board is there. |
+diff --git a/src/adopt.js b/src/adopt.js
+index 3763b3cc9592d1bad013887d04e31b7062170b71..979cce8ac62a5ddc291ab6d61ba4b71e9fcab947 100644
+--- a/src/adopt.js
++++ b/src/adopt.js
+@@ -17,7 +17,7 @@ export function adoptThread(config, { thread, item, name } = {}) {
+   const record = openRecord(config.stateDir);
+   const itemId = typeof item === 'string' && item ? item : null;
+   if (itemId) {
+-    const known = scanProject(config).has(itemId) || record.events.some((e) => e.type === 'post' && e.item === itemId);
++    const known = scanProject(config, { ids: new Set([itemId]) }).has(itemId) || record.events.some((e) => e.type === 'post' && e.item === itemId);
+     if (!known) throw new Problem(`No item "${itemId}" on this board. Ids are listed by the board_list tool and shown under each card.`);
+   }
+   const already = record.events.some((e) => e.type === 'thread' && e.thread === thread);
 diff --git a/src/board.js b/src/board.js
-index 9be04064232b4775a1b13c4ebf7ba010e4277aa4..9fb33844efc2d8cd061ccf1f03ece7923cc6d6c4 100644
+index 9be04064232b4775a1b13c4ebf7ba010e4277aa4..84f266325bc118dbe64600135728ed3f15ba5744 100644
 --- a/src/board.js
 +++ b/src/board.js
-@@ -367,7 +367,6 @@ export function createBoard({ config, record, codex = null, codexOn = config.cod
+@@ -10,8 +10,8 @@
+ //   - The board starts nobody. A message waits until the other agent next asks.
+ 
+ import path from 'node:path';
+-import { MEDIA, POSTED, isSound } from './config.js';
+-import { allowedMedia, liveProject } from './project.js';
++import { MEDIA, POSTED, isSound, pageOf } from './config.js';
++import { allowedMedia, liveProject, mediaRoots } from './project.js';
+ import { RESERVED_NAMES, cleanName, isInside, toPosix } from './util.js';
+ 
+ export const LIMITS = {
+@@ -32,9 +32,11 @@ const READ_MESSAGE_AS =
+ const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+ const cleared = (e) => !e || (!e.verdict && !e.note);
+ 
+-export function createBoard({ config, record, codex = null, codexOn = config.codex.send, sendVia = config.codex.via, port = config.port, limits = {}, log = () => {} }) {
++export function createBoard({ config, record, codex = null, codexOn = config.codex.send, sendVia = config.codex.via, port = config.port, reload, limits = {}, log = () => {} }) {
+   const lim = { ...LIMITS, ...limits };
+-  const project = liveProject(config);
++  // Everything the record speaks of after a seq. The project keeps each as an item of its own.
++  const recorded = (after) => new Set(record.events.filter((e) => e.item && e.seq > after).map((e) => e.item));
++  const project = liveProject(config, { ids: recorded, seq: () => record.seq, ...(reload ? { reload } : {}) });
+   // The port may be chosen when the server starts listening, so the address is worked out when asked for.
+   const url = () => `http://127.0.0.1:${typeof port === 'function' ? port() : port}/`;
+   const startSeq = record.seq;
+@@ -53,13 +55,20 @@ export function createBoard({ config, record, codex = null, codexOn = config.cod
+   const postTake = (e) => ({ take: e.take, seq: e.seq, by: e.by, title: e.title, note: e.note || '', at: e.at, files: e.files });
+ 
+   /** Every item, once: { sections, ids: Map(id -> item), posted }. An item with posted takes lives in the top section. */
++  let built = null;
++  let read = 0; // events looked at so far
+   function view() {
+     const p = project.get();
++    // Only a scan, a post or an item put back changes it, so marking many things does not build it for each.
++    let posts = false;
++    for (; read < record.events.length; read++) if (record.events[read].type === 'post') posts = true;
++    if (built && !posts && built.p === p && built.size === p.size) return built;
+     const postsBy = new Map();
+     const taken = new Set(); // a file posted as a take belongs to that take's item, not to a card of its own
+     for (const e of record.events) {
+       if (e.type !== 'post') continue;
+-      postsBy.set(e.item, [...(postsBy.get(e.item) || []), e]);
++      if (postsBy.has(e.item)) postsBy.get(e.item).push(e);
++      else postsBy.set(e.item, [e]);
+       for (const f of e.files) if (p.idOfFile(f) !== e.item) taken.add(f);
+     }
+     const ids = new Map();
+@@ -68,16 +77,16 @@ export function createBoard({ config, record, codex = null, codexOn = config.cod
+     for (const s of p.sections) {
+       const items = [];
+       for (const it of s.items) {
+-        if (taken.has(it.file)) continue;
++        if (taken.has(it.file) && !it.frames) continue;
+         const mine = (postsBy.get(it.id) || []).map(postTake);
+-        const item = { id: it.id, name: it.name, caption: it.caption, kind: s.kind, section: s.title, home: s.title, takes: [{ take: 1, seq: 0, by: 'project', files: [it.file] }, ...mine] };
++        const item = { id: it.id, name: it.name, caption: it.caption, kind: s.kind, section: s.title, home: s.title, at: it.at, ...(it.frames ? { frames: it.frames.count } : {}), takes: [{ take: 1, seq: 0, by: 'project', files: [it.file] }, ...mine] };
+         ids.set(it.id, item);
+         if (mine.length) {
+           item.section = POSTED;
+           posted.push(item);
+         } else items.push(item);
+       }
+-      sections.push({ title: s.title, kind: s.kind, missing: !!s.missing, items });
++      sections.push({ title: s.title, kind: s.kind, missing: !!s.missing, items, left: s.left });
+     }
+     for (const [id, list] of postsBy) {
+       if (ids.has(id)) continue;
+@@ -87,7 +96,8 @@ export function createBoard({ config, record, codex = null, codexOn = config.cod
+     }
+     posted.sort((a, b) => b.takes[b.takes.length - 1].seq - a.takes[a.takes.length - 1].seq);
+     if (posted.length) sections.unshift({ title: POSTED, kind: 'posts', missing: false, items: posted });
+-    return { p, sections, ids };
++    built = { p, size: p.size, sections, ids };
++    return built;
+   }
+ 
+   /** The last verdict event for each item. */
+@@ -320,12 +330,12 @@ export function createBoard({ config, record, codex = null, codexOn = config.cod
+           const st = stateOf(it, mark);
+           count[st]++;
+           if ((state !== 'all' && st !== state) || (want && s.title.toLowerCase() !== want)) continue;
+-          rows.push({ item: it.id, group: s.title, state: st, takes: it.takes.length, ...(mark && mark.note ? { note: mark.note } : {}) });
++          rows.push({ item: it.id, group: s.title, state: st, takes: it.takes.length, ...(it.frames ? { frames: it.frames } : {}), ...(mark && mark.note ? { note: mark.note } : {}) });
+         }
+         byGroup[s.title] = count; // every section is counted, whatever the filters
+       }
+       const max = Math.max(1, Math.min(500, Number(limit) || 60));
+-      return { state, total: rows.length, shown: Math.min(rows.length, max), by_group: byGroup, items: rows.slice(0, max), agents_waiting: waitingNames(), see_it_at: url() };
++      return { state, total: rows.length, shown: Math.min(rows.length, max), by_group: byGroup, items: rows.slice(0, max), ...(leftOut(v).length ? { not_shown_one_by_one: leftOut(v) } : {}), agents_waiting: waitingNames(), see_it_at: url() };
+     },
+ 
+     board_read({ item } = {}) {
+@@ -344,17 +354,21 @@ export function createBoard({ config, record, codex = null, codexOn = config.cod
+       if (!name) throw new Error('board_post needs a title.');
+       const who = cleanName(by) || 'agent';
+       if (RESERVED_NAMES.includes(who)) throw new Error(`"${who}" is not a name an agent can post as. Use your own name in by.`);
+-      project.fresh(); // the file may have been made a moment ago
+-      const v = view();
++      const p = project.get();
++      const roots = mediaRoots(project.config);
+       const asked = Array.isArray(files) ? files : [];
+       if (!asked.length || asked.length > lim.files) throw new Error(`board_post needs 1 to ${lim.files} files.`);
+-      const real = asked.map((f) => allowedMedia(v.p.roots, path.resolve(config.root, String(f))));
++      const real = asked.map((f) => allowedMedia(roots, path.resolve(config.root, String(f))));
+       if (real.includes(null)) {
+         const bad = asked.filter((_, i) => !real[i]);
+         throw new Error(
+-          `Not posted. Each file must be a picture or sound (${Object.keys(MEDIA).join(' ')}) that exists inside one of the project's media folders: ${v.p.roots.join(', ') || 'none are set in glitchless.board.json'}. Refused: ${bad.join(', ')}`,
++          `Not posted. Each file must be a picture or sound (${Object.keys(MEDIA).join(' ')}) that exists inside one of the project's media folders: ${roots.join(', ') || 'none are set in glitchless.board.json'}. Refused: ${bad.join(', ')}`,
+         );
+       }
++      // The file may have been made a moment ago, or left out as a frame or by the ignore list.
++      const now = project.config.sections;
++      for (const f of real) p.place(f, now);
++      const v = view();
+       let id = item ? String(item) : null;
+       if (id && !v.ids.has(id)) throw new Error(`No item "${id}" on the board. Leave item out to post something new.`);
+       if (!id) {
+@@ -367,7 +381,6 @@ export function createBoard({ config, record, codex = null, codexOn = config.cod
        const before = record.events.filter((e) => e.type === 'post' && e.item === id).length;
        const take = before + (v.p.has(id) ? 2 : 1);
        const e = record.append({ type: 'post', item: id, title: name.slice(0, lim.title), take, files: real, note: String(note || '').slice(0, lim.note), by: who, door: ctx.door || 'mcp', ...(ctx.thread ? { thread: ctx.thread } : {}) });
@@ -10,3 +186,1005 @@ index 9be04064232b4775a1b13c4ebf7ba010e4277aa4..9fb33844efc2d8cd061ccf1f03ece792
        tell({ type: 'post', item: id });
        return { posted: id, take: e.take, see_it_at: url(), next: 'Call board_wait (or run the wait command) to get the verdict.' };
      },
+@@ -531,48 +544,73 @@ export function createBoard({ config, record, codex = null, codexOn = config.cod
+ 
+   // ─── For the page ───
+ 
+-  function mediaUrl(file) {
+-    const p = project.get();
++  function mediaUrl(p, file) {
+     const rel = isInside(p.root, file) ? toPosix(path.relative(p.root, file)) : file;
+     return `/media?p=${encodeURIComponent(rel)}`;
+   }
+ 
+-  function state() {
++  /** What each section holds that is not an item of its own: { section, frames, runs, ignored, over }. */
++  const leftOut = (v) => v.sections.filter((s) => s.left && (s.left.runs || s.left.ignored || s.left.over)).map((s) => ({ section: s.title, ...s.left }));
++
++  /** The newest `max` of a section's items, in the order the section has them. Posted takes are newest first already. */
++  function newest(s, max) {
++    if (s.items.length <= max) return s.items;
++    if (s.kind === 'posts') return s.items.slice(0, max);
++    const keep = new Set([...s.items].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, max));
++    return s.items.filter((it) => keep.has(it));
++  }
++
++  /**
++   * What the page shows. A long section comes with its newest items, and `rest` counts the others.
++   * `show` asks for more of a section: { [title]: how many }. `items` asks for those ids and no others.
++   */
++  function state({ show = {}, items } = {}) {
+     const v = view();
+     const marks = lastVerdicts();
+     const out = { marks: {}, sections: [] };
++    const only = items && new Set(items);
++    const threads = boardThreads().size > 0;
++    const roots = mediaRoots(project.config);
+     for (const s of v.sections) {
++      const shown = only ? s.items.filter((it) => only.has(it.id)) : newest(s, Math.max(pageOf(s.kind), Math.floor(Number(Object.hasOwn(show, s.title) && show[s.title])) || 0));
++      const rest = { waiting: 0, keep: 0, redo: 0 };
++      if (shown.length < s.items.length && !only) {
++        const here = new Set(shown);
++        for (const it of s.items) if (!here.has(it)) rest[stateOf(it, marks.get(it.id))]++;
++      }
+       out.sections.push({
+         title: s.title,
+         kind: s.kind,
+         missing: s.missing,
+-        items: s.items.map((it) => {
++        rest,
++        items: shown.map((it) => {
+           const mark = markOut(it, marks.get(it.id));
+           if (mark) out.marks[it.id] = mark;
+           // A take that reuses the files of an earlier one replaced them on disk: only the later one can be shown.
+-          const shown = it.takes.filter((t, i) => !it.takes.slice(i + 1).some((later) => later.files.join('\n') === t.files.join('\n')));
++          const takes = it.takes.filter((t, i) => !it.takes.slice(i + 1).some((later) => later.files.join('\n') === t.files.join('\n')));
+           return {
+             id: it.id,
+             name: it.name,
+             ...(it.caption ? { caption: it.caption } : {}),
+             ...(it.home !== s.title ? { home: it.home } : {}),
+-            takes: shown.map((t) => ({
++            takes: takes.map((t) => ({
+               take: t.take,
+               by: t.by,
+               ...(t.title ? { title: t.title } : {}),
+               ...(t.note ? { note: t.note } : {}),
+               ...(t.at ? { at: t.at } : {}),
+-              files: t.files.map((f) => ({ name: path.basename(f), audio: isSound(f), src: allowedMedia(v.p.roots, f) ? mediaUrl(f) : null })),
++              files: t.files.map((f) => ({ name: path.basename(f), audio: isSound(f), src: t.by === 'project' || allowedMedia(roots, f) ? mediaUrl(v.p, f) : null })),
+             })),
+-            ...(threadOf(it.id) ? { send: sendState(it.id) } : {}),
++            ...(threads && threadOf(it.id) ? { send: sendState(it.id) } : {}),
+           };
+         }),
+       });
+     }
+-    const problems = [...v.p.missing.map((f) => `The folder ${f} is not there.`), ...v.p.stats.logs.filter((l) => l.problem).map((l) => `The log ${l.log}: ${l.problem}.`)];
++    const problems = [...(project.problem ? [project.problem] : []), ...v.p.missing.map((f) => `The folder ${f} is not there.`), ...v.p.stats.logs.filter((l) => l.problem).map((l) => `The log ${l.log}: ${l.problem}.`)];
+     return {
+       project: v.p.name,
+       ...out,
++      left: leftOut(v),
+       waiting: waitingNames(),
+       seq: record.seq,
+       codex: codexOn,
+@@ -587,7 +625,8 @@ export function createBoard({ config, record, codex = null, codexOn = config.cod
+   /** The real path behind a /media address, or null. */
+   function media(p) {
+     if (typeof p !== 'string' || !p) return null;
+-    return allowedMedia(project.get().roots, path.resolve(config.root, p));
++    const file = path.resolve(config.root, p);
++    return allowedMedia(project.get().roots, file) || allowedMedia(mediaRoots(project.config), file);
+   }
+ 
+   return {
+@@ -604,6 +643,12 @@ export function createBoard({ config, record, codex = null, codexOn = config.cod
+     sendToCodex,
+     threadOfKey,
+     stats: () => project.get().stats,
++    /** Scans the project without holding the process, if the last scan is old. A server calls it before the rest. */
++    ready: project.ready,
++    /** The settings in use now: glitchless.board.json is read again when it changes. */
++    get config() {
++      return project.config;
++    },
+     on(fn) {
+       listeners.add(fn);
+       return () => listeners.delete(fn);
+diff --git a/src/config.js b/src/config.js
+index e0034b98525f172b4a4d1ed83ab8c2b396e015de..d66be4239ee19deff770b537e3015cc2a02c2b11 100644
+--- a/src/config.js
++++ b/src/config.js
+@@ -8,6 +8,7 @@
+ //       { "title": "Characters",    "kind": "pictures", "folder": "art/characters" },
+ //       { "title": "Sound effects", "kind": "sounds",   "folder": "audio/sfx" }
+ //     ],
++//     "ignore": ["renders", "*_thumb.png"],
+ //     "logs": [ { "file": "art/log.csv", "id": "file", "prompt_file": "prompt_file" } ],
+ //     "codex": { "send": false }
+ //   }
+@@ -31,6 +32,11 @@ export const MEDIA = { ...PICTURES, ...SOUNDS };
+ export const isSound = (file) => path.extname(file).toLowerCase() in SOUNDS;
+ export const extensionsFor = (kind) => Object.keys(kind === 'sounds' ? SOUNDS : PICTURES);
+ 
++/** A run of this many numbered pictures in one folder is one item, unless "frames" says another number. */
++export const FRAMES = 100;
++/** How many of a section's items the page gets at first: a row of sound is small, a picture is not. */
++export const pageOf = (kind) => (kind === 'sounds' ? 400 : 100);
++
+ /** Section titles the board keeps for itself. */
+ export const POSTED = 'New from agents';
+ const RESERVED_TITLES = [POSTED.toLowerCase(), 'posted'];
+@@ -47,13 +53,46 @@ export function findConfig(dir = process.cwd()) {
+   }
+ }
+ 
++/**
++ * Turns an "ignore" list into (path from the game's root) => true when it is left out. A pattern without "/"
++ * is the name of a file or folder anywhere, one with "/" is a path from the game's root. "*" stands for part
++ * of a name and "**" for any folders. A pattern that starts with "!" takes an earlier one back.
++ */
++export function ignorer(patterns = []) {
++  const rules = patterns.map((given) => {
++    const back = given.startsWith('!');
++    const text = given.slice(back ? 1 : 0).replace(/^\.?\/|\/+$/g, '');
++    const source = text.split(/(\*\*\/|\*\*|\*)/).map((part) => ({ '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*' })[part] ?? part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'));
++    return { back, test: new RegExp(`^${text.includes('/') ? '' : '(?:.*/)?'}${source.join('')}$`, 'i') };
++  });
++  return (rel) => {
++    let out = false;
++    for (const { back, test } of rules) if (out === back && test.test(rel)) out = !back;
++    return out;
++  };
++}
++
++function ignoreList(file, where, value) {
++  if (value == null) return [];
++  if (!Array.isArray(value) || value.some((v) => typeof v !== 'string' || !v.trim())) fail(file, `${where} should be a list of file or folder names, such as ["renders", "*_thumb.png"].`);
++  return value.map((v) => v.trim());
++}
++
++/** The number of numbered pictures that make a run: a whole number from 2, or false for never. */
++function framesFrom(file, where, value) {
++  if (value == null) return null;
++  if (value === false) return Infinity;
++  if (!Number.isInteger(value) || value < 2) fail(file, `${where} should be a whole number from 2 (how many numbered pictures in a folder become one item), or false.`);
++  return value;
++}
++
+ function fail(file, message) {
+   throw new Problem(`${file}: ${message}`);
+ }
+ 
+ /**
+  * Reads and checks a config. Returns it with every path made absolute:
+- * { file, root, name, port, sections: [{ title, kind, folder, split }], logs: [{ file, id, prompt_file, caption }],
++ * { file, root, name, port, ignore, frames, sections: [{ title, kind, folder, split, ignore, frames }], logs: [{ file, id, prompt_file, caption }],
+  *   codex: { send, via }, stateDir }
+  */
+ export function loadConfig(dirOrFile = process.cwd(), { port, record } = {}) {
+@@ -71,6 +110,8 @@ export function loadConfig(dirOrFile = process.cwd(), { port, record } = {}) {
+   if (!Number.isInteger(wantPort) || wantPort < 1 || wantPort > 65535) fail(file, `"port" should be a whole number from 1 to 65535, not ${JSON.stringify(wantPort)}.`);
+ 
+   if (raw.sections != null && !Array.isArray(raw.sections)) fail(file, '"sections" should be a list.');
++  const ignore = ignoreList(file, '"ignore"', raw.ignore);
++  const frames = framesFrom(file, '"frames"', raw.frames);
+   const seen = new Set();
+   const sections = (raw.sections || []).map((s, i) => {
+     const where = `section ${i + 1}`;
+@@ -83,7 +124,7 @@ export function loadConfig(dirOrFile = process.cwd(), { port, record } = {}) {
+     if (seen.has(title.toLowerCase())) fail(file, `two sections are titled ${JSON.stringify(title)}. Titles are part of each item's id, so give each its own.`);
+     seen.add(title.toLowerCase());
+     if (s.split != null && s.split !== 'subfolders') fail(file, `${where} has "split": ${JSON.stringify(s.split)}. The only value is "subfolders" (one section per folder inside).`);
+-    return { title, kind: s.kind, folder: path.resolve(root, s.folder), split: s.split === 'subfolders' };
++    return { title, kind: s.kind, folder: path.resolve(root, s.folder), split: s.split === 'subfolders', ignore: [...ignore, ...ignoreList(file, `${where}: "ignore"`, s.ignore)], frames: framesFrom(file, `${where}: "frames"`, s.frames) ?? frames ?? FRAMES };
+   });
+ 
+   if (raw.logs != null && !Array.isArray(raw.logs)) fail(file, '"logs" should be a list.');
+@@ -105,6 +146,8 @@ export function loadConfig(dirOrFile = process.cwd(), { port, record } = {}) {
+     root,
+     name: String(raw.name || titleFrom(path.basename(root))).slice(0, 80),
+     port: wantPort,
++    ignore,
++    frames,
+     sections,
+     logs,
+     codex: { send: codex.send === true, via: codex.via || 'auto' },
+diff --git a/src/mcp.js b/src/mcp.js
+index 5ba6c007f2416e2ffc49366d8aefe630d3696419..78b5000ed021966ddb59824e15e55f4a12ba976b 100644
+--- a/src/mcp.js
++++ b/src/mcp.js
+@@ -36,6 +36,8 @@ export function createMcp(board, { version = '0.0.0' } = {}) {
+         const fn = Object.hasOwn(board.tools, name) ? board.tools[name] : null;
+         if (!fn) return fail(-32602, `Unknown tool: ${name}`);
+         try {
++          // Only what lists the project needs it read again. A post brings its own files.
++          await board.ready({ any: !['board_list', 'board_read'].includes(name) });
+           const result = await fn(msg.params.arguments || {}, ctx);
+           return reply({ content: [{ type: 'text', text: JSON.stringify(result, null, 1) }] });
+         } catch (err) {
+diff --git a/src/project.js b/src/project.js
+index b7cabe20fe8eb67369e12f13d3424cec303b30c2..5d517babfe66662d8479cf5d82f7fdb8ef599aa2 100644
+--- a/src/project.js
++++ b/src/project.js
+@@ -3,14 +3,19 @@
+ //
+ // The game folder is only read. Files are found fresh each time (with a short memory, so a burst of calls
+ // scans once), because agents make new takes while the board runs.
++//
++// A big game holds tens of thousands of pictures, most of them frames of a render. So a long numbered run in
++// one folder is one item, an "ignore" list leaves folders out, and what was left out is counted. Whatever
++// the record already speaks of stays an item of its own, so no verdict or note loses the thing it is about.
+ 
+ import fs from 'node:fs';
+ import path from 'node:path';
+-import { MEDIA, extensionsFor } from './config.js';
++import { FRAMES, MEDIA, extensionsFor, ignorer, loadConfig, pageOf } from './config.js';
+ import { byName, isInside, realPath, toPosix } from './util.js';
+ 
+ const MAX_DEPTH = 8;
+-const MAX_ITEMS = 5000; // per section: the page is one document
++const MAX_ITEMS = 20000; // per section
++const NEVER = new Set(['node_modules']); // never searched, and not counted
+ const MAX_LOG_BYTES = 5 * 1024 * 1024;
+ const MAX_PROMPT_BYTES = 256 * 1024;
+ const PROMPT_EXT = ['.txt', '.md'];
+@@ -73,101 +78,255 @@ const ID_COLUMNS = ['file', 'path', 'asset', 'id', 'name'];
+ 
+ // ─── Finding files ───
+ 
+-function walk(dir, exts, depth, out) {
+-  if (depth > MAX_DEPTH || out.length >= MAX_ITEMS) return;
+-  let entries;
+-  try {
+-    entries = fs.readdirSync(dir, { withFileTypes: true });
+-  } catch {
+-    return;
+-  }
+-  entries.sort((a, b) => byName(a.name, b.name));
+-  for (const e of entries) {
+-    if (e.name.startsWith('.') || e.isSymbolicLink()) continue; // a link could point anywhere: left out
+-    const full = path.join(dir, e.name);
+-    if (e.isDirectory()) walk(full, exts, depth + 1, out);
+-    else if (e.isFile() && exts.includes(path.extname(e.name).toLowerCase()) && out.length < MAX_ITEMS) out.push(full);
++// The scan is one generator that asks for what it needs from the disk: { dir } for a folder's entries,
++// { stat } for the times of some files, or nothing, to say this is a good place to pause. Two drivers answer
++// it: `drive` at once, and `driveAsync` without holding the process, which is how a served board scans.
++
++function drive(scan) {
++  let step = scan.next();
++  while (!step.done) {
++    const { dir, stat } = step.value || {};
++    let got;
++    if (dir) {
++      try {
++        got = fs.readdirSync(dir, { withFileTypes: true });
++      } catch {}
++    } else if (stat) got = stat.map((f) => fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs || 0);
++    step = scan.next(got);
+   }
++  return step.value;
+ }
+ 
+-function subfolders(dir) {
+-  try {
+-    return fs
+-      .readdirSync(dir, { withFileTypes: true })
+-      .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
+-      .map((e) => e.name)
+-      .sort(byName);
+-  } catch {
+-    return [];
++const SLICE_MS = 8;
++
++async function driveAsync(scan) {
++  let since = performance.now();
++  let step = scan.next();
++  while (!step.done) {
++    const { dir, stat } = step.value || {};
++    let got;
++    if (dir) got = await fs.promises.readdir(dir, { withFileTypes: true }).catch(() => undefined);
++    else if (stat) got = await Promise.all(stat.map((f) => fs.promises.stat(f).then((x) => x.mtimeMs, () => 0)));
++    else if (performance.now() - since > SLICE_MS) await new Promise((r) => setImmediate(r));
++    else {
++      step = scan.next();
++      continue;
++    }
++    since = performance.now();
++    step = scan.next(got);
+   }
++  return step.value;
+ }
+ 
+-function directFiles(dir, exts) {
+-  try {
+-    return fs
+-      .readdirSync(dir, { withFileTypes: true })
+-      .filter((e) => e.isFile() && !e.name.startsWith('.') && exts.includes(path.extname(e.name).toLowerCase()))
+-      .map((e) => path.join(dir, e.name))
+-      .sort(byName);
+-  } catch {
+-    return [];
++/**
++ * Splits the picture names of one folder into single files and runs of frames: at least `least` names that
++ * differ only in their last number, evenly counted. Timestamps and scattered numbers are not a run.
++ */
++function splitRuns(names, least) {
++  if (names.length < least) return { singles: names, runs: [] };
++  const groups = new Map();
++  const singles = [];
++  for (const name of names) {
++    const m = /^(.*?)(\d{1,15})(\D*)$/.exec(name.slice(0, name.length - path.extname(name).length));
++    if (!m) {
++      singles.push(name);
++      continue;
++    }
++    const ext = path.extname(name);
++    const key = `${m[1]}\0${m[3]}\0${ext.toLowerCase()}`;
++    if (!groups.has(key)) groups.set(key, { before: m[1], after: m[3], ext, frames: [] });
++    groups.get(key).frames.push({ name, digits: m[2], n: Number(m[2]) });
++  }
++  const runs = [];
++  for (const run of groups.values()) {
++    run.frames.sort((a, b) => a.n - b.n);
++    const steps = new Map();
++    for (let i = 1; i < run.frames.length; i++) {
++      const by = run.frames[i].n - run.frames[i - 1].n;
++      steps.set(by, (steps.get(by) || 0) + 1);
++    }
++    const even = run.frames.length >= least && Math.max(...steps.values()) >= (run.frames.length - 1) * 0.8;
++    if (even) runs.push(run);
++    else for (const f of run.frames) singles.push(f.name);
+   }
++  return { singles, runs };
++}
++
++const realFolder = (folder) => {
++  const real = realPath(folder);
++  return real && fs.statSync(real).isDirectory() ? real : null;
++};
++
++/** The real paths of the configured folders that exist now: the only places media is served from. */
++export function mediaRoots(config) {
++  return [...new Set(config.sections.map((s) => realFolder(s.folder)).filter(Boolean))];
+ }
+ 
+ /**
+- * Reads the project. Returns:
++ * Reads the project. `ids` are the items the record speaks of: each stays an item if its file is there.
++ * Returns:
+  *   roots     the real paths of the configured folders that exist: the only places media is served from
+- *   sections  [{ title, kind, folder, items: [{ id, name, file, caption? }] }]
++ *   sections  [{ title, kind, folder, items: [{ id, name, file, at?, caption?, frames? }], left }]
++ *             left = { frames, runs, ignored, over }: what is not shown as an item of its own, counted
+  *   context   (id) => what is known about a file the project holds, or null
+  *   stats     counts, with the log rows that matched nothing
+  */
+-export function scanProject(config) {
++export function scanProject(config, { ids = new Set() } = {}) {
++  return drive(scan(config, ids));
++}
++
++function* scan(config, ids) {
+   const rootReal = realPath(config.root) || config.root;
+   const roots = [];
+   const sections = [];
+   const missing = [];
+-  const add = (title, kind, folder, files, base) => {
+-    const items = files.map((file) => {
+-      const rel = toPosix(path.relative(base, file));
+-      return { id: `${title}/${rel}`, name: rel.replace(/\.[^./]+$/, ''), file };
+-    });
+-    sections.push({ title, kind, folder, items });
++  const byId = new Map();
++  const byFile = new Map();
++  const frameOf = new Map(); // a frame's file -> its run's id, for the logs
++  const wanted = config.sections;
++
++  const open = (title, kind, folder, extra) => {
++    const section = { title, kind, folder, items: [], left: { frames: 0, runs: 0, ignored: 0, over: 0 }, ...extra };
++    sections.push(section);
++    return section;
++  };
++  // An id has to name one thing. Two sections that reach the same file under the same id keep the first.
++  const add = (section, item) => {
++    if (byId.has(item.id)) return;
++    Object.assign(item, { section: section.title, kind: section.kind });
++    byId.set(item.id, item);
++    if (!item.frames && !byFile.has(item.file)) byFile.set(item.file, item.id);
++    section.items.push(item);
+   };
+-  for (const s of config.sections) {
+-    const real = realPath(s.folder);
+-    if (!real || !fs.statSync(real).isDirectory()) {
++  const single = (section, base, file) => {
++    const rel = toPosix(path.relative(base, file));
++    return { id: `${section.title}/${rel}`, name: rel.replace(/\.[^./]+$/, ''), file };
++  };
++
++  /** Reads one folder and those inside it into a section. `base` is the folder its ids start from. */
++  function* walk(section, s, base, dir, depth, { deep = true, skipping = false } = {}) {
++    if (depth > MAX_DEPTH) return;
++    const entries = (yield { dir }) || [];
++    const here = [];
++    const names = [];
++    const inGame = toPosix(path.relative(rootReal, dir));
++    const prefix = toPosix(path.relative(base, dir));
++    const idOf = (name) => `${section.title}/${prefix ? `${prefix}/` : ''}${name}`;
++    let seen = 0;
++    for (const e of entries) {
++      if (++seen % 500 === 0) yield;
++      if (e.name.startsWith('.') || e.isSymbolicLink()) continue; // a link could point anywhere: left out
++      const folder = e.isDirectory();
++      if (folder ? !deep || NEVER.has(e.name) : !e.isFile() || !s.exts.includes(path.extname(e.name).toLowerCase())) continue;
++      if (!folder && config.hidden?.(path.join(dir, e.name))) continue;
++      const ignored = skipping || s.ignored(inGame ? `${inGame}/${e.name}` : e.name);
++      if (folder) here.push({ name: e.name, folder, ignored });
++      else if (ignored && !(ids.size && ids.has(idOf(e.name)))) section.left.ignored++;
++      else names.push(e.name);
++    }
++    const { singles, runs } = splitRuns(names, s.frames);
++    for (const name of singles) here.push({ name });
++    for (const run of runs) {
++      yield;
++      here.push({ name: run.frames[0].name, run });
++      if (ids.size) for (const f of run.frames) if (ids.has(idOf(f.name))) here.push({ name: f.name });
++    }
++    here.sort((a, b) => byName(a.name, b.name));
++    for (const h of here) {
++      const full = path.join(dir, h.name);
++      if (h.folder) yield* walk(section, s, base, full, depth + 1, { skipping: h.ignored });
++      else if (section.items.length >= MAX_ITEMS) section.left.over += h.run ? h.run.frames.length : 1;
++      else if (h.run) {
++        const { frames, before, after, ext } = h.run;
++        const id = idOf(`${before}####${after}${ext}`);
++        const first = frames[0];
++        const last = frames[frames.length - 1];
++        const name = `${prefix ? `${prefix}/` : ''}${before}${first.digits}${after} to ${last.digits} (${frames.length} frames)`;
++        // The middle one stands for the run: a render often starts and ends on black.
++        add(section, { id, name, file: path.join(dir, frames[frames.length >> 1].name), frames: { count: frames.length, first: path.join(dir, first.name), last: path.join(dir, last.name) } });
++        section.left.frames += frames.length;
++        section.left.runs++;
++        if (config.logs.length) for (const f of frames) frameOf.set(path.join(dir, f.name), id);
++      } else add(section, single(section, base, full));
++    }
++  }
++
++  const ready = (s) => ({ ...s, exts: extensionsFor(s.kind), ignored: ignorer(s.ignore), frames: s.kind === 'sounds' ? Infinity : s.frames ?? FRAMES });
++  for (const given of wanted) {
++    const s = ready(given);
++    const real = realFolder(s.folder);
++    if (!real) {
+       missing.push(s.folder);
+-      sections.push({ title: s.title, kind: s.kind, folder: s.folder, items: [], missing: true });
++      open(s.title, s.kind, s.folder, { missing: true });
+       continue;
+     }
+     if (!roots.includes(real)) roots.push(real);
+-    const exts = extensionsFor(s.kind);
+-    if (s.split) {
+-      const here = directFiles(real, exts);
+-      if (here.length) add(s.title, s.kind, real, here, real);
+-      for (const sub of subfolders(real)) {
+-        const found = [];
+-        walk(path.join(real, sub), exts, 1, found);
+-        if (found.length) add(`${s.title}: ${sub}`, s.kind, path.join(real, sub), found, path.join(real, sub));
+-      }
+-      if (!sections.some((x) => x.title === s.title || x.title.startsWith(`${s.title}: `))) sections.push({ title: s.title, kind: s.kind, folder: real, items: [] });
+-    } else {
+-      const found = [];
+-      walk(real, exts, 0, found);
+-      add(s.title, s.kind, real, found, real);
++    if (!s.split) {
++      yield* walk(open(s.title, s.kind, real), s, real, real, 0);
++      continue;
+     }
++    const before = sections.length;
++    const here = open(s.title, s.kind, real);
++    yield* walk(here, s, real, real, 0, { deep: false });
++    const inside = ((yield { dir: real }) || []).filter((e) => e.isDirectory() && !e.name.startsWith('.') && !NEVER.has(e.name));
++    for (const e of inside.sort((a, b) => byName(a.name, b.name))) {
++      const base = path.join(real, e.name);
++      const section = open(`${s.title}: ${e.name}`, s.kind, base);
++      yield* walk(section, s, base, base, 1, { skipping: s.ignored(toPosix(path.relative(rootReal, base))) });
++      if (!section.items.length && !section.left.ignored) sections.pop();
++    }
++    if (!here.items.length && !here.left.ignored && sections.length > before + 1) sections.splice(before, 1);
+   }
+ 
+-  // An id has to name one thing. Two sections that reach the same file under the same id keep the first.
+-  const byId = new Map();
+-  const byFile = new Map();
++  // Both take the sections as they are now, because a folder may be newer than this scan.
++  /** The item for a file inside a configured folder, added if the scan left it out. Returns its id, or null. */
++  function place(file, now) {
++    if (byFile.has(file)) return byFile.get(file);
++    if (config.hidden?.(file)) return null;
++    for (const s of now) {
++      const real = realFolder(s.folder);
++      if (!real || file === real || !isInside(real, file) || !extensionsFor(s.kind).includes(path.extname(file).toLowerCase())) continue;
++      const [sub, ...rest] = path.relative(real, file).split(path.sep);
++      const split = s.split && rest.length > 0;
++      const title = split ? `${s.title}: ${sub}` : s.title;
++      const base = split ? path.join(real, sub) : real;
++      const section = sections.find((x) => x.title === title) || open(title, s.kind, base);
++      const item = single(section, base, file);
++      add(section, { ...item, at: fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs || 0 });
++      return item.id;
++    }
++    return null;
++  }
++
++  /** Puts back an item the record speaks of, if its file is still where its id says. */
++  function restore(id, now) {
++    const cut = id.indexOf('/');
++    if (cut < 0 || byId.has(id)) return;
++    const title = id.slice(0, cut);
++    for (const s of now) {
++      const sub = s.split && title.startsWith(`${s.title}: `) ? title.slice(s.title.length + 2) : null;
++      if (sub == null && title !== s.title) continue;
++      const real = realFolder(s.folder);
++      if (!real) continue;
++      const file = path.join(real, sub || '', id.slice(cut + 1));
++      // Its own real path, so neither "..", nor a link, reaches anything the scan would not have listed.
++      if (allowedMedia([real], file) === file && !path.relative(real, file).split(path.sep).some((part) => part.startsWith('.'))) place(file, now);
++    }
++  }
++  for (const id of ids) {
++    if (byId.has(id)) continue;
++    yield;
++    restore(id, wanted);
++  }
++
++  // A long section shows its newest items first, so the times are read for those sections only.
+   for (const s of sections) {
+-    s.items = s.items.filter((it) => {
+-      if (byId.has(it.id)) return false;
+-      byId.set(it.id, { ...it, section: s.title, kind: s.kind });
+-      if (!byFile.has(it.file)) byFile.set(it.file, it.id);
+-      return true;
+-    });
++    if (s.items.length <= pageOf(s.kind)) continue;
++    for (let i = 0; i < s.items.length; i += 64) {
++      const some = s.items.slice(i, i + 64);
++      const times = yield { stat: some.map((it) => it.file) };
++      some.forEach((it, n) => (it.at = times[n]));
++    }
+   }
+ 
+   // How each thing was made, from the game's own logs. A row is matched to a file by the value in its id
+@@ -175,8 +334,9 @@ export function scanProject(config) {
+   // name without its extension. A row that matches nothing, or more than one file, is counted, not guessed at.
+   const byBase = new Map();
+   const byStem = new Map();
+-  const push = (map, key, id) => map.set(key, [...(map.get(key) || []), id]);
+-  for (const [id, it] of byId) {
++  const push = (map, key, id) => (map.has(key) ? map.get(key).push(id) : map.set(key, [id]));
++  for (const [id, it] of config.logs.length ? byId : []) {
++    if (it.frames) continue;
+     push(byBase, path.basename(it.file), id);
+     push(byStem, path.basename(it.file, path.extname(it.file)), id);
+   }
+@@ -200,7 +360,7 @@ export function scanProject(config) {
+       continue;
+     }
+     for (const row of parsed.rows) {
+-      stat.rows++;
++      if (++stat.rows % 50 === 0) yield;
+       const value = String(row[column] ?? '').trim();
+       if (!value) {
+         stat.unmatched++;
+@@ -208,8 +368,8 @@ export function scanProject(config) {
+       }
+       let id = null;
+       for (const candidate of [path.resolve(config.root, value), path.resolve(path.dirname(log.file), value)]) {
+-        const real = realPath(candidate);
+-        if (real && byFile.has(real)) id = byFile.get(real);
++        const real = byFile.has(candidate) || frameOf.has(candidate) ? candidate : realPath(candidate);
++        id = (real && (byFile.get(real) || frameOf.get(real))) || null;
+         if (id) break;
+       }
+       if (!id && byId.has(value)) id = value;
+@@ -248,8 +408,6 @@ export function scanProject(config) {
+       if (log.caption && typeof row[log.caption] === 'string' && row[log.caption].trim()) {
+         const it = byId.get(id);
+         it.caption = row[log.caption].trim().slice(0, 200);
+-        const inSection = sections.find((s) => s.title === it.section)?.items.find((x) => x.id === id);
+-        if (inSection) inSection.caption = it.caption;
+       }
+     }
+   }
+@@ -260,14 +418,20 @@ export function scanProject(config) {
+     roots,
+     sections,
+     missing,
++    get size() {
++      return byId.size;
++    },
+     has: (id) => byId.has(id),
+     item: (id) => byId.get(id) || null,
+     idOfFile: (file) => byFile.get(file) || null,
++    place,
++    restore,
+     context(id) {
+       const it = byId.get(id);
+       if (!it) return null;
+       const out = { section: it.section, kind: it.kind, file: it.file };
+       if (it.caption) out.caption = it.caption;
++      if (it.frames) out.frames = it.frames;
+       if (made.has(id)) out.made = made.get(id);
+       return out;
+     },
+@@ -288,23 +452,83 @@ function readPrompt(rootReal, candidates) {
+   return null;
+ }
+ 
+-/** A project that is scanned again when asked after `ms`, so new files show without a restart. */
+-export function liveProject(config, { ms = 1500 } = {}) {
++/**
++ * A project that is scanned again when asked after `ms`, so new files show without a restart, and whose
++ * config is read again when its file changes.
++ *
++ * `get` answers at once. A served board calls `ready` first, which scans without holding the process: from
++ * then on `get` hands out the last scan and never touches the disk. `ids(after)` names the items the record
++ * speaks of since that seq, and `reload` reads the config again.
++ */
++export function liveProject(config, { ms = 1500, ids = () => new Set(), seq = () => 0, reload = () => loadConfig(config.file, { port: config.port, record: config.stateDir }) } = {}) {
+   let last = null;
+   let at = 0;
++  let every = ms;
++  let running = null;
++  let served = false;
++  let problem = null;
++  const stamp = () => {
++    const stat = config.file && fs.statSync(config.file, { throwIfNoEntry: false });
++    return stat ? `${stat.mtimeMs}:${stat.size}` : '';
++  };
++  let read = stamp();
++
++  /** Reads the config again if its file changed. One that cannot be used leaves the last good one in place. */
++  function check() {
++    const now = stamp();
++    if (now === read && !problem) return;
++    read = now;
++    if (!config.file) return;
++    try {
++      const next = reload();
++      if (next.root !== config.root) throw new Error('"root" changed. Restart the board to move it to another folder.');
++      config = next;
++      problem = null;
++      at = 0;
++    } catch (err) {
++      problem = `The board still uses its last good settings. ${err.message}`;
++    }
++  }
++  const keep = (project, started) => {
++    last = project;
++    at = Date.now();
++    every = Math.max(ms, (at - started) * 5); // a slow disk is not read without a rest
++    return last;
++  };
++  async function scanNow() {
++    const started = Date.now();
++    const using = config;
++    const from = seq();
++    const project = await driveAsync(scan(using, ids(0)));
++    const recorded = ids(from);
++    const now = recorded.size ? config.sections : [];
++    for (const id of recorded) project.restore(id, now); // recorded while the scan ran
++    keep(project, started);
++    if (using !== config) at = 0;
++  }
++
+   return {
++    get config() {
++      check();
++      return config;
++    },
++    get problem() {
++      return problem;
++    },
+     get() {
+-      const now = Date.now();
+-      if (!last || now - at > ms) {
+-        last = scanProject(config);
+-        at = now;
+-      }
++      if (last && served) return last;
++      check();
++      if (!last || Date.now() - at > ms) keep(scanProject(config, { ids: ids(0) }), Date.now());
+       return last;
+     },
+-    fresh() {
+-      last = scanProject(config);
+-      at = Date.now();
+-      return last;
++    /** Resolves when `get` has something recent to give. With `any`, whatever was scanned last will do. */
++    async ready({ any = false } = {}) {
++      served = true;
++      check();
++      while (!last || (!any && Date.now() - at > every)) {
++        running ??= scanNow().finally(() => (running = null));
++        await running;
++      }
+     },
+   };
+ }
+diff --git a/src/server.js b/src/server.js
+index 4eccca9f4a266503caea8022d95f474f35b397da..3a72fa8bfa41da74ca796dca03d7ce6a6e076841 100644
+--- a/src/server.js
++++ b/src/server.js
+@@ -55,12 +55,14 @@ async function readJsonBody(req) {
+ /**
+  * Builds the board for a config without listening. Returns { server, board, record, token, config }.
+  * `codex` is the client Send to Codex talks through (the tests pass a stand-in); `codexOn` turns the feature on.
++ * `reload` reads the config again when its file changes (loadConfig, unless a host has rules of its own).
+  */
+-export function createServer({ config, record = openRecord(config.stateDir), codex = null, codexOn, sendVia, limits, log = () => {} } = {}) {
++export function createServer({ config, record = openRecord(config.stateDir), codex = null, codexOn, sendVia, reload, limits, log = () => {} } = {}) {
+   const version = packageVersion();
+   const token = crypto.randomBytes(16).toString('hex');
++  const run = crypto.randomBytes(8).toString('hex'); // which start of the board a page belongs to
+   let port = config.port;
+-  const board = createBoard({ config, record, codex, codexOn: codexOn ?? config.codex.send, sendVia: sendVia ?? config.codex.via, port: () => port, limits, log });
++  const board = createBoard({ config, record, codex, codexOn: codexOn ?? config.codex.send, sendVia: sendVia ?? config.codex.via, port: () => port, reload, limits, log });
+   const mcp = createMcp(board, { version });
+   const pages = new Set();
+   board.on((msg) => {
+@@ -90,7 +92,7 @@ export function createServer({ config, record = openRecord(config.stateDir), cod
+ 
+       if (req.method === 'GET' && pathname === '/') {
+         const nonce = crypto.randomBytes(16).toString('base64');
+-        const boot = JSON.stringify({ token, project: config.name, port, version, server: SERVER_NAME }).replace(/</g, '\\u003c');
++        const boot = JSON.stringify({ token, run, project: board.config.name, port, version, server: SERVER_NAME }).replace(/</g, '\\u003c');
+         // Functions, so a "$" in a game's name is put in as it is.
+         const html = fs.readFileSync(path.join(UI, 'index.html'), 'utf8').replace('/*BOOT*/null', () => boot).replaceAll('__NONCE__', () => nonce);
+         res.writeHead(200, {
+@@ -107,11 +109,20 @@ export function createServer({ config, record = openRecord(config.stateDir), cod
+         res.writeHead(200, { 'content-type': ASSETS[pathname], 'cache-control': 'max-age=3600', 'x-content-type-options': 'nosniff' });
+         return fs.createReadStream(path.join(UI, pathname.slice(1))).pipe(res);
+       }
+-      if (req.method === 'GET' && pathname === '/api/ping') return json(res, 200, { board: 'glitchless-board', version, pid: process.pid, project: config.name });
+-      if (req.method === 'GET' && pathname === '/api/state') return json(res, 200, { version, port, server: SERVER_NAME, ...board.state() });
++      if (req.method === 'GET' && pathname === '/api/ping') return json(res, 200, { board: 'glitchless-board', version, pid: process.pid, project: board.config.name });
++      if (req.method === 'GET' && pathname === '/api/state') {
++        let show;
++        try {
++          show = JSON.parse(url.searchParams.get('show')) || {};
++        } catch {
++          throw Object.assign(new Error('"show" should be JSON: { "Section title": how many }.'), { status: 400 });
++        }
++        await board.ready();
++        return json(res, 200, { version, port, server: SERVER_NAME, ...board.state({ show }) });
++      }
+       if (req.method === 'GET' && pathname === '/api/events') {
+         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+-        res.write(`data: ${JSON.stringify({ type: 'waiters', waiting: board.waitingNames() })}\n\n`);
++        res.write(`data: ${JSON.stringify({ type: 'waiters', waiting: board.waitingNames(), run })}\n\n`);
+         pages.add(res);
+         const beat = setInterval(() => res.write(': beat\n\n'), 25000);
+         req.on('close', () => {
+@@ -121,6 +132,7 @@ export function createServer({ config, record = openRecord(config.stateDir), cod
+         return;
+       }
+       if (req.method === 'GET' && pathname === '/media') {
++        await board.ready({ any: true });
+         const real = board.media(url.searchParams.get('p') || '');
+         if (!real) return json(res, 404, { error: 'Not a picture or sound of this project.' });
+         const size = fs.statSync(real).size;
+@@ -142,11 +154,13 @@ export function createServer({ config, record = openRecord(config.stateDir), cod
+       if (req.method === 'POST' && pathname === '/api/verdict') {
+         if (!fromThePage(req)) return json(res, 403, { error: "Verdicts come from the board's page only." });
+         const b = await readJsonBody(req);
++        await board.ready({ any: true });
+         return json(res, 200, board.giveVerdict({ item: String(b.item ?? ''), v: b.v, take: b.take, note: b.note }));
+       }
+       if (req.method === 'POST' && pathname === '/api/send') {
+         if (!fromThePage(req)) return json(res, 403, { error: "Sending comes from the board's page only." });
+         const b = await readJsonBody(req);
++        await board.ready({ any: true });
+         try {
+           return json(res, 200, await board.sendToCodex(String(b.item ?? '')));
+         } catch (err) {
+@@ -159,6 +173,8 @@ export function createServer({ config, record = openRecord(config.stateDir), cod
+         // Headers and a heartbeat go out at once, so a client's idle timeout never ends a long wait.
+         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+         const beat = setInterval(() => res.write(' '), 20000);
++        await board.ready({ any: true }).catch(() => {}); // a verdict is told with what the project says about it
++        if (res.destroyed) return clearInterval(beat);
+         const wait = board.startWait({
+           name: q.get('as') || 'agent',
+           since: q.has('since') ? Number(q.get('since')) : undefined,
+@@ -185,7 +201,7 @@ export function createServer({ config, record = openRecord(config.stateDir), cod
+         res.on('close', () => {
+           if (!res.writableEnded) for (const fn of gone) fn();
+         });
+-        const ctx = { door: 'mcp', thread: board.threadOfKey(url.searchParams.get('k')), onClose: (fn) => gone.push(fn) };
++        const ctx = { door: 'mcp', thread: board.threadOfKey(url.searchParams.get('k')), onClose: (fn) => (res.destroyed ? fn() : gone.push(fn)) };
+         const out = await mcp(body, ctx);
+         if (out) return json(res, 200, out);
+         res.writeHead(202);
+@@ -211,6 +227,7 @@ export function createServer({ config, record = openRecord(config.stateDir), cod
+         server.listen(wantPort, '127.0.0.1', () => {
+           port = server.address().port;
+           resolve(port);
++          board.ready().catch(() => {}); // so the first page finds it done: a request that needs it reports what went wrong
+         });
+       });
+     },
+@@ -239,6 +256,7 @@ export async function startServer({ dir = process.cwd(), port, record, codexOn,
+   const made = createServer({ config, codexOn, sendVia, log });
+   const at = await made.listen(config.port);
+   markServing(config.stateDir, at);
++  await made.board.ready();
+   const stats = made.board.stats();
+   log(`Glitchless Board for ${config.name}: http://127.0.0.1:${at}/`);
+   log(`  ${stats.items} ${stats.items === 1 ? 'item' : 'items'} in ${stats.sections} ${stats.sections === 1 ? 'section' : 'sections'}. Agents: MCP at http://127.0.0.1:${at}/mcp`);
+diff --git a/src/util.js b/src/util.js
+index c5ad4be66fb3ad56d099fa77d7f694ca0f8345c1..c6d368a0f83c5ad6441d5586b8c6eafa6d8f0c22 100644
+--- a/src/util.js
++++ b/src/util.js
+@@ -69,4 +69,5 @@ export function titleFrom(name) {
+ }
+ 
+ /** Sorts names the way a person reads them: take_2 before take_10. */
+-export const byName = (a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }) || (a < b ? -1 : a > b ? 1 : 0);
++const names = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
++export const byName = (a, b) => names.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
+diff --git a/src/wait.js b/src/wait.js
+index 812584aa9dddb03747f4369face99380175ecb2d..e5ab48b6b49135505aeebe6abff28d0310df10c7 100644
+--- a/src/wait.js
++++ b/src/wait.js
+@@ -31,6 +31,7 @@ export async function boardStatus(port) {
+     if (!Array.isArray(s.sections)) return null;
+     const count = { waiting: 0, keep: 0, redo: 0 };
+     for (const section of s.sections) {
++      for (const k of Object.keys(count)) count[k] += section.rest?.[k] || 0; // counted, but not sent
+       for (const it of section.items) {
+         const m = s.marks[it.id];
+         count[!m || !m.v || m.stale ? 'waiting' : m.v === 'redo' ? 'redo' : 'keep']++;
+diff --git a/ui/index.html b/ui/index.html
+index 387ded4a467167a83afda2bbae8b38b86abf4634..c4c28560a05b6088c074815f66eed2c427022e04 100644
+--- a/ui/index.html
++++ b/ui/index.html
+@@ -89,6 +89,10 @@
+   .snd .n { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+   .snd .n small { display: block; color: var(--muted); font-weight: 400; }
+   .snd input, .snd .stale { flex-basis: 100%; }
++  .more { margin-top: 12px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 13px; }
++  #left { margin: 0 0 18px; color: var(--text-2); font-size: 14px; overflow-wrap: anywhere; }
++  #left summary { cursor: pointer; }
++  #left p { margin: 6px 0 0; }
+   .filter { max-width: 320px; margin-bottom: 10px; }
+   .empty { color: var(--text-2); padding: 26px 0; max-width: 70ch; }
+   #msgs { margin: 0 0 24px; }
+@@ -113,6 +117,7 @@
+   <p class="how">Mark anything <b>Keep</b> or <b>Redo</b>, and add a note if you like. Each click is saved in the board's record and goes to whichever agent is waiting, with how the thing was made. There is nothing to copy or paste.</p>
+   <div id="problems"></div>
+   <div id="msgs"></div>
++  <details id="left" hidden></details>
+   <div id="root"></div>
+   <footer><span id="ver"></span><span id="mcp"></span><span>This page answers this computer only. Agents have no way to give a verdict, but anything that can click here can.</span></footer>
+ </main>
+@@ -122,6 +127,7 @@ const BOOT = /*BOOT*/null;
+ let DATA = null, marks = {}, messages = [];
+ const painters = {};       // item id -> repaint that item from marks
+ const sendPainters = {};   // item id -> repaint its Send to Codex row
++const show = {};           // section title -> how many of its items to ask for, once more were asked for
+ const $ = (id) => document.getElementById(id);
+ function el(tag, cls, ...kids) {
+   const n = document.createElement(tag);
+@@ -251,6 +257,7 @@ function card(it, section) {
+   box.append(el('div', 'name', it.name));
+   const by = newest.by === 'project' ? '' : ` · from ${newest.by}`;
+   box.append(el('div', 'meta', (it.takes.length > 1 || newest.take > 1 ? `Take ${newest.take}` : 'In the project') + by + (it.home ? ` · ${it.home}` : '')));
++  if (it.frames) box.append(el('div', 'meta', `${it.frames} numbered frames, shown as one item. The picture is from the middle.`));
+   if (it.caption) box.append(el('div', 'meta', it.caption));
+   if (newest.note) box.append(el('div', 'meta', newest.note));
+   box.append(el('div', 'verdict', c.keep, c.redo), c.note, c.stale);
+@@ -278,6 +285,34 @@ function soundRow(it) {
+   return row;
+ }
+ 
++const restOf = (s) => (s.rest ? s.rest.waiting + s.rest.keep + s.rest.redo : 0);
++
++// A long section comes with its newest items. This asks for more of it.
++function moreRow(s) {
++  const all = s.items.length + restOf(s), step = s.kind === 'sounds' ? 400 : 100;
++  const b = el('button', 'btn', `Show ${Math.min(step, restOf(s))} more`);
++  b.setAttribute('aria-label', `${b.textContent} in ${s.title}`);
++  b.addEventListener('click', () => { b.disabled = true; show[s.title] = s.items.length + step; load().catch(() => { b.disabled = false; toast("The board's server is not answering."); }); });
++  return el('div', 'more', `Showing the newest ${s.items.length} of ${all}.`, b);
++}
++
++// What the board does not show one by one, so nothing goes missing without a word.
++function renderLeft() {
++  const box = $('left'), left = DATA.left || [];
++  box.hidden = !left.length;
++  const n = (k) => left.reduce((sum, s) => sum + s[k], 0);
++  const say = (s) => [
++    s.runs ? `${s.frames} numbered frames are grouped into ${s.runs} ${s.runs === 1 ? 'item' : 'items'}.` : '',
++    s.ignored ? `${s.ignored} ${s.ignored === 1 ? 'file is' : 'files are'} left out by name or folder.` : '',
++    s.over ? `${s.over} more ${s.over === 1 ? 'file is' : 'files are'} past what one section holds.` : '',
++  ].filter(Boolean).join(' ');
++  box.replaceChildren(
++    el('summary', null, say({ frames: n('frames'), runs: n('runs'), ignored: n('ignored'), over: n('over') })),
++    ...left.map((s) => el('p', null, el('b', null, s.section), ': ' + say(s))),
++    el('p', null, 'To change this, set "ignore" and "frames" in glitchless.board.json, then reload this page. Anything you marked or an agent posted always stays.'),
++  );
++}
++
+ function render() {
+   const root = $('root'), nav = $('nav');
+   root.replaceChildren(); nav.replaceChildren();
+@@ -285,16 +320,17 @@ function render() {
+   for (const k of Object.keys(sendPainters)) delete sendPainters[k];
+   const box = $('problems'); box.replaceChildren();
+   for (const p of DATA.problems || []) box.append(el('div', 'notice', p));
++  renderLeft();
+   if (!DATA.sections.length) {
+     root.append(el('p', 'empty', 'Nothing on the board yet. Name the folders that hold your pictures, captures and sounds under "sections" in glitchless.board.json, or have an agent post a take with the board_post tool.'));
+     return;
+   }
+   for (const s of DATA.sections) {
+     const id = slug(s.title);
+-    const link = el('a', null, s.title, el('b', null, String(s.items.length))); link.href = '#' + id;
++    const link = el('a', null, s.title, el('b', null, String(s.items.length + restOf(s)))); link.href = '#' + id;
+     nav.append(link);
+     const what = s.kind === 'posts' ? 'Posted by agents, newest first' : s.missing ? 'Its folder is not there' : `${s.kind[0].toUpperCase() + s.kind.slice(1)} in the project`;
+-    const sec = el('section', null, el('h2', null, s.title), el('div', 'from', `${what} · ${s.items.length} ${s.items.length === 1 ? 'item' : 'items'}`));
++    const sec = el('section', null, el('h2', null, s.title), el('div', 'from', `${what} · ${s.items.length + restOf(s)} ${s.items.length + restOf(s) === 1 ? 'item' : 'items'}`));
+     sec.id = id;
+     if (s.kind === 'sounds') {
+       const list = el('div', 'sounds'), rows = [];
+@@ -310,6 +346,7 @@ function render() {
+       for (const it of s.items) grid.append(card(it, s));
+       sec.append(grid);
+     }
++    if (restOf(s)) sec.append(moreRow(s));
+     root.append(sec);
+   }
+ }
+@@ -326,7 +363,8 @@ function renderMessages() {
+ function count() {
+   const all = DATA ? DATA.sections.flatMap((s) => s.items) : [];
+   const n = all.filter((it) => { const m = marks[it.id]; return m && m.v && !m.stale; }).length;
+-  $('count').textContent = `${n} marked of ${all.length}`;
++  const rest = DATA ? DATA.sections.filter((s) => s.rest) : [];
++  $('count').textContent = `${rest.reduce((sum, s) => sum + s.rest.keep + s.rest.redo, n)} marked of ${rest.reduce((sum, s) => sum + restOf(s), all.length)}`;
+ }
+ function showWaiting(names) {
+   const w = $('waiting');
+@@ -335,7 +373,9 @@ function showWaiting(names) {
+   w.title = names.length ? 'A click goes to them at once.' : 'Verdicts are held in the record for the next agent that asks.';
+ }
+ async function load() {
+-  DATA = await (await fetch('/api/state')).json();
++  const got = await fetch('/api/state' + (Object.keys(show).length ? '?show=' + encodeURIComponent(JSON.stringify(show)) : ''));
++  if (!got.ok) throw new Error((await got.json().catch(() => ({}))).error || `The board answered ${got.status}.`);
++  DATA = await got.json();
+   marks = DATA.marks || {};
+   messages = DATA.messages || []; renderMessages();
+   $('project').textContent = DATA.project;
+@@ -354,11 +394,20 @@ function setStage(name) {
+ $('stage').addEventListener('click', () => setStage(stages[(stages.indexOf(document.body.dataset.stage) + 1) % stages.length]));
+ try { const saved = localStorage.getItem('glitchless-board.stage'); if (stages.includes(saved)) setStage(saved); } catch {}
+ 
++// The board was started again on this address. This page's clicks carry the last run's token, so it starts
++// again too, unless that would lose a note being typed.
++function newRun() {
++  const at = document.activeElement;
++  if (at && at.tagName === 'INPUT' && at.type === 'text' && at.value) toast('The board was restarted. Copy your note, then reload this page to go on.', 600000);
++  else location.reload();
++}
++
+ // The live link: other pages' clicks, new takes from agents, messages, and who is waiting.
+ function listen() {
+   const es = new EventSource('/api/events');
+   es.onmessage = (e) => {
+     const m = JSON.parse(e.data);
++    if (m.run && m.run !== BOOT.run) return newRun();
+     if (m.type === 'waiters') showWaiting(m.waiting);
+     else if (m.type === 'verdict') { if (m.mark) marks[m.item] = m.mark; else delete marks[m.item]; if (painters[m.item]) painters[m.item](); count(); }
+     else if (m.type === 'message') { messages.push(m.message); renderMessages(); toast(`${m.message.from} left a message for ${m.message.to}.`); }

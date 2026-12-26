@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { RunId, TurnItemId } from "@t3tools/contracts";
-import { latestPlayMapWrite } from "./usedGameTools";
+import { latestPlayMapWrite, usedGameTools } from "./usedGameTools";
 
 it("refreshes Play for completed map saves across single and batched file edits", () => {
   const save = {
@@ -41,4 +41,16 @@ it("refreshes Play for completed map saves across single and batched file edits"
       { ...shell, input: "echo .glitchless/play.json.bak" },
     ]),
   ).toBe(shell);
+});
+
+it("credits a renamed Antigravity server to the tool it stands for", () => {
+  const call = (toolName: string) =>
+    ({ type: "dynamic_tool", toolName, status: "completed", output: {} }) as const;
+  expect(
+    usedGameTools([
+      call("build-glitchless-ui.ui_add"),
+      call("build-glitchless-local-2.glitchless_board"),
+      call("build-private.run"),
+    ]),
+  ).toEqual(["References", "Assets"]);
 });

@@ -1649,6 +1649,19 @@ export const StorageCleanupReport = Schema.Struct({
 });
 export type StorageCleanupReport = typeof StorageCleanupReport.Type;
 
+/** What a project's undo history takes on disk, next to the rest of its Git folder. */
+export const UndoHistoryUsage = Schema.Union([
+  Schema.Struct({
+    outcome: Schema.Literal("measured"),
+    checkpointCount: Schema.Number,
+    /** Estimates, large files kept by Git LFS included. */
+    undoBytes: Schema.Number,
+    otherBytes: Schema.Number,
+  }),
+  Schema.Struct({ outcome: Schema.Literals(["no-repository", "too-large", "failed"]) }),
+]);
+export type UndoHistoryUsage = typeof UndoHistoryUsage.Type;
+
 export const StorageCleanupSettings = Schema.Struct({
   worktreeKeepWhen: WorktreeKeepWhen.pipe(
     Schema.withDecodingDefault(Effect.succeed("uncommitted-changes")),
@@ -1831,8 +1844,10 @@ export const ServerSettings = Schema.Struct({
   backgroundCompactionEnabled: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
-  /** Beta: agents reach HTTP MCP servers T3 signed in to through T3, which adds the sign-in. */
+  /** Labs: T3 handles HTTP sign-in and starts known command servers on demand. */
   mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Command servers that start with every session; the others start on first use. */
+  eagerMcpServers: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** MCP servers whose sign-in notice the user turned off; new threads no longer show it. */
   dismissedMcpSignIns: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
@@ -2712,6 +2727,10 @@ export const ServerSettingsPatch = Schema.Struct({
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   backgroundCompactionEnabled: Schema.optionalKey(Schema.Boolean),
   mcpGatewayEnabled: Schema.optionalKey(Schema.Boolean),
+  eagerMcpServers: Schema.optionalKey(Schema.Array(Schema.String)),
+  setMcpServerEager: Schema.optionalKey(
+    Schema.Struct({ name: Schema.String, eager: Schema.Boolean }),
+  ),
   dismissedMcpSignIns: Schema.optionalKey(Schema.Array(Schema.String)),
   heavyWorkEnvironmentId: Schema.optionalKey(Schema.NullOr(EnvironmentId)),
   disabledAgentMcpServers: Schema.optionalKey(Schema.Array(Schema.String)),

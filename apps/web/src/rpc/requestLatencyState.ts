@@ -32,7 +32,10 @@ const pendingRpcAckRequests = new Map<string, PendingRpcAckRequest>();
 const untrackedRpcAckMethods = new Set<string>([
   WS_METHODS.serverGetUsageSummary,
   WS_METHODS.serverReportClientActivity,
+  WS_METHODS.serverRecordWrapped,
   WS_METHODS.sourceControlSignInWait,
+  // Its button shows that it is working, for up to a minute.
+  WS_METHODS.projectsUndoHistoryUsage,
   // Guided setup has its own progress, cancellation and timeout feedback.
   WS_METHODS.projectsGameHistory,
   WS_METHODS.projectsGameChoices,

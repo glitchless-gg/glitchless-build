@@ -142,11 +142,15 @@ export function makeDevinApi(fetcher = globalThis.fetch) {
   }
 
   return {
-    check(auth: Auth) {
-      // Listing playbooks requires UseDevinSessions, whereas listing sessions needs broader access.
-      return request(auth, "GET", "playbooks?first=1", (data) =>
-        record(data) && Array.isArray(data.items) ? undefined : null,
-      );
+    async check(auth: Auth) {
+      const list = (path: string) =>
+        request(auth, "GET", path, (data) =>
+          record(data) && Array.isArray(data.items) ? undefined : null,
+        );
+      // Playbooks need UseDevinSessions, the permission that starts sessions. Listing sessions
+      // needs ViewOrgSessions instead, so it only decides when an account has no playbooks (410).
+      const playbooks = await list("playbooks?first=1");
+      return !playbooks.ok && playbooks.error === "missing" ? list("sessions?first=1") : playbooks;
     },
     async start(auth: Auth, input: Start, attachmentUrl?: string): Promise<Result<Session>> {
       if (

@@ -31,6 +31,9 @@ export const Result = Schema.Struct({
   probeMs: Schema.optionalKey(Schema.Number),
   shared: Schema.optionalKey(Schema.Boolean),
   active: Schema.optionalKey(Schema.Boolean),
+  playMap: Schema.optionalKey(
+    Schema.Struct({ listed: Schema.Array(Schema.String), skipped: Schema.Array(Schema.String) }),
+  ),
   actor: Schema.optionalKey(actorMotion),
   ready: Schema.Boolean,
   localPlaytest: Schema.Boolean,
@@ -72,6 +75,7 @@ export const Result = Schema.Struct({
   reason: Schema.NullOr(
     Schema.Literals([
       "entry",
+      "map",
       "unavailable",
       "timeout",
       "stale",

@@ -15,6 +15,14 @@ Read the approved visual direction and identify the intended use. Describe the s
 
 Use only references the creator supplied or approved for that provider. Give each a clear role. Ask for one take unless the creator requested more. A native image tool can have its own usage limits. Check its outcome before retrying a delayed request.
 
+## When the service is busy
+
+“No capacity available” or UNAVAILABLE means busy, not blocked. Keep the same model and prompt and send one request at a time. Wait 30 seconds and retry, then again after 1, 2 and 4 minutes. If an image still fails after those four retries, stop requesting images for this job.
+
+An exhausted quota or usage limit is different. Do not retry. Report the reset time, or say none was given.
+
+Then list the images made and the ones still missing, with the error. Say the creator can choose another image service. Never switch services, models or accounts, or spend anything, without their consent.
+
 ## Return evidence
 
 Use the file associated with this request. Keep previous takes. Verify actual file type, dimensions, framing and alpha when needed. Inspect the image. Report the returned model ID or say it is unknown. Never infer a Nano Banana version from a chat model’s name.

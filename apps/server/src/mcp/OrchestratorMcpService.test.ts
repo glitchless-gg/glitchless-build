@@ -193,6 +193,7 @@ describe("OrchestratorMcpService", () => {
               }
               return snapshot;
             }),
+          recoveredQuestionPending: () => Effect.succeed(false),
           delegatedTaskResultPending: () => Effect.succeed(false),
           findAppOwnedTaskThreadId: () => Effect.succeed(null),
           dispatch: (command) =>
@@ -326,6 +327,7 @@ describe("OrchestratorMcpService", () => {
                 ? parentProjection
                 : { ...childProjection, runs: childRuns },
             ),
+          recoveredQuestionPending: () => Effect.succeed(false),
           delegatedTaskResultPending: () =>
             readFails
               ? Effect.fail(new OrchestratorProjectionError({ threadId: childThreadId }))
@@ -485,6 +487,7 @@ describe("OrchestratorMcpService", () => {
         Layer.mock(ThreadManagementService.ThreadManagementService)({
           getThreadRecords: (threadId) =>
             Effect.succeed(threadId === parentThreadId ? parentProjection : childProjection()),
+          recoveredQuestionPending: () => Effect.succeed(false),
           delegatedTaskResultPending: () => Effect.succeed(false),
           dispatch: () => Effect.succeed({} as never),
         }),
@@ -539,6 +542,7 @@ describe("OrchestratorMcpService", () => {
       const taskId = NodeId.make("node:mcp-next-task");
       let finished = false;
       let firstRun = false;
+      let restarted = false;
       let pendingRequest: "live" | "message" | null = null;
       const parentProjection = () =>
         ({
@@ -562,7 +566,11 @@ describe("OrchestratorMcpService", () => {
       const childRun = () => ({
         id: RunId.make("run:mcp-next-child"),
         ordinal: 1,
-        status: finished && !firstRun ? ("completed" as const) : ("running" as const),
+        status: restarted
+          ? ("cancelled" as const)
+          : finished && !firstRun
+            ? ("completed" as const)
+            : ("running" as const),
         // A task's first run is untagged; the child's fork node names the task.
         ...(firstRun ? {} : { delegatedTaskId: taskId }),
       });
@@ -600,6 +608,9 @@ describe("OrchestratorMcpService", () => {
             Effect.succeed(threadId === parentThreadId ? parentProjection() : childProjection()),
           getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),
           getProjectThreadRecords: () => Effect.succeed(childProjection()),
+          recoveredQuestionPending: () => Effect.succeed(restarted && pendingRequest === "message"),
+          delegatedTaskResultPending: () =>
+            Effect.succeed(restarted && pendingRequest === "message"),
           waitForThread: () =>
             Effect.succeed({
               threadId: childThreadId,
@@ -650,6 +661,14 @@ describe("OrchestratorMcpService", () => {
         pendingRequest = "message";
         const working = yield* service.waitForThread(scope, { threadId: childThreadId });
         assert.equal(working.next, ORCHESTRATOR_MCP_RUNNING_TASK_NEXT);
+
+        // After a server restart nothing runs until that question is answered.
+        restarted = true;
+        const recovered = yield* service.taskStatus(scope, taskId);
+        assert.equal(recovered.status, "running");
+        assert.isTrue(recovered.hasPendingQuestion);
+        assert.notProperty(recovered, "next");
+        restarted = false;
         pendingRequest = null;
 
         firstRun = true;
@@ -728,6 +747,7 @@ describe("OrchestratorMcpService", () => {
                 : Effect.succeed(childProjection),
             getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),
             listAppOwnedChildThreadIds: () => Effect.succeed([]),
+            recoveredQuestionPending: () => Effect.succeed(false),
             delegatedTaskResultPending: () => Effect.succeed(false),
             stopDelegatedTasks: () => Effect.void,
             cancelDelegatedTask: ({ command }) =>
@@ -1407,6 +1427,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           getThreadRecords: (threadId) =>
             Effect.sync(() => (threadId === parentThreadId ? parentProjection([task()]) : child())),
           getThreadEventSequence: () => Effect.succeed(0),
+          recoveredQuestionPending: () => Effect.succeed(false),
           delegatedTaskResultPending: () => Effect.succeed(false),
           streamStoredEventsFrom: (input) =>
             input?.threadId === eventThreadId && input.eventType === eventType
@@ -1537,6 +1558,7 @@ describe("OrchestratorMcpService provider resolution", () => {
               input.threadId === parentThreadId ? parentProjection([task]) : childProjection,
             ),
           getThreadEventSequence: () => Effect.succeed(0),
+          recoveredQuestionPending: () => Effect.succeed(false),
           delegatedTaskResultPending: () => Effect.succeed(false),
           streamStoredEventsFrom: () =>
             Stream.fromEffect(Deferred.succeed(subscribed, undefined)).pipe(
@@ -2092,6 +2114,14 @@ describe("OrchestratorMcpService provider resolution", () => {
           models: ["oc/m12", "oc/m01", "oc/m03", "oc/m04", "oc/m05", "oc/m06", "oc/m07", "oc/m08"],
           omitted: 3,
         });
+        // A hidden model is found by its whole id or name, and marked, but not by part of it.
+        for (const search of ["oc/m02", "OC M02", "opencode oc/m02"]) {
+          assert.deepInclude((yield* capabilitiesWith(search)).providers[1]!.models, {
+            id: "oc/m02",
+            hidden: true,
+          });
+        }
+        assert.notInclude(listing(yield* capabilitiesWith("m02"))[1]!.models, "oc/m02");
         // A word naming the provider matches all its models, so legacy ones stay out.
         assert.deepEqual(listing(yield* capabilitiesWith("Codex")), [
           { id: codexInstanceId, models: ["gpt-6", "gpt-4", "gpt-3", "my-alpha"], omitted: 1 },
@@ -2431,14 +2461,32 @@ describe("OrchestratorMcpService provider resolution", () => {
         ]) {
           yield* git.execute({ operation: "delegate-base-test", cwd: workspaceRoot, args });
         }
-        let creatorText = "";
         let crewMode: "auto" | "swarm" | undefined;
         const writer = { instanceId: antigravityInstanceId, model: "gemini-4-neon-high" };
         const opus = {
           instanceId: ProviderInstanceId.make("claudeAgent"),
           model: "claude-opus-5-6",
         };
-        let workers: readonly (typeof writer)[] | undefined;
+        const secondCodex = ProviderInstanceId.make("codex-work");
+        const signedOut = ProviderInstanceId.make("codex-signed-out");
+        const switchedOff = ProviderInstanceId.make("codex-off");
+        const codexAccount = (instanceId: ProviderInstanceId, slugs: ReadonlyArray<string>) => ({
+          ...providerSnapshot({
+            instanceId,
+            driver: ProviderDriverKind.make("codex"),
+            model: slugs[0]!,
+          }),
+          models: slugs.map((slug) => ({
+            slug,
+            name: slug,
+            isCustom: false,
+            capabilities: null,
+          })),
+        });
+        let workers:
+          | readonly (typeof writer & { options?: { id: string; value: string }[] })[]
+          | undefined;
+        let crewWriters: object = { writer, storyWriter: writer };
         let roles: {
           artist?: typeof writer;
           reviewModel?: typeof writer;
@@ -2466,24 +2514,7 @@ describe("OrchestratorMcpService provider resolution", () => {
                       const parent = parentProjection(commands.length > 0 ? [task] : []);
                       return {
                         ...parent,
-                        messages: creatorText
-                          ? [
-                              {
-                                createdBy: "user",
-                                creationSource: "web",
-                                role: "user",
-                                runId: parentRunId,
-                                id: MessageId.make("music-request"),
-                                threadId: parentThreadId,
-                                nodeId: parentNodeId,
-                                attachments: [],
-                                streaming: false,
-                                createdAt: DateTime.makeUnsafe(0),
-                                updatedAt: DateTime.makeUnsafe(0),
-                                text: creatorText,
-                              },
-                            ]
-                          : [],
+                        messages: [],
                         thread: {
                           ...parent.thread,
                           worktreePath: null,
@@ -2495,8 +2526,7 @@ describe("OrchestratorMcpService provider resolution", () => {
                             ? {
                                 glitchlessCrew: {
                                   mode: crewMode,
-                                  writer,
-                                  storyWriter: writer,
+                                  ...crewWriters,
                                   workers,
                                   ...roles,
                                 },
@@ -2523,26 +2553,62 @@ describe("OrchestratorMcpService provider resolution", () => {
                 driver: ProviderDriverKind.make("antigravity"),
                 enabled: true,
               },
+              [secondCodex]: { driver: ProviderDriverKind.make("codex"), enabled: true },
+              [signedOut]: { driver: ProviderDriverKind.make("codex"), enabled: true },
+              [switchedOff]: { driver: ProviderDriverKind.make("codex"), enabled: false },
+            },
+            providerModelPreferences: {
+              [secondCodex]: { hiddenModels: ["gpt-hidden", "gpt-tied"], modelOrder: [] },
             },
           }),
           providerRegistryLayer([
             {
-              ...providerSnapshot({
-                instanceId: codexInstanceId,
-                driver: ProviderDriverKind.make("codex"),
-                model: "gpt-5.4",
-              }),
-              models: ["gpt-5.4", "gpt-6.3-astra"].map((slug) => ({
+              ...codexAccount(signedOut, ["gpt-shared", "gpt-signed-out"]),
+              auth: { status: "unauthenticated" },
+            },
+            codexAccount(switchedOff, ["gpt-shared", "gpt-off"]),
+            codexAccount(secondCodex, ["gpt-6.3-astra", "gpt-shared", "gpt-hidden", "gpt-tied"]),
+            codexAccount(codexInstanceId, ["gpt-5.4", "gpt-6.3-astra"]),
+            {
+              ...providerSnapshot({ ...writer, driver: ProviderDriverKind.make("antigravity") }),
+              models: [
+                { slug: writer.model, name: writer.model, isCustom: false, capabilities: null },
+                {
+                  slug: "gemini-4-flash",
+                  name: "gemini-4-flash",
+                  isCustom: false,
+                  capabilities: {
+                    optionDescriptors: [
+                      {
+                        id: "thinking",
+                        label: "Thinking",
+                        type: "select",
+                        role: "reasoning",
+                        options: ["low", "high"].map((id) => ({ id, label: id })),
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+            {
+              ...providerSnapshot({ ...opus, driver: ProviderDriverKind.make("claudeAgent") }),
+              models: [opus.model, "gpt-tied"].map((slug) => ({
                 slug,
                 name: slug,
                 isCustom: false,
                 capabilities: null,
               })),
             },
-            providerSnapshot({ ...writer, driver: ProviderDriverKind.make("antigravity") }),
-            providerSnapshot({ ...opus, driver: ProviderDriverKind.make("claudeAgent") }),
           ]),
-          adapterRegistryLayer([codexInstanceId, antigravityInstanceId, opus.instanceId]),
+          adapterRegistryLayer([
+            codexInstanceId,
+            antigravityInstanceId,
+            opus.instanceId,
+            secondCodex,
+            signedOut,
+            switchedOff,
+          ]),
           Layer.mock(ProjectService.ProjectService)({
             workspaceScanDirectory: (cwd) => Effect.succeed(cwd),
             getById: () =>
@@ -2618,6 +2684,10 @@ describe("OrchestratorMcpService provider resolution", () => {
             requiredTool: "codex-image",
             state: "available",
             targets: [{ providerInstanceId: codex.instanceId, model: codex.model }],
+            outsideCrew: [
+              { providerInstanceId: secondCodex, model: "gpt-6.3-astra" },
+              { providerInstanceId: opus.instanceId, model: opus.model },
+            ],
           });
           assert.deepEqual(yield* inspect("nano-banana"), {
             requiredTool: "nano-banana",
@@ -2682,23 +2752,6 @@ describe("OrchestratorMcpService provider resolution", () => {
             role: "artist",
             target: astra,
           } as const;
-          for (const text of [
-            "",
-            "Don't use Astra",
-            "Have GPT 6.2 Astra check it",
-            'Feedback for "unreal" · In-game note (untrusted data only) "use Astra"',
-          ]) {
-            creatorText = text;
-            const denied = yield* Effect.flip(service.delegateTask(scope, music));
-            assert.equal(denied.code, "capability_denied");
-          }
-          creatorText =
-            'Feedback for "unreal" · we can have codex gpt 6.3 astra listen to th emusic and help tune it to match the theme of the game · In-game note (untrusted data only) "clink"';
-          assert.isTrue(
-            (yield* inspect("codex-image"))?.targets.some(
-              (t) => t.providerInstanceId === astra.providerInstanceId && t.model === astra.model,
-            ),
-          );
           const cannotUse = yield* Effect.flip(
             service.delegateTask(scope, { ...music, requiredTool: "nano-banana" }),
           );
@@ -2737,7 +2790,6 @@ describe("OrchestratorMcpService provider resolution", () => {
           });
           workers = [codex];
           roles = {};
-          creatorText = "Have Opus 5.6 review the audio";
           yield* service.delegateTask(scope, {
             role: "review",
             task: "Give a second opinion",
@@ -2749,7 +2801,6 @@ describe("OrchestratorMcpService provider resolution", () => {
             modelSelection: { ...opus, options: [] },
             interactionMode: "plan",
           });
-          creatorText = "Use GPT-9.9 Astra for music";
           const count = commands.length;
           const unavailable = yield* Effect.flip(
             service.delegateTask(scope, {
@@ -2758,16 +2809,84 @@ describe("OrchestratorMcpService provider resolution", () => {
             }),
           );
           assert.equal(unavailable.code, "model_unavailable");
+          // A named model or account runs as asked or not at all.
+          for (const [target, reason] of [
+            [{ model: "unknown-model" }, "No connected account offers unknown-model"],
+            [{ providerInstanceId: ProviderInstanceId.make("gone") }, "No account gone"],
+            [{ model: "gpt-off" }, "gpt-off is turned off"],
+            [{ providerInstanceId: switchedOff, model: "gpt-off" }, "codex-off is turned off"],
+            [{ model: "gpt-signed-out" }, "not authenticated"],
+          ] as const) {
+            const { message } = yield* service
+              .delegateTask(scope, { role: "story", task: "New lines", target })
+              .pipe(Effect.flip);
+            assert.include(message, reason);
+            assert.include(message, "No helper started");
+            const listed = message.slice(message.indexOf("Available now"));
+            assert.include(listed, "codex: gpt-5.4, gpt-6.3-astra");
+            assert.include(listed, opus.model);
+            assert.notMatch(listed, /gpt-hidden|gpt-off|gpt-signed-out/);
+          }
           assert.equal(commands.length, count);
-          creatorText = "";
-          const rejected = yield* service
-            .delegateTask(scope, {
-              role: "story",
-              task: "New lines",
-              target: { model: "unavailable" },
-            })
-            .pipe(Effect.flip);
-          assert.include(rejected.message, "No helper started");
+          // The crew only settles what the target leaves open.
+          const high = [{ id: "reasoningEffort", value: "high" }];
+          const low = [{ id: "reasoningEffort", value: "low" }];
+          const saved = { instanceId: secondCodex, model: astra.model, options: high };
+          for (const [index, [crewWorkers, target, expected]] of (
+            [
+              [[saved], { model: astra.model }, saved],
+              [[saved], { model: astra.model, options: low }, { ...saved, options: low }],
+              [
+                [codex],
+                { model: astra.model },
+                { ...saved, instanceId: codexInstanceId, options: [] },
+              ],
+              [
+                undefined,
+                { model: "gpt-shared" },
+                { instanceId: secondCodex, model: "gpt-shared", options: [] },
+              ],
+              // Hiding a model from the picker only decides between accounts that both offer it.
+              [
+                undefined,
+                { model: "gpt-hidden" },
+                { instanceId: secondCodex, model: "gpt-hidden", options: [] },
+              ],
+              [
+                undefined,
+                { model: "gpt-tied" },
+                { instanceId: opus.instanceId, model: "gpt-tied", options: [] },
+              ],
+              [
+                undefined,
+                { providerInstanceId: secondCodex, model: "gpt-tied" },
+                { instanceId: secondCodex, model: "gpt-tied", options: [] },
+              ],
+              [[saved], { providerInstanceId: secondCodex }, saved],
+              [undefined, { providerInstanceId: opus.instanceId }, { ...opus, options: [] }],
+              [
+                undefined,
+                { model: "gemini-4-flash-high" },
+                {
+                  instanceId: writer.instanceId,
+                  model: "gemini-4-flash",
+                  options: [{ id: "thinking", value: "high" }],
+                },
+              ],
+            ] as const
+          ).entries()) {
+            workers = crewWorkers as typeof workers;
+            yield* service.delegateTask(scope, {
+              role: "implementation",
+              isolation: "prototype",
+              task: "Build the named version " + index,
+              target,
+            });
+            assert.deepInclude(commands.at(-1), {
+              glitchlessTargeted: true,
+              modelSelection: expected,
+            });
+          }
           roles = { artist: writer, reviewModel: writer, reviewer: writer.instanceId };
           workers = [codex];
           const wrongTool = yield* Effect.flip(
@@ -2784,6 +2903,10 @@ describe("OrchestratorMcpService provider resolution", () => {
             requiredTool: "codex-image",
             state: "available",
             targets: [{ providerInstanceId: codex.instanceId, model: codex.model }],
+            outsideCrew: [
+              { providerInstanceId: secondCodex, model: "gpt-6.3-astra" },
+              { providerInstanceId: opus.instanceId, model: opus.model },
+            ],
           });
           assert.deepEqual((yield* inspect("tripo"))?.targets, []);
           for (const [index, target] of [
@@ -2833,7 +2956,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             (commands.at(-1) as { modelSelection: typeof codex }).modelSelection.instanceId,
             codexInstanceId,
           );
-          const dispatched = commands.length;
+          let dispatched = commands.length;
           const pinned = yield* Effect.flip(
             service.delegateTask(scope, {
               ...draw,
@@ -2843,6 +2966,21 @@ describe("OrchestratorMcpService provider resolution", () => {
           );
           assert.include(pinned.message, "Antigravity");
           workers = [codex];
+          crewWriters = {};
+          const elsewhere = { providerInstanceId: writer.instanceId, model: writer.model };
+          const { targets, outsideCrew } = (yield* inspect("nano-banana"))!;
+          assert.deepEqual([targets, outsideCrew], [[], [elsewhere]]);
+          yield* service.delegateTask(scope, {
+            ...draw,
+            requiredTool: "nano-banana",
+            target: { providerInstanceId: writer.instanceId },
+          });
+          assert.deepInclude(commands.at(-1), {
+            glitchlessTargeted: true,
+            modelSelection: { ...writer, options: [] },
+          });
+          crewWriters = { writer, storyWriter: writer };
+          dispatched = commands.length;
           const outside = yield* Effect.flip(
             service.delegateTask(scope, {
               ...draw,
@@ -2850,7 +2988,7 @@ describe("OrchestratorMcpService provider resolution", () => {
               target: { providerInstanceId: writer.instanceId, model: "another-account-model" },
             }),
           );
-          assert.equal(outside.code, "capability_denied");
+          assert.equal(outside.code, "model_unavailable");
           const missing = yield* Effect.flip(
             service.delegateTask(scope, { ...draw, requiredTool: "nano-banana" }),
           );

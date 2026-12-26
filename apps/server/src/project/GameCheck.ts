@@ -13,7 +13,7 @@ import { ServerSettingsService } from "../serverSettings.ts";
 import { loopbackUrlHostForAddress } from "../startupAccess.ts";
 import { ManagedProjectFolders } from "./ManagedProjectFolders.ts";
 import { inspectStarter } from "./NewGame.ts";
-import { activeWebDefault, webGameEntry } from "./PlayVersions.ts";
+import { activeWebDefault, checkPlayMap, isPlayMap, webGameEntry } from "./PlayVersions.ts";
 import { ProjectService } from "./ProjectService.ts";
 
 export class GameCheck extends Context.Service<
@@ -40,10 +40,23 @@ const run = Effect.fn("GameCheck.run")(function* (
     return failed("entry");
   const root = project.value.workspaceRoot;
   const workspaceRoot = thread.worktreePath ?? root;
+  const helper = isDelegatedAppThread(thread) || !!thread.glitchlessPrototype;
+  // Only the lead edits the version list, so a helper's check never mentions it.
+  const playMap = helper
+    ? undefined
+    : yield* Effect.promise(() => checkPlayMap(workspaceRoot).catch(() => undefined));
+  if (isPlayMap(path)) {
+    if (!playMap) return failed("entry");
+    return playMap.skipped.length
+      ? { ...failed("map"), playMap }
+      : { ...failed("map"), ready: true, reason: null, playMap };
+  }
+  const report = (result: Result): Result =>
+    playMap?.skipped.length ? { ...result, playMap } : result;
   const entry = yield* Effect.promise(() =>
     webGameEntry(workspaceRoot, path, thread.glitchlessPrototype),
   );
-  if (!entry) return failed("entry");
+  if (!entry) return report(failed("entry"));
   const starter = yield* inspectStarter(
     yield* Path.Path,
     (yield* ManagedProjectFolders).namedProjectsRoot,
@@ -72,14 +85,15 @@ const run = Effect.fn("GameCheck.run")(function* (
     testMovement,
     asset.fileRevision,
   );
-  if (!result.ready) return result;
+  if (!result.ready) return report(result);
   if (asset.fileRevision && (yield* issue).fileRevision !== asset.fileRevision)
-    return { ...result, ready: false, reason: "stale" as const };
-  if (isDelegatedAppThread(thread) || thread.glitchlessPrototype) return result;
-  if (starter?.status === "starter" && entry === "index.html") return { ...result, active: false };
+    return report({ ...result, ready: false, reason: "stale" });
+  if (helper) return result;
+  if (starter?.status === "starter" && entry === "index.html")
+    return report({ ...result, active: false });
   const { subagents } = yield* projections.getThreadRecords(id, ["subagents"]);
   const active = yield* Effect.promise(() => activeWebDefault(workspaceRoot, entry, subagents));
-  return { ...result, active };
+  return report({ ...result, active });
 });
 
 export const layer = Layer.effect(

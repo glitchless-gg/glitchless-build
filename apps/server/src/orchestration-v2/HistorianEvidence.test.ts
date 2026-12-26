@@ -481,7 +481,7 @@ it.effect(
     Effect.gen(function* () {
       const { cwd, fs, file } = yield* game;
       const path = yield* Path.Path;
-      const one = "playable-version-1-ink-Abcdef",
+      const one = "playable-version-1-secret-ink-Abcdef",
         two = "playable-version-2-3d-models-music-XYZa12";
       const before = yield* historianFingerprint(cwd);
       const frames = ["01-opening.png", "02-action.png", "03-payoff.png"];
@@ -504,6 +504,9 @@ it.effect(
       yield* fs.symlink(file(two), file("playable-alias-abcdef"));
       const expected = frames.map((f) => two + "/captures/" + f);
       expect(yield* storyVisuals(cwd, "latest")).toEqual([...expected, model]);
+      const linked = path.join(yield* fs.makeTempDirectoryScoped(), "game");
+      yield* fs.symlink(cwd, linked);
+      expect(yield* storyVisuals(linked, "latest")).toEqual([...expected, model]);
       expect(yield* storyVisuals(cwd, one + "/index.html")).toEqual([
         ...frames.map((f) => one + "/captures/" + f),
         model,

@@ -1,4 +1,8 @@
-import { isOrchestrationV2WorkActive, type PlayVersion } from "@t3tools/contracts";
+import {
+  isOrchestrationV2WorkActive,
+  PlayVersion,
+  type PlayVersionProblem,
+} from "@t3tools/contracts";
 import { playHandoffs } from "@t3tools/shared/gamePlay";
 import * as Schema from "effect/Schema";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -14,37 +18,29 @@ import { SaxesParser } from "saxes";
 
 type Engine = PlayVersion["engine"];
 const take = /^playable-([a-z0-9-]{1,48})-[a-zA-Z0-9]{6}$/;
-const identifier = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/));
-const fields = {
-  id: identifier,
-  name: Schema.String.check(
-    Schema.isMaxLength(80),
-    Schema.isPattern(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’_!&()+:·–—-]*$/u),
-  ),
-  engine: Schema.Literals(["web", "godot", "unity", "unreal", "roblox", "custom"]),
-};
-const friendlyName = Schema.is(fields.name);
-const decodeManifest = Schema.decodeUnknownSync(
-  Schema.Struct({
-    default: Schema.optionalKey(identifier),
-    versions: Schema.Array(
-      Schema.Union([
-        Schema.Struct({ ...fields, path: Schema.String.check(Schema.isMaxLength(512)) }),
-        Schema.Struct({
-          ...fields,
-          action: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/)),
-        }),
-      ]),
-    ).check(Schema.isMaxLength(32)),
-  }),
-);
+const isIdentifier = (value: unknown): value is string =>
+  typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(value);
+const isAction = (value: unknown): value is string =>
+  typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(value);
+const isEngine = Schema.is(PlayVersion.fields.engine);
+const mapPath = ".glitchless/play.json";
+const mapLimit = 32;
+const problemLimit = 32;
 
 const digest = (value: unknown) =>
   NodeCrypto.createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 32);
-// Unlike chat text these values are public identifiers, labels or file names.
-// Reject credential-like names before reading a candidate or returning it.
-const sensitive =
-  /(?:^|[ _.-])(?:authorization|bearer|cookies?|credentials?|password|passwd|secret|token|(?:api|private)[ _-]?key|session[ _-]?id)(?:[ _.-]|$)|(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-|AKIA)[a-z0-9_-]{6,}|[a-z0-9]{40,}/i;
+// A real key has a provider prefix at the start of a word and a long random tail.
+// "mask-powers" and "task-list" are ordinary names.
+const providerKey =
+  /(?<![a-z0-9])(?:(?:sk-|glpat-|gl_sk_|[rs]k_live_)[a-z0-9_-]{16,}|(?:gh[pousr]_|github_pat_|xox[baprs]-)[a-z0-9_-]{6,}|AKIA[a-z0-9]{12,}|AIza[a-z0-9_-]{30,})/i;
+const labeledSecret =
+  /\b(?:bearer\s+|(?:password|passwd|secret|token|(?:api|private)[ _-]?key)\s*[:=]\s*)(?=\S*\d)\S{8,}/i;
+const looksSecret = (value: string) =>
+  providerKey.test(value) || labeledSecret.test(value) || /(?=[a-z]*\d)[a-z0-9]{40,}/i.test(value);
+// A game can be about tokens, secrets or cookies. A file named only that, or named
+// after a login, is not a game.
+const privateName =
+  /(?:^|[ _.-])(?:authorization|bearer|credentials?|password|passwd|(?:api|private)[ _-]?key|session[ _-]?id|(?:access|api|auth|client|refresh)[ _-]?(?:secret|token))(?:[ _.-]|$)|^(?:cookies?|secret|token)(?:\.|$)|[a-z0-9]{40,}/i;
 function safePath(relative: string) {
   const parts = relative.split("/");
   return (
@@ -55,15 +51,18 @@ function safePath(relative: string) {
         /^[\p{L}\p{N}_][\p{L}\p{M}\p{N} _.,'’()+-]*$/u.test(part) &&
         !/[. ]$/.test(part) &&
         !/^(?:con|aux|nul|prn|com\d|lpt\d)(?:\.|$)/i.test(part) &&
-        !sensitive.test(part),
+        !privateName.test(part) &&
+        !providerKey.test(part),
     )
   );
 }
 
-async function gameRoot(cwd: string) {
-  if (!NodePath.isAbsolute(cwd) || !(await NodeFSP.lstat(cwd)).isDirectory()) return;
+// The creator chose this folder, so it may be a link to another drive. Resolve it once
+// and compare every path below it with the real folder.
+export async function gameRoot(cwd: string) {
+  if (!NodePath.isAbsolute(cwd)) return;
   const root = await NodeFSP.realpath(cwd);
-  if (root !== NodePath.parse(root).root) return root;
+  if (root !== NodePath.parse(root).root && (await NodeFSP.lstat(root)).isDirectory()) return root;
 }
 
 async function checked(root: string, relative: string, directory = false) {
@@ -107,26 +106,145 @@ async function read(entry: Entry, limit: number, prefix = false) {
   }
 }
 
-async function manifest(root: string) {
-  const file = await checked(root, ".glitchless/play.json");
-  const bytes = file && (await read(file, 32 * 1024));
-  if (!file || !bytes) return;
-  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  const config = decodeManifest(JSON.parse(text), { onExcessProperty: "error" });
-  const ids = new Set<string>();
-  for (const version of config.versions) {
-    if (
-      ids.has(version.id) ||
-      version.name !== version.name.trim() ||
-      sensitive.test(version.name) ||
-      sensitive.test(version.id) ||
-      ("path" in version ? !safePath(version.path) : sensitive.test(version.action))
-    )
-      return;
-    ids.add(version.id);
+type MapEntry = Pick<PlayVersion, "id" | "name" | "engine" | "path" | "action">;
+type PlayMap = {
+  versions: MapEntry[];
+  // Where each listed version is in the file, counting from one.
+  positions: Map<string, number>;
+  problems: PlayVersionProblem[];
+  default?: string;
+  // The file names a default that is not in the list.
+  lostDefault?: boolean;
+  stamp?: string;
+};
+
+// Keep what the creator can read. A name is only a label, so repair it instead of
+// losing a playable version over it.
+function displayName(value: unknown) {
+  if (typeof value !== "string" || looksSecret(value)) return;
+  const name = value
+    .replace(/[^\p{L}\p{M}\p{N} .,'’_!&()+:·–—-]+/gu, " ")
+    .replace(/ {2,}/g, " ")
+    .replace(/^[^\p{L}\p{N}]+/u, "")
+    .slice(0, 80)
+    .replace(/[\ud800-\udbff]$/, "")
+    .trim();
+  return name || undefined;
+}
+
+function mapEntry(value: unknown, position: number, taken: ReadonlyMap<string, number>) {
+  const raw: Record<string, unknown> =
+    value && typeof value === "object" && !Array.isArray(value) ? { ...value } : {};
+  const { id, name, engine, path, action } = raw;
+  const entry =
+    displayName(name) ?? (isIdentifier(id) && !looksSecret(id) ? id.slice(0, 80) : undefined);
+  const problem = (
+    reason: PlayVersionProblem["reason"],
+    field?: PlayVersionProblem["field"],
+  ): PlayVersionProblem => ({
+    reason,
+    position,
+    ...(entry ? { entry } : {}),
+    ...(field ? { field } : {}),
+  });
+  if (!Object.keys(raw).length) return problem("entry");
+  for (const field of ["id", "name", "path", "action"] as const) {
+    const text = raw[field];
+    if (typeof text === "string" && looksSecret(text)) return problem("secret", field);
   }
-  if (config.default && !ids.has(config.default)) return;
-  return { ...config, stamp: digest([text, file.stamp]) };
+  if (!isIdentifier(id)) return problem("id");
+  if (taken.has(id)) return problem("duplicate");
+  if (!isEngine(engine)) return problem("engine");
+  if ((path === undefined) === (action === undefined)) return problem("target");
+  const label = { id, name: entry ?? id.slice(0, 80), engine };
+  if (action !== undefined)
+    return isAction(action) ? { ...label, path: "", action } : problem("action");
+  return typeof path === "string" && safePath(path) ? { ...label, path } : problem("path");
+}
+
+const emptyMap = (): PlayMap => ({ versions: [], positions: new Map(), problems: [] });
+
+// One bad entry never hides the others. Name the entry and the field, never the value.
+async function playMap(root: string): Promise<PlayMap | undefined> {
+  const broken = (reason: PlayVersionProblem["reason"]) => ({
+    ...emptyMap(),
+    problems: [{ reason }],
+  });
+  try {
+    const info = await NodeFSP.lstat(NodePath.join(root, mapPath)).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
+      },
+    );
+    if (!info) return;
+    if (info.isFile() && !info.size) return broken("file-json");
+    const file = await checked(root, mapPath);
+    if (!file) return broken("file-linked");
+    if (file.info.size > 32 * 1024) return broken("file-size");
+    const bytes = await read(file, 32 * 1024);
+    if (!bytes) return broken("file-unread");
+    let text: string, config: unknown;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      config = JSON.parse(text);
+    } catch {
+      return broken("file-json");
+    }
+    if (
+      !config ||
+      typeof config !== "object" ||
+      !("versions" in config) ||
+      !Array.isArray(config.versions)
+    )
+      return broken("file-shape");
+    const map: PlayMap = { ...emptyMap(), stamp: digest([text, file.stamp]) };
+    for (const [index, value] of config.versions.entries()) {
+      if (map.versions.length === mapLimit) {
+        map.problems.push({ reason: "limit" });
+        break;
+      }
+      const entry = mapEntry(value, index + 1, map.positions);
+      if ("reason" in entry) {
+        map.problems.push(entry);
+        continue;
+      }
+      map.positions.set(entry.id, index + 1);
+      map.versions.push(entry);
+    }
+    const chosen = "default" in config ? config.default : undefined;
+    if (typeof chosen === "string" && map.positions.has(chosen)) map.default = chosen;
+    else if (chosen !== undefined && chosen !== null) {
+      map.lostDefault = true;
+      map.problems.push({ reason: "default" });
+    }
+    return map;
+  } catch {
+    return broken("file-unread");
+  }
+}
+
+// Agents are asked to default to the highest numbered version when nobody picked one.
+function newest(versions: readonly MapEntry[]) {
+  const number = ({ id, name }: MapEntry) =>
+    Number(/(?:^|[^a-z0-9])v(?:ersion)?[ ._-]?(\d{1,5})(?!\d)/i.exec(name + " " + id)?.[1] ?? -1);
+  return versions.reduce<MapEntry | undefined>(
+    (best, version) => (best && number(best) >= number(version) ? best : version),
+    undefined,
+  );
+}
+
+async function openProblem(
+  root: string,
+  relative: string,
+): Promise<"missing" | "linked" | "unsupported"> {
+  let path = root;
+  for (const part of relative.split("/")) {
+    path = NodePath.join(path, part);
+    const info = await NodeFSP.lstat(path).catch(() => undefined);
+    if (!info) return "missing";
+    if (info.isSymbolicLink() || (info.isFile() && info.nlink !== 1)) return "linked";
+  }
+  return "unsupported";
 }
 
 // The launcher opens a bundle, so check the actual executable named by its
@@ -315,8 +433,8 @@ async function* automatic(root: string) {
         (folder ? folder + "/" : "") +
         (engine === "unity" ? "ProjectSettings/ProjectVersion.txt" : name);
       const marker = engine === "godot" || engine === "unity";
-      const title = (label ?? (marker ? "Main game" : NodePath.parse(name).name)).trim();
-      if (!friendlyName(title) || sensitive.test(title)) continue;
+      const title = displayName(label ?? (marker ? "Main game" : NodePath.parse(name).name));
+      if (!title) continue;
       const id = engine + "-" + (!folder && marker ? "main" : digest(path).slice(0, 16));
       yield { id, name: title, engine, path };
     }
@@ -326,44 +444,113 @@ async function* automatic(root: string) {
 async function* routes(
   root: string,
   platform = HostProcess.Platform.defaultValue(),
+  map?: PlayMap,
 ): AsyncGenerator<PlayVersion> {
-  const config = await manifest(root).catch(() => undefined);
+  const config = map ?? (await playMap(root)) ?? emptyMap();
   const paths = new Set<string>();
   const ids = new Set<string>();
-  const resolve = async (route: Route) => {
-    if (ids.has(route.id) || (route.path && paths.has(route.path))) return;
-    const target =
-      route.action ??
-      (await inspect(root, route.engine, route.path, platform).catch(() => undefined));
-    if (!target) return;
+  const targetOf = async (route: Route) =>
+    route.action ??
+    (await inspect(root, route.engine, route.path, platform).catch(() => undefined));
+  const stamped = (route: Route, target: string): PlayVersion => ({
+    ...route,
+    stamp: digest([root, config.stamp, route, target]),
+  });
+  const mapped: { route: MapEntry; target: string }[] = [];
+  for (const route of config.versions) {
+    const target = paths.has(route.path) ? undefined : await targetOf(route);
+    if (!target) {
+      config.problems.push({
+        entry: route.name,
+        position: config.positions.get(route.id)!,
+        reason: paths.has(route.path) ? "same-file" : await openProblem(root, route.path),
+      });
+      continue;
+    }
     ids.add(route.id);
     if (route.path) paths.add(route.path);
-    return { ...route, stamp: digest([root, config?.stamp, route, target]) };
-  };
-  for (const version of config?.versions ?? []) {
-    const route = await resolve({
-      ...version,
-      path: "path" in version ? version.path : "",
-      ...(version.id === config?.default ? { preferred: true } : {}),
-    });
-    if (route) yield route;
+    mapped.push({ route, target });
   }
+  const preferred =
+    config.lostDefault || (config.default && !ids.has(config.default))
+      ? newest(mapped.map(({ route }) => route))?.id
+      : config.default;
+  for (const { route, target } of mapped)
+    yield stamped({ ...route, ...(route.id === preferred ? { preferred: true } : {}) }, target);
   let budget = 128;
   for await (const candidate of automatic(root)) {
-    const route = await resolve(candidate);
-    if (route) yield route;
+    if (!ids.has(candidate.id) && !paths.has(candidate.path)) {
+      const target = await targetOf(candidate);
+      if (target) {
+        ids.add(candidate.id);
+        paths.add(candidate.path);
+        yield stamped(candidate, target);
+      }
+    }
     if (ids.size === 64 || --budget === 0) break;
   }
 }
 
+/** `mapped` is absent when the game has no version list of its own. */
 export async function discoverPlayVersions(
   cwd: string,
   platform = HostProcess.Platform.defaultValue(),
-): Promise<PlayVersion[]> {
+): Promise<{ versions: PlayVersion[]; problems: PlayVersionProblem[]; mapped?: boolean }> {
   const root = await gameRoot(cwd).catch(() => undefined);
+  if (!root) return { versions: [], problems: [] };
+  const map = await playMap(root);
   const versions: PlayVersion[] = [];
-  if (root) for await (const route of routes(root, platform)) versions.push(route);
-  return versions;
+  for await (const route of routes(root, platform, map ?? emptyMap())) versions.push(route);
+  const place = ({ position = Number.MAX_SAFE_INTEGER }: PlayVersionProblem) => position;
+  return {
+    versions,
+    problems: map?.problems.sort((a, b) => place(a) - place(b)).slice(0, problemLimit) ?? [],
+    ...(map ? { mapped: true } : {}),
+  };
+}
+
+export const isPlayMap = (path: string) => path === mapPath;
+
+const problemText: Record<PlayVersionProblem["reason"], string> = {
+  "file-json": "play.json is not valid JSON, so no entry in it was read.",
+  "file-shape": 'play.json needs a top-level object with a "versions" array.',
+  "file-size": "play.json is over 32 KB, so it was not read.",
+  "file-linked": "play.json must be a regular file inside the game, not a link.",
+  "file-unread": "play.json could not be read. Check its permissions and try again.",
+  entry: "the entry is empty or not an object.",
+  id: "id must start with a letter or number and use only letters, numbers, dots, dashes and underscores, up to 100 characters.",
+  duplicate: "an earlier entry already uses this id.",
+  secret: "the value looks like a password or key. Rename it.",
+  engine: "engine must be web, godot, unity, unreal, roblox or custom.",
+  target: "use either path or action, one of them and not both.",
+  path: "path must be a plain relative path inside the game, without links, .. or names such as password or api_key.",
+  action: "action must be a saved project script ID.",
+  missing: "the file does not exist.",
+  linked: "the path goes through a link. Use a real file inside the game.",
+  unsupported: "the file is not a playable entry for this engine on this computer.",
+  "same-file": "an earlier entry already opens this file.",
+  limit: "only the first 32 valid entries are listed.",
+  default: "default does not match a listed id, so Play chose the newest listed version.",
+};
+
+/** One line for an agent. Values that may be private were never put in a problem. */
+export function describePlayProblem({ entry, position, field, reason }: PlayVersionProblem) {
+  if (position === undefined) return problemText[reason];
+  return (
+    "Entry " +
+    position +
+    (entry ? " (" + entry + ")" : "") +
+    (field ? ", " + field : "") +
+    ": " +
+    problemText[reason]
+  );
+}
+
+/** What Play lists and what it left out, or nothing when the game has no version list. */
+export async function checkPlayMap(cwd: string) {
+  const { versions, problems, mapped } = await discoverPlayVersions(cwd);
+  if (mapped)
+    return { listed: versions.map(({ id }) => id), skipped: problems.map(describePlayProblem) };
 }
 
 // The check must use exactly the file Play would open. A version helper
@@ -381,9 +568,8 @@ export async function webGameEntry(cwd: string, requested: string, assignment?: 
     (NodePath.posix.basename(entry) === "index.html" && take.test(NodePath.posix.dirname(entry)))
   )
     return entry;
-  const config = await manifest(root).catch(() => undefined);
-  if (config?.versions.some((v) => v.engine === "web" && "path" in v && v.path === entry))
-    return entry;
+  const config = await playMap(root);
+  if (config?.versions.some((v) => v.engine === "web" && v.path === entry)) return entry;
 }
 
 // Re-read the map after the probe. Never treat file creation, a requested
@@ -395,11 +581,9 @@ export async function activeWebDefault(
 ) {
   const root = await gameRoot(cwd).catch(() => undefined);
   if (!root) return false;
-  const config = await manifest(root).catch(() => undefined);
+  const config = await playMap(root);
   if (!config?.default) return false;
-  const selected = config.versions.find(
-    (v) => "path" in v && v.path === path && v.engine === "web",
-  );
+  const selected = config.versions.find((v) => v.path === path && v.engine === "web");
   if (selected?.id !== config.default) return false;
   const entry = await checked(root, path).catch(() => undefined);
   if (!entry) return false;

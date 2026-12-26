@@ -35,7 +35,13 @@ export function GameScene({
 }) {
   if (theme.scene === "plain") return null;
   return (
-    <div aria-hidden data-game-scene="" data-scene={theme.scene} data-moving={theme.motion}>
+    <div
+      aria-hidden
+      className="container-unskipped"
+      data-game-scene=""
+      data-scene={theme.scene}
+      data-moving={theme.motion}
+    >
       {theme.scene === "world" ? <PixelWorld theme={theme} preview={preview} /> : null}
       {theme.scene === "cover" && cover ? <CoverArt value={cover} /> : null}
     </div>

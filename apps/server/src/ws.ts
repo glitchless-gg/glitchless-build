@@ -107,6 +107,7 @@ import {
   type OrchestrationV2ShellStreamItem,
   type OrchestrationV2ThreadStreamItem,
   type ApplicationStoredEvent,
+  PROJECT_LINK_UNAVAILABLE,
   type ProjectEntriesFailure,
   type ProjectFileFailure,
   type ProjectFileOperation,
@@ -263,6 +264,7 @@ import * as ServerSettings from "./serverSettings.ts";
 import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecrets.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
+import * as UndoHistoryUsage from "./checkpointing/UndoHistoryUsage.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
 import { makePrepareTerminalLaunch } from "./workspace/restoreMissingWorktree.ts";
 import { terminalOutputStream, withOutputWindow } from "./terminal/OutputProtocol.ts";
@@ -326,6 +328,8 @@ import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import { commandFeatureUsage, featureUsage } from "./telemetry/FeatureUsage.ts";
 import type { TelemetryOwner } from "./telemetry/Identify.ts";
 import * as UsageService from "./usage/UsageService.ts";
+import * as WrappedService from "./wrapped/WrappedService.ts";
+import * as WrappedTally from "./wrapped/WrappedTally.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as TriageService from "./triage/TriageService.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
@@ -1150,6 +1154,7 @@ function projectEntriesFailureContext(error: WorkspaceEntries.WorkspaceEntriesEr
       return {
         failure: "workspace_root_not_found",
         normalizedCwd: error.normalizedWorkspaceRoot,
+        ...(error.brokenLink ? { detail: PROJECT_LINK_UNAVAILABLE } : {}),
       };
     case "WorkspaceRootCreateFailedError":
       return {
@@ -1221,6 +1226,7 @@ function filesystemBrowseFailureContext(error: WorkspaceEntries.WorkspaceEntries
 function projectFileFailureContext(
   error:
     | WorkspaceFileSystem.WorkspaceFileSystemError
+    | WorkspaceFileSystem.WorkspaceFileChangedError
     | WorkspacePaths.WorkspacePathOutsideRootError
     | KnownWorkspaces.UnknownWorkspaceError,
 ): {
@@ -1251,6 +1257,8 @@ function projectFileFailureContext(
       return { failure: "path_not_file", resolvedPath: error.resolvedPath };
     case "WorkspaceBinaryFileError":
       return { failure: "binary_file", resolvedPath: error.resolvedPath };
+    case "WorkspaceFileChangedError":
+      return { failure: "changed_on_disk", resolvedPath: error.resolvedPath };
     default:
       return unexpectedCompatibilityError(error);
   }
@@ -1972,6 +1980,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
         applicationEvents,
         input.afterSequence,
         yield* applicationEvents.latestApplicationSequence,
+        threadManagement.listActiveSubagentThreadIds(),
       );
       yield* Effect.annotateCurrentSpan({
         "orchestration_v2.shell_resume": resume.kind,
@@ -2171,6 +2180,8 @@ export const layerWsRpc = (
               Effect.orElseSucceed(() => null),
             );
       const usage = yield* UsageService.UsageService;
+      const wrapped = yield* WrappedService.WrappedService;
+      const wrappedTally = yield* WrappedTally.WrappedTally;
       const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
       const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
       const projectCloneTracker = yield* ProjectCloneTracker.ProjectCloneTracker;
@@ -3892,6 +3903,8 @@ export const layerWsRpc = (
           resourceTelemetry.readHistory(input),
         [WS_METHODS.serverGetUsageSummary]: (input) => usage.readSummary(input),
         [WS_METHODS.serverRefreshUsageRates]: (_input) => usage.refreshRates,
+        [WS_METHODS.serverGetWrappedHistory]: ({ year }) => wrapped.read(year),
+        [WS_METHODS.serverRecordWrapped]: (signal) => wrappedTally.record(signal),
         [WS_METHODS.serverRetryResourceTelemetry]: (_input) => resourceTelemetry.retry,
         [WS_METHODS.serverCheckOtlpEndpoint]: (input) => otlpEndpointCheck.check(input),
         [WS_METHODS.serverListTextGeneratorModels]: (input) => textGenerators.listModels(input),
@@ -4122,6 +4135,19 @@ export const layerWsRpc = (
         ),
         [WS_METHODS.projectsSyncGame]: (input) => gameSync.start(input),
         [WS_METHODS.projectsGameComputers]: ({ projectId }) => gameSync.computers(projectId),
+        [WS_METHODS.projectsUndoHistoryUsage]: ({ projectId }) =>
+          projectService.getById(projectId).pipe(
+            Effect.flatMap((project) =>
+              Option.isNone(project) || project.value.deletedAt
+                ? Effect.succeed({ outcome: "no-repository" as const })
+                : UndoHistoryUsage.measure(project.value.workspaceRoot),
+            ),
+            Effect.catch((cause) =>
+              Effect.logWarning("undo history could not be measured", { projectId, cause }).pipe(
+                Effect.as({ outcome: "failed" as const }),
+              ),
+            ),
+          ),
         [WS_METHODS.projectsAssetBoard]: ({ projectId }) =>
           projectService.getById(projectId).pipe(
             Effect.flatMap(
@@ -4210,7 +4236,7 @@ export const layerWsRpc = (
             Effect.ensuring(
               repositoryIdentityResolver
                 .resolve(input.cwd, { refresh: true })
-                .pipe(Effect.andThen(refreshGitStatus(input.cwd))),
+                .pipe(Effect.ignore, Effect.andThen(refreshGitStatus(input.cwd))),
             ),
           ),
         [WS_METHODS.projectsSearchEntries]: (input) =>

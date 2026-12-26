@@ -1,8 +1,9 @@
 import type { ServerSettings, ThreadToolOverrides, ProjectId } from "@t3tools/contracts";
 
 import type { McpGatewayUpstream } from "./McpGateway.ts";
+import type { StdioServer } from "./StdioMcp.ts";
 import { REFERENCE } from "./mcpEnvironmentReferences.ts";
-import { resolveAgentTools } from "./resolveAgentTools.ts";
+import { resolveAgentTools, unscopedGameTool } from "./resolveAgentTools.ts";
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -109,17 +110,21 @@ export const gatewayStillAllows = (
     readonly projectId: ProjectId | null;
     readonly toolOverrides?: ThreadToolOverrides | undefined;
   } | null,
-  upstream: McpGatewayUpstream,
+  upstream: McpGatewayUpstream | StdioServer,
 ): boolean => {
   if (!settings.mcpGatewayEnabled || thread === null) return false;
   const server = resolveAgentTools(settings, thread.projectId, thread.toolOverrides).servers.find(
     (candidate) => candidate.name === upstream.name,
   );
-  if (server?.transport.type !== "http") return false;
+  if (!server) return false;
   // The whole effective configuration, secrets included: a rotated or removed header or client
   // secret ends the route just as a new address does, so a route never outlives its credentials.
   // Routes hold the expanded config sessions use; settings keep the `${NAME}` references.
-  return expandsTo(server.transport, upstream.transport);
+  // The session, not settings, picks the folder one of Build's own tools works in.
+  return (
+    expandsTo(server.transport, upstream.transport) ||
+    expandsTo(server.transport, unscopedGameTool(upstream).transport)
+  );
 };
 
 /**

@@ -98,7 +98,7 @@ function GameBindings({
   const handoffs = jobs.filter((t) => t.status === "completed").map((t) => t.id);
   const mapWrite =
     value.leadBusy && value.activity ? latestPlayMapWrite(value.activity) : undefined;
-  const { data, refresh, isPending, error } = useProjectEntriesQuery(
+  const { data, refresh, isPending, error, linkUnavailable } = useProjectEntriesQuery(
     environmentId,
     cwd,
     "",
@@ -433,6 +433,8 @@ function GameBindings({
         routes={routes}
         primary={primary}
         onLaunchChanged={refresh}
+        problems={data?.playProblems}
+        linkUnavailable={linkUnavailable}
       >
         <CrewReviewProvider concepts={concepts}>{children}</CrewReviewProvider>
         {reviewing === boardKey && (

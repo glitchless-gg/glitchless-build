@@ -202,3 +202,43 @@ it.effect(
       }).pipe(Effect.provide(layer(layerMetadata)));
     }),
 );
+
+it.effect("waits longer after each failed lookup of a folder on a dead drive", () =>
+  Effect.gen(function* () {
+    const lookups = yield* Ref.make(0);
+    const layerMetadata = Layer.merge(
+      Layer.succeed(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+        resolve: (cwd) =>
+          Ref.update(lookups, (count) => count + 1).pipe(
+            Effect.andThen(
+              Effect.fail(
+                new RepositoryIdentityResolver.RepositoryIdentityUnavailableError({ cwd }),
+              ),
+            ),
+          ),
+      }),
+      Layer.succeed(ProjectFaviconResolver.ProjectFaviconResolver, {
+        invalidate: () => Effect.void,
+        resolvePath: () => Effect.succeed(null),
+      }),
+    );
+
+    yield* Effect.gen(function* () {
+      const service = yield* ProjectEnrichment.ProjectEnrichmentService;
+      const changes = yield* service.subscribeChanges;
+      yield* service.request("/dead-drive");
+      yield* PubSub.take(changes);
+      for (let second = 0; second < 600; second += 5) {
+        yield* TestClock.adjust(Duration.seconds(5));
+        yield* service.request("/dead-drive");
+        yield* TestClock.adjust(0);
+      }
+      assert.equal(yield* Ref.get(lookups), 7);
+
+      yield* service.invalidate(["/dead-drive"]);
+      yield* service.request("/dead-drive");
+      yield* TestClock.adjust(0);
+      assert.equal(yield* Ref.get(lookups), 8);
+    }).pipe(Effect.provide(layer(layerMetadata)));
+  }),
+);

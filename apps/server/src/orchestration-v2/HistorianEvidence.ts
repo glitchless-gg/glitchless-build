@@ -21,7 +21,8 @@ import * as NodeFSP from "node:fs/promises";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Resolve the board's native absolute paths before discarding them.
 import * as NodePath from "node:path";
 import type { GameChatTurn } from "../project/AgentSessionScanner.ts";
-import { privateText, storyVisuals } from "../project/GameDesignAssets.ts";
+import { privateFile, privateText, storyVisuals } from "../project/GameDesignAssets.ts";
+import { gameRoot } from "../project/PlayVersions.ts";
 import { reportsQuestAction } from "../project/WriterPage.ts";
 
 type Message = Pick<OrchestrationV2ConversationMessage, "role" | "text" | "streaming"> &
@@ -100,12 +101,6 @@ function entry(data: Omit<GameEvidence, "id">, key = ""): GameEvidence {
   return { ...data, text, id: data.kind + "_" + digest([key, { ...data, text }]).slice(0, 24) };
 }
 
-async function gameRoot(cwd: string) {
-  if (!NodePath.isAbsolute(cwd) || !(await NodeFSP.lstat(cwd)).isDirectory()) return;
-  const root = await NodeFSP.realpath(cwd);
-  if (root !== NodePath.parse(root).root) return root;
-}
-
 // Call only with a fixed journal path or a schema-checked relative file.
 async function localFile(root: string, name: string) {
   const file = NodePath.join(root, name);
@@ -123,7 +118,7 @@ function relative(root: string, name: string) {
 }
 
 async function checkFile(root: string | undefined, name: string) {
-  if (!root || privateText.test(name) || !(isPlayable(name) || isImage(name))) return false;
+  if (!root || privateFile(name) || !(isPlayable(name) || isImage(name))) return false;
   return !!(await localFile(root, name).catch(() => undefined));
 }
 

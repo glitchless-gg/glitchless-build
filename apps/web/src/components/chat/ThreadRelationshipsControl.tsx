@@ -516,6 +516,8 @@ export function ThreadRelationshipsPanel(props: {
   readonly threadId: ThreadId;
   readonly showLineage: boolean;
   readonly showSideChats: boolean;
+  /** The game panel's crew lists this chat's agents, so only its other relations show here. */
+  readonly agentsInCrew?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -679,13 +681,21 @@ export function ThreadRelationshipsPanel(props: {
     active = [],
     previous = [],
     sideChats = [],
-  } = groupBy(visibleRelationships, ({ threadId, edge }) => {
-    const isParent = isParentThreadRelationship(edge, props.threadId);
-    if (!isParent && graph.nodes.get(threadId)?.thread?.lineage.sideChat === true)
-      return "sideChats";
-    if (edge.kind !== "subagent" || isParent) return "related";
-    return isFinishedAgentStatus(edge.status) ? "previous" : "active";
-  });
+  } = groupBy(
+    props.agentsInCrew
+      ? visibleRelationships.filter(
+          ({ edge }) =>
+            edge.kind !== "subagent" || isParentThreadRelationship(edge, props.threadId),
+        )
+      : visibleRelationships,
+    ({ threadId, edge }) => {
+      const isParent = isParentThreadRelationship(edge, props.threadId);
+      if (!isParent && graph.nodes.get(threadId)?.thread?.lineage.sideChat === true)
+        return "sideChats";
+      if (edge.kind !== "subagent" || isParent) return "related";
+      return isFinishedAgentStatus(edge.status) ? "previous" : "active";
+    },
+  );
   const liveShellIds = new Set(relationshipShells.map((thread) => thread.id));
   const hasOmittedAppOwnedChild = (rows: ReadonlyArray<ThreadRelationshipWalkRow>) =>
     rows.some(({ threadId, edge }) => {
@@ -711,7 +721,7 @@ export function ThreadRelationshipsPanel(props: {
   );
   const reopened = useReopenedRemoteTasks(ref);
   const { remoteActive = [], remotePrevious = [] } = groupBy(
-    (projection?.subagents ?? [])
+    (props.agentsInCrew ? [] : (projection?.subagents ?? []))
       .filter(
         (agent): agent is RemoteSubagent =>
           agent.remoteChild !== undefined &&
@@ -740,16 +750,18 @@ export function ThreadRelationshipsPanel(props: {
       expanded: previousExpanded,
     },
   ];
-  const runningCount =
-    (projection?.subagents.filter(
-      (agent) => agent.childThreadId === null && agent.status === "running",
-    ).length ?? 0) +
-    active.filter(({ edge }) => edge.status === "running").length +
-    reopened.size;
+  const runningCount = props.agentsInCrew
+    ? 0
+    : (projection?.subagents.filter(
+        (agent) => agent.childThreadId === null && agent.status === "running",
+      ).length ?? 0) +
+      active.filter(({ edge }) => edge.status === "running").length +
+      reopened.size;
 
   // A linked environment's agent may have delegated this thread from there.
   const delegatedFrom = currentThread?.delegatedFrom;
-  const hasProjectionSubagents = partitionProjectionSubagents(projection).eligible.length > 0;
+  const hasProjectionSubagents =
+    !props.agentsInCrew && partitionProjectionSubagents(projection).eligible.length > 0;
 
   const lineageVisible =
     props.showLineage &&
@@ -762,7 +774,7 @@ export function ThreadRelationshipsPanel(props: {
       hasProjectionSubagents ||
       delegatedFrom !== undefined ||
       // Disconnect lives in this heading, so a thread with only side chats still shows it.
-      (canDetach && sideChats.length > 0));
+      (canDetach && !props.agentsInCrew && sideChats.length > 0));
   const sideChatsVisible = props.showSideChats && sideChats.length > 0;
   const runningSideChats = sideChats.filter(({ edge }) => edge.status === "running").length;
 
@@ -1154,7 +1166,7 @@ export function ThreadRelationshipsPanel(props: {
         <ThreadDetailsSection
           headingId="thread-details-lineage-heading"
           title={
-            currentThread?.glitchlessCrew
+            currentThread?.glitchlessCrew && !props.agentsInCrew
               ? gt`Agents`
               : runningCount > 0
                 ? gt`Lineage · ${{ runningCount }} running`

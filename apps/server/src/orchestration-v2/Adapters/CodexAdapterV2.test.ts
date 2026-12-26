@@ -2740,131 +2740,315 @@ describe("CodexAdapterV2 post-settle continuation", () => {
 
   it.effect("adds the session MCP server and gives stdio servers the thread id", () =>
     Effect.gen(function* () {
-      const scenario = "launch-mcp-servers";
-      yield* (yield* McpProviderSessions.McpProviderSessions).set({
-        environmentId: EnvironmentId.make("environment-codex-mcp"),
-        threadId: ThreadId.make(`thread-${scenario}`),
-        providerSessionId: `provider-session-${scenario}`,
-        providerInstanceId: ProviderInstanceId.make("codex"),
-        endpoint: "http://127.0.0.1:43123/mcp",
-        authorizationHeader: "Bearer secret-codex-token",
-        browserToolsAvailable: true,
-        tools: {
-          servers: [
-            {
-              name: "shared",
-              transport: {
-                type: "stdio",
-                command: "node",
-                args: ["shared.js"],
-                env: [
-                  { name: "SOURCE", value: "pilot", sensitive: false },
-                  { name: "T3CODE_THREAD_ID", value: "stale", sensitive: false },
-                ],
-              },
-            },
-            {
-              name: "managed",
-              transport: { type: "stdio", command: "node", args: [], env: [] },
-            },
-            {
-              name: "switched",
-              transport: { type: "http", url: "https://example.com/mcp", headers: [] },
-            },
-          ],
-          disabledSkills: [],
-          // Only a server Codex's config defines takes the switch; another name would fail it.
-          disabledAgentMcpServers: ["absent", "dotted.name", "remote"],
-          fingerprint: "a",
-        },
-      });
-      const requests: Array<unknown> = [];
-      const preamble = codexReplayPreamble({
-        nativeThreadId: "launch-mcp-thread",
-        nativeTurnId: "unused",
-        prompt: "unused",
-      });
-      yield* makeCodexReplayHarness(
-        makeCodexReplayTranscript({
-          scenario,
-          entries: [
-            ...preamble.slice(0, 3),
-            {
-              type: "expect_outbound",
-              label: "config/read",
-              frame: { id: 2, method: "config/read", params: { includeLayers: false } },
-            },
-            {
-              type: "emit_inbound",
-              label: "config/read",
-              frame: {
-                id: 2,
-                result: {
-                  config: {
-                    mcp_servers: {
-                      envprobe: { command: "python3", env: { FOO: "bar" } },
-                      shared: { command: "node" },
-                      switched: { command: "node" },
-                      remote: { url: "https://example.com/mcp" },
-                      "dotted.name": { command: "node" },
-                    },
-                  },
-                  origins: {},
+      const limits = new Set<unknown>();
+      for (const scenario of ["launch-mcp-servers", "launch-mcp-servers-again"]) {
+        yield* (yield* McpProviderSessions.McpProviderSessions).set({
+          environmentId: EnvironmentId.make("environment-codex-mcp"),
+          threadId: ThreadId.make(`thread-${scenario}`),
+          providerSessionId: `provider-session-${scenario}`,
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          endpoint: "http://127.0.0.1:43123/mcp",
+          authorizationHeader: "Bearer secret-codex-token",
+          browserToolsAvailable: true,
+          tools: {
+            servers: [
+              {
+                name: "shared",
+                transport: {
+                  type: "stdio",
+                  command: "node",
+                  args: ["shared.js"],
+                  env: [
+                    { name: "SOURCE", value: "pilot", sensitive: false },
+                    { name: "T3CODE_THREAD_ID", value: "stale", sensitive: false },
+                  ],
                 },
               },
-            },
-            ...preamble.slice(3, 5).map((entry) => withReplayRequestId(entry, 3)),
-          ],
-        }),
-        () => Effect.void,
-        (method, params) =>
-          Effect.sync(() => {
-            if (method === "thread/start") requests.push(params);
-          }),
-      );
-      assert.deepEqual(requests, [
-        {
-          cwd: "/workspace",
-          model: "gpt-5.4",
-          threadSource: "user",
-          config: {
-            "tools.update_plan.enabled": true,
-            mcp_optional_startup_grace_ms: 10_000,
-            "features.concurrent_reasoning_summaries": true,
-            "shell_environment_policy.set.T3CODE_THREAD_ID": `thread-${scenario}`,
-            "mcp_servers.envprobe.env.T3CODE_THREAD_ID": `thread-${scenario}`,
-            "mcp_servers.shared": {
-              command: "node",
-              args: ["shared.js"],
-              env: { SOURCE: "pilot", T3CODE_THREAD_ID: `thread-${scenario}` },
-            },
-            "mcp_servers.managed": {
-              command: "node",
-              args: [],
-              env: { T3CODE_THREAD_ID: `thread-${scenario}` },
-            },
-            "mcp_servers.switched": { url: "https://example.com/mcp", http_headers: {} },
-            "mcp_servers.remote.enabled": false,
-            "mcp_servers.t3-code": {
-              url: "http://127.0.0.1:43123/mcp",
-              tool_timeout_sec: 3_900,
-              http_headers: { Authorization: "Bearer secret-codex-token" },
-              disabled_tools: ["t3_thread_wait", "delegate_task"],
-            },
-            "mcp_servers.t3-code-direct": {
-              url: "http://127.0.0.1:43123/mcp",
-              tool_timeout_sec: 3_900,
-              http_headers: {
-                Authorization: "Bearer secret-codex-token",
-                "t3-direct-tools": "1",
+              {
+                name: "managed",
+                transport: { type: "stdio", command: "node", args: [], env: [] },
               },
-              enabled_tools: ["t3_thread_wait", "delegate_task"],
-              omit_tools_from: ["code_mode", "deferred"],
+              {
+                name: "devtools",
+                transport: {
+                  type: "stdio",
+                  command: "C:\\Program Files\\nodejs\\npx.cmd",
+                  args: ["chrome-devtools-mcp@latest"],
+                  env: [],
+                },
+              },
+              {
+                name: "switched",
+                transport: { type: "http", url: "https://example.com/mcp", headers: [] },
+              },
+              {
+                name: "remote",
+                transport: { type: "stdio", command: "node", args: [], env: [] },
+              },
+            ],
+            disabledSkills: [],
+            // Only a server Codex's config defines takes the switch; another name would fail it.
+            disabledAgentMcpServers: ["absent", "dotted.name", "remote"],
+            fingerprint: "a",
+          },
+        });
+        type ThreadStart = Readonly<Record<string, unknown>> & {
+          readonly config: Record<string, unknown>;
+        };
+        const requests: Array<ThreadStart> = [];
+        const preamble = codexReplayPreamble({
+          nativeThreadId: "launch-mcp-thread",
+          nativeTurnId: "unused",
+          prompt: "unused",
+        });
+        yield* makeCodexReplayHarness(
+          makeCodexReplayTranscript({
+            scenario,
+            entries: [
+              ...preamble.slice(0, 3),
+              {
+                type: "expect_outbound",
+                label: "config/read",
+                frame: { id: 2, method: "config/read", params: { includeLayers: false } },
+              },
+              {
+                type: "emit_inbound",
+                label: "config/read",
+                frame: {
+                  id: 2,
+                  result: {
+                    config: {
+                      mcp_servers: {
+                        envprobe: { command: "python3", env: { FOO: "bar" } },
+                        playwright: {
+                          command: "npx",
+                          args: ["-y", "@playwright/mcp@latest"],
+                          startup_timeout_sec: 60,
+                        },
+                        gateway: {
+                          command: "node",
+                          args: ["./gateway.mjs", "--package", "@playwright/mcp@latest"],
+                        },
+                        wrapped: { command: "npx", args: ["-p", "@playwright/mcp", "gateway"] },
+                        shared: { command: "node" },
+                        switched: { command: "node" },
+                        remote: { url: "https://example.com/mcp" },
+                        "dotted.name": { command: "node" },
+                      },
+                    },
+                    origins: {},
+                  },
+                },
+              },
+              ...preamble.slice(3, 5).map((entry) => withReplayRequestId(entry, 3)),
+            ],
+          }),
+          () => Effect.void,
+          (method, params) =>
+            Effect.sync(() => {
+              if (method === "thread/start") {
+                requests.push(params as ThreadStart);
+              }
+            }),
+        );
+        // Codex finds a server's saved tools by its env, so a browser server's is the same in every
+        // thread. The start limit is what differs, or Codex could share the browser.
+        const config = requests[0]?.config ?? {};
+        const playwrightLimit = Number(config["mcp_servers.playwright.startup_timeout_sec"]);
+        assert.isTrue(playwrightLimit > 60 && playwrightLimit < 61);
+        limits.add(playwrightLimit);
+        const { startup_timeout_sec: devtoolsLimit } = config["mcp_servers.devtools"] as {
+          readonly startup_timeout_sec: number;
+        };
+        assert.isTrue(devtoolsLimit > 30 && devtoolsLimit < 31);
+        assert.deepEqual(requests, [
+          {
+            cwd: "/workspace",
+            model: "gpt-5.4",
+            threadSource: "user",
+            config: {
+              "tools.update_plan.enabled": true,
+              mcp_optional_startup_grace_ms: 10_000,
+              "features.concurrent_reasoning_summaries": true,
+              "shell_environment_policy.set.T3CODE_THREAD_ID": `thread-${scenario}`,
+              "mcp_servers.envprobe.env.T3CODE_THREAD_ID": `thread-${scenario}`,
+              "mcp_servers.playwright.startup_timeout_sec": playwrightLimit,
+              // A gateway that only gets a browser server's package as an argument is another server.
+              "mcp_servers.gateway.env.T3CODE_THREAD_ID": `thread-${scenario}`,
+              "mcp_servers.wrapped.env.T3CODE_THREAD_ID": `thread-${scenario}`,
+              "mcp_servers.devtools": {
+                command: "C:\\Program Files\\nodejs\\npx.cmd",
+                args: ["chrome-devtools-mcp@latest"],
+                env: {},
+                startup_timeout_sec: devtoolsLimit,
+              },
+              "mcp_servers.shared": {
+                command: "node",
+                args: ["shared.js"],
+                env: { SOURCE: "pilot", T3CODE_THREAD_ID: `thread-${scenario}` },
+              },
+              "mcp_servers.managed": {
+                command: "node",
+                args: [],
+                env: { T3CODE_THREAD_ID: `thread-${scenario}` },
+              },
+              // Codex refuses a command and a URL under one name, so its own entries stay.
+              "mcp_servers.switched.env.T3CODE_THREAD_ID": `thread-${scenario}`,
+              "mcp_servers.remote.enabled": false,
+              "mcp_servers.t3-code": {
+                url: "http://127.0.0.1:43123/mcp",
+                tool_timeout_sec: 3_900,
+                http_headers: { Authorization: "Bearer secret-codex-token" },
+                disabled_tools: ["t3_thread_wait", "delegate_task"],
+              },
+              "mcp_servers.t3-code-direct": {
+                url: "http://127.0.0.1:43123/mcp",
+                tool_timeout_sec: 3_900,
+                http_headers: {
+                  Authorization: "Bearer secret-codex-token",
+                  "t3-direct-tools": "1",
+                },
+                enabled_tools: ["t3_thread_wait", "delegate_task"],
+                omit_tools_from: ["code_mode", "deferred"],
+              },
             },
           },
-        },
-      ]);
+        ]);
+      }
+      assert.equal(limits.size, 2);
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each([
+    { when: "Codex has no servers", config: {}, requirements: null, relays: true },
+    {
+      when: "an administrator manages Codex",
+      config: {},
+      requirements: { allowedApprovalPolicies: ["on-request"] },
+      relays: false,
+    },
+    // Codex fails the thread when our address is merged into its own command of that name.
+    {
+      when: "Codex has a command of that name",
+      config: { mcp_servers: { notes: { command: "node" } } },
+      requirements: undefined,
+      relays: false,
+    },
+    {
+      when: "Codex cannot read its config",
+      config: undefined,
+      requirements: undefined,
+      relays: false,
+    },
+  ])(
+    "starts command servers on first use only where Codex accepts it: $when",
+    ({ when, config, requirements, relays }) =>
+      Effect.gen(function* () {
+        const scenario = `first-use-${when.replaceAll(" ", "-")}`;
+        const threadId = ThreadId.make(`thread-${scenario}`);
+        const relayed = {
+          type: "http" as const,
+          url: "http://127.0.0.1:43123/mcp/up/~notes",
+          headers: [],
+        };
+        yield* (yield* McpProviderSessions.McpProviderSessions).set({
+          environmentId: EnvironmentId.make("environment-codex-first-use"),
+          threadId,
+          providerSessionId: `provider-session-${scenario}`,
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          endpoint: "http://127.0.0.1:43123/mcp",
+          authorizationHeader: "Bearer secret-codex-token",
+          browserToolsAvailable: true,
+          relayCommands: (session) => {
+            // A saved tool list is checked for every server's credentials, so the relay needs them all.
+            assert.deepEqual(
+              session.tools?.servers.map(({ name }) => name),
+              ["notes", "tracker"],
+            );
+            return Effect.succeed({
+              ...session,
+              tools: {
+                disabledSkills: [],
+                fingerprint: "a",
+                servers: [{ name: "notes", transport: relayed }],
+              },
+            });
+          },
+          tools: {
+            servers: [
+              {
+                name: "notes",
+                transport: { type: "stdio", command: "notes-mcp", args: [], env: [] },
+              },
+              {
+                name: "tracker",
+                transport: { type: "http", url: "https://example.com/mcp", headers: [] },
+              },
+            ],
+            disabledSkills: [],
+            fingerprint: "a",
+          },
+        });
+        const configs: Array<Record<string, unknown>> = [];
+        const preamble = codexReplayPreamble({
+          nativeThreadId: "first-use-thread",
+          nativeTurnId: "unused",
+          prompt: "unused",
+        });
+        yield* makeCodexReplayHarness(
+          makeCodexReplayTranscript({
+            scenario,
+            entries: [
+              ...preamble.slice(0, 3),
+              {
+                type: "expect_outbound",
+                label: "config/read",
+                frame: { id: 2, method: "config/read", params: { includeLayers: false } },
+              },
+              {
+                type: "emit_inbound",
+                label: "config/read",
+                frame:
+                  config === undefined
+                    ? { id: 2, error: { code: -32600, message: "failed to load configuration" } }
+                    : { id: 2, result: { config, origins: {} } },
+              },
+              ...(requirements === undefined
+                ? []
+                : [
+                    {
+                      type: "expect_outbound" as const,
+                      label: "configRequirements/read",
+                      frame: { id: 3, method: "configRequirements/read" },
+                    },
+                    {
+                      type: "emit_inbound" as const,
+                      label: "configRequirements/read",
+                      frame: { id: 3, result: { requirements } },
+                    },
+                  ]),
+              ...preamble
+                .slice(3, 5)
+                .map((entry) => withReplayRequestId(entry, requirements === undefined ? 3 : 4)),
+            ],
+          }),
+          () => Effect.void,
+          (method, params) =>
+            Effect.sync(() => {
+              if (method === "thread/start") {
+                configs.push((params as { readonly config: Record<string, unknown> }).config);
+              }
+            }),
+        );
+        assert.deepEqual(
+          configs.map((config) => config["mcp_servers.notes"]),
+          [
+            relays
+              ? { url: relayed.url, http_headers: {} }
+              : { command: "notes-mcp", args: [], env: { T3CODE_THREAD_ID: threadId } },
+          ],
+        );
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
   it.effect("adds the user's MCP servers and skill switches as their own config keys", () =>
@@ -8558,6 +8742,10 @@ describe("CodexAdapterV2 post-settle continuation", () => {
               event.providerTurn.status === "completed",
           ),
         );
+        const parentStillWorks = harness.runtime.hasPendingBackgroundWorkForThread!(
+          harness.providerThread,
+        );
+        assert.isTrue(yield* parentStillWorks);
         const rootTurn = codexReplaySourceTurn({
           id: "provider-turn-rollback-running-subagent",
           ordinal: 1,
@@ -8587,6 +8775,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             event.providerTurn.nativeTurnRef?.nativeId === INTERRUPT_CHILD_NATIVE_TURN,
         );
         assert.equal(childTurnUpdates.at(-1)?.providerTurn.status, "interrupted");
+        assert.isFalse(yield* parentStillWorks);
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 

@@ -67,6 +67,7 @@ import {
   FileSearchIcon,
   FolderGit2Icon,
   Gamepad2Icon,
+  GiftIcon,
   LayoutGridIcon,
   FolderIcon,
   FolderPlusIcon,
@@ -2135,6 +2136,17 @@ function OpenCommandPaletteDialog(props: {
     shortcutCommand: "usage.open",
     run: async () => {
       await navigate({ to: "/usage" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:wrapped",
+    searchTerms: ["wrapped", "glitchless wrapped", "year", "recap", "review", "stats"],
+    title: gt`Open Glitchless Wrapped`,
+    icon: <GiftIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/wrapped" });
     },
   });
 

@@ -143,12 +143,12 @@ const providers = new Map<string, BuildUsageTool>([
 function toolLabel(name: string | null): BuildUsageTool | undefined {
   if (!name || name.length > 256) return;
   const key = name.replace(/^mcp__([a-z0-9_-]+?)__/, "$1.");
-  const server = /^([a-z0-9-]+)\.[\w-]+$/.exec(key)?.[1];
+  const [, server, method] = /^([a-z0-9-]+)\.([\w-]+)$/.exec(key) ?? [];
   if (!server) return tools.get(key);
-  // Antigravity reserves names from the user's profile. Its routed providers
+  // Antigravity reserves names from the user's profile. Its routed servers
   // can appear as build-suno, build-suno-2, etc. Never expose the alias.
-  const routed = /^build-([a-z]+)(?:-(?:[2-9]|[1-9]\d+))?$/.exec(server)?.[1];
-  return tools.get(key) ?? providers.get(routed ?? server);
+  const original = /^build-([a-z-]+?)(?:-(?:[2-9]|[1-9]\d+))?$/.exec(server)?.[1] ?? server;
+  return tools.get(`${original}.${method}`) ?? providers.get(original);
 }
 
 // This reader only serves keys in the packaged catalog. Do not inspect other

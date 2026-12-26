@@ -277,6 +277,11 @@ it.effect(
         }),
       ).toBeNull();
       expect(save?.history.length).toBe(1);
+      // The creator moves the game to another drive and leaves a link in its place.
+      const drive = path.join(yield* fs.realPath(yield* fs.makeTempDirectoryScoped()), "game");
+      yield* fs.rename(cwd, drive);
+      yield* fs.symlink(drive, cwd);
+      expect(yield* playableHead(root, cwd)).toBe(save!.history[0]!.commit);
       expect(save?.history[0]?.sourcePath).toBe(entryRelativePath);
       yield* fs.remove(path.join(cwd, folder), { recursive: true });
       const copy = yield* playableCheckpoint(root, cwd, {
@@ -302,7 +307,7 @@ it.effect(
       const saveRoot = Effect.fn("Fixture.saveRoot")(function* () {
         const path = "index.html";
         const revision = (yield* preview.revision({
-          workspaceRoot: cwd,
+          workspaceRoot: drive,
           entryRelativePath: path,
         }))!;
         return yield* playableCheckpoint(root, cwd, { action: "save", revision, path });

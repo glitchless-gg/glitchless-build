@@ -1,4 +1,5 @@
 import {
+  type AuthEnvironmentScope,
   AuthEnvironmentMaintainScope,
   AuthDiagnosticsReadScope,
   AuthFilesystemReadScope,
@@ -109,6 +110,50 @@ describe("RPC authorization scopes", () => {
         expect(yield* Effect.flip(result)).toMatchObject({ requiredPermission: missing });
       }
     }),
+  );
+
+  it.effect(
+    "keeps a year's history from sessions that cannot read both chats and diagnostics",
+    () =>
+      Effect.gen(function* () {
+        const method = WS_METHODS.serverGetWrappedHistory;
+        const record = WS_METHODS.serverRecordWrapped;
+        const group = WsRpcGroup.omit(
+          ...[...WsRpcGroup.requests.keys()].filter(
+            (
+              tag,
+            ): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, typeof method | typeof record> =>
+              tag !== method && tag !== record,
+          ),
+        );
+        const connect = (scopes: ReadonlyArray<AuthEnvironmentScope>) =>
+          RpcTest.makeClient(group).pipe(
+            Effect.provide(
+              Layer.mergeAll(
+                group.toLayerHandler(method, () => Effect.die("unapproved read")),
+                group.toLayerHandler(record, () => Effect.die("unapproved count")),
+                RpcAuthorization.layer(scopes),
+              ),
+            ),
+          );
+        for (const [granted, missing] of [
+          [AuthOrchestrationReadScope, AuthDiagnosticsReadScope],
+          [AuthDiagnosticsReadScope, AuthOrchestrationReadScope],
+        ] as const) {
+          const read = connect([granted]).pipe(
+            Effect.flatMap((client) => client[method]({ year: 2027 })),
+          );
+          expect(yield* Effect.flip(read)).toMatchObject({ requiredPermission: missing });
+        }
+        const play = { type: "play", game: ProjectId.make("game") } as const;
+        expect(clientRpcRequiredScopes(record, play)).toEqual([AuthOrchestrationOperateScope]);
+        const count = connect([AuthOrchestrationReadScope, AuthDiagnosticsReadScope]).pipe(
+          Effect.flatMap((client) => client[record](play)),
+        );
+        expect(yield* Effect.flip(count)).toMatchObject({
+          requiredPermission: AuthOrchestrationOperateScope,
+        });
+      }),
   );
 
   it.effect("requires both file grants for local Assets and in-chat verdicts", () =>

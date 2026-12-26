@@ -2371,6 +2371,203 @@ it.effect("leaves crew scratch folders out of checkpoints and untouched by a res
   }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
 );
 
+const makeEngineFixture = Effect.fnUntraced(function* (cwd: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const driver = yield* GitVcsDriver.makeVcsDriverShape();
+  const { git, checkpointRef } = yield* makeCheckpointFixture(driver, cwd);
+  const ref = (ordinal: number) => CheckpointRef.make(`${checkpointRef}/${ordinal}`);
+  return {
+    git,
+    ref,
+    checkpoints: driver.checkpoints,
+    write: Effect.fnUntraced(function* (files: Record<string, string>) {
+      for (const [name, content] of Object.entries(files)) {
+        yield* fileSystem.makeDirectory(path.dirname(path.join(cwd, name)), { recursive: true });
+        yield* fileSystem.writeFileString(path.join(cwd, name), content);
+      }
+    }),
+    remove: (name: string) => fileSystem.remove(path.join(cwd, name), { recursive: true }),
+    /** Each file's content, or null when it is gone. */
+    read: (names: ReadonlyArray<string>) =>
+      Effect.forEach(names, (name) =>
+        fileSystem.readFileString(path.join(cwd, name)).pipe(
+          Effect.orElseSucceed(() => null),
+          Effect.map((content) => [name, content] as const),
+        ),
+      ).pipe(Effect.map(Object.fromEntries)),
+    filesOf: (ordinal: number) =>
+      git(["ls-tree", "-r", "--name-only", ref(ordinal)]).pipe(
+        Effect.map((result) => result.stdout.trim().split("\n")),
+      ),
+  };
+});
+
+const engineCaches = {
+  "Game/Binaries/Mac/UnrealEditor.modules": "built\n",
+  "Game/DerivedDataCache/a.udd": "built\n",
+  "Game/Intermediate/Build/a.o": "built\n",
+  "Game/Plugins/Tool/Intermediate/a.o": "built\n",
+  "Game/Saved/MovieRenders/shot.0001.png": "built\n",
+  "Pocket/.godot/imported/a.ctex": "built\n",
+  "Puzzle/Library/ArtifactDB": "built\n",
+  "Puzzle/Temp/lock": "built\n",
+};
+const engineProjects = {
+  "Game/Demo.uproject": "{}\n",
+  "Game/Source/Demo.cpp": "first\n",
+  "Game/Plugins/Tool/Tool.uplugin": "{}\n",
+  "Pocket/project.godot": "first\n",
+  "Puzzle/Assets/Main.unity": "first\n",
+  "Puzzle/ProjectSettings/ProjectVersion.txt": "m_EditorVersion: 6000.0.1f1\n",
+};
+
+it.effect("leaves engine caches out of checkpoints and never changes them on a restore", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-checkpoint-engines-" });
+    const { checkpoints, filesOf, git, read, ref, remove, write } = yield* makeEngineFixture(cwd);
+    const caches = Object.keys(engineCaches);
+    // No engine's project file is beside these, and nothing can build the binaries again.
+    const lookalikes = {
+      "docs/Library/page.txt": "first\n",
+      "docs/Saved/draft.txt": "first\n",
+      "Game/Binaries/ThirdParty/codec.dll": "first\n",
+      "Game/Content/Saved/hero.uasset": "first\n",
+    };
+    const tracked = { "Game/Saved/Layout.ini": "first\n", "Game/Saved/Staged.ini": "first\n" };
+
+    // The project files are untracked, so whole project folders are.
+    yield* write({ ...engineProjects, ...engineCaches, ...lookalikes, ...tracked });
+    yield* git(["add", "Game/Saved/Layout.ini"]);
+    yield* git(["commit", "-m", "track a layout"]);
+    yield* git(["add", "Game/Saved/Staged.ini"]);
+    yield* write({ "Game/Saved/Layout.ini": "edited\n" });
+    yield* checkpoints.captureCheckpoint({ cwd, checkpointRef: ref(1) });
+    assert.sameMembers(yield* filesOf(1), [
+      "file.txt",
+      ...Object.keys({ ...engineProjects, ...lookalikes, ...tracked }),
+    ]);
+    assert.strictEqual(
+      (yield* git(["show", `${ref(1)}:Game/Saved/Layout.ini`])).stdout,
+      "edited\n",
+    );
+    // A rebuilt cache alone is not a change; an edited tracked file in one is.
+    yield* write({ "Puzzle/Library/ArtifactDB": "rebuilt\n" });
+    const copy = checkpoints.copyCheckpointRefIfUnchanged({
+      cwd,
+      fromCheckpointRef: ref(1),
+      toCheckpointRef: ref(2),
+    });
+    assert.isTrue(yield* copy);
+    yield* write({ "Game/Saved/Staged.ini": "later\n" });
+    assert.isFalse(yield* copy);
+    yield* checkpoints.captureCheckpoint({ cwd, checkpointRef: ref(3) });
+    assert.strictEqual((yield* git(["show", `${ref(3)}:Game/Saved/Staged.ini`])).stdout, "later\n");
+
+    // The turn moves on: caches change and grow, one is committed, projects lose their files.
+    const later = Object.fromEntries(caches.map((name) => [name, `later ${name}\n`]));
+    const grown = {
+      "Game/Saved/SaveGames/slot.sav": "new\n",
+      "Puzzle/Logs/shader.log": "new\n",
+    };
+    yield* write({ ...later, ...grown, ".gitignore": "Saved/\nLibrary/\n" });
+    yield* write(Object.fromEntries(Object.keys(lookalikes).map((name) => [name, "later\n"])));
+    yield* write({ "docs/Library/extra.txt": "later\n" });
+    yield* git(["add", "-f", "Game/DerivedDataCache/a.udd"]);
+    yield* git(["commit", "-m", "track a cache file by mistake"]);
+    yield* remove("Game/Demo.uproject");
+    yield* remove("Puzzle/ProjectSettings");
+    yield* remove("Game/Saved/Layout.ini");
+    for (let pass = 0; pass < 2; pass += 1) {
+      assert.isTrue(yield* checkpoints.restoreCheckpoint({ cwd, checkpointRef: ref(1) }));
+      const kept = { ...later, ...grown };
+      assert.deepEqual(yield* read(Object.keys(kept)), kept);
+      const restored = {
+        ...engineProjects,
+        ...lookalikes,
+        "Game/Saved/Layout.ini": "edited\n",
+        ".gitignore": null,
+        "docs/Library/extra.txt": null,
+      };
+      assert.deepEqual(yield* read(Object.keys(restored)), restored);
+    }
+  }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
+);
+
+it.effect("keeps today's engine caches when restoring a checkpoint that saved older ones", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-checkpoint-caches-" });
+    const { checkpoints, filesOf, git, read, ref, remove, write } = yield* makeEngineFixture(cwd);
+    const { "Game/Demo.uproject": project, ...withoutProject } = engineProjects;
+    yield* write({ ...withoutProject, ...engineCaches });
+    yield* write({ "Game/Saved/Layout.ini": "first\n", "Game/Saved/Config": "a file\n" });
+    yield* git(["add", "Game/Saved/Layout.ini"]);
+    yield* git(["commit", "-m", "track a layout"]);
+    // Taken without a project file, as every checkpoint was before the rule, and its index is kept.
+    yield* checkpoints.captureCheckpoint({ cwd, checkpointRef: ref(1) });
+    assert.include(yield* filesOf(1), "Game/Saved/MovieRenders/shot.0001.png");
+
+    yield* write({ "Game/Demo.uproject": project, "Game/Source/Demo.cpp": "second\n" });
+    const range = yield* checkpoints.captureCheckpoint({
+      cwd,
+      checkpointRef: ref(2),
+      previousCheckpointRef: ref(1),
+    });
+    assert.notInclude((yield* filesOf(2)).join("\n"), "MovieRenders");
+    const diff = {
+      cwd,
+      fromCheckpointRef: ref(1),
+      toCheckpointRef: ref(2),
+      ignoreWhitespace: false,
+      format: "numstat",
+    } as const;
+    for (const input of [diff, { ...diff, range: range! }]) {
+      const listed = yield* checkpoints.diffCheckpoints(input);
+      assert.include(listed, "Game/Source/Demo.cpp");
+      assert.notInclude(listed, "Saved");
+      assert.notInclude(listed, "Intermediate");
+    }
+
+    yield* remove("Game/Saved/Config");
+    const today = {
+      "Game/Saved/MovieRenders/shot.0001.png": "today\n",
+      "Game/Saved/Config/Editor.ini": "today\n",
+      "Game/Intermediate/new.o": "today\n",
+    };
+    yield* write({ ...today, "Game/Saved/Layout.ini": "today\n" });
+    yield* remove("Game/DerivedDataCache");
+    assert.isTrue(yield* checkpoints.restoreCheckpoint({ cwd, checkpointRef: ref(1) }));
+    assert.deepEqual(yield* read(Object.keys(today)), today);
+    assert.deepEqual(
+      yield* read(["Game/Saved/Layout.ini", "Game/Source/Demo.cpp", "Game/DerivedDataCache/a.udd"]),
+      {
+        "Game/Saved/Layout.ini": "first\n",
+        "Game/Source/Demo.cpp": "first\n",
+        "Game/DerivedDataCache/a.udd": "built\n",
+      },
+    );
+
+    // One from before the rule that holds the project file, which a turn has since deleted.
+    yield* write({ "Game/Demo.uproject": project });
+    yield* git(["add", "-A"]);
+    const tree = (yield* git(["write-tree"])).stdout.trim();
+    yield* git(["reset", "--quiet"]);
+    const older = (yield* git(["commit-tree", tree, "-p", "HEAD", "-m", "older"])).stdout.trim();
+    yield* git(["update-ref", ref(3), older]);
+    yield* remove("Game/Demo.uproject");
+    const newer = {
+      "Game/Intermediate/new.o": "newer\n",
+      "Game/Saved/SaveGames/slot.sav": "newer\n",
+    };
+    yield* write(newer);
+    assert.isTrue(yield* checkpoints.restoreCheckpoint({ cwd, checkpointRef: ref(3) }));
+    assert.deepEqual(yield* read(Object.keys(newer)), newer);
+    assert.deepEqual(yield* read(["Game/Demo.uproject"]), { "Game/Demo.uproject": project });
+  }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
+);
+
 // A turn leaves most of a project's repositories alone, uncommitted work included.
 it.effect("copies a checkpoint only while a capture would record the same files", () =>
   Effect.gen(function* () {

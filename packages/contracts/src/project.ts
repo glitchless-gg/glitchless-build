@@ -449,8 +449,39 @@ export const PlayVersion = Schema.Struct({
 });
 export type PlayVersion = typeof PlayVersion.Type;
 
+// Why Play skipped or changed something in the game's own version list. `entry` is a
+// checked label. A value that may be private is never sent, only its field.
+export const PlayVersionProblem = Schema.Struct({
+  entry: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(100))),
+  position: Schema.optionalKey(PositiveInt),
+  field: Schema.optionalKey(Schema.Literals(["id", "name", "path", "action"])),
+  reason: Schema.Literals([
+    "file-json",
+    "file-shape",
+    "file-size",
+    "file-linked",
+    "file-unread",
+    "entry",
+    "id",
+    "duplicate",
+    "secret",
+    "engine",
+    "target",
+    "path",
+    "action",
+    "missing",
+    "linked",
+    "unsupported",
+    "same-file",
+    "limit",
+    "default",
+  ]),
+});
+export type PlayVersionProblem = typeof PlayVersionProblem.Type;
+
 export const ProjectListEntriesResult = Schema.Struct({
   playVersions: Schema.optionalKey(Schema.Array(PlayVersion).check(Schema.isMaxLength(64))),
+  playProblems: Schema.optionalKey(Schema.Array(PlayVersionProblem).check(Schema.isMaxLength(32))),
   /** The requested subset present as ordinary, non-redirected files. */
   designAssets: Schema.optionalKey(DesignAssets),
   storyVisuals: Schema.optionalKey(Schema.Array(GameDesignImage).check(Schema.isMaxLength(5))),
@@ -493,6 +524,9 @@ export const ProjectEntriesFailure = Schema.Literals([
   "directory_list_failed",
 ]);
 export type ProjectEntriesFailure = typeof ProjectEntriesFailure.Type;
+
+/** `detail` when the project folder is a link whose target, often another drive, is not there. */
+export const PROJECT_LINK_UNAVAILABLE = "link_unavailable";
 
 type ProjectEntriesFailureContext = {
   readonly failure: ProjectEntriesFailure;
@@ -617,6 +651,8 @@ export const ProjectFileFailure = Schema.Literals([
   "resolved_path_outside_root",
   "path_not_file",
   "binary_file",
+  // Only for a write that names `ifRevisions`.
+  "changed_on_disk",
   "operation_failed",
 ]);
 export type ProjectFileFailure = typeof ProjectFileFailure.Type;
@@ -673,6 +709,10 @@ export const ProjectWriteFileInput = Schema.Struct({
   cwd: TrimmedNonEmptyString,
   relativePath: Schema.NonEmptyString.check(Schema.isMaxLength(PROJECT_FILE_PATH_MAX_LENGTH)),
   contents: Schema.String,
+  // `fileContentRevision` of each text this write may replace. A file with any other text than these
+  // and `contents`, or a deleted one, stays as it is and the write fails with `changed_on_disk`.
+  // Omitted, it replaces what is there.
+  ifRevisions: Schema.optional(Schema.Array(Schema.String)),
 });
 export type ProjectWriteFileInput = typeof ProjectWriteFileInput.Type;
 

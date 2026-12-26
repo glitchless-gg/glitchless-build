@@ -31,11 +31,17 @@ function requireLocal(root, file) {
 function validatePaths(config) {
   const { root, file, stateDir } = config;
   requireLocal(root, file);
-  for (const name of ["server.json", "events.jsonl", "cursors.json"])
+  for (const name of ["server.json", "port.json", "events.jsonl", "cursors.json"])
     requireLocal(root, NodePath.join(stateDir, name));
   for (const section of config.sections) requireLocal(root, section.folder);
   for (const log of config.logs) requireLocal(root, log.file);
 }
+
+// A helper's folder holds its whole workspace, not a folder of finished art. The creator's own
+// "ignore" list comes after these, so "!build" there brings a folder back.
+const crewIgnore = ["tmp", "temp", "cache", "scratch", "thumbs", "thumbnails", "build", "dist"];
+const crewFrames = 24;
+const shotName = /^shot-[a-f0-9]{64}\.(?:png|webp|jpg)$/;
 
 const assignment = /^(?:concept|playable)-[a-z0-9-]{1,48}-[a-zA-Z0-9]{6}$/;
 
@@ -70,7 +76,7 @@ export class BoardNotInitialized extends Error {}
 
 function projectConfig(dir, initialize) {
   if (!dir || !NodePath.isAbsolute(dir)) throw new Error("Select a game first.");
-  if (NodeFS.lstatSync(dir).isSymbolicLink()) throw new Error("Select a real game folder.");
+  // The game folder may be a link to another drive. Everything inside it must be real.
   const root = NodeFS.realpathSync(dir);
   if (root === NodePath.parse(root).root || !NodeFS.statSync(root).isDirectory())
     throw new Error("Select a game folder.");
@@ -111,6 +117,10 @@ function projectConfig(dir, initialize) {
   if (!stat.isFile() || stat.size > 1_048_576) throw new Error("Check glitchless.board.json.");
   const config = loadConfig(file, { record });
   if (config.root !== root) throw new Error("The board must belong to this game folder.");
+  // Pinned F8 references are copies, never new submissions to review.
+  const shots = NodePath.join(root, ".glitchless-art");
+  config.hidden = (file) =>
+    shotName.test(NodePath.basename(file)) && NodePath.dirname(file) === shots;
   // A new Artist may arrive after the board opens. Only Build-created
   // boards discover generated folders. Respect existing section choices.
   if (JSON.parse(NodeFS.readFileSync(file, "utf8")).buildCrewFolders === true) {
@@ -124,6 +134,8 @@ function projectConfig(dir, initialize) {
             folder: NodePath.join(root, d.name),
             kind: "pictures",
             split: false,
+            ignore: [...crewIgnore, ...config.ignore],
+            frames: config.frames ?? crewFrames,
           }));
         // These are possible destinations, not required game directories.
         // Keep checking even absent folders so a later symlink is rejected.
@@ -284,7 +296,6 @@ function fitBoard(html) {
   );
 }
 
-const shotName = /^shot-[a-f0-9]{64}\.(?:png|webp|jpg)$/;
 const hash = (bytes) => NodeCrypto.createHash("sha256").update(bytes).digest("hex");
 const pathOf = (file) => file.src && new NodeURL.URLSearchParams(file.src.split("?")[1]).get("p");
 
@@ -331,9 +342,8 @@ function readStill(file, limit = Infinity) {
 }
 
 function findTake(board, key, id) {
-  for (const section of board.state().sections) {
+  for (const section of board.state(id ? { items: [id] } : {}).sections) {
     for (const item of section.items) {
-      if (id !== undefined && id !== item.id) continue;
       const selected = item.takes.find((t) => t.key === key && t.available);
       if (selected && item.takes.filter((t) => t.take === selected.take).length === 1) {
         return selected;
@@ -360,7 +370,7 @@ function installLiveVerdicts({ board, record }) {
     // click. Check the live snapshot so late posts and edits cannot be kept.
     if (Array.isArray(request.take?.pending) && request.v === "keep") {
       const selected = new Set(request.take.pending);
-      const { sections, marks } = board.state();
+      const { sections, marks } = board.state({ items: request.take.items });
       let kept = 0;
       for (const section of sections) {
         for (const item of section.items) {
@@ -389,7 +399,7 @@ function installLiveVerdicts({ board, record }) {
 // belong in Assets so a click never approves unseen files. Return relative
 // media names for Build's asset grants, never viewer tokens or helper notes.
 function chatPictures({ config, board, record }) {
-  validatePaths(config);
+  validatePaths(board.config);
   const { sections, marks } = board.state();
   // Clearing a verdict removes its visible mark. Keep its sequence in the
   // review key so a card from before that decision can't restore it.
@@ -481,7 +491,8 @@ function matchShot(owner, req, res) {
     return res.writeHead(403).end();
   try {
     const params = new NodeURL.URLSearchParams(req.url.split("?")[1]);
-    const selected = findTake(board, params.get("take"));
+    const id = params.get("item");
+    const selected = findTake(board, params.get("take"), id);
     const index = Number(params.get("file"));
     const file = Number.isSafeInteger(index) && selected.files[index];
     const source = file && !file.audio && board.media(pathOf(file));
@@ -497,7 +508,7 @@ function matchShot(owner, req, res) {
       !["png", "jpeg", "webp"].includes(info.type)
     )
       return res.writeHead(415).end();
-    findTake(board, selected.key);
+    findTake(board, selected.key, id);
     const shot = hash(bytes) + "." + (info.type === "jpeg" ? "jpg" : info.type);
     const copy = NodePath.join(config.root, ".glitchless-art", "shot-" + shot);
     requireLocal(config.root, copy);
@@ -513,6 +524,15 @@ function matchShot(owner, req, res) {
       .end(shot);
   } catch {
     return res.writeHead(409).end();
+  }
+}
+
+function lastPort(file) {
+  try {
+    const { port } = JSON.parse(NodeFS.readFileSync(file, "utf8"));
+    return Number.isInteger(port) && port > 1023 && port <= 65535 ? port : 0;
+  } catch {
+    return 0;
   }
 }
 
@@ -534,31 +554,23 @@ async function start(config) {
       throw new Error("The board is already starting.");
     NodeFS.unlinkSync(marker);
   }
-  const owner = createServer({ config, codexOn: false });
+  const owner = createServer({
+    config,
+    codexOn: false,
+    reload: () => projectConfig(config.root, false),
+  });
   installLiveVerdicts(owner);
   // Board 0.1 groups files already on disk under a filename. Give the
   // creator the Artist's latest title without changing the stable review ID.
   const readState = owner.board.state;
-  owner.board.state = () => {
-    const view = readState();
-    // Pinned F8 references are copies, never new submissions to review.
+  owner.board.state = (options) => {
+    const view = readState(options);
     for (const section of view.sections) {
-      section.items = section.items.filter((item) => {
-        const take = item.takes[0];
-        const file = take?.files[0];
-        if (
-          item.takes.length === 1 &&
-          take.by === "project" &&
-          file &&
-          shotName.test(file.name) &&
-          pathOf(file)?.startsWith(".glitchless-art/")
-        )
-          return false;
+      for (const item of section.items) {
         for (const t of item.takes) identifyTake(config, item.id, t);
         if (section.kind === "posts" && item.takes.at(-1)?.title)
           item.name = item.takes.at(-1).title;
-        return true;
-      });
+      }
     }
     // Once posted, the item moves to New from agents. Skip empty helper tabs.
     view.sections = view.sections.filter(
@@ -568,6 +580,17 @@ async function start(config) {
       message.replaceAll(config.root + NodePath.sep, ""),
     );
     return view;
+  };
+  // The board scans between events, so a folder could be swapped for a link after the check below.
+  const readMedia = owner.board.media;
+  owner.board.media = (file) => {
+    const source = readMedia(file);
+    try {
+      if (source) requireLocal(config.root, source);
+      return source;
+    } catch {
+      return null;
+    }
   };
   // A folder can be moved or linked while the viewer is open. The board's
   // ordinary close method also deletes its marker. If the path has changed,
@@ -592,7 +615,7 @@ async function start(config) {
   owner.server.removeListener("request", handle);
   owner.server.on("request", (req, res) => {
     try {
-      validatePaths(config);
+      validatePaths(owner.board.config);
     } catch {
       res.writeHead(403).end();
       return;
@@ -606,7 +629,9 @@ async function start(config) {
     return handle(req, res);
   });
   try {
-    const port = await owner.listen(0);
+    // Come back on the last address when it is free, so a tab that is still open keeps working.
+    const saved = NodePath.join(config.stateDir, "port.json");
+    const port = await owner.listen(lastPort(saved)).catch(() => owner.listen(0));
     validatePaths(config);
     NodeFS.writeFileSync(
       marker,
@@ -618,7 +643,15 @@ async function start(config) {
       }),
       { flag: "wx", mode: 0o600 },
     );
-    return { port, close, review: (request) => reviewPictures(owner, request) };
+    NodeFS.writeFileSync(saved, JSON.stringify({ port }), { mode: 0o600 });
+    return {
+      port,
+      close,
+      async review(request) {
+        await owner.board.ready();
+        return reviewPictures(owner, request);
+      },
+    };
   } catch (error) {
     await close();
     if (error.code !== "EEXIST") throw error;
@@ -632,7 +665,7 @@ export function createAssetBoards() {
   const running = new Map();
   const boards = {
     async review(dir, request) {
-      if (!dir || !NodePath.isAbsolute(dir) || NodeFS.lstatSync(dir).isSymbolicLink()) return null;
+      if (!dir || !NodePath.isAbsolute(dir)) return null;
       if (request.action === "start") await boards.open(dir, true);
       const pending = running.get(NodeFS.realpathSync(dir));
       if (!pending) return { status: "closed", items: [] };
@@ -678,17 +711,19 @@ function removeMarkers(dirs, thread) {
   }
 }
 
-// The longest scan measured held its thread 13 seconds, for 35,000 pictures on a busy Mac.
 // Count ticks, not elapsed time, so sleep or a busy server is not taken for a hang.
 const SILENCE_TICK_MS = 10_000;
 const SILENT_TICKS = 6;
+const REOPEN_MS = 60_000;
 
-// A board reads its whole game folder synchronously, which takes seconds in a large game.
-// Do that on a worker, so the server keeps answering. The next worker starts only on a call
-// after the last one has gone, so two never write one record.
+// A board reads and hashes game files, which takes a while in a large game or on a slow disk.
+// Do that on a worker, so the server keeps answering. The next worker starts only after the
+// last one has gone, so two never write one record.
 function workerBoards(warn) {
   const calls = new Map();
   const dirs = new Set();
+  const opened = new Set();
+  let reopenedAt = -Infinity;
   let current;
   let fallback;
   let canFallBack = true;
@@ -717,6 +752,14 @@ function workerBoards(warn) {
       fallback[method](...args).then(resolve, reject);
     }
   };
+  // Tabs still show the boards that ended. Bring those back once, not in a loop.
+  const reopen = () => {
+    const last = [...opened];
+    opened.clear();
+    if (closing || performance.now() - reopenedAt < REOPEN_MS) return;
+    reopenedAt = performance.now();
+    for (const dir of last) void boards.open(dir, false).catch(() => {});
+  };
   const launch = () => {
     const worker = new NodeWorkerThreads.Worker(new URL("./board-worker.mjs", import.meta.url));
     const entry = { worker, thread: worker.threadId, stopping: false };
@@ -742,10 +785,11 @@ function workerBoards(warn) {
         else {
           if (!closing && !entry.stopping)
             warn(
-              "The Assets board worker stopped. The next request restarts it.",
+              "The Assets board worker stopped and is being replaced.",
               ...(reason ? [reason] : []),
             );
           fail("The asset board stopped. Try again.");
+          reopen();
         }
         resolve();
       });
@@ -788,8 +832,12 @@ function workerBoards(warn) {
       current.worker.postMessage({ id, method, args });
     });
   };
-  return {
-    open: (...args) => call("open", args),
+  const boards = {
+    async open(...args) {
+      const port = await call("open", args);
+      opened.add(args[0]);
+      return port;
+    },
     review: (...args) => call("review", args),
     async close() {
       closing = true;
@@ -809,6 +857,7 @@ function workerBoards(warn) {
       fail("Build is closing.");
     },
   };
+  return boards;
 }
 
 // The MCP process lasts one assignment. Ask the parent Build server to own
@@ -874,7 +923,7 @@ export async function openHostedBoard(session, initialize) {
     redirect: "error",
     method: "POST",
     headers: { authorization: "Bearer " + match[2] },
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(20_000),
   });
   const body = await res.text();
   if (res.status === 409 && body === "uninitialized")

@@ -451,6 +451,17 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
+/* Electron 44.13.2+ crashes the window when a size container inside a content-visibility:auto row
+   has its style update postponed (electron/electron#56405). Chromium does not postpone containers
+   that set scroll-marker-group. The hidden marker group would otherwise take up a flex gap. */
+@utility container-unskipped {
+  scroll-marker-group: after;
+
+  &::scroll-marker-group {
+    display: none;
+  }
+}
+
 /* A bare ::highlight rule makes every element compute a highlight style each time it restyles,
    such as a reply under the pointer during a scroll. Each rule here sits under a marker that its
    feature sets only while it paints. */

@@ -221,7 +221,7 @@ it("waits for the title lookup before showing a transfer whose thread has no she
   await expect.element(failed.getByText(deletedSideChat, { exact: true })).toBeVisible();
 });
 
-it("opens an idle child beside the thread, and in its place with the modifier", async () => {
+it("leaves agents to the crew, else opens an idle child beside the thread or in its place", async () => {
   setup();
   const projection = makeThreadProjectionFixture();
   const childId = ThreadId.make("omitted-child");
@@ -252,14 +252,18 @@ it("opens an idle child beside the thread, and in its place with the modifier", 
       },
     ],
   };
-  await using screen = await render(
+  const panelFor = (agentsInCrew: boolean) => (
     <ThreadRelationshipsPanel
       environmentId={environmentId}
       threadId={projection.thread.id}
       showLineage
       showSideChats
-    />,
+      agentsInCrew={agentsInCrew}
+    />
   );
+  await using screen = await render(panelFor(true));
+  expect(screen.container.textContent).toBe("");
+  await screen.rerender(panelFor(false));
   await screen.getByRole("button", { name: /Previous agents/ }).click();
   const child = screen.getByRole("button", { name: /Idle child/ });
   await expect.element(child).toBeEnabled();

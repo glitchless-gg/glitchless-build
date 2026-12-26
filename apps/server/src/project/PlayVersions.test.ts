@@ -11,10 +11,15 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import {
   activeWebDefault,
+  checkPlayMap,
+  describePlayProblem,
   discoverPlayVersions,
   nativeGameEntry,
   webGameEntry,
 } from "./PlayVersions.ts";
+
+const discover = (cwd: string, platform?: NodeJS.Platform) =>
+  discoverPlayVersions(cwd, platform).then(({ versions }) => versions);
 
 const project = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -83,8 +88,7 @@ it.effect(
             await write(folder(number) + "/project.godot", godot);
             await write(folder(number) + "/scenes/Main.tscn", "[gd_scene format=3]");
           }
-          const list = () =>
-            discoverPlayVersions(cwd).then((items) => items.map((item) => item.name));
+          const list = () => discover(cwd).then((items) => items.map((item) => item.name));
           expect(await list()).toEqual(["Version 10", "Version 2", "Version 1"]);
           await configure({
             default: "day",
@@ -124,7 +128,7 @@ it.effect(
           await write("api_key.rbxl", "not a route");
           await write("index.html", "<title>Browser game</title>");
           await write(page.path, "<title>Arcade</title>");
-          const found = await discoverPlayVersions(cwd);
+          const found = await discover(cwd);
           expect(found).toHaveLength(5);
           expect(found.every(valid)).toBe(true);
           expect(found).toEqual(
@@ -157,14 +161,14 @@ it.effect(
           };
           const action = { id: "test", name: "Test build", engine: "custom", action: "play-debug" };
           await configure({ default: "moon", versions: [page, direct, action] });
-          const merged = await discoverPlayVersions(cwd);
+          const merged = await discover(cwd);
           expect(merged).toHaveLength(7);
           expect(merged.slice(0, 3)).toMatchObject([
             page,
             { ...direct, preferred: true },
             { ...action, path: "" },
           ]);
-          expect(merged).toEqual(await discoverPlayVersions(cwd));
+          expect(merged).toEqual(await discover(cwd));
           expect(await nativeGameEntry(cwd, merged[0]!)).toBeNull();
           expect(await nativeGameEntry(cwd, merged[2]!)).toBeNull();
           expect(await nativeGameEntry(cwd, merged[1]!)).toEqual({
@@ -173,7 +177,7 @@ it.effect(
           });
           await write(first + "/scenes/Main.tscn", "changed scene");
           expect(await nativeGameEntry(cwd, merged[1]!)).toBeNull();
-          const renewed = (await discoverPlayVersions(cwd))[1]!;
+          const renewed = (await discover(cwd))[1]!;
           await configure({ versions: [{ ...direct, name: "New name" }] });
           expect(await nativeGameEntry(cwd, renewed)).toBeNull();
         }),
@@ -183,36 +187,133 @@ it.effect(
 );
 
 it.effect(
-  "rejects commands, ambiguous manifests, oversized input, traversal and linked entries even after discovery",
+  "keeps valid versions beside bad entries, says why, and never follows links or repeats a secret",
   () =>
     project.pipe(
       Effect.flatMap(({ cwd, path, write, configure }) =>
         Effect.promise(async () => {
           await write(page.path, "game");
+          const night = { id: "night", name: "Night 2", engine: "web", path: "web/Night.html" };
+          await write(night.path, "game");
           const configuration = { versions: [page] };
-          for (const invalid of [
-            { ...configuration, command: "start" },
-            { versions: [{ ...page, args: [] }] },
-            { versions: [{ ...page, action: "play" }] },
-            { versions: [{ ...page, id: "bad id" }] },
-            { versions: [{ ...page, name: "../file" }] },
-            { versions: [{ ...page, path: "web/../web/Arcade.html" }] },
-            { versions: [{ ...page, path: "https://example.org/index.html" }] },
-            { versions: [{ ...page, path: path(page.path) }] },
-            { versions: [{ id: "x", name: "Tool", engine: "custom", action: "run --game" }] },
-            { versions: [page, page] },
-            { versions: Array.from({ length: 33 }, (_, i) => ({ ...page, id: "ver-" + i })) },
-            { versions: [page], default: "missing" },
+          const listing = async (config: unknown) => {
+            await configure(config);
+            const { versions, problems } = await discoverPlayVersions(cwd);
+            expect(versions.every(valid)).toBe(true);
+            return {
+              names: versions.map((v) => v.name),
+              preferred: versions.find((v) => v.preferred)?.id,
+              problems,
+            };
+          };
+          // Harmless: extra keys and labels that only need tidying keep their version.
+          for (const [extra, name] of [
+            [{ args: ["--x"], command: "start" }, "Arcade"],
+            [{ name: "Long ".repeat(40) }, "Long ".repeat(16).trim()],
+            [{ name: "  🚀 Arcade / beta " }, "Arcade beta"],
+            [{ name: undefined }, "arcade"],
+          ] as const)
+            expect(await listing({ command: "start", versions: [{ ...page, ...extra }] })).toEqual({
+              names: [name],
+              preferred: undefined,
+              problems: [],
+            });
+          // Ordinary game words are not secrets.
+          for (const word of [
+            "mask-powers",
+            "task-list-for-players",
+            "token-hunt",
+            "secret-level",
           ]) {
-            await configure(invalid);
-            expect(await discoverPlayVersions(cwd)).toEqual([]);
+            await write(word + "/index.html", "game");
+            const built = { ...page, id: word, name: word, path: word + "/index.html" };
+            const action = { id: "run-" + word, name: "Run", engine: "custom", action: word };
+            expect(await listing({ default: word, versions: [built, action] })).toEqual({
+              names: [word, "Run"],
+              preferred: word,
+              problems: [],
+            });
           }
+          const key = ["sk", "proj", "a1B2c3D4e5F6g7H8i9J0"].join("-");
+          const bad = (extra: object) => ({ ...night, id: "bad", name: "Broken", ...extra });
+          for (const [entry, reason, field] of [
+            [bad({ action: "play" }), "target"],
+            [bad({ path: undefined }), "target"],
+            [bad({ id: "bad id" }), "id"],
+            [bad({ id: page.id }), "duplicate"],
+            [bad({ engine: "html" }), "engine"],
+            [bad({ path: "web/../web/Night.html" }), "path"],
+            [bad({ path: "https://example.org/index.html" }), "path"],
+            [bad({ path: path(night.path) }), "path"],
+            [bad({ path: "web/api_key.html" }), "path"],
+            [bad({ path: "web/Gone.html" }), "missing"],
+            [bad({ path: "web/Night.htm" }), "missing"],
+            [bad({ path: page.path }), "same-file"],
+            [bad({ path: undefined, action: "run --game" }), "action"],
+            [bad({ id: key }), "secret", "id"],
+            [bad({ path: "web/" + key + ".html" }), "secret", "path"],
+            [bad({ path: undefined, action: "x-" + key }), "secret", "action"],
+          ] as const) {
+            const listed = await listing({ default: night.id, versions: [page, entry, night] });
+            expect(listed).toEqual({
+              names: ["Arcade", "Night 2"],
+              preferred: "night",
+              problems: [{ entry: "Broken", position: 2, reason, ...(field ? { field } : {}) }],
+            });
+            expect(listed.problems.map(describePlayProblem).join()).not.toContain(key);
+          }
+          expect(
+            await listing({ versions: [page, { ...night, id: key, name: key }, null] }),
+          ).toMatchObject({
+            names: ["Arcade"],
+            problems: [
+              { position: 2, reason: "secret", field: "id" },
+              { position: 3, reason: "entry" },
+            ],
+          });
+          for (const lost of ["missing", "", 7, "sk-" + key])
+            expect(await listing({ versions: [page, night], default: lost })).toEqual({
+              names: ["Arcade", "Night 2"],
+              preferred: "arcade",
+              problems: [{ reason: "default" }],
+            });
+          expect(
+            await listing({
+              versions: [page, { ...night, name: "Version 2" }],
+              default: "missing",
+            }),
+          ).toMatchObject({ preferred: "night" });
+          expect(
+            await listing({
+              versions: [page, { ...night, path: "web/Gone.html" }],
+              default: "night",
+            }),
+          ).toEqual({
+            names: ["Arcade"],
+            preferred: "arcade",
+            problems: [{ entry: "Night 2", position: 2, reason: "missing" }],
+          });
+          const many = Array.from({ length: 33 }, (_, i) => ({
+            id: "ver-" + i,
+            name: "Run " + i,
+            engine: "custom",
+            action: "run",
+          }));
+          const full = await listing({ versions: many });
+          expect(full.names).toHaveLength(32);
+          expect(full.problems).toEqual([{ reason: "limit" }]);
+          expect((await listing({ default: "x" })).problems).toEqual([{ reason: "file-shape" }]);
+          const problems = () => discoverPlayVersions(cwd).then((found) => found.problems);
+          await write(".glitchless/play.json", '{"versions":[}');
+          expect(await problems()).toEqual([{ reason: "file-json" }]);
           await write(".glitchless/play.json", JSON.stringify(configuration) + " ".repeat(32768));
-          expect(await discoverPlayVersions(cwd)).toEqual([]);
+          expect(await problems()).toEqual([{ reason: "file-size" }]);
+          expect(await discover(cwd)).toEqual([]);
           await write("manifest.json", JSON.stringify(configuration));
           await NodeFSP.unlink(path(".glitchless/play.json"));
           await NodeFSP.symlink(path("manifest.json"), path(".glitchless/play.json"));
-          expect(await discoverPlayVersions(cwd)).toEqual([]);
+          expect(await problems()).toEqual([{ reason: "file-linked" }]);
+          expect(await discover(cwd)).toEqual([]);
           await NodeFSP.symlink(path("web"), path("playable-link-abc123"), "dir");
           await write("web/Other.rbxl", "fixture");
           await write(
@@ -220,9 +321,9 @@ it.effect(
             'run/main_scene="res://../web/Arcade.html"',
           );
           await NodeFSP.link(path(page.path), path("Linked.rbxl"));
-          expect(await discoverPlayVersions(cwd)).toEqual([]);
+          expect(await discover(cwd)).toEqual([]);
           await write("Start.uproject", "{}");
-          const [selected] = await discoverPlayVersions(cwd);
+          const [selected] = await discover(cwd);
           expect(selected?.engine).toBe("unreal");
           await NodeFSP.rename(path("Start.uproject"), path("renamed.json"));
           await NodeFSP.symlink(path("renamed.json"), path("Start.uproject"));
@@ -269,12 +370,12 @@ it.effect(
           });
           await write("BloomNative", mach, 0o755);
           const list = async (platform: NodeJS.Platform) =>
-            (await discoverPlayVersions(cwd, platform)).map((v) => v.path).sort();
+            (await discover(cwd, platform)).map((v) => v.path).sort();
           expect(await list("linux")).toEqual(["racer"]);
           expect(await list("win32")).toEqual(["test.exe"]);
           expect(await list("darwin")).toEqual(["BloomNative", "Garden.app"]);
           if (HostProcess.Platform.defaultValue() === "darwin") {
-            const bundle = (await discoverPlayVersions(cwd)).find((v) => v.path.endsWith(".app"))!;
+            const bundle = (await discover(cwd)).find((v) => v.path.endsWith(".app"))!;
             expect(await nativeGameEntry(cwd, bundle)).toEqual({
               engine: "custom",
               entry: path("Garden.app"),
@@ -296,4 +397,66 @@ it.effect(
       ),
       Effect.provide(NodeServices.layer),
     ),
+);
+
+it.effect("plays a game whose own folder is a link, and still refuses links inside it", () =>
+  project.pipe(
+    Effect.flatMap(({ path, write }) =>
+      Effect.promise(async () => {
+        if (HostProcess.Platform.defaultValue() === "win32") return;
+        await write("drive/game/web/Arcade.html", "game");
+        await write("drive/game/project.godot", godot);
+        await write("drive/game/scenes/Main.tscn", "[gd_scene format=3]");
+        await write("outside/index.html", "private");
+        await write(
+          "drive/game/.glitchless/play.json",
+          JSON.stringify({
+            default: page.id,
+            versions: [page, { ...page, id: "out", name: "Outside", path: "out/index.html" }],
+          }),
+        );
+        await NodeFSP.symlink(path("outside"), path("drive/game/out"));
+        await NodeFSP.symlink(path("drive/game"), path("link"));
+        const linked = path("link");
+        const { versions, problems } = await discoverPlayVersions(linked);
+        expect(versions.map((v) => v.path)).toEqual([page.path, "project.godot"]);
+        expect(problems).toEqual([{ entry: "Outside", position: 2, reason: "linked" }]);
+        expect(await nativeGameEntry(linked, versions[1]!)).toEqual({
+          engine: "godot",
+          entry: path("drive/game/project.godot"),
+        });
+        expect(await webGameEntry(linked, page.path)).toBe(page.path);
+        expect(await webGameEntry(linked, "out/index.html")).toBeUndefined();
+        expect(await activeWebDefault(linked, page.path, [])).toBe(true);
+        await NodeFSP.rename(path("drive"), path("unplugged"));
+        expect(await discoverPlayVersions(linked)).toEqual({ versions: [], problems: [] });
+      }),
+    ),
+    Effect.provide(NodeServices.layer),
+  ),
+);
+
+it.effect("tells agents which entries Play lists and which it skipped", () =>
+  project.pipe(
+    Effect.flatMap(({ cwd, write, configure }) =>
+      Effect.promise(async () => {
+        await write(page.path, "game");
+        expect(await checkPlayMap(cwd)).toBeUndefined();
+        await configure({
+          versions: [{ ...page, path: "gone.html" }, { ...page, id: "a b" }, page],
+        });
+        expect(await checkPlayMap(cwd)).toEqual({
+          listed: [],
+          skipped: [
+            "Entry 1 (Arcade): the file does not exist.",
+            expect.stringMatching(/^Entry 2 \(Arcade\): id must start/),
+            "Entry 3 (Arcade): an earlier entry already uses this id.",
+          ],
+        });
+        await configure({ versions: [page] });
+        expect(await checkPlayMap(cwd)).toEqual({ listed: ["arcade"], skipped: [] });
+      }),
+    ),
+    Effect.provide(NodeServices.layer),
+  ),
 );

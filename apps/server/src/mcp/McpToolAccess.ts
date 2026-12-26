@@ -1,5 +1,6 @@
 import {
   type EnvironmentId,
+  isDelegatedAppThread,
   type OrchestrationV2LinkOrigin,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
@@ -285,15 +286,18 @@ const escalationDenied = (refusal: DispatchModeRefusal) =>
   });
 
 function assertWithinCrew(caller: Caller) {
-  return caller.caller?.glitchlessCrew
-    ? Effect.fail(
-        new OrchestratorMcpFailure({
-          code: "capability_denied",
-          message:
-            "This action is outside the crew. A lead can use t3_thread_send for its own eligible helpers and delegate_task for new work.",
-        }),
-      )
-    : Effect.void;
+  const thread = caller.caller;
+  if (!thread?.glitchlessCrew) return Effect.void;
+  return Effect.fail(
+    new OrchestratorMcpFailure({
+      code: "capability_denied",
+      message: isDelegatedAppThread(thread)
+        ? "Nothing was sent or changed. Your final reply goes to your lead automatically, so finish the assignment and put your results, questions and blockers there. Helpers cannot message, change or start other threads."
+        : thread.glitchlessCrew.mode === "solo"
+          ? "Nothing was sent or changed. This game is set to work without helpers, so do the task in this thread."
+          : "Nothing was sent or changed. A crew lead works on its own thread and its own helpers. Send a helper new instructions with t3_thread_send, stop its work with task_cancel, and start new work with delegate_task. t3_queue changes only your own thread's queue.",
+    }),
+  );
 }
 
 export interface StartedModes {

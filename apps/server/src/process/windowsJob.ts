@@ -122,31 +122,43 @@ const assignDescendants = (job: bigint, rootPid: number, rootCreated: bigint) =>
   }
 };
 
+export interface WindowsKillJob {
+  readonly add: (pid: number) => boolean;
+  readonly stop: () => void;
+}
+
 /**
  * Puts a running process and what it has started so far in a new job object. What they start
  * later joins the job and stays in it after its launching shell exits, so ending the job also
- * ends background work no tree kill reaches. Returns that ending, or undefined when the process
- * could not be put in a job.
+ * ends background work no tree kill reaches. Undefined when the process could not be put in a job.
  */
-export function windowsKillJob(pid: number): (() => void) | undefined {
+export function windowsKillJob(pid: number): WindowsKillJob | undefined {
   try {
     const job = call("CreateJobObjectW", [0n, 0n], true) as bigint;
     if (job === 0n) return undefined;
-    const target = openProcess(pid);
-    const assigned = target !== 0n && assign(job, target);
-    const created = assigned ? creationTime(target) : undefined;
-    if (target !== 0n) call("CloseHandle", [target], false);
-    if (!assigned) {
+    let ended = false;
+    const add = (root: number) => {
+      if (ended) return false;
+      const target = openProcess(root);
+      if (target === 0n) return false;
+      try {
+        if (!assign(job, target)) return false;
+        const created = creationTime(target);
+        if (created !== undefined) {
+          try {
+            assignDescendants(job, root, created);
+          } catch {}
+        }
+        return true;
+      } finally {
+        call("CloseHandle", [target], false);
+      }
+    };
+    if (!add(pid)) {
       call("CloseHandle", [job], false);
       return undefined;
     }
-    if (created !== undefined) {
-      try {
-        assignDescendants(job, pid, created);
-      } catch {}
-    }
-    let ended = false;
-    return () => {
+    const stop = () => {
       if (ended) return;
       ended = true;
       try {
@@ -154,6 +166,7 @@ export function windowsKillJob(pid: number): (() => void) | undefined {
         call("CloseHandle", [job], false);
       } catch {}
     };
+    return { add, stop };
   } catch {
     return undefined;
   }

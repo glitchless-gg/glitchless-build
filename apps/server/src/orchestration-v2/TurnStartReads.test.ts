@@ -1,11 +1,15 @@
 import { assert, it } from "@effect/vitest";
 import {
   CheckpointScopeId,
+  ContextHandoffId,
+  ContextTransferId,
   NodeId,
   EventId,
   MessageId,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
+  ProviderThreadId,
   RunId,
   RuntimeRequestId,
   ThreadId,
@@ -290,6 +294,10 @@ it.effect.each(["sqlite"] as const)(
       assert.deepEqual(yield* store.getTurnStartHistory(threadId, [oldRunId]), [item]);
       assert.deepEqual(yield* store.getTurnStartHistory(threadId, [runId]), []);
       assert.deepEqual(yield* store.getTurnStartHistory(threadId, []), []);
+      let visited = 0;
+      assert.equal(yield* store.sumTurnStartHistory(threadId, () => ++visited, 10), 1);
+      assert.equal(yield* store.sumTurnStartHistory(threadId, () => ++visited, 0), 0);
+      assert.equal(visited, 1);
       const resultId = TurnItemId.make("interrupt-result");
       assert.isTrue(yield* store.hasUnpairedRunInterruptRequest(threadId, item.id, resultId));
       assert.isFalse(yield* store.hasUnpairedRunInterruptRequest(threadId, resultId, item.id));
@@ -482,5 +490,114 @@ it.effect.each(["sqlite"] as const)(
         "message-file",
         recordingId,
       ]);
+
+      // Omitted IDs reach the start only from a handoff it can deliver, count as covered or write back.
+      const here = ProviderThreadId.make("provider-thread:here");
+      const elsewhere = ProviderThreadId.make("provider-thread:elsewhere");
+      yield* store.apply({
+        id: EventId.make("event:provider-thread:here"),
+        type: "provider-thread.updated",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: here,
+          driver: ProviderDriverKind.make("codex"),
+          providerInstanceId: instanceId,
+          providerSessionId: null,
+          appThreadId: threadId,
+          ownerNodeId: null,
+          nativeThreadRef: {
+            driver: ProviderDriverKind.make("codex"),
+            nativeId: "native:here",
+            strength: "strong",
+          },
+          nativeConversationHeadRef: null,
+          status: "idle",
+          firstRunOrdinal: null,
+          lastRunOrdinal: null,
+          handoffIds: [],
+          forkedFrom: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+      });
+      const earlierRunId = RunId.make("run:earlier");
+      const forkTransferId = ContextTransferId.make("transfer:fork");
+      yield* store.apply({
+        id: EventId.make("event:transfer:fork"),
+        type: "context-transfer.created",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: forkTransferId,
+          type: "fork",
+          sourceThreadId: other,
+          targetThreadId: threadId,
+          sourcePoint: { threadId: other },
+          basePoint: null,
+          sourceProviderInstanceId: instanceId,
+          targetProviderInstanceId: instanceId,
+          targetRunId: earlierRunId,
+          status: "resolved_portable",
+          resolution: null,
+          createdBy: "user",
+          error: null,
+          createdAt: now,
+          updatedAt: now,
+          consumedAt: null,
+        },
+      });
+      const omitted = [TurnItemId.make("item:omitted")];
+      const taken = (nativeThreadId = "native:earlier") => ({
+        nativeThreadId,
+        status: "inline" as const,
+        itemIds: [item.id],
+        omittedItemIds: omitted,
+      });
+      const handoffCases = [
+        ["elsewhere", earlierRunId, elsewhere, taken()],
+        ["here", earlierRunId, here, taken()],
+        ["for this run", runId, elsewhere, taken()],
+        ["undelivered", earlierRunId, elsewhere, undefined],
+        ["fork history", earlierRunId, elsewhere, taken(), forkTransferId],
+        ["in this session", earlierRunId, elsewhere, taken("native:here")],
+      ] as const;
+      for (const [name, targetRunId, toProviderThreadId, delivery, transferId] of handoffCases) {
+        yield* store.apply({
+          id: EventId.make(`event:handoff:${name}`),
+          type: "context-handoff.updated",
+          threadId,
+          runId: targetRunId,
+          occurredAt: now,
+          payload: {
+            id: ContextHandoffId.make(name),
+            transferId,
+            threadId,
+            targetRunId,
+            fromProviderThreadIds: [],
+            toProviderThreadId,
+            coveredRunOrdinals: { from: 1, to: 1 },
+            strategy: "full_thread_summary",
+            status: "ready",
+            summaryMessageId: null,
+            summaryText: "Earlier work",
+            history: { messages: [], coverage: "", omittedItems: 1, omittedItemIds: omitted },
+            delivery,
+            createdByProviderInstanceId: null,
+            createdAt: now,
+            updatedAt: now,
+          },
+        });
+      }
+      yield* putRun({ ...run, ordinal: 3, providerThreadId: here });
+      const { contextHandoffs } = yield* store.getTurnStartContext(threadId, runId);
+      for (const [name, , , delivery] of handoffCases) {
+        const read = contextHandoffs.find((handoff) => handoff.id === name)!;
+        const ids = name === "elsewhere" ? undefined : omitted;
+        assert.equal(read.history?.omittedItems, 1, name);
+        assert.deepEqual(read.history?.omittedItemIds, ids, name);
+        assert.deepEqual(read.delivery?.omittedItemIds, delivery && ids, name);
+        assert.deepEqual(read.delivery?.itemIds, delivery && [item.id], name);
+      }
     }).pipe(Effect.provide(layerDatabase)),
 );

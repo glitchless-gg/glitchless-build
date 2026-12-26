@@ -398,6 +398,13 @@ it.effect("starts a named project as a committed repository, and suffixes a take
           );
         });
         assert.deepEqual(yield* inspect(), { engine: "web", status: "starter" });
+        const linked = path.join(root, "moved-to-a-drive");
+        yield* fileSystem.symlink(initial, linked);
+        assert.deepEqual(yield* inspectStarter(path, root, linked), {
+          engine: "web",
+          status: "starter",
+        });
+        yield* fileSystem.remove(linked);
         const withCover = yield* inspectGameEntries(
           path,
           root,

@@ -63,6 +63,7 @@ function CrewPreview({ theme }: { theme: CrewTheme | null }) {
     <div className="grid min-w-0 grid-cols-1 gap-2.5">
       <div
         data-crew="preview"
+        className="container-unskipped"
         data-effect={effect}
         style={{ "--signal": theme?.accent ?? "#3affe0" } as CSSProperties}
       >

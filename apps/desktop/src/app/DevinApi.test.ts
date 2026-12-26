@@ -113,6 +113,26 @@ describe("Devin cloud API", () => {
     });
   });
 
+  it.each([
+    ["an account without playbooks", 410, 200, { ok: true, value: undefined }],
+    ["a bad key", 401, 401, { ok: false, error: "auth" }],
+    // A key that can only view sessions must not connect: it can't start one.
+    ["a key that can't use sessions", 403, 200, { ok: false, error: "denied" }],
+    ["a limited key without playbooks", 410, 403, { ok: false, error: "denied" }],
+    ["a wrong organization", 404, 404, { ok: false, error: "missing" }],
+    ["a wrong organization without playbooks", 410, 404, { ok: false, error: "missing" }],
+  ])("checks %s", async (_, playbooks, sessions, result) => {
+    const statuses = new Map([
+      [`${base}/playbooks?first=1`, playbooks],
+      [`${base}/sessions?first=1`, sessions],
+    ]);
+    const api = makeDevinApi(async (url, init) => {
+      expect(init?.method).toBe("GET");
+      return Response.json({ items: [] }, { status: statuses.get(String(url)) ?? 500 });
+    });
+    expect(await api.check(auth)).toEqual(result);
+  });
+
   it("confirms a short creation receipt with one read and never replays the start", async () => {
     const id = "abc123de".repeat(4);
     const org = "fedcba98".repeat(4);

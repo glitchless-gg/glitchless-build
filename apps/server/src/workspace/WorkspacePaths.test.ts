@@ -39,6 +39,26 @@ it.layer(layerTest)("WorkspacePathsLive", (it) => {
       }),
     );
 
+    it.effect("tells a link to an unplugged drive from a missing folder", () =>
+      Effect.gen(function* () {
+        const workspacePaths = yield* WorkspacePaths.WorkspacePaths;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir();
+        const linked = path.join(cwd, "game");
+        yield* fileSystem.symlink(path.join(cwd, "drive"), linked);
+        const reason = (folder: string) =>
+          workspacePaths.normalizeWorkspaceRoot(folder).pipe(
+            Effect.flip,
+            Effect.map((error) => "brokenLink" in error && error.brokenLink),
+          );
+
+        expect(yield* reason(linked)).toBe(true);
+        expect(yield* reason(path.join(linked, "nested"))).toBe(true);
+        expect(yield* reason(path.join(cwd, "gone"))).toBeFalsy();
+      }),
+    );
+
     it.effect("keeps trailing whitespace in a folder name", () =>
       Effect.gen(function* () {
         const workspacePaths = yield* WorkspacePaths.WorkspacePaths;

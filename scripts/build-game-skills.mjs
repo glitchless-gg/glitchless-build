@@ -88,7 +88,7 @@ function publicText(name) {
   if (
     !file.trim() ||
     file.includes("\0") ||
-    /(?:\/Users\/|\/home\/|~\/|[A-Z]:\\|\$HOME|https?:|file:|BEGIN [A-Z ]*PRIVATE|gh[pso]_|sk-[\w_-]{12}|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|\b(?:ws|p)_[a-z0-9]{12,})/i.test(
+    /(?:\/Users\/|\/home\/|~\/|[A-Z]:\\|\$HOME|https?:|file:|BEGIN [A-Z ]*PRIVATE|gh[pso]_|(?<![a-z0-9])sk-[\w-]{12}|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|\b(?:ws|p)_[a-z0-9]{12,})/i.test(
       file,
     )
   )
