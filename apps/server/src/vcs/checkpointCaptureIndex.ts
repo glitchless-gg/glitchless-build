@@ -25,7 +25,8 @@ const MAX_INDEXES = 32;
 const MAX_CLAIM_ATTEMPTS = 2;
 // A timeout says the machine or the new files are slow, not that the index is wrong, and a large
 // folder cannot be rebuilt in time. But a sound index can lag so far behind a branch switch that a
-// rebuild from the user's index is quicker, so timeouts in a row still lead to one.
+// rebuild from the user's index is quicker, so timeouts in a row still lead to one, unless the
+// folder's last rebuild ran out of time as well.
 const TIMEOUTS_BEFORE_REBUILD = 2;
 const LIST_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 /**
@@ -33,7 +34,7 @@ const LIST_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
  * It can reach gigabytes, so checkpoints neither save it nor touch it when restoring.
  */
 export const CREW_SCRATCH_GLOB = "**/.glitchless/runs/";
-const CREW_SCRATCH_PATH = /(?:^|\/)\.glitchless\/runs\//;
+export const CREW_SCRATCH_PATH = /(?:^|\/)\.glitchless\/runs\//;
 
 const operation = VcsProcess.CHECKPOINT_CAPTURE_OPERATION;
 
@@ -166,6 +167,7 @@ export const make = (
   // By folder, how many captures in a row failed on its shared indexes. At the limit the next one
   // rebuilds, once; if that fails too, the one after starts from an index again.
   const failures = new Map<string, number>();
+  const rebuildTimedOut = new Set<string>();
   const folderKey = ({ directory }: Location) =>
     path.join(path.dirname(directory), folderOf(path.basename(directory)));
   /** Notes that a capture from a kept index, or the check of one, failed. */
@@ -178,9 +180,21 @@ export const make = (
         key,
         error._tag === "VcsProcessTimeoutError"
           ? (failures.get(key) ?? 0) + 1
-          : TIMEOUTS_BEFORE_REBUILD,
+          : Number.POSITIVE_INFINITY,
       );
     });
+  /** Notes that a capture that started without a kept index failed. */
+  const noteRebuildFailure = (location: Location, error: VcsError) =>
+    Effect.sync(() => {
+      if (error._tag === "VcsProcessTimeoutError") rebuildTimedOut.add(folderKey(location));
+    });
+  const mustRebuild = (key: string) => {
+    const failed = failures.get(key) ?? 0;
+    return (
+      failed === Number.POSITIVE_INFINITY ||
+      (failed >= TIMEOUTS_BEFORE_REBUILD && !rebuildTimedOut.has(key))
+    );
+  };
 
   /**
    * What decides the blob `git add` records for a file whose stat is unchanged, outside the files
@@ -538,7 +552,7 @@ export const make = (
     function* (input: ClaimInput) {
       const { directory, cwd } = input.location;
       const key = folderKey(input.location);
-      if (!input.despiteFailures && (failures.get(key) ?? 0) >= TIMEOUTS_BEFORE_REBUILD) {
+      if (!input.despiteFailures && mustRebuild(key)) {
         failures.delete(key);
         return undefined;
       }
@@ -757,6 +771,7 @@ export const make = (
       );
       yield* fileSystem.rename(`${metaFile}.tmp`, metaFile);
       failures.delete(folderKey(input.location));
+      rebuildTimedOut.delete(folderKey(input.location));
       yield* Effect.forEach(
         (yield* fileSystem.readDirectory(directory)).filter(
           (entry) => entry.startsWith("index.") && entry !== indexName,
@@ -795,5 +810,14 @@ export const make = (
       ),
   );
 
-  return { locate, fingerprint, claim, noteFailure, unchanged, attributesChanged, save };
+  return {
+    locate,
+    fingerprint,
+    claim,
+    noteFailure,
+    noteRebuildFailure,
+    unchanged,
+    attributesChanged,
+    save,
+  };
 };

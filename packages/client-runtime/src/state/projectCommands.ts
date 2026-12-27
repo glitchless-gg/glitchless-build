@@ -289,6 +289,27 @@ export function createProjectEnvironmentAtoms<R, E>(
         key: ({ environmentId, input }) => environmentId + ":" + input.projectId,
       },
     }),
+    undoStatus: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:projects:undo-status",
+      tag: WS_METHODS.projectsUndoStatus,
+      staleTimeMs: 0,
+    }),
+    undoScan: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:undo-scan",
+      tag: WS_METHODS.projectsUndoStatus,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId, input }) => environmentId + ":" + input.projectId,
+      },
+    }),
+    undoChange: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:undo-change",
+      tag: WS_METHODS.projectsUndoChange,
+      concurrency: {
+        mode: "serial",
+        key: ({ environmentId, input }) => "undo:" + environmentId + ":" + input.projectId,
+      },
+    }),
     assetBoard: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:asset-board",
       tag: WS_METHODS.projectsAssetBoard,

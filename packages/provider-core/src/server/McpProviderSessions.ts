@@ -57,6 +57,12 @@ export interface KeptApprovalRequest extends T3ApprovalRequest {
   readonly approved?: boolean | undefined;
 }
 
+type AskInApp = (request: T3ApprovalRequest) => Effect.Effect<boolean | undefined>;
+type AskThreadInApp = (
+  threadId: ThreadId,
+  request: T3ApprovalRequest,
+) => Effect.Effect<boolean | undefined>;
+
 interface ToolResultState {
   readonly entries: ReadonlyMap<ThreadId, ReadonlyArray<KeptToolResult>>;
   readonly epochs: ReadonlyMap<ThreadId, number>;
@@ -138,6 +144,10 @@ export class McpProviderSessions extends Context.Service<
     readonly areToolResultImagesRecovered: (
       providerInstanceId: ProviderInstanceId,
     ) => Effect.Effect<boolean>;
+    // For an agent whose client would answer for the person: its adapter shows the request
+    // itself. `ask` gives their answer, or undefined when the thread has no turn to ask in.
+    readonly asksInApp: (threadId: ThreadId, ask: AskInApp) => Effect.Effect<void>;
+    readonly askInApp: AskThreadInApp;
     readonly areApprovalRequestsShown: (
       providerInstanceId: ProviderInstanceId,
     ) => Effect.Effect<boolean>;
@@ -261,6 +271,7 @@ interface ThreadStoreState {
   readonly htmlRenders: ReadonlyMap<ThreadId, ReadonlyArray<KeptHtmlRender>>;
   readonly toolResultState: ToolResultState;
   readonly approvalRequests: ReadonlyMap<ThreadId, ReadonlyArray<KeptApprovalRequest>>;
+  readonly askers: ReadonlyMap<ThreadId, AskInApp>;
 }
 
 const make = Effect.gen(function* () {
@@ -269,6 +280,7 @@ const make = Effect.gen(function* () {
     htmlRenders: new Map(),
     toolResultState: { entries: new Map(), epochs: new Map() },
     approvalRequests: new Map(),
+    askers: new Map(),
   });
   const approvalRequestsShownBy = yield* Ref.make<ReadonlySet<ProviderInstanceId>>(new Set());
   const toolResultImagesRecoveredBy = yield* Ref.make<ReadonlySet<ProviderInstanceId>>(new Set());
@@ -303,6 +315,7 @@ const make = Effect.gen(function* () {
           htmlRenders: withoutThread(current.htmlRenders, config.threadId),
           toolResultState: clearThreadToolResults(current.toolResultState, config.threadId),
           approvalRequests: withoutThread(current.approvalRequests, config.threadId),
+          askers: withoutThread(current.askers, config.threadId),
         };
       });
     }),
@@ -315,6 +328,7 @@ const make = Effect.gen(function* () {
         htmlRenders: withoutThread(current.htmlRenders, threadId),
         toolResultState: clearThreadToolResults(current.toolResultState, threadId),
         approvalRequests: withoutThread(current.approvalRequests, threadId),
+        askers: withoutThread(current.askers, threadId),
       }));
     }),
     recordHtmlRender: Effect.fn("McpProviderSessions.recordHtmlRender")(
@@ -477,6 +491,15 @@ const make = Effect.gen(function* () {
         );
       },
     ),
+    asksInApp: Effect.fn("McpProviderSessions.asksInApp")(function (threadId, ask) {
+      return Ref.update(store, (current) => ({
+        ...current,
+        askers: new Map(current.askers).set(threadId, ask),
+      }));
+    }),
+    askInApp: Effect.fn("McpProviderSessions.askInApp")(function* (threadId, request) {
+      return yield* (yield* Ref.get(store)).askers.get(threadId)?.(request) ?? Effect.undefined;
+    }),
     showsApprovalRequests: Effect.fn("McpProviderSessions.showsApprovalRequests")(
       function (providerInstanceId) {
         return Ref.update(approvalRequestsShownBy, (current) =>

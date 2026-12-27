@@ -18929,6 +18929,11 @@
     ],
     " to include it in your message."
   ],
+  "caea0e1cd269f1b9": "Undo points aren't being saved",
+  "30440ee36b7c6f5e": "The project is probably too big to save in one go. Repair it or skip a big folder.",
+  "afeee3f51617d595": "Undo settings",
+  "73680639eb3c2db0": "Ask agent to fix it",
+  "665d81a032d74978": "Dismiss undo points notice",
   "8a2d2c84b7651e57": "Side chat waiting",
   "cf1deab87ce46a07": "Subagent waiting",
   "2a2fa55f8a6965af": "Goal objective",
@@ -23283,6 +23288,8 @@
   "5d2e90dbdcde569a": "Selected models can read the game folder and brief. Each uses your provider allowance.",
   "36b99731fed66f04": "Entrance",
   "9c96a34d6171872c": "Couldn’t save your crew. Check device storage and try again.",
+  "7796bae5590fe610": "Close crew samples",
+  "f69951f1bc93f7fc": "Close. They stay in Crew studio.",
   "5a369adb9cc2674b": [
     "Review ",
     [
@@ -33331,6 +33338,259 @@
   "d2ad2df4c015f417": "Grouping rule decides how each checkout joins project groups in the sidebar. Changing it can move a checkout to a different project.",
   "0bdf6ae2117b6c23": "Can't find a setting? Keep this project picked above and hop to any other settings page.",
   "3310e10f1efdc9bd": "Choose icon",
+  "b447d6cc43e835b5": "On",
+  "4c8f6f7269553b1d": "Only when I ask",
+  "9fd2455df00d8fba": "Work copy",
+  "6398f3cbe0022c3d": "Snapshot",
+  "6d0ec9ca089868ee": "Renders",
+  "b3b3e3701b8087fc": "Engine cache",
+  "e9fddb75efb0ae6b": "This project doesn't use Git, so it has no undo history.",
+  "4d3c3be2741e4133": "Choose a folder inside this project that isn't its own repository.",
+  "ac55d4ae3c1230ca": "An agent is working in this project. Try again when it's done.",
+  "af212be13ad29120": "That is no longer there.",
+  "c20764d790638ecf": "Choose how much to keep first.",
+  "42a0f5e6a33287c0": "Git tracks files in that folder, so it wasn't deleted.",
+  "3fb1f55541ca0671": "That folder has its own Git repository, so it wasn't deleted.",
+  "1aadb660bccb93e6": "This project's history is too big to work that out.",
+  "acb2ddd6e1615411": "Saving took too long. Turn on repair mode, then try again.",
+  "5ce9fa24a90f4e04": "That didn't work. Try again.",
+  "5476153d49517fd0": "There is a lot to save, so it won't start by itself. Turn it on, or skip a big folder.",
+  "f717454458154144": "There isn't enough free disk space.",
+  "8425609dc8742edd": "It ran out of time and will carry on later.",
+  "04dce027d65e92fe": "It tries again after the next failure. If it keeps stopping, skip a big folder.",
+  "14ddc62bb1653762": "Couldn't change undo settings",
+  "bfc8eadd06ff2fad": "Undo checkpoints",
+  "7cd0fc73271303fd": "Turn off undo for this project? You won't be able to undo what agents change from now on. Checkpoints you already have stay.",
+  "c6ddfeb447db07f4": "Only save when you ask? You won't be able to undo a turn unless you saved a point before it. Checkpoints you already have stay.",
+  "ae8c126db79d3e48": [
+    "Skip “",
+    [
+      "folder"
+    ],
+    "”? Nothing in it can be undone while it is skipped. No files are deleted."
+  ],
+  "59a000d7ec35a128": "Repair mode",
+  "2c66c20bf1e80fc5": "For projects too big to save in one go. Saves them in small steps in the background, which can use as much disk space as the files. Turns on by itself after 3 timeouts in a row.",
+  "6c41792d1eeb9b57": "Waiting to be saved",
+  "68088bc3edc50943": "Finds new files that aren't saved yet and the folders that take the most space. Takes up to 30 seconds.",
+  "901353009dc6d345": "Check",
+  "ce4fd9a48118c543": [
+    "Skip ",
+    [
+      "folder"
+    ]
+  ],
+  "2c71e18f4e906c56": "Skipped folders",
+  "9188bdb90d580b97": "Nothing in these folders can be undone. Skipping never deletes files.",
+  "4b7c9ebcb5ecf636": "Folder to skip",
+  "ff8c2798a43a0589": "Folder, such as Renders/Tests",
+  "517c1a90f9a309ce": "Skip folder",
+  "ee50b2140fb479e8": [
+    "Delete “",
+    [
+      "folder"
+    ],
+    "” and everything in it? This can't be undone."
+  ],
+  "245e9fc0a91ee584": "Saved points",
+  "ec8e65bfd78f5f2e": "Moments worth going back to, such as “Combat feels right”. Cleaning up never removes them.",
+  "d44174fda27dd3cf": "Name for this point",
+  "780a415b1acb3d86": "Name this point",
+  "871bac8db704c37c": "Save now",
+  "3fb45633b4cdd28c": [
+    "Go back to “",
+    [
+      "name"
+    ],
+    "”? Your files change to how they were then. How they are now is saved first, so you can come back. Skipped folders stay as they are."
+  ],
+  "3ee1b811744e4bff": [
+    "Remove the saved point “",
+    [
+      "name"
+    ],
+    "”? You won't be able to go back to it."
+  ],
+  "0f68f83297f9d8e0": "Nothing to clean up",
+  "55a1e744b53c58d6": "Checkpoints from the last few minutes always stay.",
+  "a214e87d799fa9c7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Remove ",
+          [
+            "count"
+          ],
+          " old checkpoint and free about ",
+          [
+            "freed"
+          ],
+          "? You won't be able to undo back to it. Saved points stay."
+        ],
+        "other": [
+          "Remove ",
+          [
+            "count"
+          ],
+          " old checkpoints and free about ",
+          [
+            "freed"
+          ],
+          "? You won't be able to undo back to them. Saved points stay."
+        ]
+      }
+    ]
+  ],
+  "28a4efc7ab8cbaab": [
+    "Freed about ",
+    [
+      "freed"
+    ]
+  ],
+  "d1cef726ab61613a": [
+    "The last ",
+    [
+      "count"
+    ],
+    " checkpoints failed."
+  ],
+  "09408a24c1082732": [
+    "Failed today: ",
+    [
+      "count"
+    ],
+    "."
+  ],
+  "81a3331fa96fadce": "Turned on by itself because checkpoints kept timing out.",
+  "5f96c69980463cd2": "Turned on by Glitchy.",
+  "17db735a900c66fa": [
+    "Saving now. Files saved so far: ",
+    [
+      "saved"
+    ],
+    "."
+  ],
+  "00d69f2b6a055b06": [
+    "Saving now. Files saved so far: ",
+    [
+      "saved"
+    ],
+    ". About ",
+    [
+      "left"
+    ],
+    " left."
+  ],
+  "67502134865009ff": "Nothing is waiting.",
+  "2ef95de8055d711a": [
+    "At least ",
+    [
+      "size"
+    ],
+    " is waiting. Files: ",
+    [
+      "files"
+    ],
+    ". The project is too big to count it all."
+  ],
+  "48f962dd801c4681": [
+    "About ",
+    [
+      "size"
+    ],
+    " is waiting. Files: ",
+    [
+      "files"
+    ],
+    "."
+  ],
+  "b6dabfbfcf0207b7": [
+    [
+      "size"
+    ],
+    ", files: ",
+    [
+      "files"
+    ]
+  ],
+  "c2fcf0fa0af78527": "Not on disk now.",
+  "095d174241a55242": [
+    "Delete ",
+    [
+      "folder"
+    ]
+  ],
+  "e8ca3d273a90a743": [
+    "Stop skipping ",
+    [
+      "folder"
+    ]
+  ],
+  "acc6bd4e5308e542": "Saved by Glitchy",
+  "5cc80ad86ba43036": "Saved automatically",
+  "54fe81dca8023b61": [
+    "Go back to ",
+    [
+      "name"
+    ]
+  ],
+  "a6256e93c82bea1a": "Everything",
+  "ace6ffe7b2bd47eb": "Checkpoints",
+  "bc14c086d37a44c8": "How many checkpoints to keep. Nothing is removed until you clean up, and you see how much space it frees first.",
+  "92e862ca4e84683b": [
+    "Checkpoints now: ",
+    [
+      "count"
+    ]
+  ],
+  "be02a39da36e3995": "Keep fewer",
+  "a1772bc5666b6b6a": "Amount to keep",
+  "da4b834b4ce941c2": "Keep more",
+  "c0f36f9829665dbf": "What to keep",
+  "b85fb2e40ab8a7e4": "Saves your project before and after each turn, so you can undo changes.",
+  "780c1fbfec57b0bc": "Nothing saved yet.",
+  "8347dda81fd2e1f3": [
+    "Last saved ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "fe67c7daa47232b5": [
+    "Finished ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "bc4ca72f9a226171": [
+    "Stopped ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "be0d6e2278f155e4": [
+    "Checked ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "492aba6b46897ff1": "Temporary, finished",
+  "9118c52ed0060b17": "Temporary",
+  "cbb2828e292dcf3b": "Delete folder",
+  "2cbcffc99242bb06": "Stop skipping",
+  "454bb336dd9f898e": "Go back",
+  "2dd1fea50f2769cc": "Everything",
+  "fff5a5e007c288d9": "Checkpoints",
+  "4136d5945bff7040": "Clean up…",
   "57cc67e1baa9d0ed": "Undo history",
   "ce4f783f0089d57c": "Disk space used",
   "36356cd3ac2b2beb": "Your project is saved as you work with an agent, so you can undo changes. Checking how much space that uses can take up to a minute.",
@@ -33379,10 +33639,8 @@
       }
     ]
   ],
-  "e9fddb75efb0ae6b": "This project doesn't use Git, so it has no undo history.",
   "50fa735df7113151": "This project's history is too big to measure in a minute.",
   "bbb3b4b7abc481c1": "Couldn't check the undo history. Try again.",
-  "901353009dc6d345": "Check",
   "c2a156c79373dce9": "Create command",
   "bdcdd717b7d6bdb4": "Remove command",
   "fde32582280275c3": "Worktree layout",
@@ -35304,7 +35562,6 @@
   "4163cfa6a394f351": "Zen",
   "85ac30df7483e3fa": "Status only",
   "f3941fb9826ff5bc": "Status and messages",
-  "a6256e93c82bea1a": "Everything",
   "44f0287ad13c4ac1": "Never",
   "2fcaef7c15ea7ab2": "Could not confirm update",
   "a03f1edc7c67a30c": "Update confirmation failed.",
@@ -38559,7 +38816,7 @@
   "2188f8c4a49df39f": "pull request pr guided review guide preferences taste prompt custom",
   "461a015c5a76d153": "commands scripts setup run dev server checkout worktree t3.json import",
   "fa837fdbe5649031": "tracked folders multi repo workspace code-workspace rescan add folder",
-  "ad8bdade281b0f1a": "disk storage space size git folder large files checkpoints saved points",
+  "17de52e70de12bfe": "disk storage space size git folder large files checkpoints saved points repair mode skip folders keep clean up restore go back",
   "56530cce23d87a06": "Environment icon",
   "1101a5eddb2993e3": "machine glyph sidebar mac mini studio laptop desktop server cloud vm",
   "5c848638dd4603b3": "turn off on disable enable local server agents remote only restart",

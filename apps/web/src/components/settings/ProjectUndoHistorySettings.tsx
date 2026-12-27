@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import type { UndoHistoryUsage } from "@t3tools/contracts";
 import { part, plural, useGT } from "gt-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatBytes } from "../../lib/formatBytes";
@@ -11,6 +11,7 @@ import { useEnvironments } from "../../state/environments";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
+import { ProjectUndoControls } from "./ProjectUndoControls";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 
 /** What each checkout's undo history takes on disk, measured only when asked. */
@@ -35,11 +36,16 @@ export function ProjectUndoHistorySettings({
   return (
     <SettingsSection id="project-undo-history" title={gt`Undo history`}>
       {checkouts.map((member) => (
-        <CheckoutUndoHistory
-          key={member.physicalProjectKey}
-          member={member}
-          showCheckout={checkouts.length > 1}
-        />
+        <Fragment key={member.physicalProjectKey}>
+          {environments.some(
+            (environment) =>
+              environment.environmentId === member.environmentId &&
+              environment.serverConfig?.environment.capabilities.projectUndo === true,
+          ) ? (
+            <ProjectUndoControls member={member} showCheckout={checkouts.length > 1} />
+          ) : null}
+          <CheckoutUndoHistory member={member} showCheckout={checkouts.length > 1} />
+        </Fragment>
       ))}
     </SettingsSection>
   );

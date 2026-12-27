@@ -35,6 +35,36 @@ export function findRevertCheckpoint(
   );
 }
 
+const FAILURES_BEFORE_NOTICE = 2;
+
+/**
+ * Set while a thread's latest turns could not be saved, with when one last was. A single failure
+ * can be a busy machine, so it takes two in a row.
+ */
+export function failingUndoPoints(
+  projection: Pick<OrchestrationV2ThreadProjection, "checkpoints"> | null,
+): { readonly lastSavedAt: string | null } | null {
+  let failures = 0;
+  for (const checkpoint of [...(projection?.checkpoints ?? [])].reverse()) {
+    // Tracked repositories have no turn ordinal; a failure there leaves the thread's own folder.
+    if (
+      checkpoint.appRunOrdinal === null ||
+      checkpoint.runId === null ||
+      checkpoint.conversationOnly === true ||
+      checkpoint.status === "stale"
+    )
+      continue;
+    if (checkpoint.status === "error") {
+      failures += 1;
+      continue;
+    }
+    return failures < FAILURES_BEFORE_NOTICE
+      ? null
+      : { lastSavedAt: DateTime.formatIso(checkpoint.capturedAt) };
+  }
+  return failures < FAILURES_BEFORE_NOTICE ? null : { lastSavedAt: null };
+}
+
 export interface ThreadCheckpointSummary {
   readonly checkpointId?: CheckpointId;
   readonly scopeId?: CheckpointScopeId;

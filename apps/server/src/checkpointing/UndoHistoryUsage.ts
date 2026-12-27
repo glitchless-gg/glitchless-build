@@ -6,14 +6,11 @@ import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 
 import * as CheckpointCaptureIndex from "../vcs/checkpointCaptureIndex.ts";
-import { CHECKPOINT_REFS_PREFIX } from "../vcs/VcsDriver.ts";
-import * as VcsProcess from "../vcs/VcsProcess.ts";
+import { CHECKPOINT_REFS_PREFIX, SAVED_REFS_PREFIX } from "../vcs/VcsDriver.ts";
+import * as UndoGit from "./undoGit.ts";
 
 const operation = "UndoHistoryUsage.measure";
-const TIME_LIMIT_MS = 60_000;
-// Two million object names take about 100 MB of memory.
-const MAX_OBJECTS = 2_000_000;
-const CHECKPOINT_REFS = ["refs/t3/checkpoints", CHECKPOINT_REFS_PREFIX];
+const CHECKPOINT_REFS = ["refs/t3/checkpoints", CHECKPOINT_REFS_PREFIX, SAVED_REFS_PREFIX];
 /** Git LFS keeps a pointer below this size in Git and the file itself outside it. */
 const LFS_POINTER_MAX_BYTES = 1_024;
 const LFS_POINTER =
@@ -28,49 +25,9 @@ const measuring = Semaphore.makeUnsafe(1);
  */
 export const measure = Effect.fn("UndoHistoryUsage.measure")(
   function* (cwd: string) {
-    const vcsProcess = yield* VcsProcess.VcsProcess;
+    const { git, stream, streamLines } = yield* UndoGit.reader(operation, cwd);
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const git = (args: ReadonlyArray<string>, options?: Partial<VcsProcess.VcsProcessInput>) =>
-      vcsProcess.run({
-        operation,
-        command: "git",
-        cwd,
-        args,
-        lowPriority: true,
-        timeoutMs: TIME_LIMIT_MS,
-        // A partial clone would download what it lacks to measure it.
-        env: { GIT_NO_LAZY_FETCH: "1" },
-        ...options,
-      });
-    /** Feeds output through `read` as it arrives, since it can be larger than memory allows. */
-    const stream = (
-      args: ReadonlyArray<string>,
-      read: (text: string) => void,
-      options?: Partial<VcsProcess.VcsProcessInput>,
-    ) =>
-      git(args, {
-        ...options,
-        maxOutputBytes: 1,
-        outputMode: "truncate",
-        onStdoutChunk: (chunk) => read(Buffer.from(chunk).toString("latin1")),
-      });
-    const streamLines = (
-      args: ReadonlyArray<string>,
-      readLine: (line: string) => void,
-      options?: Partial<VcsProcess.VcsProcessInput>,
-    ) => {
-      let rest = "";
-      return stream(
-        args,
-        (text) => {
-          const lines = (rest + text).split("\n");
-          rest = lines.pop() ?? "";
-          for (const line of lines) readLine(line);
-        },
-        options,
-      );
-    };
     const sizeOf = (file: string) =>
       fileSystem.stat(file).pipe(
         Effect.map((info) => (info.type === "File" ? Number(info.size) : 0)),
@@ -115,7 +72,7 @@ export const measure = Effect.fn("UndoHistoryUsage.measure")(
         });
       let tooMany = false;
       yield* listObjects([...checkpoints, "--not", ...everythingElse], (oid) => {
-        if (undoOnly.size < MAX_OBJECTS) undoOnly.add(oid);
+        if (undoOnly.size < UndoGit.MAX_OBJECTS) undoOnly.add(oid);
         else tooMany = true;
       });
       if (tooMany) return { outcome: "too-large" } as const;
@@ -187,7 +144,7 @@ export const measure = Effect.fn("UndoHistoryUsage.measure")(
   (effect, cwd) =>
     measuring.withPermits(1)(
       effect.pipe(
-        Effect.timeoutOption(TIME_LIMIT_MS),
+        Effect.timeoutOption(UndoGit.TIME_LIMIT_MS),
         Effect.map(Option.getOrElse((): UndoHistoryUsage => ({ outcome: "too-large" }))),
         Effect.catch((cause) =>
           cause._tag === "VcsProcessTimeoutError"

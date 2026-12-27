@@ -18917,6 +18917,11 @@
     ],
     " de novo para incluí-lo na mensagem."
   ],
+  "caea0e1cd269f1b9": "Os pontos para desfazer não estão sendo salvos",
+  "30440ee36b7c6f5e": "O projeto provavelmente é grande demais para salvar de uma vez. Repare-o ou ignore uma pasta grande.",
+  "afeee3f51617d595": "Configurações para desfazer",
+  "73680639eb3c2db0": "Pedir ao agente para resolver",
+  "665d81a032d74978": "Dispensar aviso sobre pontos para desfazer",
   "8a2d2c84b7651e57": "Chat paralelo aguardando",
   "cf1deab87ce46a07": "Subagente aguardando",
   "2a2fa55f8a6965af": "Objetivo",
@@ -23265,6 +23270,8 @@
   "5d2e90dbdcde569a": "Os modelos selecionados podem ler a pasta do jogo e o resumo. Cada um consome parte da sua cota no provedor.",
   "36b99731fed66f04": "Entrada",
   "9c96a34d6171872c": "Não foi possível salvar sua equipe. Confira o armazenamento do dispositivo e tente de novo.",
+  "7796bae5590fe610": "Fechar as amostras da equipe",
+  "f69951f1bc93f7fc": "Fechar. Elas continuam no estúdio da equipe.",
   "5a369adb9cc2674b": [
     "Revisar ",
     [
@@ -33293,6 +33300,260 @@
   "d2ad2df4c015f417": "A regra de agrupamento define como cada checkout entra nos grupos de projetos da barra lateral. Alterá-la pode mover um checkout para outro projeto.",
   "0bdf6ae2117b6c23": "Não encontrou uma configuração? Mantenha este projeto selecionado acima e vá para qualquer outra página de configurações.",
   "3310e10f1efdc9bd": "Escolher ícone",
+  "b447d6cc43e835b5": "Ativado",
+  "4c8f6f7269553b1d": "Só quando eu pedir",
+  "9fd2455df00d8fba": "Cópia de trabalho",
+  "6398f3cbe0022c3d": "Instantâneo",
+  "6d0ec9ca089868ee": "Renderizações",
+  "b3b3e3701b8087fc": "Cache da engine",
+  "e9fddb75efb0ae6b": "Este projeto não usa Git, então não tem histórico para desfazer.",
+  "4d3c3be2741e4133": "Escolha uma pasta deste projeto que não seja um repositório próprio.",
+  "ac55d4ae3c1230ca": "Um agente está trabalhando neste projeto. Tente de novo quando ele terminar.",
+  "af212be13ad29120": "Isso não existe mais.",
+  "c20764d790638ecf": "Primeiro escolha quanto manter.",
+  "42a0f5e6a33287c0": "O Git rastreia arquivos dessa pasta, então ela não foi excluída.",
+  "3fb1f55541ca0671": "Essa pasta tem seu próprio repositório Git, então não foi excluída.",
+  "1aadb660bccb93e6": "O histórico deste projeto é grande demais para calcular isso.",
+  "acb2ddd6e1615411": "Salvar demorou demais. Ative o modo de reparo e tente de novo.",
+  "5ce9fa24a90f4e04": "Não funcionou. Tente de novo.",
+  "5476153d49517fd0": "Há muito para salvar, então ele não começa sozinho. Ative-o ou ignore uma pasta grande.",
+  "f717454458154144": "Não há espaço livre suficiente em disco.",
+  "8425609dc8742edd": "O tempo acabou e ele continuará mais tarde.",
+  "04dce027d65e92fe": "Ele tenta de novo após a próxima falha. Se continuar parando, ignore uma pasta grande.",
+  "14ddc62bb1653762": "Não foi possível alterar as configurações para desfazer",
+  "bfc8eadd06ff2fad": "Pontos para desfazer",
+  "7cd0fc73271303fd": "Desativar o desfazer neste projeto? Você não poderá desfazer o que os agentes mudarem a partir de agora. Os pontos que você já tem continuam.",
+  "c6ddfeb447db07f4": "Salvar só quando você pedir? Você só poderá desfazer um turno se tiver salvado um ponto antes dele. Os pontos que você já tem continuam.",
+  "ae8c126db79d3e48": [
+    "Ignorar “",
+    [
+      "folder"
+    ],
+    "”? Enquanto ela for ignorada, nada dentro dela poderá ser desfeito. Nenhum arquivo é excluído."
+  ],
+  "59a000d7ec35a128": "Modo de reparo",
+  "2c66c20bf1e80fc5": "Para projetos grandes demais para salvar de uma vez. Salva em pequenas etapas em segundo plano, o que pode usar tanto espaço em disco quanto os arquivos. Ativa-se sozinho após 3 tempos limite seguidos.",
+  "6c41792d1eeb9b57": "Aguardando para salvar",
+  "68088bc3edc50943": "Encontra arquivos novos ainda não salvos e as pastas que ocupam mais espaço. Leva até 30 segundos.",
+  "901353009dc6d345": "Verificar",
+  "ce4fd9a48118c543": [
+    "Ignorar ",
+    [
+      "folder"
+    ]
+  ],
+  "2c71e18f4e906c56": "Pastas ignoradas",
+  "9188bdb90d580b97": "Nada nessas pastas pode ser desfeito. Ignorar nunca exclui arquivos.",
+  "4b7c9ebcb5ecf636": "Pasta a ignorar",
+  "ff8c2798a43a0589": "Pasta, como Renders/Tests",
+  "517c1a90f9a309ce": "Ignorar pasta",
+  "ee50b2140fb479e8": [
+    "Excluir “",
+    [
+      "folder"
+    ],
+    "” e tudo que há nela? Isso não pode ser desfeito."
+  ],
+  "245e9fc0a91ee584": "Pontos salvos",
+  "ec8e65bfd78f5f2e": "Momentos aos quais vale a pena voltar, como “O combate ficou bom”. A limpeza nunca os remove.",
+  "d44174fda27dd3cf": "Nome deste ponto",
+  "780a415b1acb3d86": "Dê um nome a este ponto",
+  "871bac8db704c37c": "Salvar agora",
+  "3fb45633b4cdd28c": [
+    "Voltar para “",
+    [
+      "name"
+    ],
+    "”? Seus arquivos voltam a ser como eram naquele momento. O estado atual é salvo antes, para que você possa voltar. As pastas ignoradas ficam como estão."
+  ],
+  "3ee1b811744e4bff": [
+    "Remover o ponto salvo “",
+    [
+      "name"
+    ],
+    "”? Você não poderá voltar a ele."
+  ],
+  "0f68f83297f9d8e0": "Nada para limpar",
+  "55a1e744b53c58d6": "Os pontos dos últimos minutos sempre ficam.",
+  "a214e87d799fa9c7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Remover ",
+          [
+            "count"
+          ],
+          " ponto antigo e liberar cerca de ",
+          [
+            "freed"
+          ],
+          "? Você não poderá desfazer até ele. Os pontos salvos continuam."
+        ],
+        "other": [
+          "Remover ",
+          [
+            "count"
+          ],
+          " pontos antigos e liberar cerca de ",
+          [
+            "freed"
+          ],
+          "? Você não poderá desfazer até eles. Os pontos salvos continuam."
+        ]
+      }
+    ]
+  ],
+  "28a4efc7ab8cbaab": [
+    "Cerca de ",
+    [
+      "freed"
+    ],
+    " liberados"
+  ],
+  "d1cef726ab61613a": [
+    "Os últimos ",
+    [
+      "count"
+    ],
+    " pontos falharam."
+  ],
+  "09408a24c1082732": [
+    "Falhas hoje: ",
+    [
+      "count"
+    ],
+    "."
+  ],
+  "81a3331fa96fadce": "Ativou-se sozinho porque os pontos continuavam excedendo o tempo limite.",
+  "5f96c69980463cd2": "Ativado por Glitchy.",
+  "17db735a900c66fa": [
+    "Salvando agora. Arquivos salvos até o momento: ",
+    [
+      "saved"
+    ],
+    "."
+  ],
+  "00d69f2b6a055b06": [
+    "Salvando agora. Arquivos salvos até o momento: ",
+    [
+      "saved"
+    ],
+    ". Faltam cerca de ",
+    [
+      "left"
+    ],
+    "."
+  ],
+  "67502134865009ff": "Nada aguardando.",
+  "2ef95de8055d711a": [
+    "Pelo menos ",
+    [
+      "size"
+    ],
+    " aguardando. Arquivos: ",
+    [
+      "files"
+    ],
+    ". O projeto é grande demais para contar tudo."
+  ],
+  "48f962dd801c4681": [
+    "Cerca de ",
+    [
+      "size"
+    ],
+    " aguardando. Arquivos: ",
+    [
+      "files"
+    ],
+    "."
+  ],
+  "b6dabfbfcf0207b7": [
+    [
+      "size"
+    ],
+    ", arquivos: ",
+    [
+      "files"
+    ]
+  ],
+  "c2fcf0fa0af78527": "Não está no disco agora.",
+  "095d174241a55242": [
+    "Excluir ",
+    [
+      "folder"
+    ]
+  ],
+  "e8ca3d273a90a743": [
+    "Parar de ignorar ",
+    [
+      "folder"
+    ]
+  ],
+  "acc6bd4e5308e542": "Salvo por Glitchy",
+  "5cc80ad86ba43036": "Salvo automaticamente",
+  "54fe81dca8023b61": [
+    "Voltar para ",
+    [
+      "name"
+    ]
+  ],
+  "a6256e93c82bea1a": "Tudo",
+  "ace6ffe7b2bd47eb": "Pontos",
+  "bc14c086d37a44c8": "Quantos pontos manter. Nada é removido até você limpar, e antes você vê quanto espaço será liberado.",
+  "92e862ca4e84683b": [
+    "Pontos agora: ",
+    [
+      "count"
+    ]
+  ],
+  "be02a39da36e3995": "Manter menos",
+  "a1772bc5666b6b6a": "Quantidade a manter",
+  "da4b834b4ce941c2": "Manter mais",
+  "c0f36f9829665dbf": "O que manter",
+  "b85fb2e40ab8a7e4": "Salva seu projeto antes e depois de cada turno, para que você possa desfazer mudanças.",
+  "780c1fbfec57b0bc": "Nada salvo ainda.",
+  "8347dda81fd2e1f3": [
+    "Último salvamento: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "fe67c7daa47232b5": [
+    "Concluído: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "bc4ca72f9a226171": [
+    "Interrompido: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "be0d6e2278f155e4": [
+    "Verificado: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "492aba6b46897ff1": "Temporária, concluída",
+  "9118c52ed0060b17": "Temporária",
+  "cbb2828e292dcf3b": "Excluir pasta",
+  "2cbcffc99242bb06": "Parar de ignorar",
+  "454bb336dd9f898e": "Voltar",
+  "2dd1fea50f2769cc": "Tudo",
+  "fff5a5e007c288d9": "Pontos",
+  "4136d5945bff7040": "Limpar…",
   "57cc67e1baa9d0ed": "Histórico para desfazer",
   "ce4f783f0089d57c": "Espaço em disco usado",
   "36356cd3ac2b2beb": "Seu projeto é salvo enquanto você trabalha com um agente, para que você possa desfazer alterações. Verificar quanto espaço isso usa pode levar até um minuto.",
@@ -33341,10 +33602,8 @@
       }
     ]
   ],
-  "e9fddb75efb0ae6b": "Este projeto não usa Git, então não tem histórico para desfazer.",
   "50fa735df7113151": "O histórico deste projeto é grande demais para ser medido em um minuto.",
   "bbb3b4b7abc481c1": "Não foi possível verificar o histórico para desfazer. Tente novamente.",
-  "901353009dc6d345": "Verificar",
   "c2a156c79373dce9": "Comando de criação",
   "bdcdd717b7d6bdb4": "Comando de remoção",
   "fde32582280275c3": "Layout de worktree",
@@ -35261,7 +35520,6 @@
   "4163cfa6a394f351": "Zen",
   "85ac30df7483e3fa": "Só status",
   "f3941fb9826ff5bc": "Status e mensagens",
-  "a6256e93c82bea1a": "Tudo",
   "44f0287ad13c4ac1": "Nunca",
   "2fcaef7c15ea7ab2": "Não foi possível confirmar a atualização",
   "a03f1edc7c67a30c": "A confirmação da atualização falhou.",
@@ -38501,7 +38759,7 @@
   "2188f8c4a49df39f": "pull request pr revisão guiada guia preferências gosto prompt personalizado",
   "461a015c5a76d153": "comandos scripts setup executar servidor dev checkout worktree t3.json importar",
   "fa837fdbe5649031": "pastas rastreadas multi repo workspace code-workspace reescanear adicionar pasta",
-  "ad8bdade281b0f1a": "disco armazenamento espaço tamanho pasta git arquivos grandes checkpoints pontos salvos",
+  "17de52e70de12bfe": "disco armazenamento espaço tamanho git pasta arquivos grandes pontos salvos modo de reparo ignorar pastas manter limpar restaurar voltar",
   "56530cce23d87a06": "Ícone do ambiente",
   "1101a5eddb2993e3": "máquina glifo barra lateral mac mini studio notebook desktop servidor nuvem vm",
   "5c848638dd4603b3": "desligar ligar desativar ativar servidor local agentes só remoto reiniciar",

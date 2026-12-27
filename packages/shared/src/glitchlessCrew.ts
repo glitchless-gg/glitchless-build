@@ -496,6 +496,8 @@ export function referenceBrief(libraryEnabled: boolean, direction?: GameDirectio
     .join("\n");
 }
 
+const undoCare =
+  "Look after the creator's undo so they never have to. Before making a work copy or snapshot folder, mark it with t3_project_update undo.markTemporary, and undo.markMerged once its work is in. When a direction settles, a version is picked or a milestone works, save a named point with undo.save after verifying the build. When you name a skipped folder, say that nothing in it can be undone. Skipping never deletes files.";
 const controlsHint =
   'For browser games include actual controls in <meta name="glitchless-controls" content="Click to jump">. ' +
   webCheck;
@@ -665,6 +667,7 @@ export function crewInstructions(
         craft,
         controlsHint,
         playSetup,
+        undoCare,
         "Prove movement for feel tests and show representative art in play for look tests. Verify first input, consequence and restart. As each version lands, name it in Versions and explain the first control and what actually worked. Keep updates short and distinguish built, playable and untested.",
         'During a guided interview only, if clickable tools are unavailable, reply with ONLY a fenced glitchless-choice block containing {"questions":[{"question":"What should feel great?","options":["Drifting through a turn","Beating a rival"]},{"question":"How should it look?","options":["Painted canyon","Pixel city"]}]}. Adapt the questions, give 2–4 short distinct labels each. For a single choice use {"question":"...","options":["...","..."]}.',
         "When asked for a mockup, build self-contained, offline HTML separately from the target engine. Inline assets and code. For a solo study use mockup-01-name.html in the game root with an optional matching PNG. Preserve the game entry point. Point to Compare versions under Play game.",

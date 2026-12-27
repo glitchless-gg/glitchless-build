@@ -18,9 +18,11 @@ import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -201,6 +203,84 @@ it.effect(
         assert.strictEqual((yield* Ref.get(refs)).size, 1);
       }).pipe(Effect.provide(layerTest));
     }),
+);
+
+it.effect("post-turn captures that keep timing out are spaced out until one works again", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-capture-backoff-" });
+    const scope: OrchestrationV2CheckpointScope = {
+      id: CheckpointScopeId.make("checkpoint-scope:backoff"),
+      threadId: ThreadId.make("thread:backoff"),
+      runId: RunId.make("run:backoff:1"),
+      nodeId: NodeId.make("node:backoff:1"),
+      parentScopeId: null,
+      providerThreadId: ProviderThreadId.make("provider-thread:backoff"),
+      kind: "root_run",
+      ordinalWithinParent: 0,
+      advancesAppRunCount: true,
+      cwd,
+      createdAt: DateTime.makeUnsafe("2026-07-28T00:00:00.000Z"),
+    };
+    let tooLarge = true;
+    let attempts = 0;
+    const layerTest = CheckpointService.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          layerNoTrackedFolders,
+          Layer.mock(CheckpointStore.CheckpointStore)({
+            isGitRepository: () => Effect.succeed(true),
+            hasCheckpointRef: () => Effect.succeed(false),
+            captureCheckpoint: () =>
+              Effect.suspend(() => {
+                attempts += 1;
+                return tooLarge
+                  ? Effect.fail(
+                      new VcsProcessTimeoutError({
+                        operation: "test.capture",
+                        command: "git",
+                        cwd,
+                        timeoutMs: 30_000,
+                      }),
+                    )
+                  : Effect.succeed(null);
+              }),
+          }),
+        ),
+      ),
+      Layer.provideMerge(NodeCrypto.layer),
+    );
+
+    yield* Effect.gen(function* () {
+      const checkpoints = yield* CheckpointService.CheckpointServiceV2;
+      let turn = 0;
+      const takeTurn = Effect.gen(function* () {
+        turn += 1;
+        yield* TestClock.adjust("2 minutes");
+        const checkpoint = yield* checkpoints.capture({
+          scope,
+          ordinalWithinScope: turn,
+          runId: scope.runId!,
+          nodeId: scope.nodeId!,
+          appRunOrdinal: turn,
+          capturedAt: scope.createdAt,
+        });
+        return checkpoint.status;
+      });
+
+      // A turn every two minutes for ten hours: every one used to wait out the time limit.
+      for (let count = 0; count < 300; count += 1) assert.strictEqual(yield* takeTurn, "error");
+      assert.isAtLeast(attempts, 10);
+      assert.isAtMost(attempts, 25);
+
+      // Ignoring the large folder is the way out, so the turn after it tries again at once.
+      tooLarge = false;
+      yield* fs.writeFileString(path.join(cwd, ".gitignore"), "renders/\n");
+      assert.deepEqual([yield* takeTurn, yield* takeTurn], ["ready", "ready"]);
+    }).pipe(Effect.provide(layerTest));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect.each([

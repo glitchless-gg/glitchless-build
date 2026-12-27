@@ -475,7 +475,12 @@ import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
-import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
+import {
+  branchMismatchBannerItem,
+  extensionStatusBannerItem,
+  undoPointsFailingBannerItem,
+} from "./chat/ThreadActivityBanners";
+import { failingUndoPoints } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { ThreadNow, ThreadSyncStatus } from "./chat/ThreadNow";
 import { threadRuntimeIsActive, type ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
@@ -539,6 +544,7 @@ type ChatViewProps =
     };
 
 const DismissedFallbackWindowSchema = Schema.NullOr(Schema.String);
+const DismissedUndoPointsNoticeSchema = Schema.NullOr(Schema.String);
 
 const ignoreComposerFocus = () => {};
 
@@ -2152,6 +2158,12 @@ export default function ChatView(props: ChatViewProps) {
     null,
     DismissedFallbackWindowSchema,
   );
+  // By project, as every thread of a folder too large to save fails alike.
+  const [undoPointsNoticeDismissedAt, setUndoPointsNoticeDismissedAt] = useLocalStorage(
+    `t3code:undo-points-notice-dismissed:${environmentId}:${activeProject?.id ?? ""}`,
+    null,
+    DismissedUndoPointsNoticeSchema,
+  );
   const providerStatusDismissalKey = getProviderStatusDismissalKey(
     providerEnvironmentId,
     activeProviderStatus,
@@ -3178,6 +3190,20 @@ export default function ChatView(props: ChatViewProps) {
     messages,
   );
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
+  const openUndoSettingsStable = useStableCallback(() => {
+    if (!activeProject) return;
+    void navigate({
+      to: "/settings/projects",
+      search: {
+        project: deriveLogicalProjectKeyFromSettings(activeProject, projectGroupingSettings),
+        machine: undefined,
+      },
+      hash: "project-undo-history",
+    });
+  });
+  const askAboutUndoPointsStable = useStableCallback((prompt: string) => {
+    composerRef.current?.insertTextAtEnd(prompt, { ensureLeadingBoundary: true });
+  });
   const composerBannerItems = (() => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
     const fallbackSelection = draftFallback?.selection;
@@ -3234,6 +3260,23 @@ export default function ChatView(props: ChatViewProps) {
     );
     const extensionStatusItems = extensionStatusBanner === null ? [] : [extensionStatusBanner];
     const usageLimitsItems = usageLimitsBanner === null ? [] : [usageLimitsBanner];
+    const failingUndo = failingUndoPoints(serverProjection);
+    // Dismissed until saving has worked and then failed again.
+    const undoPointsItems =
+      failingUndo === null ||
+      (undoPointsNoticeDismissedAt !== null &&
+        (failingUndo.lastSavedAt === null || failingUndo.lastSavedAt < undoPointsNoticeDismissedAt))
+        ? []
+        : [
+            undoPointsFailingBannerItem(
+              {
+                onAsk: askAboutUndoPointsStable,
+                onOpenSettings: openUndoSettingsStable,
+                onDismiss: () => setUndoPointsNoticeDismissedAt(new Date().toISOString()),
+              },
+              messages,
+            ),
+          ];
     const projectCloneItems = projectCloneBannerItem === null ? [] : [projectCloneBannerItem];
     // An approval's feedback goes to that approval; the armed session waits for the next message.
     const freshSessionItems =
@@ -3255,6 +3298,7 @@ export default function ChatView(props: ChatViewProps) {
         ...limitRecoveryItems,
         ...extensionStatusItems,
         ...usageLimitsItems,
+        ...undoPointsItems,
         ...projectCloneItems,
         ...freshSessionItems,
         ...heldSendItems,
@@ -3268,6 +3312,7 @@ export default function ChatView(props: ChatViewProps) {
       ...limitRecoveryItems,
       ...extensionStatusItems,
       ...usageLimitsItems,
+      ...undoPointsItems,
       ...projectCloneItems,
       ...freshSessionItems,
       ...heldSendItems,

@@ -219,6 +219,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.projectsSyncGame]: "workspace",
   [WS_METHODS.projectsGameComputers]: "workspace",
   [WS_METHODS.projectsUndoHistoryUsage]: "workspace",
+  [WS_METHODS.projectsUndoStatus]: "workspace",
+  [WS_METHODS.projectsUndoChange]: "workspace",
   [WS_METHODS.projectsAssetBoard]: "workspace",
   [WS_METHODS.projectsAssetReview]: "workspace",
   [WS_METHODS.projectsPlayable]: "workspace",

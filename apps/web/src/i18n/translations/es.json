@@ -18948,6 +18948,11 @@
     ],
     " para incluirlo en tu mensaje."
   ],
+  "caea0e1cd269f1b9": "No se están guardando los puntos para deshacer",
+  "30440ee36b7c6f5e": "Probablemente el proyecto es demasiado grande para guardarlo de una vez. Repáralo u omite una carpeta grande.",
+  "afeee3f51617d595": "Ajustes para deshacer",
+  "73680639eb3c2db0": "Pedir al agente que lo arregle",
+  "665d81a032d74978": "Descartar el aviso de puntos para deshacer",
   "8a2d2c84b7651e57": "Chat lateral en espera",
   "cf1deab87ce46a07": "Subagente en espera",
   "2a2fa55f8a6965af": "Objetivo",
@@ -23298,6 +23303,8 @@
   "5d2e90dbdcde569a": "Los modelos seleccionados pueden leer la carpeta del juego y el resumen. Cada uno consume parte de tu cuota con el proveedor.",
   "36b99731fed66f04": "Entrada",
   "9c96a34d6171872c": "No se pudo guardar el equipo. Revisa el espacio disponible e inténtalo de nuevo.",
+  "7796bae5590fe610": "Cerrar las muestras del equipo",
+  "f69951f1bc93f7fc": "Cerrar. Siguen en el estudio del equipo.",
   "5a369adb9cc2674b": [
     "Revisar ",
     [
@@ -33345,6 +33352,259 @@
   "d2ad2df4c015f417": "La regla de agrupación decide cómo se une cada checkout a los grupos de proyectos de la barra lateral. Cambiarla puede mover un checkout a otro proyecto.",
   "0bdf6ae2117b6c23": "¿No encuentras un ajuste? Mantén este proyecto seleccionado arriba y ve a cualquier otra página de ajustes.",
   "3310e10f1efdc9bd": "Elegir icono",
+  "b447d6cc43e835b5": "Activado",
+  "4c8f6f7269553b1d": "Solo cuando lo pida",
+  "9fd2455df00d8fba": "Copia de trabajo",
+  "6398f3cbe0022c3d": "Instantánea",
+  "6d0ec9ca089868ee": "Renders",
+  "b3b3e3701b8087fc": "Caché del motor",
+  "e9fddb75efb0ae6b": "Este proyecto no usa Git, así que no tiene historial para deshacer.",
+  "4d3c3be2741e4133": "Elige una carpeta de este proyecto que no sea un repositorio propio.",
+  "ac55d4ae3c1230ca": "Un agente está trabajando en este proyecto. Inténtalo de nuevo cuando termine.",
+  "af212be13ad29120": "Eso ya no existe.",
+  "c20764d790638ecf": "Elige primero cuánto conservar.",
+  "42a0f5e6a33287c0": "Git hace seguimiento de archivos de esa carpeta, así que no se eliminó.",
+  "3fb1f55541ca0671": "Esa carpeta tiene su propio repositorio de Git, así que no se eliminó.",
+  "1aadb660bccb93e6": "El historial de este proyecto es demasiado grande para calcularlo.",
+  "acb2ddd6e1615411": "Guardar tardó demasiado. Activa el modo de reparación e inténtalo de nuevo.",
+  "5ce9fa24a90f4e04": "No funcionó. Inténtalo de nuevo.",
+  "5476153d49517fd0": "Hay mucho que guardar, así que no empezará solo. Actívalo u omite una carpeta grande.",
+  "f717454458154144": "No hay suficiente espacio libre en disco.",
+  "8425609dc8742edd": "Se agotó el tiempo y continuará más tarde.",
+  "04dce027d65e92fe": "Lo intentará de nuevo tras el próximo fallo. Si sigue deteniéndose, omite una carpeta grande.",
+  "14ddc62bb1653762": "No se pudieron cambiar los ajustes para deshacer",
+  "bfc8eadd06ff2fad": "Puntos para deshacer",
+  "7cd0fc73271303fd": "¿Desactivar deshacer en este proyecto? No podrás deshacer lo que los agentes cambien a partir de ahora. Los puntos que ya tienes se conservan.",
+  "c6ddfeb447db07f4": "¿Guardar solo cuando lo pidas? No podrás deshacer un turno si no guardaste un punto antes. Los puntos que ya tienes se conservan.",
+  "ae8c126db79d3e48": [
+    "¿Omitir «",
+    [
+      "folder"
+    ],
+    "»? Mientras se omita, no se podrá deshacer nada de lo que contiene. No se elimina ningún archivo."
+  ],
+  "59a000d7ec35a128": "Modo de reparación",
+  "2c66c20bf1e80fc5": "Para proyectos demasiado grandes para guardarlos de una vez. Los guarda en segundo plano en pasos pequeños, lo que puede usar tanto espacio en disco como los propios archivos. Se activa solo tras 3 tiempos de espera agotados seguidos.",
+  "6c41792d1eeb9b57": "Pendiente de guardar",
+  "68088bc3edc50943": "Busca archivos nuevos sin guardar y las carpetas que más espacio ocupan. Tarda hasta 30 segundos.",
+  "901353009dc6d345": "Comprobar",
+  "ce4fd9a48118c543": [
+    "Omitir ",
+    [
+      "folder"
+    ]
+  ],
+  "2c71e18f4e906c56": "Carpetas omitidas",
+  "9188bdb90d580b97": "No se puede deshacer nada en estas carpetas. Omitirlas nunca elimina archivos.",
+  "4b7c9ebcb5ecf636": "Carpeta que omitir",
+  "ff8c2798a43a0589": "Carpeta, por ejemplo Renders/Tests",
+  "517c1a90f9a309ce": "Omitir carpeta",
+  "ee50b2140fb479e8": [
+    "¿Eliminar «",
+    [
+      "folder"
+    ],
+    "» y todo su contenido? No se puede deshacer."
+  ],
+  "245e9fc0a91ee584": "Puntos guardados",
+  "ec8e65bfd78f5f2e": "Momentos a los que vale la pena volver, como «El combate se siente bien». La limpieza nunca los elimina.",
+  "d44174fda27dd3cf": "Nombre de este punto",
+  "780a415b1acb3d86": "Pon nombre a este punto",
+  "871bac8db704c37c": "Guardar ahora",
+  "3fb45633b4cdd28c": [
+    "¿Volver a «",
+    [
+      "name"
+    ],
+    "»? Tus archivos volverán a como estaban entonces. Antes se guarda cómo están ahora, para que puedas regresar. Las carpetas omitidas se quedan como están."
+  ],
+  "3ee1b811744e4bff": [
+    "¿Quitar el punto guardado «",
+    [
+      "name"
+    ],
+    "»? No podrás volver a él."
+  ],
+  "0f68f83297f9d8e0": "No hay nada que limpiar",
+  "55a1e744b53c58d6": "Los puntos de los últimos minutos siempre se conservan.",
+  "a214e87d799fa9c7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "¿Quitar ",
+          [
+            "count"
+          ],
+          " punto antiguo y liberar unos ",
+          [
+            "freed"
+          ],
+          "? No podrás deshacer hasta él. Los puntos guardados se conservan."
+        ],
+        "other": [
+          "¿Quitar ",
+          [
+            "count"
+          ],
+          " puntos antiguos y liberar unos ",
+          [
+            "freed"
+          ],
+          "? No podrás deshacer hasta ellos. Los puntos guardados se conservan."
+        ]
+      }
+    ]
+  ],
+  "28a4efc7ab8cbaab": [
+    "Se liberaron unos ",
+    [
+      "freed"
+    ]
+  ],
+  "d1cef726ab61613a": [
+    "Los últimos ",
+    [
+      "count"
+    ],
+    " puntos fallaron."
+  ],
+  "09408a24c1082732": [
+    "Fallos de hoy: ",
+    [
+      "count"
+    ],
+    "."
+  ],
+  "81a3331fa96fadce": "Se activó solo porque los puntos seguían agotando el tiempo.",
+  "5f96c69980463cd2": "Activado por Glitchy.",
+  "17db735a900c66fa": [
+    "Guardando. Archivos guardados hasta ahora: ",
+    [
+      "saved"
+    ],
+    "."
+  ],
+  "00d69f2b6a055b06": [
+    "Guardando. Archivos guardados hasta ahora: ",
+    [
+      "saved"
+    ],
+    ". Quedan unos ",
+    [
+      "left"
+    ],
+    "."
+  ],
+  "67502134865009ff": "No hay nada pendiente.",
+  "2ef95de8055d711a": [
+    "Hay al menos ",
+    [
+      "size"
+    ],
+    " pendientes. Archivos: ",
+    [
+      "files"
+    ],
+    ". El proyecto es demasiado grande para contarlo todo."
+  ],
+  "48f962dd801c4681": [
+    "Hay unos ",
+    [
+      "size"
+    ],
+    " pendientes. Archivos: ",
+    [
+      "files"
+    ],
+    "."
+  ],
+  "b6dabfbfcf0207b7": [
+    [
+      "size"
+    ],
+    ", archivos: ",
+    [
+      "files"
+    ]
+  ],
+  "c2fcf0fa0af78527": "Ahora no está en el disco.",
+  "095d174241a55242": [
+    "Eliminar ",
+    [
+      "folder"
+    ]
+  ],
+  "e8ca3d273a90a743": [
+    "Dejar de omitir ",
+    [
+      "folder"
+    ]
+  ],
+  "acc6bd4e5308e542": "Guardado por Glitchy",
+  "5cc80ad86ba43036": "Guardado automáticamente",
+  "54fe81dca8023b61": [
+    "Volver a ",
+    [
+      "name"
+    ]
+  ],
+  "a6256e93c82bea1a": "Todo",
+  "ace6ffe7b2bd47eb": "Puntos",
+  "bc14c086d37a44c8": "Cuántos puntos conservar. No se quita nada hasta que limpies, y antes ves cuánto espacio se libera.",
+  "92e862ca4e84683b": [
+    "Puntos ahora: ",
+    [
+      "count"
+    ]
+  ],
+  "be02a39da36e3995": "Conservar menos",
+  "a1772bc5666b6b6a": "Cantidad que conservar",
+  "da4b834b4ce941c2": "Conservar más",
+  "c0f36f9829665dbf": "Qué conservar",
+  "b85fb2e40ab8a7e4": "Guarda tu proyecto antes y después de cada turno, para que puedas deshacer cambios.",
+  "780c1fbfec57b0bc": "Aún no se ha guardado nada.",
+  "8347dda81fd2e1f3": [
+    "Último guardado: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "fe67c7daa47232b5": [
+    "Terminado: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "bc4ca72f9a226171": [
+    "Detenido: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "be0d6e2278f155e4": [
+    "Comprobado: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "492aba6b46897ff1": "Temporal, terminada",
+  "9118c52ed0060b17": "Temporal",
+  "cbb2828e292dcf3b": "Eliminar carpeta",
+  "2cbcffc99242bb06": "Dejar de omitir",
+  "454bb336dd9f898e": "Volver",
+  "2dd1fea50f2769cc": "Todo",
+  "fff5a5e007c288d9": "Puntos",
+  "4136d5945bff7040": "Limpiar…",
   "57cc67e1baa9d0ed": "Historial para deshacer",
   "ce4f783f0089d57c": "Espacio en disco usado",
   "36356cd3ac2b2beb": "Tu proyecto se guarda mientras trabajas con un agente para que puedas deshacer cambios. Comprobar cuánto espacio ocupa puede tardar hasta un minuto.",
@@ -33393,10 +33653,8 @@
       }
     ]
   ],
-  "e9fddb75efb0ae6b": "Este proyecto no usa Git, así que no tiene historial para deshacer.",
   "50fa735df7113151": "El historial de este proyecto es demasiado grande para medirlo en un minuto.",
   "bbb3b4b7abc481c1": "No se pudo comprobar el historial para deshacer. Inténtalo de nuevo.",
-  "901353009dc6d345": "Comprobar",
   "c2a156c79373dce9": "Comando de creación",
   "bdcdd717b7d6bdb4": "Comando de eliminación",
   "fde32582280275c3": "Diseño de worktrees",
@@ -35313,7 +35571,6 @@
   "4163cfa6a394f351": "Zen",
   "85ac30df7483e3fa": "Solo el estado",
   "f3941fb9826ff5bc": "Estado y mensajes",
-  "a6256e93c82bea1a": "Todo",
   "44f0287ad13c4ac1": "Nunca",
   "2fcaef7c15ea7ab2": "No se pudo confirmar la actualización",
   "a03f1edc7c67a30c": "Falló la confirmación de la actualización.",
@@ -38552,7 +38809,7 @@
   "2188f8c4a49df39f": "pull request pr revisión guiada guía preferencias gusto prompt personalizado",
   "461a015c5a76d153": "comandos scripts configuración ejecutar servidor de desarrollo checkout worktree t3.json importar",
   "fa837fdbe5649031": "carpetas seguidas multi repo espacio de trabajo code-workspace volver a escanear añadir carpeta",
-  "ad8bdade281b0f1a": "disco almacenamiento espacio tamaño carpeta git archivos grandes puntos de control puntos guardados",
+  "17de52e70de12bfe": "disco almacenamiento espacio tamaño git carpeta archivos grandes puntos guardados modo de reparación omitir carpetas conservar limpiar restaurar volver",
   "56530cce23d87a06": "Icono del entorno",
   "1101a5eddb2993e3": "máquina glifo barra lateral mac mini studio portátil escritorio servidor nube vm",
   "5c848638dd4603b3": "apagar encender desactivar activar servidor local agentes solo remoto reiniciar",

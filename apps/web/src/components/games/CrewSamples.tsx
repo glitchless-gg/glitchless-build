@@ -1,10 +1,13 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { crewSample } from "@t3tools/shared/glitchlessCrew";
 import { T, useGT } from "gt-react";
-import { ImageIcon } from "lucide-react";
+import * as Schema from "effect/Schema";
+import { ImageIcon, XIcon } from "lucide-react";
 import { createContext, use, useState, type ContextType, type ReactNode } from "react";
 import { useBroadcastMode } from "~/broadcast/broadcastMode";
 import { useAssetUrlState } from "~/assets/assetUrls";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -20,16 +23,16 @@ import { GameMessageProblem } from "./GameMessageProblem";
 import { CoverArt } from "./GameCover";
 import { renderPixels, type Cover } from "./coverStore";
 
-// A path returned by a helper is scoped to that helper's own checkout and
-// fetched only after the creator opens the sample. No active markup or URLs.
+// A path returned by a helper is scoped to that helper's own checkout. No
+// active markup or URLs.
 function FileSample({
   environmentId,
   threadId,
   path,
   label,
-  thumbnail = false,
+  thumbnail,
 }: {
-  thumbnail?: boolean;
+  thumbnail?: "small" | "large";
   environmentId: EnvironmentId;
   threadId: ThreadId;
   path: string;
@@ -45,9 +48,11 @@ function FileSample({
     <img
       alt={label}
       className={
-        thumbnail
+        thumbnail === "large"
           ? "aspect-video w-full max-w-44 rounded-md object-cover"
-          : "max-h-[46dvh] max-w-full rounded-lg object-contain"
+          : thumbnail
+            ? "aspect-video h-10 max-w-full rounded-md object-cover"
+            : "max-h-[46dvh] max-w-full rounded-lg object-contain"
       }
       referrerPolicy="no-referrer"
       src={asset.url}
@@ -67,11 +72,19 @@ function SampleIcon({ cover }: { cover: Cover | null }) {
 }
 
 type SampleJobs = NonNullable<ContextType<typeof GameContext>>["samples"];
-function collectSamples(jobs: SampleJobs, concepts?: ReadonlySet<string>, parent?: ThreadId) {
+const MAX_CLOSED = 200;
+const ClosedSamples = Schema.Array(Schema.String);
+function collectSamples(
+  jobs: SampleJobs,
+  concepts?: ReadonlySet<string>,
+  parent?: ThreadId,
+  closed?: ReadonlyArray<string>,
+) {
   // Titles come from different providers. A valid sample is the signal, not
   // the assignment's naming convention or its position in the crew.
   const samples = [];
   for (const task of jobs ?? []) {
+    if (closed?.includes(task.id)) continue;
     // Only Build's assigned, independently listed concept can use the parent
     // thread. Even a plausible path in a worker reply stays child-scoped.
     const folder = task.glitchlessFolder;
@@ -100,7 +113,10 @@ function collectSamples(jobs: SampleJobs, concepts?: ReadonlySet<string>, parent
 
 const SampleContext = createContext<{
   samples: ReturnType<typeof collectSamples>;
+  /** Without the ones the creator closed, which stay in Crew studio. */
+  current: ReturnType<typeof collectSamples>;
   open: (id: string) => void;
+  close: (ids: ReadonlyArray<string>) => void;
 } | null>(null);
 
 export function CrewSamples({
@@ -113,18 +129,35 @@ export function CrewSamples({
   const game = use(GameContext);
   const gt = useGT();
   const review = use(SampleContext);
+  const samples = studio ? review?.samples : review?.current;
   if (
-    !review?.samples.length ||
+    !review ||
+    !samples?.length ||
     !game ||
     (!studio && (game.studioOpen || (!rail && game.showRail)))
   )
     return null;
-  const { samples, open } = review;
+  const { open, close } = review;
   return (
     <div className="my-1 flex min-w-0 flex-wrap items-center gap-2 rounded-lg bg-primary/5 p-2">
-      <span className="text-xs font-medium text-muted-foreground">
+      <span
+        className={cn("text-xs font-medium text-muted-foreground", (rail || studio) && "flex-1")}
+      >
         <T>Crew samples</T>
       </span>
+      {!studio && (
+        <Button
+          type="button"
+          size="icon-xs"
+          variant="ghost"
+          className={rail ? undefined : "order-last"}
+          aria-label={gt`Close crew samples`}
+          title={gt`Close. They stay in Crew studio.`}
+          onClick={() => close(samples.map((s) => s.id))}
+        >
+          <XIcon aria-hidden />
+        </Button>
+      )}
       <div
         className={
           rail || studio
@@ -140,12 +173,12 @@ export function CrewSamples({
             onClick={() => open(s.id)}
             className="flex min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-md py-1 text-2xs hover:bg-primary/5 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
           >
-            {studio && s.concept && s.child ? (
+            {!s.cover && s.image && s.child ? (
               <FileSample
-                thumbnail
+                thumbnail={rail || studio ? "large" : "small"}
                 environmentId={game.game.environmentId}
                 threadId={s.child}
-                path={s.concept}
+                path={s.image}
                 label=""
               />
             ) : (
@@ -169,13 +202,23 @@ export function CrewReviewProvider({
   concepts?: ReadonlySet<string>;
 }) {
   const game = use(GameContext);
-  const samples = collectSamples(game?.samples, concepts, game?.threadRef?.threadId);
+  const [closed, setClosed] = useLocalStorage(
+    "glitchless:crew-samples-closed:v1",
+    [],
+    ClosedSamples,
+  );
+  const parent = game?.threadRef?.threadId;
+  const samples = collectSamples(game?.samples, concepts, parent);
+  const current = collectSamples(game?.samples, concepts, parent, closed);
+  const close = (ids: ReadonlyArray<string>) =>
+    setClosed((before) => [...before, ...ids].slice(-MAX_CLOSED));
   const [selected, setSelected] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [occupied, setOccupied] = useState(false);
   const gt = useGT();
   const broadcast = useBroadcastMode();
-  const active = samples.find((s) => s.id === selected);
+  const listed = current.some((s) => s.id === selected) ? current : samples;
+  const active = listed.find((s) => s.id === selected);
   const open = (id: string | null) => {
     setSelected(id);
     setOccupied(false);
@@ -199,7 +242,7 @@ export function CrewReviewProvider({
     open(null);
   };
   return (
-    <SampleContext value={{ samples, open }}>
+    <SampleContext value={{ samples, current, open, close }}>
       {children}
       <Dialog
         open={!!active}
@@ -241,7 +284,7 @@ export function CrewReviewProvider({
                   {active.model ? " · " + active.model : null}
                 </p>
                 <div className="flex flex-wrap gap-1">
-                  {samples.map((s) => (
+                  {listed.map((s) => (
                     <Button
                       type="button"
                       key={s.id}

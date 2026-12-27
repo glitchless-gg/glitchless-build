@@ -31,6 +31,11 @@ export class McpClientInput extends Context.Service<
  */
 export type Approval = "accepted" | "declined" | "unconfirmed" | "asked" | "unavailable";
 
+/** The client a sessionless `tool_call` hands on: there is no one behind it to ask. */
+export const noClientToAsk = Effect.die(
+  "Stateless MCP requests do not expose a client RPC handle.",
+);
+
 const consentForm = { type: "object", properties: {} } as const;
 const decodeElicitRequest = Schema.decodeEffect(McpSchema.ElicitRequestFormParams);
 
@@ -102,6 +107,14 @@ export const askApproval = Effect.fn("McpClientInput.askApproval")(function* (in
   readonly message: string;
   readonly pushHooks?: ProviderApprovalPushHooks;
 }): Effect.fn.Return<Approval> {
+  const requests = yield* threadRequests;
+  const shown = yield* (
+    requests?.sessions.askInApp(requests.thread.threadId, {
+      message: input.message,
+      pushHooks: input.pushHooks,
+    }) ?? Effect.undefined
+  );
+  if (shown !== undefined) return shown ? "accepted" : "declined";
   const context = Option.getOrUndefined(yield* Effect.serviceOption(McpSchema.McpRequestContext));
   const elicitation = context?.clientCapabilities.elicitation;
   // The request is a form. A client that names no mode takes forms; one naming only URLs does not.
@@ -114,7 +127,6 @@ export const askApproval = Effect.fn("McpClientInput.askApproval")(function* (in
   }
   const params = { mode: "form", message: input.message, requestedSchema: consentForm } as const;
   const pending = Option.getOrUndefined(yield* Effect.serviceOption(McpClientInput));
-  const requests = yield* threadRequests;
   // A thread's client hands its adapter the message and a server name to show. The request is
   // left with the thread's MCP session too, so the adapter knows T3 Code asked it and what it
   // names, and has where to leave the person's answer.
@@ -129,6 +141,7 @@ export const askApproval = Effect.fn("McpClientInput.askApproval")(function* (in
 
   // A session: the server asks over it and waits here for the answer.
   const session = Option.getOrUndefined(yield* Effect.serviceOption(McpSchema.McpServerClient));
+  if (session?.getClient === noClientToAsk) return "unavailable";
   if (session !== undefined) {
     const request = yield* decodeElicitRequest(params).pipe(Effect.orDie);
     const recorded = yield* record;

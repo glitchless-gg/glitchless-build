@@ -1811,7 +1811,7 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
               capabilities: requestContext?.clientCapabilities ?? {},
               clientInfo: requestContext?.clientInfo ?? enabledWhenFallbackClient.clientInfo,
             },
-            getClient: Effect.die("Stateless MCP requests do not expose a client RPC handle."),
+            getClient: McpClientInput.noClientToAsk,
           });
         return server
           .callTool({

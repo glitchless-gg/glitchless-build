@@ -18898,6 +18898,11 @@
     ],
     " und füge es erneut hinzu, um es in deine Nachricht aufzunehmen."
   ],
+  "caea0e1cd269f1b9": "Rückgängig-Punkte werden nicht gespeichert",
+  "30440ee36b7c6f5e": "Das Projekt ist wahrscheinlich zu groß, um es auf einmal zu speichern. Repariere es oder überspringe einen großen Ordner.",
+  "afeee3f51617d595": "Rückgängig-Einstellungen",
+  "73680639eb3c2db0": "Agent um Behebung bitten",
+  "665d81a032d74978": "Hinweis zu Rückgängig-Punkten schließen",
   "8a2d2c84b7651e57": "Nebenchat wartet",
   "cf1deab87ce46a07": "Subagent wartet",
   "2a2fa55f8a6965af": "Zielvorgabe",
@@ -23283,6 +23288,8 @@
   "5d2e90dbdcde569a": "Die ausgewählten Modelle können den Spielordner und das Konzept lesen. Jedes Modell verbraucht einen Teil deines Kontingents beim Anbieter.",
   "36b99731fed66f04": "Auftritt",
   "9c96a34d6171872c": "Team konnte nicht gespeichert werden. Prüfe den Speicherplatz und versuche es erneut.",
+  "7796bae5590fe610": "Entwürfe des Teams schließen",
+  "f69951f1bc93f7fc": "Schließen. Im Teamstudio bleiben sie.",
   "5a369adb9cc2674b": [
     [
       "name"
@@ -33337,6 +33344,259 @@
   "d2ad2df4c015f417": "Die Gruppierungsregel bestimmt, wie jeder Checkout Projektgruppen in der Seitenleiste beitritt. Eine Änderung kann einen Checkout in ein anderes Projekt verschieben.",
   "0bdf6ae2117b6c23": "Einstellung nicht gefunden? Lass dieses Projekt oben ausgewählt und wechsle zu einer anderen Einstellungsseite.",
   "3310e10f1efdc9bd": "Symbol auswählen",
+  "b447d6cc43e835b5": "Ein",
+  "4c8f6f7269553b1d": "Nur auf Anfrage",
+  "9fd2455df00d8fba": "Arbeitskopie",
+  "6398f3cbe0022c3d": "Snapshot",
+  "6d0ec9ca089868ee": "Renderings",
+  "b3b3e3701b8087fc": "Engine-Cache",
+  "e9fddb75efb0ae6b": "Dieses Projekt verwendet kein Git und hat daher keinen Verlauf zum Rückgängigmachen.",
+  "4d3c3be2741e4133": "Wähle einen Ordner in diesem Projekt, der kein eigenes Repository ist.",
+  "ac55d4ae3c1230ca": "Ein Agent arbeitet gerade in diesem Projekt. Versuche es erneut, wenn er fertig ist.",
+  "af212be13ad29120": "Das ist nicht mehr vorhanden.",
+  "c20764d790638ecf": "Wähle zuerst, wie viel behalten werden soll.",
+  "42a0f5e6a33287c0": "Git verfolgt Dateien in diesem Ordner, daher wurde er nicht gelöscht.",
+  "3fb1f55541ca0671": "Dieser Ordner hat ein eigenes Git-Repository, daher wurde er nicht gelöscht.",
+  "1aadb660bccb93e6": "Der Verlauf dieses Projekts ist zu groß, um das zu berechnen.",
+  "acb2ddd6e1615411": "Das Speichern hat zu lange gedauert. Schalte den Reparaturmodus ein und versuche es erneut.",
+  "5ce9fa24a90f4e04": "Das hat nicht funktioniert. Versuche es erneut.",
+  "5476153d49517fd0": "Es gibt viel zu speichern, daher startet er nicht von selbst. Schalte ihn ein oder überspringe einen großen Ordner.",
+  "f717454458154144": "Es ist nicht genug freier Speicherplatz vorhanden.",
+  "8425609dc8742edd": "Die Zeit ist abgelaufen, es geht später weiter.",
+  "04dce027d65e92fe": "Er versucht es nach dem nächsten Fehler erneut. Wenn er immer wieder anhält, überspringe einen großen Ordner.",
+  "14ddc62bb1653762": "Rückgängig-Einstellungen konnten nicht geändert werden",
+  "bfc8eadd06ff2fad": "Rückgängig-Checkpoints",
+  "7cd0fc73271303fd": "Rückgängig für dieses Projekt ausschalten? Was Agenten ab jetzt ändern, kannst du nicht rückgängig machen. Vorhandene Checkpoints bleiben erhalten.",
+  "c6ddfeb447db07f4": "Nur auf Anfrage speichern? Du kannst eine Runde nur rückgängig machen, wenn du davor einen Punkt gespeichert hast. Vorhandene Checkpoints bleiben erhalten.",
+  "ae8c126db79d3e48": [
+    "„",
+    [
+      "folder"
+    ],
+    "“ überspringen? Solange der Ordner übersprungen wird, kann nichts darin rückgängig gemacht werden. Es werden keine Dateien gelöscht."
+  ],
+  "59a000d7ec35a128": "Reparaturmodus",
+  "2c66c20bf1e80fc5": "Für Projekte, die zu groß sind, um sie auf einmal zu speichern. Speichert sie im Hintergrund in kleinen Schritten und kann dabei so viel Speicherplatz brauchen wie die Dateien selbst. Schaltet sich nach 3 Zeitüberschreitungen in Folge von selbst ein.",
+  "6c41792d1eeb9b57": "Wartet auf Speicherung",
+  "68088bc3edc50943": "Findet neue Dateien, die noch nicht gespeichert sind, und die Ordner mit dem größten Platzbedarf. Dauert bis zu 30 Sekunden.",
+  "901353009dc6d345": "Prüfen",
+  "ce4fd9a48118c543": [
+    [
+      "folder"
+    ],
+    " überspringen"
+  ],
+  "2c71e18f4e906c56": "Übersprungene Ordner",
+  "9188bdb90d580b97": "In diesen Ordnern kann nichts rückgängig gemacht werden. Überspringen löscht nie Dateien.",
+  "4b7c9ebcb5ecf636": "Zu überspringender Ordner",
+  "ff8c2798a43a0589": "Ordner, z. B. Renders/Tests",
+  "517c1a90f9a309ce": "Ordner überspringen",
+  "ee50b2140fb479e8": [
+    "„",
+    [
+      "folder"
+    ],
+    "“ und alles darin löschen? Das kann nicht rückgängig gemacht werden."
+  ],
+  "245e9fc0a91ee584": "Gespeicherte Punkte",
+  "ec8e65bfd78f5f2e": "Momente, zu denen sich eine Rückkehr lohnt, z. B. „Kampf fühlt sich richtig an“. Beim Aufräumen werden sie nie entfernt.",
+  "d44174fda27dd3cf": "Name für diesen Punkt",
+  "780a415b1acb3d86": "Diesen Punkt benennen",
+  "871bac8db704c37c": "Jetzt speichern",
+  "3fb45633b4cdd28c": [
+    "Zu „",
+    [
+      "name"
+    ],
+    "“ zurückgehen? Deine Dateien werden auf den damaligen Stand gesetzt. Der jetzige Stand wird vorher gespeichert, damit du zurückkommen kannst. Übersprungene Ordner bleiben, wie sie sind."
+  ],
+  "3ee1b811744e4bff": [
+    "Den gespeicherten Punkt „",
+    [
+      "name"
+    ],
+    "“ entfernen? Du kannst dann nicht mehr zu ihm zurückgehen."
+  ],
+  "0f68f83297f9d8e0": "Nichts aufzuräumen",
+  "55a1e744b53c58d6": "Checkpoints der letzten Minuten bleiben immer erhalten.",
+  "a214e87d799fa9c7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " alten Checkpoint entfernen und etwa ",
+          [
+            "freed"
+          ],
+          " freigeben? Du kannst dann nicht mehr dorthin zurück. Gespeicherte Punkte bleiben."
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " alte Checkpoints entfernen und etwa ",
+          [
+            "freed"
+          ],
+          " freigeben? Du kannst dann nicht mehr dorthin zurück. Gespeicherte Punkte bleiben."
+        ]
+      }
+    ]
+  ],
+  "28a4efc7ab8cbaab": [
+    "Etwa ",
+    [
+      "freed"
+    ],
+    " freigegeben"
+  ],
+  "d1cef726ab61613a": [
+    "Die letzten ",
+    [
+      "count"
+    ],
+    " Checkpoints sind fehlgeschlagen."
+  ],
+  "09408a24c1082732": [
+    "Heute fehlgeschlagen: ",
+    [
+      "count"
+    ],
+    "."
+  ],
+  "81a3331fa96fadce": "Hat sich von selbst eingeschaltet, weil Checkpoints immer wieder das Zeitlimit überschritten haben.",
+  "5f96c69980463cd2": "Von Glitchy eingeschaltet.",
+  "17db735a900c66fa": [
+    "Speichert gerade. Bisher gespeicherte Dateien: ",
+    [
+      "saved"
+    ],
+    "."
+  ],
+  "00d69f2b6a055b06": [
+    "Speichert gerade. Bisher gespeicherte Dateien: ",
+    [
+      "saved"
+    ],
+    ". Noch etwa ",
+    [
+      "left"
+    ],
+    "."
+  ],
+  "67502134865009ff": "Nichts steht aus.",
+  "2ef95de8055d711a": [
+    "Mindestens ",
+    [
+      "size"
+    ],
+    " stehen aus. Dateien: ",
+    [
+      "files"
+    ],
+    ". Das Projekt ist zu groß, um alles zu zählen."
+  ],
+  "48f962dd801c4681": [
+    "Etwa ",
+    [
+      "size"
+    ],
+    " stehen aus. Dateien: ",
+    [
+      "files"
+    ],
+    "."
+  ],
+  "b6dabfbfcf0207b7": [
+    [
+      "size"
+    ],
+    ", Dateien: ",
+    [
+      "files"
+    ]
+  ],
+  "c2fcf0fa0af78527": "Derzeit nicht auf dem Datenträger.",
+  "095d174241a55242": [
+    [
+      "folder"
+    ],
+    " löschen"
+  ],
+  "e8ca3d273a90a743": [
+    [
+      "folder"
+    ],
+    " nicht mehr überspringen"
+  ],
+  "acc6bd4e5308e542": "Von Glitchy gespeichert",
+  "5cc80ad86ba43036": "Automatisch gespeichert",
+  "54fe81dca8023b61": [
+    "Zu ",
+    [
+      "name"
+    ],
+    " zurückgehen"
+  ],
+  "a6256e93c82bea1a": "Alles",
+  "ace6ffe7b2bd47eb": "Checkpoints",
+  "bc14c086d37a44c8": "Wie viele Checkpoints behalten werden. Entfernt wird erst beim Aufräumen, und vorher siehst du, wie viel Platz das freigibt.",
+  "92e862ca4e84683b": [
+    "Checkpoints derzeit: ",
+    [
+      "count"
+    ]
+  ],
+  "be02a39da36e3995": "Weniger behalten",
+  "a1772bc5666b6b6a": "Anzahl zum Behalten",
+  "da4b834b4ce941c2": "Mehr behalten",
+  "c0f36f9829665dbf": "Was behalten wird",
+  "b85fb2e40ab8a7e4": "Speichert dein Projekt vor und nach jeder Runde, damit du Änderungen rückgängig machen kannst.",
+  "780c1fbfec57b0bc": "Noch nichts gespeichert.",
+  "8347dda81fd2e1f3": [
+    "Zuletzt gespeichert: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "fe67c7daa47232b5": [
+    "Fertig: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "bc4ca72f9a226171": [
+    "Angehalten: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "be0d6e2278f155e4": [
+    "Geprüft: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "492aba6b46897ff1": "Temporär, fertig",
+  "9118c52ed0060b17": "Temporär",
+  "cbb2828e292dcf3b": "Ordner löschen",
+  "2cbcffc99242bb06": "Nicht mehr überspringen",
+  "454bb336dd9f898e": "Zurückgehen",
+  "2dd1fea50f2769cc": "Alles",
+  "fff5a5e007c288d9": "Checkpoints",
+  "4136d5945bff7040": "Aufräumen …",
   "57cc67e1baa9d0ed": "Verlauf zum Rückgängigmachen",
   "ce4f783f0089d57c": "Belegter Speicherplatz",
   "36356cd3ac2b2beb": "Dein Projekt wird gesichert, während du mit einem Agenten arbeitest, damit du Änderungen rückgängig machen kannst. Die Prüfung, wie viel Speicherplatz das belegt, kann bis zu einer Minute dauern.",
@@ -33385,10 +33645,8 @@
       }
     ]
   ],
-  "e9fddb75efb0ae6b": "Dieses Projekt verwendet kein Git und hat daher keinen Verlauf zum Rückgängigmachen.",
   "50fa735df7113151": "Der Verlauf dieses Projekts ist zu groß, um ihn in einer Minute zu messen.",
   "bbb3b4b7abc481c1": "Der Verlauf zum Rückgängigmachen konnte nicht geprüft werden. Versuche es erneut.",
-  "901353009dc6d345": "Prüfen",
   "c2a156c79373dce9": "Befehl zum Erstellen",
   "bdcdd717b7d6bdb4": "Befehl zum Entfernen",
   "fde32582280275c3": "Worktree-Layout",
@@ -35280,7 +35538,6 @@
   "4163cfa6a394f351": "Zen",
   "85ac30df7483e3fa": "Nur Status",
   "f3941fb9826ff5bc": "Status und Nachrichten",
-  "a6256e93c82bea1a": "Alles",
   "44f0287ad13c4ac1": "Nie",
   "2fcaef7c15ea7ab2": "Update konnte nicht bestätigt werden",
   "a03f1edc7c67a30c": "Bestätigung des Updates fehlgeschlagen.",
@@ -38529,7 +38786,7 @@
   "2188f8c4a49df39f": "pull request pr geführtes review leitfaden vorlieben geschmack prompt eigener",
   "461a015c5a76d153": "befehle skripte setup ausführen dev-server checkout worktree t3.json import",
   "fa837fdbe5649031": "verfolgte ordner multi repo arbeitsbereich code-workspace neu scannen ordner hinzufügen",
-  "ad8bdade281b0f1a": "festplatte speicher speicherplatz größe git ordner große dateien prüfpunkte sicherungspunkte",
+  "17de52e70de12bfe": "speicherplatz speicher größe git ordner große dateien checkpoints gespeicherte punkte reparaturmodus ordner überspringen behalten aufräumen wiederherstellen zurückgehen",
   "56530cce23d87a06": "Umgebungssymbol",
   "1101a5eddb2993e3": "rechner symbol seitenleiste mac mini studio laptop desktop server cloud vm",
   "5c848638dd4603b3": "ausschalten einschalten deaktivieren aktivieren lokaler server agenten nur remote neustart",

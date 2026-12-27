@@ -67,6 +67,7 @@ import {
 } from "../../threadAccess.ts";
 import { ThreadToolkit } from "../thread/tools.ts";
 import { ProjectToolkit } from "./tools.ts";
+import { readUndo, updateUndo } from "./undo.ts";
 
 const isAboveCeilingError = Schema.is(OrchestratorRuntimeModeAboveCeilingError);
 
@@ -852,13 +853,17 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
   t3_project_read: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
       const projects = yield* access;
-      const result = yield* projects.getById(input.projectId).pipe(Effect.mapError(unavailable));
+      const projectId = yield* resolveProjectId(yield* readCaller(), input.projectId);
+      const result = yield* projects.getById(projectId).pipe(Effect.mapError(unavailable));
       if (Option.isNone(result))
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
           message: "The project was not found.",
         });
-      return (yield* withSavedProjectSettings)(result.value);
+      return {
+        ...(yield* withSavedProjectSettings)(result.value),
+        ...(yield* readUndo(projectId, input.scanUndo === true)),
+      };
     }),
   ),
   t3_project_create: McpToolAccess.writesEnvironment(
@@ -927,10 +932,35 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
   t3_project_update: McpToolAccess.writesEnvironment((input) =>
     Effect.gen(function* () {
       const projects = yield* Project.ProjectService;
-      const updated = yield* projects
-        .update({ ...input, commandId: yield* newCommandId() })
-        .pipe(Effect.mapError(projectFailure));
-      return (yield* withSavedProjectSettings)(updated);
+      const context = yield* readCaller();
+      const projectId = yield* resolveProjectId(context, input.projectId);
+      const { undo, ...update } = input;
+      const changedUndo =
+        undo === undefined
+          ? {}
+          : yield* updateUndo(projectId, undo, projectId === context.caller?.projectId);
+      const changesProject = Object.entries(update).some(
+        ([key, value]) => key !== "projectId" && key !== "environmentId" && value !== undefined,
+      );
+      const updated =
+        undo !== undefined && !changesProject
+          ? yield* projects.getById(projectId).pipe(
+              Effect.mapError(unavailable),
+              Effect.flatMap(
+                Option.match({
+                  onNone: () => Effect.fail(unavailable()),
+                  onSome: Effect.succeed,
+                }),
+              ),
+            )
+          : yield* projects
+              .update({ ...update, projectId, commandId: yield* newCommandId() })
+              .pipe(Effect.mapError(projectFailure));
+      return {
+        ...(yield* withSavedProjectSettings)(updated),
+        ...(yield* readUndo(projectId, false)),
+        ...changedUndo,
+      };
     }),
   ),
   t3_project_delete: McpToolAccess.writesEnvironment((input) =>

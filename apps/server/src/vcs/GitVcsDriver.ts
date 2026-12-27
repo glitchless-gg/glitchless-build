@@ -55,6 +55,7 @@ import {
 import * as CheckoutCloner from "./CheckoutCloner.ts";
 import * as CheckpointCaptureIndex from "./checkpointCaptureIndex.ts";
 import * as CheckpointIndexRecovery from "./checkpointIndexRecovery.ts";
+import * as UndoConfig from "./undoConfig.ts";
 import * as CheckpointLeftOut from "./checkpointLeftOut.ts";
 import * as VcsDriver from "./VcsDriver.ts";
 import * as VcsProcess from "./VcsProcess.ts";
@@ -624,6 +625,8 @@ export class GitVcsDriver extends Context.Service<
 
 const WORKSPACE_FILES_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 const FLAGGED_INDEX_ENTRIES_MAX_BYTES = 1024 * 1024;
+/** Never the end of a run: it lists what is left again. */
+const SKIPS_CHANGED = "skipped folders changed";
 const RECOVERY_LIST_MAX_BYTES = 64 * 1024 * 1024;
 // 5 MB/s: slower than any disk worth waiting for.
 const RECOVERY_MIN_BYTES_PER_MS = 5_000;
@@ -1314,6 +1317,68 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     ...(excludePaths ?? []).map((relativePath) => `:(exclude,literal)${relativePath}`),
   ];
 
+  // Exits 1 when nothing is set. Any other failure must not read as "nothing is skipped".
+  const readUndoConfig = Effect.fn("GitVcsDriver.checkpoints.readUndoConfig")(function* (
+    cwd: string,
+  ) {
+    const read = yield* execute({
+      operation: "GitVcsDriver.checkpoints.readUndoConfig",
+      cwd,
+      args: UndoConfig.READ_ARGS,
+      allowNonZeroExit: true,
+      timeoutMs: 5_000,
+    });
+    if (read.exitCode > 1) {
+      return yield* new VcsProcessExitError({
+        operation: "GitVcsDriver.checkpoints.readUndoConfig",
+        command: "git config",
+        cwd,
+        exitCode: read.exitCode,
+        detail: read.stderr.trim() || "Could not read the project's undo settings.",
+      });
+    }
+    return UndoConfig.parse(read.stdout);
+  });
+
+  /** Engine caches plus the folders the project's undo settings skip, relative to `cwd`. */
+  const findLeftOut = Effect.fnUntraced(function* (
+    cwd: string,
+    prefix: string,
+    excludePaths: ReadonlyArray<string>,
+    { skipped }: UndoConfig.UndoConfig,
+  ) {
+    const found = yield* CheckpointLeftOut.find(fileSystem, path, cwd, excludePaths);
+    const chosen = yield* Effect.forEach(
+      skipped
+        .filter((folder) => folder.startsWith(prefix))
+        .map((folder) => folder.slice(prefix.length))
+        .filter(
+          (folder) =>
+            !CheckpointLeftOut.isInside(excludePaths, folder) &&
+            !CheckpointLeftOut.isInside(found.all, folder),
+        ),
+      (folder) =>
+        fileSystem.lstat(path.join(cwd, folder)).pipe(
+          Effect.map((info) => ({ folder, type: info.type })),
+          Effect.orElseSucceed(() => ({ folder, type: undefined })),
+        ),
+      { concurrency: 32 },
+    );
+    return {
+      present: [
+        ...found.present,
+        ...chosen.flatMap(({ folder, type }) => (type === "Directory" ? [folder] : [])),
+      ],
+      // A link is one small entry, saved like any other.
+      all: [
+        ...found.all,
+        ...chosen.flatMap(({ folder, type }) =>
+          type === "Directory" || type === undefined ? [folder] : [],
+        ),
+      ],
+    } satisfies CheckpointLeftOut.LeftOutFolders;
+  });
+
   /**
    * What a capture of `cwd` leaves out: engine caches and build output, except the files in them
    * that Git tracks. Paths are from the working-tree root. When Git cannot say which those are,
@@ -1325,8 +1390,9 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       readonly prefix: string;
       readonly headExists: boolean;
       readonly excludePaths: ReadonlyArray<string>;
+      readonly undo: UndoConfig.UndoConfig;
     }) {
-      const found = yield* CheckpointLeftOut.find(fileSystem, path, input.cwd, input.excludePaths);
+      const found = yield* findLeftOut(input.cwd, input.prefix, input.excludePaths, input.undo);
       // Git already skips an ignored folder, and git add rejects a pathspec naming one.
       const folders = yield* filterIgnoredPaths(input.cwd, found.present);
       const tracked = yield* listTrackedIn(
@@ -1388,7 +1454,12 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       const { cwd, commitOid } = input;
       const { topLevel: knownTopLevel, prefix, headExists } = yield* resolveCaptureRepository(cwd);
       const recorded = yield* readLeftOut(cwd, commitOid);
-      const found = yield* CheckpointLeftOut.find(fileSystem, path, cwd, input.excludePaths ?? []);
+      const found = yield* findLeftOut(
+        cwd,
+        prefix,
+        input.excludePaths ?? [],
+        yield* readUndoConfig(cwd),
+      );
       // A checkpoint from before this was recorded can hold the project file a turn then deleted.
       const projectFiles =
         recorded.length > 0
@@ -1629,7 +1700,8 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     "core.looseCompression=0",
   ];
 
-  // One read for sparse checkout and the config deciding the blobs of unchanged files.
+  // One read for sparse checkout, the config deciding the blobs of unchanged files, and the undo
+  // settings. Those stay out of what an index depends on: changing one must not cost a rebuild.
   const readCaptureConfig = (cwd: string) =>
     execute({
       operation: VcsProcess.CHECKPOINT_CAPTURE_OPERATION,
@@ -1638,10 +1710,19 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         "config",
         "--null",
         "--get-regexp",
-        "^(core\\.(sparsecheckout|autocrlf|eol|filemode|symlinks|ignorecase|precomposeunicode|checkstat|trustctime|ignorestat|attributesfile|checkroundtripencoding)|filter\\..*)$",
+        "^(core\\.(sparsecheckout|autocrlf|eol|filemode|symlinks|ignorecase|precomposeunicode|checkstat|trustctime|ignorestat|attributesfile|checkroundtripencoding)|filter\\..*|glitchless\\..*)$",
       ],
       allowNonZeroExit: true,
-    });
+    }).pipe(
+      Effect.map((read) => {
+        const stdout = read.stdout.replaceAll(/(?<=^|\0)glitchless\.[^\0]*\0/g, "");
+        return {
+          exitCode: read.exitCode === 0 && stdout === "" ? 1 : read.exitCode,
+          stdout,
+          undo: UndoConfig.parse(read.stdout),
+        };
+      }),
+    );
 
   // The working-tree root is never ignored. Probe a subdirectory without the trailing slash
   // Git adds to ".", which a blank or whitespace-only ignore line matches as an empty pattern.
@@ -1652,18 +1733,32 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     );
   });
 
-  // Exits 1 when unset and 128 when Git cannot read it as a boolean. Only a plain yes counts.
-  const isRecoveryEnabled = (cwd: string) =>
-    execute({
-      operation: "GitVcsDriver.checkpoints.isRecoveryEnabled",
-      cwd,
-      args: ["config", "--type=bool", "--get", CheckpointIndexRecovery.CONFIG_KEY],
-      allowNonZeroExit: true,
-      timeoutMs: 5_000,
-    }).pipe(
-      Effect.map((read) => read.exitCode === 0 && read.stdout.trim() === "true"),
+  // Only undo that saves on its own may turn this on by itself.
+  const readRecoveryChoice = (cwd: string) =>
+    readUndoConfig(cwd).pipe(
+      Effect.map(({ mode, repair }) =>
+        mode === "off" ? false : mode === "ask" ? repair === true : repair,
+      ),
       Effect.orElseSucceed(() => false),
     );
+
+  /** Someone left out more folders since the run listed its files: maybe the very ones it is at. */
+  const skipsMore = (run: CheckpointIndexRecovery.Run) =>
+    readUndoConfig(run.cwd).pipe(
+      Effect.map(({ skipped }) => skipped.some((folder) => !run.skipped.includes(folder))),
+      Effect.orElseSucceed(() => false),
+    );
+
+  const requireUndoOn = ({ mode }: UndoConfig.UndoConfig) =>
+    mode === "on"
+      ? Effect.void
+      : Effect.fail(
+          new VcsUnsupportedOperationError({
+            operation: VcsProcess.CHECKPOINT_CAPTURE_OPERATION,
+            kind: "git",
+            detail: "Undo checkpoints are not taken automatically in this project.",
+          }),
+        );
 
   type CaptureInput = VcsDriver.VcsCaptureCheckpointInput & {
     readonly rebuildIndex?: true;
@@ -1693,6 +1788,9 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         },
         { concurrency: "unbounded" },
       );
+      if (input.requested !== true && input.recovery === undefined) {
+        yield* requireUndoOn(config.undo);
+      }
       const leftOut = workspaceIgnored
         ? LEAVE_NOTHING_OUT
         : yield* resolveLeftOut({
@@ -1700,6 +1798,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
             prefix,
             headExists,
             excludePaths: input.excludePaths ?? [],
+            undo: config.undo,
           });
       // git add rejects a pathspec naming an ignored folder, and skips that folder anyway.
       const nestedExclusions = excludedPathspecs(
@@ -1931,6 +2030,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
 
       // Set while this capture checks a kept index, and then once it starts from one.
       let startedFrom: ReturnType<typeof captureIndexes.locate> | undefined;
+      let rebuilt: typeof startedFrom;
       const range = yield* Effect.gen(function* () {
         const sparseValue = CheckpointCaptureIndex.lastConfigValue(
           config.stdout,
@@ -1985,7 +2085,10 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
                 indexConfig,
                 despiteFailures: input.recovery !== undefined,
               });
-        if (previousTree === undefined) startedFrom = undefined;
+        if (previousTree === undefined) {
+          startedFrom = undefined;
+          if (input.recovery === undefined) rebuilt = captureIndex?.location;
+        }
         if (headExists && previousTree === undefined) {
           const reusedIndex = yield* Effect.gen(function* () {
             const userIndexPath =
@@ -2138,6 +2241,8 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         if (input.recovery !== undefined) {
           const run = input.recovery;
           run.stopped = "folder keeps no index";
+          run.skipped = config.undo.skipped;
+          run.msLeft = 0;
           if (captureIndex === undefined) return null;
           yield* CheckpointIndexRecovery.removeLeftovers(
             sharedObjects,
@@ -2186,9 +2291,33 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           let doneFiles = 0;
           let doneMs = 0;
           let savedTree = previousTree;
+          run.bytesLeft = bytesLeft;
+          run.filesLeft = filesLeft;
+          if (run.automatic) {
+            // Nobody chose this, so it may not quietly store a second copy of a huge folder.
+            if (bytesLeft > limits.automaticMaxBytes) {
+              run.stopped = "too much to save without asking";
+              return null;
+            }
+            for (const [key, value] of [
+              [UndoConfig.KEYS.repairBy, "build"],
+              [UndoConfig.KEYS.repair, "true"],
+            ] as const) {
+              yield* execute({
+                operation,
+                cwd: input.cwd,
+                args: ["config", "--local", key, value],
+              });
+            }
+          }
+          yield* CheckpointIndexRecovery.writeReport(gitCommonDir, run, true);
           for (const batch of batches) {
-            if (!(yield* isRecoveryEnabled(input.cwd))) {
+            if ((yield* readRecoveryChoice(input.cwd)) !== true) {
               run.stopped = "turned off";
+              return null;
+            }
+            if (yield* skipsMore(run)) {
+              run.stopped = SKIPS_CHANGED;
               return null;
             }
             const lfsStorage = yield* readLfsStorage;
@@ -2301,6 +2430,9 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
             doneBytes += batchBytes;
             doneFiles += batch.length;
             doneMs += stagedMs;
+            run.bytesLeft = bytesLeft;
+            run.filesLeft = filesLeft;
+            yield* CheckpointIndexRecovery.writeReport(gitCommonDir, run, true);
             run.msLeft =
               doneMs * Math.min(bytesLeft / Math.max(doneBytes, 1), filesLeft / doneFiles);
             if (filesLeft > 0) {
@@ -2715,6 +2847,8 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
               );
 
         const message = `t3 checkpoint ref=${input.checkpointRef}${
+          input.label === undefined ? "" : `\n\n${VcsDriver.LABEL_TRAILER}: ${input.label}`
+        }${
           headMark === undefined ? "" : `\n\n${HEAD_MARK_TRAILER}: ${headMark}`
         }${CheckpointLeftOut.trailer(leftOut.recorded)}`;
         // Git before 2.31 leaves `head` unread; a range names the parent the commit got.
@@ -2779,11 +2913,13 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       }).pipe(
         // Not on interruption: a baseline runs out of its short budget without the index at fault.
         // Nor when it turned out stale: this capture rebuilds at once.
-        Effect.tapError((error) =>
-          startedFrom === undefined || error._tag === "StaleCaptureIndex"
+        Effect.tapError((error) => {
+          if (error._tag === "StaleCaptureIndex") return Effect.void;
+          if (rebuilt !== undefined) return captureIndexes.noteRebuildFailure(rebuilt, error);
+          return startedFrom === undefined
             ? Effect.void
-            : captureIndexes.noteFailure(startedFrom, error),
-        ),
+            : captureIndexes.noteFailure(startedFrom, error);
+        }),
         Effect.ensuring(cleanupTempIndex),
       );
       if (input.recovery !== undefined) return null;
@@ -2826,7 +2962,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
   };
 
   const recovery = yield* CheckpointIndexRecovery.make(
-    isRecoveryEnabled,
+    readRecoveryChoice,
     ({ cwd, excludePaths }, run) => {
       const input: CaptureInput = {
         cwd,
@@ -2839,15 +2975,24 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         Effect.catchTags({
           StaleCaptureIndex: () => capture.once({ ...input, rebuildIndex: true }),
         }),
+        Effect.repeat({ while: () => run.stopped === SKIPS_CHANGED }),
         Effect.asVoid,
       );
     },
+    (run) =>
+      resolveCaptureRepository(run.cwd).pipe(
+        Effect.flatMap(({ gitCommonDir }) =>
+          CheckpointIndexRecovery.writeReport(gitCommonDir, run, false),
+        ),
+        Effect.ignore,
+      ),
   );
 
   const checkpoints: VcsDriver.VcsCheckpointOps = {
     // A kept index that turns out stale costs one more capture, rebuilt as before.
     captureCheckpoint: Effect.fnUntraced(function* (input) {
-      if (recovery.hopeless(input.cwd)) {
+      const hopeless = recovery.hopeless(input.cwd);
+      if (hopeless !== undefined && !(yield* skipsMore(hopeless))) {
         yield* Effect.logInfo("checkpoint capture skipped while its index is being recovered", {
           cwd: input.cwd,
         });
@@ -2867,6 +3012,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         Effect.tapError((error) =>
           error._tag === "VcsProcessTimeoutError" ? recovery.start(input) : Effect.void,
         ),
+        Effect.tap(() => Effect.sync(() => recovery.succeeded(input.cwd))),
       );
     }),
 
@@ -2900,6 +3046,8 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     captureHeadCheckpoint: Effect.fn("GitVcsDriver.checkpoints.captureHeadCheckpoint")(
       function* (input) {
         const operation = VcsProcess.CHECKPOINT_CAPTURE_OPERATION;
+        const undo = yield* readUndoConfig(input.cwd);
+        yield* requireUndoOn(undo);
         // Where HEAD's reflog stood when the folder was seen: the next capture needs the mark to
         // tell a branch switch. Later moves in that same second count only if they end on `head`.
         const seenAt = input.seenAt;
@@ -2912,7 +3060,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
             ? `${lastMove.at} ${headMoves.filter((move) => move.at === lastMove.at).length}`
             : undefined;
         const { prefix } = yield* resolveCaptureRepository(input.cwd);
-        const { all } = yield* CheckpointLeftOut.find(fileSystem, path, input.cwd, []);
+        const { all } = yield* findLeftOut(input.cwd, prefix, [], undo);
         const commit = yield* execute({
           operation,
           cwd: input.cwd,
@@ -2991,11 +3139,14 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         lines;
       // A capture keeps no index for an ignored folder; one left from before must not be read.
       if (yield* isWorkspaceIgnored(input.cwd, prefix)) return false;
+      const config = yield* readCaptureConfig(input.cwd);
+      if (config.undo.mode !== "on") return false;
       const leftOut = yield* resolveLeftOut({
         cwd: input.cwd,
         prefix,
         headExists: true,
         excludePaths: input.excludePaths ?? [],
+        undo: config.undo,
       });
       const recorded = yield* readLeftOut(input.cwd, commit);
       if (leftOut.recorded.some((folder) => !recorded.includes(folder))) return false;
@@ -3006,7 +3157,6 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           cwd: input.cwd,
         }),
         fingerprint: Effect.gen(function* () {
-          const config = yield* readCaptureConfig(input.cwd);
           return yield* captureIndexes.fingerprint({
             cwd: input.cwd,
             config: `${config.exitCode}\0${config.stdout}`,

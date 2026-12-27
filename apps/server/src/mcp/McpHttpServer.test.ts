@@ -1,3 +1,4 @@
+import * as ProjectUndo from "../checkpointing/ProjectUndo.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -222,6 +223,7 @@ const layerRecordingTools = (calls: Array<unknown>) => {
         Layer.mock(OrchestratorMcpService.OrchestratorMcpService)({}),
         Layer.mock(ProjectService.ProjectService)({}),
         Layer.mock(PreviewManager.PreviewManager)({}),
+        Layer.mock(ProjectUndo.ProjectUndo)({}),
         Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)({}),
         Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
@@ -674,23 +676,27 @@ it.effect(
           }),
         );
         let runs = 0;
+        const sessions = yield* McpProviderSessions.McpProviderSessions;
         const layerServer = McpHttpServer.layerMcpTransport(
-          McpHttpServer.toolkitRegistration(
-            AskToolkit,
-            McpToolAccess.toLayer(AskToolkit, {
-              ask: McpToolAccess.reads(() =>
-                Effect.sync(() => runs++).pipe(
-                  Effect.andThen(
-                    McpClientInput.askApproval({
-                      key: "go",
-                      state: "state-1",
-                      message: "Run it?",
-                    }),
+          Layer.mergeAll(
+            McpHttpServer.layerToolSearch,
+            McpHttpServer.toolkitRegistration(
+              AskToolkit,
+              McpToolAccess.toLayer(AskToolkit, {
+                ask: McpToolAccess.reads(() =>
+                  Effect.sync(() => runs++).pipe(
+                    Effect.andThen(
+                      McpClientInput.askApproval({
+                        key: "go",
+                        state: "state-1",
+                        message: "Run it?",
+                      }),
+                    ),
+                    Effect.map((answer) => ({ answer })),
                   ),
-                  Effect.map((answer) => ({ answer })),
                 ),
-              ),
-            }),
+              }),
+            ),
           ),
         ).pipe(
           Layer.provide(ServerSettings.layerTest()),
@@ -712,13 +718,13 @@ it.effect(
         const httpClient = (yield* HttpClient.HttpClient).pipe(
           HttpClient.mapRequest(HttpClientRequest.bearerToken(token)),
         );
-        const call = (clientCapabilities: object, continuation: object = {}) =>
+        const call = (clientCapabilities: object, continuation: object = {}, tool = "ask") =>
           httpClient
             .post("/mcp", {
               headers: {
                 accept: "application/json, text/event-stream",
                 "mcp-method": "tools/call",
-                "mcp-name": "ask",
+                "mcp-name": tool,
                 "mcp-protocol-version": "2026-07-28",
               },
               body: HttpBody.text(
@@ -727,8 +733,8 @@ it.effect(
                   id: 1,
                   method: "tools/call",
                   params: {
-                    name: "ask",
-                    arguments: {},
+                    name: tool,
+                    arguments: tool === "ask" ? {} : { name: "ask", arguments: {} },
                     ...continuation,
                     _meta: {
                       "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -749,7 +755,7 @@ it.effect(
         const asked = yield* call(canAsk);
         expect(asked).toMatchObject({
           resultType: "input_required",
-          requestState: "state-1",
+          requestState: expect.stringMatching(/^state-1 request=/),
           inputRequests: {
             go: {
               method: "elicitation/create",
@@ -776,9 +782,17 @@ it.effect(
         expect(yield* call({ elicitation: { url: {} } })).toMatchObject({
           structuredContent: { answer: "unavailable" },
         });
-        expect(runs).toBe(6);
+        // By name there is no client to ask, so without the app's own card nobody said no.
+        const byName = call(canAsk, {}, "tool_call");
+        expect(yield* byName).toMatchObject({ structuredContent: { answer: "unavailable" } });
+        let approve = true;
+        yield* sessions.asksInApp(scope.thread!.threadId, () => Effect.succeed(approve));
+        expect(yield* byName).toMatchObject({ structuredContent: { answer: "accepted" } });
+        approve = false;
+        expect(yield* byName).toMatchObject({ structuredContent: { answer: "declined" } });
+        expect(runs).toBe(9);
       }),
-    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+    ).pipe(Effect.provide(Layer.mergeAll(NodeHttpServer.layerTest, McpProviderSessions.layer))),
 );
 
 it.effect("answers 2026-07-28 discovery and keeps 2025-06-18 as the initialize fallback", () =>

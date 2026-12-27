@@ -68,6 +68,12 @@ import {
   TrimmedNonEmptyString,
   TurnItemId,
 } from "./baseSchemas.ts";
+import {
+  ProjectUndoChange,
+  ProjectUndoChangeResult,
+  ProjectUndoStatusInput,
+  ProjectUndoStatusResult,
+} from "./projectUndo.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
 import { SecretReference } from "./secretReference.ts";
@@ -555,6 +561,8 @@ export const WS_METHODS = {
   projectsSyncGame: "projects.syncGame",
   projectsGameComputers: "projects.gameComputers",
   projectsUndoHistoryUsage: "projects.undoHistoryUsage",
+  projectsUndoStatus: "projects.undoStatus",
+  projectsUndoChange: "projects.undoChange",
   projectsAssetBoard: "projects.assetBoard",
   projectsAssetReview: "projects.assetReview",
   projectsPlayable: "projects.playable",
@@ -1963,6 +1971,16 @@ const WsProjectsUndoHistoryUsageRpc = Rpc.make(WS_METHODS.projectsUndoHistoryUsa
   success: UndoHistoryUsage,
   error: EnvironmentAuthorizationError,
 });
+const WsProjectsUndoStatusRpc = Rpc.make(WS_METHODS.projectsUndoStatus, {
+  payload: Schema.Struct({ projectId: ProjectId, ...ProjectUndoStatusInput.fields }),
+  success: ProjectUndoStatusResult,
+  error: EnvironmentAuthorizationError,
+});
+const WsProjectsUndoChangeRpc = Rpc.make(WS_METHODS.projectsUndoChange, {
+  payload: Schema.Struct({ projectId: ProjectId, change: ProjectUndoChange }),
+  success: ProjectUndoChangeResult,
+  error: EnvironmentAuthorizationError,
+});
 const WsProjectsAssetBoardRpc = Rpc.make(WS_METHODS.projectsAssetBoard, {
   payload: Schema.Struct({ projectId: ProjectId }),
   success: LocalViewerPort,
@@ -3297,6 +3315,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsSyncGameRpc,
   WsProjectsGameComputersRpc,
   WsProjectsUndoHistoryUsageRpc,
+  WsProjectsUndoStatusRpc,
+  WsProjectsUndoChangeRpc,
   WsProjectsAssetReviewRpc,
   WsProjectsPlayableRpc,
   WsProjectsPlayableHeadsRpc,

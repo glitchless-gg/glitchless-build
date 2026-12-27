@@ -22,7 +22,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
+import { McpSchema } from "effect/ai";
 
 import * as DocumentText from "../../../provider/DocumentText.ts";
 import { OrchestratorRuntimeModeAboveCeilingError } from "../../../orchestration-v2/Orchestrator.ts";
@@ -31,6 +33,7 @@ import * as ThreadLaunch from "../../../orchestration-v2/ThreadLaunchService.ts"
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ServerConfig from "../../../config.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
+import * as ProjectUndo from "../../../checkpointing/ProjectUndo.ts";
 import * as Project from "../../../project/ProjectService.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
@@ -38,6 +41,7 @@ import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../../../vcs/VcsProcess.ts";
+import * as McpClientInput from "../../McpClientInput.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as ProjectHandlers from "./handlers.ts";
@@ -195,6 +199,9 @@ const clientLaunchHarness = (input: {
       workspaceScanDirectory: Effect.succeed,
     }),
     Layer.mock(PeerForwarding.PeerForwarding)({}),
+    Layer.mock(ProjectUndo.ProjectUndo)({
+      status: () => Effect.succeed({ outcome: "problem", problem: "no-repository" }),
+    }),
     Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
       namedProjectsRoot: "/projects",
       isScratchProject: () => Effect.succeed(false),
@@ -1108,5 +1115,120 @@ it.effect("a project read reports the automatic pull that Settings applies", () 
       .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
 
     expect(result.at(-1)?.result).toMatchObject({ id: harness.projectId, autoPull: true });
+  }),
+);
+
+it.effect("undo is only given up once a person agrees to exactly that", () =>
+  Effect.gen(function* () {
+    const ownProject = ProjectId.make("project:client-target");
+    const callerThread = {
+      id: ThreadId.make("thread:glitchy"),
+      projectId: ownProject,
+      modelSelection: { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-opus" },
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+      activeRunId: "run:glitchy",
+      archivedAt: null,
+      deletedAt: null,
+    } as unknown as OrchestrationV2ThreadShell;
+    const harness = clientLaunchHarness({
+      runtimeModeCeiling: "full-access",
+      launched: [],
+      callerThread,
+    });
+    const changed: Array<ProjectId> = [];
+    const made: Array<string> = [];
+    let megabytes = 5;
+    const dependencies = Layer.merge(
+      harness.dependencies,
+      Layer.mergeAll(
+        Layer.mock(Project.ProjectService)({
+          getById: (id) =>
+            Effect.succeedSome({
+              id,
+              title: "Hill Hopper",
+              workspaceRoot: "/games/other",
+            } as unknown as ProjectRecord),
+        }),
+        Layer.mock(ProjectUndo.ProjectUndo)({
+          status: () => Effect.succeed({ outcome: "problem", problem: "no-repository" }),
+          approvalNeeded: (_, change) =>
+            Effect.succeed({
+              outcome: "ready",
+              question: change.type === "skip" ? `Skip this folder of ${megabytes} MB?` : null,
+            }),
+          change: (projectId, change) =>
+            Effect.sync(() => {
+              changed.push(projectId);
+              made.push(change.type);
+              return { outcome: "problem", problem: "failed" };
+            }),
+        }),
+      ),
+    );
+    const toolkit = yield* ProjectToolkit.pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
+      ),
+    );
+    const update = Effect.fnUntraced(function* (
+      undo: { readonly skip?: ReadonlyArray<string>; readonly repair?: boolean },
+      elicitation: boolean,
+      reply?: { readonly action: string; readonly state: string },
+      projectId?: ProjectId,
+    ) {
+      made.length = 0;
+      const request = yield* Ref.make<McpSchema.InputRequired | undefined>(undefined);
+      yield* toolkit
+        .handle("t3_project_update", { ...(projectId === undefined ? {} : { projectId }), undo })
+        .pipe(
+          Stream.unwrap,
+          Stream.runCollect,
+          Effect.provideService(McpClientInput.McpClientInput, { request }),
+          Effect.provideService(
+            McpSchema.McpRequestContext,
+            McpSchema.McpRequestContext.of({
+              clientId: 1,
+              protocolVersion: "2026-07-28",
+              clientCapabilities: new McpSchema.ClientCapabilities(
+                elicitation ? { elicitation: {} } : {},
+              ),
+              ...(reply === undefined
+                ? {}
+                : {
+                    inputResponses: { "project-undo": { action: reply.action } },
+                    requestState: reply.state,
+                  }),
+            }),
+          ),
+          Effect.provide(dependencies),
+          Effect.exit,
+        );
+      return { made: [...made], asked: yield* Ref.get(request) };
+    });
+    const both = { repair: true, skip: ["Renders"] };
+
+    expect((yield* update({ repair: true }, false)).made).toEqual(["settings"]);
+    // Nobody to ask, asked but not answered, and refused all leave the whole call undone.
+    expect((yield* update(both, false)).made).toEqual([]);
+    const asked = yield* update(both, true);
+    expect(asked.made).toEqual([]);
+    expect(JSON.stringify(asked.asked?.inputRequests)).toContain('"Skip this folder of 5 MB?"');
+    // Two projects can share a name, so a card about another one says where it is.
+    const other = yield* update(both, true, undefined, ProjectId.make("project:other"));
+    expect(JSON.stringify(other.asked?.inputRequests)).toContain(
+      "another project, “Hill Hopper” in /games/other",
+    );
+    const state = asked.asked?.requestState ?? "";
+    expect(state).not.toBe("");
+    expect((yield* update(both, true, { action: "decline", state })).made).toEqual([]);
+    expect((yield* update({ skip: ["Content"] }, true, { action: "accept", state })).made).toEqual(
+      [],
+    );
+    expect((yield* update(both, true, { action: "accept", state })).made).toEqual(["settings"]);
+    expect(new Set(changed)).toEqual(new Set([ownProject]));
+    megabytes = 9_000;
+    expect((yield* update(both, true, { action: "accept", state })).made).toEqual([]);
   }),
 );

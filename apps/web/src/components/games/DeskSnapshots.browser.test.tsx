@@ -486,10 +486,14 @@ it("shows crew sample pictures during a broadcast without naming their files", a
       >
         <CrewReviewProvider concepts={new Set([folder])}>
           <CrewSamples studio />
+          <CrewSamples rail />
         </CrewReviewProvider>
       </GameContext>
     </RegistryContext>,
   );
+  await expect.poll(() => sources(screen.container)).toEqual([png("navy"), png("navy")]);
+  // Closing it beside the chat leaves the one in Crew studio.
+  await page.getByRole("button", { name: "Close crew samples" }).click();
   await expect.poll(() => sources(screen.container)).toEqual([png("navy")]);
   await page.getByRole("button", { name: "Review Twilight" }).click();
   const picture = page.getByRole("dialog").getByRole("img", { name: "Image from helper" });

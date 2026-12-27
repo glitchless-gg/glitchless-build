@@ -403,6 +403,45 @@ NodeTest.test(
   },
 );
 
+NodeTest.test(
+  "a board that does not list helper folders still takes what a helper posts",
+  async (t) => {
+    const { game, config, boards } = fixture(t);
+    const crew = "playable-music-Bd34eF";
+    NodeFS.mkdirSync(NodePath.join(game, crew));
+    NodeFS.mkdirSync(NodePath.join(game, "notes"));
+    for (const file of [crew + "/a.png", crew + "/b.png", crew + "/song.mp3", "notes/c.png"])
+      NodeFS.writeFileSync(NodePath.join(game, file), "fixture");
+    NodeFS.writeFileSync(config, JSON.stringify({ sections: [], buildCrewFolders: false }));
+    const base = "http://127.0.0.1:" + (await boards.open(game, false));
+    const look = async () => (await fetch(base + "/api/state")).json();
+    const post = async (file) => {
+      const body = {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "board_post", arguments: { by: "Composer", title: file, files: [file] } },
+      };
+      const headers = { "content-type": "application/json" };
+      const response = await fetch(base + "/mcp", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      });
+      return (await response.json()).result;
+    };
+    const before = await look();
+    NodeAssert.deepEqual([before.sections.flatMap((s) => s.items), before.left], [[], []]);
+    for (const file of [crew + "/song.mp3", crew + "/b.png"])
+      NodeAssert.ok(!(await post(file)).isError, file);
+    NodeAssert.match(JSON.stringify(await post("notes/c.png")), /Not posted/);
+    const after = await look();
+    const files = after.sections.flatMap((s) => s.items).flatMap((i) => i.takes[0].files);
+    NodeAssert.deepEqual(files.map((f) => f.name).sort(), ["b.png", "song.mp3"]);
+    for (const { src } of files) NodeAssert.equal((await fetch(base + src)).status, 200);
+  },
+);
+
 NodeTest.test("the first artist can exit without closing the creator's board", async (t) => {
   const { game } = fixture(t);
   let worker;

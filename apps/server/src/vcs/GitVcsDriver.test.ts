@@ -30,6 +30,7 @@ import { gitCommandDuration, gitCommandsTotal } from "../observability/Metrics.t
 import * as ProcessLauncher from "../process/ProcessLauncher.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as CheckpointIndexRecovery from "./checkpointIndexRecovery.ts";
+import * as UndoConfig from "./undoConfig.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
 import * as VcsProcess from "./VcsProcess.ts";
 import { runVcsDriverContractSuite } from "./testing/VcsDriverContractHarness.ts";
@@ -1043,11 +1044,17 @@ it.effect("checkpoint captures of a folder too large to hash at once keep a kept
     assert.strictEqual((yield* fs.readDirectory(indexes)).length, 32);
     large = true;
     assert.isTrue(yield* captures("fourth"));
+
+    // Once going without the index has run out of time too, later timeouts keep to the index.
+    lagging = true;
+    for (let slow = 0; slow < 5; slow += 1) assert.isFalse(yield* captures("fourth"));
+    lagging = false;
+    assert.isTrue(yield* captures("fourth"));
   }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
 );
 
 it.effect(
-  "a capture that times out has its index built in the background only where turned on",
+  "captures that keep timing out have their index built in the background unless turned off",
   () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -1058,6 +1065,8 @@ it.effect(
         fs.writeFileString(path.join(cwd, file), text).pipe(Effect.orDie);
       let batches = 0;
       let large = true;
+      let duringRenders: Effect.Effect<void> | undefined;
+      const stagedRenders: string[] = [];
       const rebuilt = new Set<string | undefined>();
       const makeDriver = GitVcsDriver.makeVcsDriverShape().pipe(
         Effect.provideService(VcsProcess.VcsProcess, {
@@ -1078,6 +1087,11 @@ it.effect(
               yield* write("late.txt", "new\r\n");
               yield* fs.remove(path.join(cwd, "z.txt")).pipe(Effect.orDie);
             }
+            if (input.lowPriority === true && String(input.stdin).includes("renders/")) {
+              stagedRenders.push(String(input.stdin));
+              if (duringRenders !== undefined) yield* duringRenders;
+              duringRenders = undefined;
+            }
             return yield* liveProcess.run(input);
           }),
         }),
@@ -1087,7 +1101,11 @@ it.effect(
       yield* write(".gitattributes", "*.txt text\n");
       for (const name of ["a", "b", "c", "d", "y", "z"]) yield* write(`${name}.txt`, `${name}\r\n`);
 
-      const captureTree = (ordinal: number, minFreeBytes: number) =>
+      const captureTree = (
+        ordinal: number,
+        minFreeBytes: number,
+        automaticMaxBytes = Number.POSITIVE_INFINITY,
+      ) =>
         Effect.gen(function* () {
           const checkpointRef = CheckpointRef.make(`refs/t3/checkpoints/large/${ordinal}`);
           const ended = yield* Deferred.make<void>();
@@ -1099,11 +1117,14 @@ it.effect(
                 ...CheckpointIndexRecovery.Limits.defaultValue(),
                 batchFiles: 2,
                 minFreeBytes,
+                automaticMaxBytes,
+                // Every capture beside a run would take too long.
+                hopelessMs: -1,
               }),
               Effect.provide(
                 Logger.layer([
                   Logger.make(({ message }) => {
-                    if (/recovery (?:ended|is off)/.test(String(message)))
+                    if (/recovery (?:ended|not started)/.test(String(message)))
                       Deferred.doneUnsafe(ended, Exit.void);
                   }),
                 ]),
@@ -1114,19 +1135,36 @@ it.effect(
           return undefined;
         });
 
-      // It can store gigabytes, so anything but a plain yes starts nothing.
-      for (const value of [undefined, "false", "perhaps"]) {
-        driver = yield* makeDriver;
-        if (value !== undefined) yield* git(["config", CheckpointIndexRecovery.CONFIG_KEY, value]);
-        assert.isUndefined(yield* captureTree(1, 0));
-        assert.strictEqual(batches, 0);
-        assert.isFalse(yield* fs.exists(path.join(cwd, ".git/t3-checkpoint-indexes")));
+      const repairSetting = git([
+        "config",
+        "--default",
+        "unset",
+        "--get",
+        UndoConfig.KEYS.repair,
+      ]).pipe(Effect.map(({ stdout }) => stdout.trim()));
+      // It can store gigabytes, so anything but a plain yes starts nothing, however often it fails.
+      for (const value of ["false", "perhaps"]) {
+        yield* git(["config", UndoConfig.KEYS.repair, value]);
+        for (let failed = 0; failed < 4; failed += 1) {
+          assert.isUndefined(yield* captureTree(1, 0));
+        }
+        assert.strictEqual(yield* repairSetting, value);
       }
-      yield* git(["config", CheckpointIndexRecovery.CONFIG_KEY, "true"]);
+      yield* git(["config", "--unset", UndoConfig.KEYS.repair]);
+      // Nobody chose: it waits for three failures, and never stores a huge folder unasked.
+      driver = yield* makeDriver;
+      for (let failed = 0; failed < 3; failed += 1) {
+        assert.isUndefined(yield* captureTree(1, 0, 1));
+      }
+      assert.strictEqual(yield* repairSetting, "unset");
+      assert.strictEqual(batches, 0);
+      assert.isFalse(yield* fs.exists(path.join(cwd, ".git/t3-checkpoint-indexes")));
+      yield* TestClock.adjust("2 hours");
 
       // Too little free disk space: nothing is staged, and the folder rests before another attempt.
       assert.isUndefined(yield* captureTree(1, Number.POSITIVE_INFINITY));
       assert.strictEqual(batches, 0);
+      assert.strictEqual(yield* repairSetting, "true");
       yield* TestClock.adjust("2 hours");
       // Left by a killed server: its own folder goes, a running server's or a link's target stays.
       const objects = path.join(cwd, ".git/objects");
@@ -1155,6 +1193,35 @@ it.effect(
       large = false;
       yield* fs.remove(path.join(cwd, ".git/t3-checkpoint-indexes"), { recursive: true });
       assert.strictEqual(recovered, yield* captureTree(4, 0));
+
+      // Skipping the folder a run is at lets captures through at once, and the run leaves the rest.
+      yield* fs.remove(path.join(cwd, ".git/t3-checkpoint-indexes"), { recursive: true });
+      yield* fs.makeDirectory(path.join(cwd, "renders"));
+      for (let take = 0; take < 8; take += 1) yield* write(`renders/${take}.txt`, `${take}\n`);
+      const captures: boolean[] = [];
+      const captureBeside = driver.checkpoints
+        .captureCheckpoint({
+          cwd,
+          checkpointRef: CheckpointRef.make("refs/t3/checkpoints/beside/1"),
+        })
+        .pipe(
+          Effect.isSuccess,
+          Effect.map((succeeded) => void captures.push(succeeded)),
+        );
+      duringRenders = Effect.gen(function* () {
+        large = false;
+        yield* captureBeside;
+        yield* git(["config", "--add", UndoConfig.KEYS.skip, "renders"]).pipe(Effect.orDie);
+        yield* captureBeside;
+      });
+      large = true;
+      assert.isUndefined(yield* captureTree(5, 0));
+      assert.deepEqual(captures, [false, true]);
+      assert.lengthOf(stagedRenders, 1);
+      assert.include(
+        yield* fs.readFileString(path.join(cwd, ".git/t3-checkpoint-repair.json")),
+        '"state":"finished"',
+      );
       yield* git(["fsck", "--connectivity-only"]);
     }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
 );
@@ -2565,6 +2632,71 @@ it.effect("keeps today's engine caches when restoring a checkpoint that saved ol
     assert.isTrue(yield* checkpoints.restoreCheckpoint({ cwd, checkpointRef: ref(3) }));
     assert.deepEqual(yield* read(Object.keys(newer)), newer);
     assert.deepEqual(yield* read(["Game/Demo.uproject"]), { "Game/Demo.uproject": project });
+  }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
+);
+
+it.effect("never touches a skipped folder, and saves nothing by itself while undo is off", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-checkpoint-skipped-" });
+    const { checkpoints, filesOf, git, read, ref, write } = yield* makeEngineFixture(cwd);
+    const copied = "work [copy]/level.umap";
+    yield* write({ "hero.txt": "first\n", [copied]: "first\n", "Game/renders/1.png": "first\n" });
+    yield* checkpoints.captureCheckpoint({ cwd, checkpointRef: ref(1) });
+    assert.include(yield* filesOf(1), copied);
+
+    for (const folder of ["work [copy]", "Game/renders"])
+      yield* git(["config", "--add", UndoConfig.KEYS.skip, folder]);
+    yield* write({ "hero.txt": "second\n", [copied]: "second\n" });
+    yield* checkpoints.captureCheckpoint({
+      cwd,
+      checkpointRef: ref(2),
+      previousCheckpointRef: ref(1),
+    });
+    assert.sameMembers(yield* filesOf(2), ["file.txt", "hero.txt"]);
+    // A project below the repository's root names the same folder from the root.
+    const game = path.join(cwd, "Game");
+    yield* checkpoints.captureCheckpoint({ cwd: game, checkpointRef: ref(3) });
+    assert.notInclude(yield* filesOf(3), "Game/renders/1.png");
+
+    const today = {
+      [copied]: "today\n",
+      "work [copy]/new.umap": "today\n",
+      "Game/renders/1.png": "today\n",
+    };
+    yield* write(today);
+    // The older checkpoint holds the folder; the newer one was taken while it was skipped.
+    assert.isTrue(yield* checkpoints.restoreCheckpoint({ cwd, checkpointRef: ref(1) }));
+    assert.deepEqual(yield* read(["hero.txt", ...Object.keys(today)]), {
+      "hero.txt": "first\n",
+      ...today,
+    });
+    yield* git(["config", "--unset-all", UndoConfig.KEYS.skip]);
+    assert.isTrue(yield* checkpoints.restoreCheckpoint({ cwd, checkpointRef: ref(2) }));
+    assert.deepEqual(yield* read(["hero.txt", ...Object.keys(today)]), {
+      "hero.txt": "second\n",
+      ...today,
+    });
+
+    // On a huge folder a rebuilt index cannot be hashed in time, so changing a setting keeps it.
+    yield* checkpoints.captureCheckpoint({ cwd, checkpointRef: ref(5) });
+    yield* git(["config", UndoConfig.KEYS.skip, "work [copy]"]);
+    assert.notInclude(yield* captureRecordingGitCommands(cwd, ref(6)), "read-tree");
+    assert.notInclude(yield* filesOf(6), copied);
+    yield* git(["config", "--unset-all", UndoConfig.KEYS.skip]);
+
+    for (const mode of ["off", "ask"]) {
+      yield* git(["config", UndoConfig.KEYS.mode, mode]);
+      const refused = yield* checkpoints
+        .captureCheckpoint({ cwd, checkpointRef: ref(4) })
+        .pipe(Effect.flip);
+      assert.strictEqual(refused._tag, "VcsUnsupportedOperationError");
+      assert.isFalse(yield* checkpoints.hasCheckpointRef({ cwd, checkpointRef: ref(4) }));
+      assert.isTrue(yield* checkpoints.restoreCheckpoint({ cwd, checkpointRef: ref(1) }));
+    }
+    yield* checkpoints.captureCheckpoint({ cwd, checkpointRef: ref(4), requested: true });
+    assert.include(yield* filesOf(4), copied);
   }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
 );
 

@@ -207,6 +207,14 @@ export function completedObjectives(saved: GameDirection | undefined) {
   return finished;
 }
 
+/** What the creator last settled, in words: a finished objective or the option they picked. */
+export function settledMilestone(saved: GameDirection | undefined) {
+  if (saved?.quest?.done) return "finished “" + saved.quest.objective + "”";
+  const round = designRounds(saved).current[0];
+  const option = round?.options.find(({ state }) => state === "Chosen" || state === "Locked");
+  return option ? "chose “" + option.label + "” for “" + round!.question + "”" : undefined;
+}
+
 export function milestone(design: GameDesign | undefined) {
   const image = design?.beats?.find((beat) => beat.image)?.image;
   const version = design?.version;

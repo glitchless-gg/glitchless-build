@@ -18908,6 +18908,11 @@
     ],
     " igen för att ta med den i ditt meddelande."
   ],
+  "caea0e1cd269f1b9": "Ångringspunkter sparas inte",
+  "30440ee36b7c6f5e": "Projektet är troligen för stort för att sparas på en gång. Reparera det eller hoppa över en stor mapp.",
+  "afeee3f51617d595": "Ångra-inställningar",
+  "73680639eb3c2db0": "Be agenten åtgärda det",
+  "665d81a032d74978": "Stäng meddelandet om ångringspunkter",
   "8a2d2c84b7651e57": "Sidochatt väntar",
   "cf1deab87ce46a07": "Subagent väntar",
   "2a2fa55f8a6965af": "Målbeskrivning",
@@ -23256,6 +23261,8 @@
   "5d2e90dbdcde569a": "De valda modellerna kan läsa spelmappen och sammanfattningen. Varje modell använder en del av din kvot hos leverantören.",
   "36b99731fed66f04": "Entré",
   "9c96a34d6171872c": "Det gick inte att spara teamet. Kontrollera enhetens lagringsutrymme och försök igen.",
+  "7796bae5590fe610": "Stäng teamets förslag",
+  "f69951f1bc93f7fc": "Stäng. De finns kvar i teamstudion.",
   "5a369adb9cc2674b": [
     "Granska ",
     [
@@ -33293,6 +33300,259 @@
   "d2ad2df4c015f417": "Grupperingsregeln avgör hur varje utcheckning ansluter till projektgrupper i sidofältet. Om du ändrar den kan en utcheckning flyttas till ett annat projekt.",
   "0bdf6ae2117b6c23": "Hittar du inte en inställning? Behåll projektet valt ovan och gå till valfri annan inställningssida.",
   "3310e10f1efdc9bd": "Välj ikon",
+  "b447d6cc43e835b5": "På",
+  "4c8f6f7269553b1d": "Bara när jag ber om det",
+  "9fd2455df00d8fba": "Arbetskopia",
+  "6398f3cbe0022c3d": "Ögonblicksbild",
+  "6d0ec9ca089868ee": "Renderingar",
+  "b3b3e3701b8087fc": "Motorcache",
+  "e9fddb75efb0ae6b": "Det här projektet använder inte Git och har därför ingen ångra-historik.",
+  "4d3c3be2741e4133": "Välj en mapp i projektet som inte är ett eget repo.",
+  "ac55d4ae3c1230ca": "En agent arbetar i projektet. Försök igen när den är klar.",
+  "af212be13ad29120": "Det finns inte längre.",
+  "c20764d790638ecf": "Välj först hur mycket som ska behållas.",
+  "42a0f5e6a33287c0": "Git spårar filer i mappen, så den togs inte bort.",
+  "3fb1f55541ca0671": "Mappen har ett eget Git-repo, så den togs inte bort.",
+  "1aadb660bccb93e6": "Projektets historik är för stor för att räkna ut det.",
+  "acb2ddd6e1615411": "Det tog för lång tid att spara. Slå på reparationsläget och försök igen.",
+  "5ce9fa24a90f4e04": "Det fungerade inte. Försök igen.",
+  "5476153d49517fd0": "Det finns mycket att spara, så det startar inte av sig självt. Slå på det eller hoppa över en stor mapp.",
+  "f717454458154144": "Det finns inte tillräckligt med ledigt diskutrymme.",
+  "8425609dc8742edd": "Tiden tog slut, det fortsätter senare.",
+  "04dce027d65e92fe": "Det försöker igen efter nästa misslyckande. Om det fortsätter att stanna, hoppa över en stor mapp.",
+  "14ddc62bb1653762": "Det gick inte att ändra ångra-inställningarna",
+  "bfc8eadd06ff2fad": "Ångringspunkter",
+  "7cd0fc73271303fd": "Stänga av ångra för projektet? Du kan inte ångra det agenter ändrar från och med nu. Punkter du redan har finns kvar.",
+  "c6ddfeb447db07f4": "Bara spara när du ber om det? Du kan bara ångra en tur om du sparade en punkt innan. Punkter du redan har finns kvar.",
+  "ae8c126db79d3e48": [
+    "Hoppa över ”",
+    [
+      "folder"
+    ],
+    "”? Inget i mappen kan ångras så länge den hoppas över. Inga filer tas bort."
+  ],
+  "59a000d7ec35a128": "Reparationsläge",
+  "2c66c20bf1e80fc5": "För projekt som är för stora för att sparas på en gång. Sparar dem i små steg i bakgrunden, vilket kan ta lika mycket diskutrymme som filerna. Slås på av sig självt efter 3 tidsgränser i rad.",
+  "6c41792d1eeb9b57": "Väntar på att sparas",
+  "68088bc3edc50943": "Hittar nya filer som inte har sparats än och mapparna som tar mest plats. Tar upp till 30 sekunder.",
+  "901353009dc6d345": "Kontrollera",
+  "ce4fd9a48118c543": [
+    "Hoppa över ",
+    [
+      "folder"
+    ]
+  ],
+  "2c71e18f4e906c56": "Mappar som hoppas över",
+  "9188bdb90d580b97": "Inget i de här mapparna kan ångras. Att hoppa över en mapp tar aldrig bort filer.",
+  "4b7c9ebcb5ecf636": "Mapp att hoppa över",
+  "ff8c2798a43a0589": "Mapp, till exempel Renders/Tests",
+  "517c1a90f9a309ce": "Hoppa över mapp",
+  "ee50b2140fb479e8": [
+    "Ta bort ”",
+    [
+      "folder"
+    ],
+    "” och allt i den? Det går inte att ångra."
+  ],
+  "245e9fc0a91ee584": "Sparade punkter",
+  "ec8e65bfd78f5f2e": "Ögonblick värda att gå tillbaka till, till exempel ”Striden känns rätt”. Rensning tar aldrig bort dem.",
+  "d44174fda27dd3cf": "Namn på punkten",
+  "780a415b1acb3d86": "Namnge punkten",
+  "871bac8db704c37c": "Spara nu",
+  "3fb45633b4cdd28c": [
+    "Gå tillbaka till ”",
+    [
+      "name"
+    ],
+    "”? Dina filer blir som de var då. Hur de är nu sparas först, så att du kan komma tillbaka. Mappar som hoppas över lämnas som de är."
+  ],
+  "3ee1b811744e4bff": [
+    "Ta bort den sparade punkten ”",
+    [
+      "name"
+    ],
+    "”? Du kan inte gå tillbaka till den."
+  ],
+  "0f68f83297f9d8e0": "Inget att rensa",
+  "55a1e744b53c58d6": "Punkter från de senaste minuterna behålls alltid.",
+  "a214e87d799fa9c7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Ta bort ",
+          [
+            "count"
+          ],
+          " gammal punkt och frigöra ungefär ",
+          [
+            "freed"
+          ],
+          "? Du kan inte ångra tillbaka till den. Sparade punkter finns kvar."
+        ],
+        "other": [
+          "Ta bort ",
+          [
+            "count"
+          ],
+          " gamla punkter och frigöra ungefär ",
+          [
+            "freed"
+          ],
+          "? Du kan inte ångra tillbaka till dem. Sparade punkter finns kvar."
+        ]
+      }
+    ]
+  ],
+  "28a4efc7ab8cbaab": [
+    "Frigjorde ungefär ",
+    [
+      "freed"
+    ]
+  ],
+  "d1cef726ab61613a": [
+    "De senaste ",
+    [
+      "count"
+    ],
+    " punkterna misslyckades."
+  ],
+  "09408a24c1082732": [
+    "Misslyckade i dag: ",
+    [
+      "count"
+    ],
+    "."
+  ],
+  "81a3331fa96fadce": "Slogs på av sig självt eftersom punkterna gång på gång nådde tidsgränsen.",
+  "5f96c69980463cd2": "Slogs på av Glitchy.",
+  "17db735a900c66fa": [
+    "Sparar nu. Sparade filer hittills: ",
+    [
+      "saved"
+    ],
+    "."
+  ],
+  "00d69f2b6a055b06": [
+    "Sparar nu. Sparade filer hittills: ",
+    [
+      "saved"
+    ],
+    ". Ungefär ",
+    [
+      "left"
+    ],
+    " kvar."
+  ],
+  "67502134865009ff": "Inget väntar.",
+  "2ef95de8055d711a": [
+    "Minst ",
+    [
+      "size"
+    ],
+    " väntar. Filer: ",
+    [
+      "files"
+    ],
+    ". Projektet är för stort för att räkna allt."
+  ],
+  "48f962dd801c4681": [
+    "Ungefär ",
+    [
+      "size"
+    ],
+    " väntar. Filer: ",
+    [
+      "files"
+    ],
+    "."
+  ],
+  "b6dabfbfcf0207b7": [
+    [
+      "size"
+    ],
+    ", filer: ",
+    [
+      "files"
+    ]
+  ],
+  "c2fcf0fa0af78527": "Finns inte på disken just nu.",
+  "095d174241a55242": [
+    "Ta bort ",
+    [
+      "folder"
+    ]
+  ],
+  "e8ca3d273a90a743": [
+    "Sluta hoppa över ",
+    [
+      "folder"
+    ]
+  ],
+  "acc6bd4e5308e542": "Sparad av Glitchy",
+  "5cc80ad86ba43036": "Sparad automatiskt",
+  "54fe81dca8023b61": [
+    "Gå tillbaka till ",
+    [
+      "name"
+    ]
+  ],
+  "a6256e93c82bea1a": "Allt",
+  "ace6ffe7b2bd47eb": "Punkter",
+  "bc14c086d37a44c8": "Hur många punkter som ska behållas. Inget tas bort förrän du rensar, och du ser först hur mycket utrymme som frigörs.",
+  "92e862ca4e84683b": [
+    "Punkter nu: ",
+    [
+      "count"
+    ]
+  ],
+  "be02a39da36e3995": "Behåll färre",
+  "a1772bc5666b6b6a": "Antal att behålla",
+  "da4b834b4ce941c2": "Behåll fler",
+  "c0f36f9829665dbf": "Vad som ska behållas",
+  "b85fb2e40ab8a7e4": "Sparar projektet före och efter varje tur, så att du kan ångra ändringar.",
+  "780c1fbfec57b0bc": "Inget sparat än.",
+  "8347dda81fd2e1f3": [
+    "Senast sparat: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "fe67c7daa47232b5": [
+    "Klart: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "bc4ca72f9a226171": [
+    "Stoppat: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "be0d6e2278f155e4": [
+    "Kontrollerat: ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "492aba6b46897ff1": "Tillfällig, klar",
+  "9118c52ed0060b17": "Tillfällig",
+  "cbb2828e292dcf3b": "Ta bort mappen",
+  "2cbcffc99242bb06": "Sluta hoppa över",
+  "454bb336dd9f898e": "Gå tillbaka",
+  "2dd1fea50f2769cc": "Allt",
+  "fff5a5e007c288d9": "Punkter",
+  "4136d5945bff7040": "Rensa …",
   "57cc67e1baa9d0ed": "Ångra-historik",
   "ce4f783f0089d57c": "Använt diskutrymme",
   "36356cd3ac2b2beb": "Projektet sparas medan du arbetar med en agent, så att du kan ångra ändringar. Det kan ta upp till en minut att kontrollera hur mycket utrymme det använder.",
@@ -33341,10 +33601,8 @@
       }
     ]
   ],
-  "e9fddb75efb0ae6b": "Det här projektet använder inte Git och har därför ingen ångra-historik.",
   "50fa735df7113151": "Projektets historik är för stor för att mätas på en minut.",
   "bbb3b4b7abc481c1": "Det gick inte att kontrollera ångra-historiken. Försök igen.",
-  "901353009dc6d345": "Kontrollera",
   "c2a156c79373dce9": "Kommando för att skapa",
   "bdcdd717b7d6bdb4": "Kommando för att ta bort",
   "fde32582280275c3": "Worktree-layout",
@@ -35248,7 +35506,6 @@
   "4163cfa6a394f351": "Zen",
   "85ac30df7483e3fa": "Endast status",
   "f3941fb9826ff5bc": "Status och meddelanden",
-  "a6256e93c82bea1a": "Allt",
   "44f0287ad13c4ac1": "Aldrig",
   "2fcaef7c15ea7ab2": "Kunde inte bekräfta uppdateringen",
   "a03f1edc7c67a30c": "Bekräftelsen av uppdateringen misslyckades.",
@@ -38494,7 +38751,7 @@
   "2188f8c4a49df39f": "pull request pr guidad granskning guide inställningar smak prompt anpassad",
   "461a015c5a76d153": "kommandon skript konfiguration kör dev-server utcheckning worktree t3.json importera",
   "fa837fdbe5649031": "spårade mappar multi repo arbetsyta code-workspace skanna om lägg till mapp",
-  "ad8bdade281b0f1a": "disk lagring utrymme storlek git mapp stora filer kontrollpunkter sparade punkter",
+  "17de52e70de12bfe": "disk lagring utrymme storlek git mapp stora filer sparade punkter reparationsläge hoppa över mappar behåll rensa återställ gå tillbaka",
   "56530cce23d87a06": "Miljöns ikon",
   "1101a5eddb2993e3": "dator symbol sidofält mac mini studio laptop skrivbord server moln vm",
   "5c848638dd4603b3": "stäng av slå på inaktivera aktivera lokal server agenter bara fjärr starta om",

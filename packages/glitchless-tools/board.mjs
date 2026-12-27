@@ -121,33 +121,34 @@ function projectConfig(dir, initialize) {
   const shots = NodePath.join(root, ".glitchless-art");
   config.hidden = (file) =>
     shotName.test(NodePath.basename(file)) && NodePath.dirname(file) === shots;
-  // A new Artist may arrive after the board opens. Only Build-created
-  // boards discover generated folders. Respect existing section choices.
-  if (JSON.parse(NodeFS.readFileSync(file, "utf8")).buildCrewFolders === true) {
-    const sections = config.sections;
-    Object.defineProperty(config, "sections", {
-      get() {
-        const extra = NodeFS.readdirSync(root, { withFileTypes: true })
-          .filter((d) => d.isDirectory() && assignment.test(d.name))
-          .map((d) => ({
-            title: d.name,
-            folder: NodePath.join(root, d.name),
-            kind: "pictures",
-            split: false,
-            ignore: [...crewIgnore, ...config.ignore],
-            frames: config.frames ?? crewFrames,
-          }));
-        // These are possible destinations, not required game directories.
-        // Keep checking even absent folders so a later symlink is rejected.
-        return sections
-          .filter(({ folder }) => {
-            requireLocal(root, folder);
-            return NodeFS.lstatSync(folder, { throwIfNoEntry: false })?.isDirectory();
-          })
-          .concat(extra);
-      },
-    });
-  }
+  // A new Artist may arrive after the board opens. Only Build-created boards list the pictures in
+  // generated folders. Every other board still takes the files a helper posts from its own.
+  const listed = JSON.parse(NodeFS.readFileSync(file, "utf8")).buildCrewFolders === true;
+  config.listsHelpers = listed;
+  const chosen = config.sections;
+  Object.defineProperty(config, "sections", {
+    get() {
+      const extra = NodeFS.readdirSync(root, { withFileTypes: true })
+        .filter((d) => d.isDirectory() && assignment.test(d.name))
+        .map((d) => ({
+          title: d.name,
+          folder: NodePath.join(root, d.name),
+          kind: "pictures",
+          split: false,
+          ignore: listed ? [...crewIgnore, ...config.ignore] : ["*"],
+          frames: config.frames ?? crewFrames,
+        }));
+      if (!listed) return chosen.concat(extra);
+      // These are possible destinations, not required game directories.
+      // Keep checking even absent folders so a later symlink is rejected.
+      return chosen
+        .filter(({ folder }) => {
+          requireLocal(root, folder);
+          return NodeFS.lstatSync(folder, { throwIfNoEntry: false })?.isDirectory();
+        })
+        .concat(extra);
+    },
+  });
   validatePaths(config);
   return config;
 }
@@ -576,6 +577,8 @@ async function start(config) {
     view.sections = view.sections.filter(
       ({ title, items }) => items.length || !assignment.test(title),
     );
+    if (!owner.board.config.listsHelpers)
+      view.left = view.left.filter(({ section }) => !assignment.test(section));
     view.problems = view.problems.map((message) =>
       message.replaceAll(config.root + NodePath.sep, ""),
     );

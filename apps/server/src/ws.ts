@@ -264,6 +264,7 @@ import * as ServerSettings from "./serverSettings.ts";
 import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecrets.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
+import * as ProjectUndo from "./checkpointing/ProjectUndo.ts";
 import * as UndoHistoryUsage from "./checkpointing/UndoHistoryUsage.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
 import { makePrepareTerminalLaunch } from "./workspace/restoreMissingWorktree.ts";
@@ -2107,6 +2108,7 @@ export const layerWsRpc = (
       const projectStore = yield* ProjectStore.ProjectStoreV2;
       const projectService = yield* ProjectService.ProjectService;
       const playableChecks = yield* PlayableChecks;
+      const projectUndo = yield* ProjectUndo.ProjectUndo;
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
       const threadWorkspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
@@ -4148,6 +4150,10 @@ export const layerWsRpc = (
               ),
             ),
           ),
+        [WS_METHODS.projectsUndoStatus]: ({ projectId, ...options }) =>
+          projectUndo.status(projectId, options),
+        [WS_METHODS.projectsUndoChange]: ({ projectId, change }) =>
+          projectUndo.change(projectId, change, { by: "person" }),
         [WS_METHODS.projectsAssetBoard]: ({ projectId }) =>
           projectService.getById(projectId).pipe(
             Effect.flatMap(

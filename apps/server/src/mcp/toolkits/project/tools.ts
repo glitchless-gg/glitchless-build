@@ -17,6 +17,9 @@ import {
   ProjectCreatePayload,
   ProjectUpdatePayload,
   ProjectId,
+  ProjectUndo as ProjectUndoStatus,
+  ProjectUndoKeep,
+  ProjectUndoMode,
   OrchestratorMcpClientRequestId,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
@@ -39,6 +42,7 @@ import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as ProjectUndo from "../../../checkpointing/ProjectUndo.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
@@ -59,6 +63,49 @@ const shared = {
     SecureRandom.SecureRandom,
   ],
 };
+const ProjectWithUndo = Schema.Struct({
+  ...Project.fields,
+  /** Missing where the project keeps no undo history. */
+  undo: Schema.optional(ProjectUndoStatus),
+});
+const OwnProjectId = Schema.optional(ProjectId).annotate({
+  description: "Omit for the project you are in.",
+});
+const Folders = Schema.optional(Schema.Array(Schema.String));
+const UndoUpdate = Schema.Struct({
+  mode: Schema.optional(ProjectUndoMode).annotate({
+    description: "`ask` saves only named points. `ask` and `off` need the user.",
+  }),
+  repair: Schema.optional(Schema.Boolean).annotate({
+    description:
+      "Saves a project too large for one checkpoint in small steps. You may turn it on; tell the user.",
+  }),
+  keep: Schema.optional(Schema.NullOr(ProjectUndoKeep)).annotate({
+    description: "What a clean-up leaves. Null keeps everything.",
+  }),
+  markTemporary: Folders.annotate({
+    description:
+      "Before making a work copy or snapshot, name its folder here: it stays out of undo.",
+  }),
+  markMerged: Folders.annotate({
+    description: "Temporary folders whose work is merged, so they can be deleted.",
+  }),
+  skip: Folders.annotate({
+    description:
+      "Folders to leave out of undo. Deletes nothing, but changes in them cannot be undone.",
+  }),
+  unskip: Folders,
+  save: Schema.optional(Schema.String).annotate({
+    description:
+      "Save a named point now, e.g. `Combat feels right`, when a direction settles or a milestone works. Clean-ups never remove it.",
+  }),
+  cleanUp: Schema.optional(Schema.Literals(["preview", "run"])).annotate({
+    description:
+      "Remove checkpoints `keep` does not cover. `preview` only counts. Checkpoints from the last few minutes always stay.",
+  }),
+  deletePoint: Schema.optional(Schema.String).annotate({ description: "A saved point's id." }),
+  deleteFolder: Schema.optional(Schema.String).annotate({ description: "A merged folder." }),
+});
 const ProjectListTool = Tool.make("t3_project_list", {
   ...shared,
   description: "List projects. Pages can shift.",
@@ -76,11 +123,15 @@ const ProjectListTool = Tool.make("t3_project_list", {
   .annotate(Tool.Destructive, false);
 const ProjectReadTool = Tool.make("t3_project_read", {
   ...shared,
-  description: "Read one project: workspace and saved scripts.",
+  description:
+    "Read one project: workspace, saved scripts, and `undo`: mode, health (failures today and in a row), repair, skipped folders, saved points. `scanUndo` also finds what is waiting to be saved and the biggest folders (up to 30 s).",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
-    projectId: ProjectId,
+    projectId: OwnProjectId,
+    scanUndo: Schema.optional(Schema.Boolean),
   }),
+  success: ProjectWithUndo,
+  dependencies: [...shared.dependencies, ProjectUndo.ProjectUndo],
 })
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
@@ -99,13 +150,22 @@ const ProjectCreateTool = Tool.make("t3_project_create", {
 }).annotate(Tool.Destructive, true);
 const ProjectUpdateTool = Tool.make("t3_project_update", {
   ...shared,
-  description: "Update one project's settings. Omitted fields are unchanged.",
+  description:
+    "Update one project's settings. Omitted fields are unchanged. `undo` asks the user itself before anything that loses undo or files; if they decline, leave it.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
-    projectId: ProjectId,
     ...ProjectUpdatePayload.fields,
+    projectId: OwnProjectId,
     defaultModelSelection: Schema.optional(Schema.NullOr(OrchestratorMcpModelSelection)),
+    undo: Schema.optional(UndoUpdate),
   }),
+  success: Schema.Struct({
+    ...ProjectWithUndo.fields,
+    cleanUp: Schema.optional(
+      Schema.Struct({ checkpoints: Schema.Number, freedBytes: Schema.Number }),
+    ),
+  }),
+  dependencies: [...shared.dependencies, ProjectUndo.ProjectUndo],
 }).annotate(Tool.Destructive, true);
 const ProjectDeleteTool = Tool.make("t3_project_delete", {
   ...shared,

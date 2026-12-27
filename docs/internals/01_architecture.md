@@ -64,9 +64,15 @@ provider cannot roll back its conversation, reject the revert before touching th
 A capture is only quick when it starts from a saved index, and a folder too large to hash within
 one Git time limit can never save its first. Background recovery builds that index in batches after
 a capture times out, one folder at a time per server, without writing a checkpoint or holding the
-workspace lock. It is off by default, because it reads the whole folder and can store gigabytes:
-`git config glitchless.checkpointRecovery true` turns it on for one repository, or for all with
-`--global`. Unsetting it stops a run at its next batch.
+workspace lock. Three timeouts in a row turn it on for the repository, unless someone turned it off
+or it would store more than nobody has agreed to: it reads the whole folder and keeps a second copy.
+
+A project's undo settings (mode, skipped folders, recovery, what to keep) live in its repository's
+Git config, not in server settings, because the capture and restore code has to follow them for
+every worktree and every T3 home that shares the repository. Skipped folders take the same path as
+engine caches: a checkpoint records what it left out, so no restore changes a file it could not
+bring back. They stay out of the capture index's fingerprint, since a rebuilt index is exactly what
+a huge folder cannot afford.
 
 Thread settlement is server-owned. Clients render persisted settlement state rather than deriving it
 from local clocks or PR caches.

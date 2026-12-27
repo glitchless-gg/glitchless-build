@@ -1541,7 +1541,11 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "project-undo-history",
     title: msg("Undo history"),
     to: "/settings/projects",
-    searchTerms: [msg("disk storage space size git folder large files checkpoints saved points")],
+    searchTerms: [
+      msg(
+        "disk storage space size git folder large files checkpoints saved points repair mode skip folders keep clean up restore go back",
+      ),
+    ],
   },
   {
     id: "environment-icon",

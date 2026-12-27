@@ -12,6 +12,7 @@ import {
   directionContext,
   directionHandoff,
   writerContext,
+  settledMilestone,
 } from "@t3tools/shared/gameDirection";
 import { savedBoardContext } from "../project/WriterPage.ts";
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
@@ -69,6 +70,7 @@ import * as Stream from "effect/Stream";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
 import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
+import { UndoNotice } from "../checkpointing/UndoNotice.ts";
 import { PlayableChecks } from "../project/PlayableChecks.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as CheckpointService from "./CheckpointService.ts";
@@ -791,6 +793,7 @@ export const layer: Layer.Layer<
     const serverSettings = yield* ServerSettings.ServerSettingsService;
     const mcpAppModelContext = yield* McpAppModelContext.McpAppModelContext;
     const playableChecks = yield* PlayableChecks;
+    const undoNotice = yield* UndoNotice;
     const previewAgentActivity = yield* PreviewAgentActivity.PreviewAgentActivity;
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
     const finalizationObserver = yield* RunFinalizationService.RunFinalizationObserver;
@@ -2462,7 +2465,15 @@ export const layer: Layer.Layer<
           !role && !isDelegatedAppThread(input.appThread)
             ? yield* playableChecks.latest(input.appThread)
             : undefined;
+        const undoState =
+          !role && !isDelegatedAppThread(input.appThread) && input.message.createdBy === "user"
+            ? yield* undoNotice(
+                input.appThread.projectId,
+                settledMilestone(preparation.gameDirection),
+              )
+            : undefined;
         const appContext = [
+          ...(undoState ? [{ key: "glitchless_undo", text: undoState }] : []),
           ...(yield* McpAppModelContext.forProvider(mcpAppModelContext, input.run.threadId)),
           ...(loadFailure
             ? [

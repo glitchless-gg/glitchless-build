@@ -185,6 +185,11 @@ const ACP_BUSY_PROMPT_RETRY_INTERVAL: Duration.Input = "1 second";
 // Agents such as omp advertise a loaded session's commands shortly after answering session/load.
 const ACP_LOADED_COMMANDS_WAIT: Duration.Input = "2 seconds";
 const ACP_PROMPT_INACTIVITY_SLICE_MILLIS = 60_000;
+const T3_APPROVAL_OPTIONS: ReadonlyArray<ProviderApprovalOption> = [
+  { decision: "cancel", label: "Cancel" },
+  { decision: "decline", label: "Decline" },
+  { decision: "accept", label: "Approve" },
+];
 const ACP_HOST_SLEEP_TOLERANCE_MILLIS = 10_000;
 
 // pi-agent-core agents (oh-my-pi) end a turn while background work runs and reject
@@ -2793,6 +2798,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
   const host = yield* ProviderHost.ProviderHost;
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
   yield* mcpSessions.recoversToolResultImages(options.instanceId);
+  yield* mcpSessions.showsApprovalRequests(options.instanceId);
   const { flavor, selfInvocation: self } = options;
   const callLauncher = yield* writeAcpMcpCallLauncher(host.paths.stateDir);
   const resolveExecutable = yield* SpawnExecutableResolution;
@@ -8557,6 +8563,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           params: EffectAcpSchema.RequestPermissionRequest,
           generation: number,
           transportRequestId: string,
+          t3Request?: McpProviderSessions.T3ApprovalRequest,
         ) {
           yield* closeTextStreams(context);
           const parsed = parsePermissionRequest(params);
@@ -8565,7 +8572,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               ? context.tools.get(params.toolCall.toolCallId)
               : undefined;
           const presentation = flavor.approvalPresentation?.(params, parsed, tracked);
-          const approvalOptions = flavor.approvalOptions?.(params);
+          const approvalOptions = t3Request
+            ? T3_APPROVAL_OPTIONS
+            : flavor.approvalOptions?.(params);
           const nativeRequestId = params.toolCall.toolCallId;
           const requestId = yield* idAllocator.allocate.runtimeRequest({
             driver,
@@ -8577,15 +8586,19 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             void,
             EffectAcpErrors.AcpError
           >();
-          yield* registerNativeResponseAcknowledgement(
-            generation,
-            transportRequestId,
-            nativeResponseAcknowledgement,
-          );
+          if (t3Request === undefined) {
+            yield* registerNativeResponseAcknowledgement(
+              generation,
+              transportRequestId,
+              nativeResponseAcknowledgement,
+            );
+          }
           const now = yield* DateTime.now;
           const nodeId = idAllocator.derive.approvalNode({ requestId });
-          const requestKind = presentation?.requestKind ?? providerRequestKind(parsed.kind);
-          const prompt = presentation?.prompt ?? parsed.detail;
+          const requestKind = t3Request
+            ? "mcp-elicitation"
+            : (presentation?.requestKind ?? providerRequestKind(parsed.kind));
+          const prompt = t3Request?.message ?? presentation?.prompt ?? parsed.detail;
           const nativeItemRef = { driver, nativeId: nativeRequestId, strength: "weak" as const };
           const ordinal = yield* resolveItemOrdinal(
             context,
@@ -8642,6 +8655,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             requestKind,
             ...(prompt === undefined ? {} : { prompt }),
             ...(approvalOptions === undefined ? {} : { options: approvalOptions }),
+            ...(t3Request?.pushHooks === undefined ? {} : { pushHooks: t3Request.pushHooks }),
           };
           yield* Ref.update(pendingRuntimeRequests, (current) => {
             const updated = new Map(current);
@@ -8866,6 +8880,90 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           ),
         );
 
+        const endCancelledRequest = Effect.fnUntraced(function* (request: PendingRuntimeRequest) {
+          const cancelled = yield* request.type === "approval"
+            ? Deferred.succeed(request.decision, "cancel")
+            : Deferred.succeed(request.answers, null);
+          if (!cancelled) return;
+
+          const now = yield* DateTime.now;
+          yield* emitProviderEvent({
+            type: "runtime_request.updated",
+            driver,
+            threadId: request.node.threadId,
+            runtimeRequest: {
+              ...request.runtimeRequest,
+              status: "cancelled",
+              resolvedAt: now,
+            },
+          });
+          yield* emitProviderEvent({
+            type: "node.updated",
+            driver,
+            node: {
+              ...request.node,
+              status: "cancelled",
+              completedAt: now,
+            },
+          });
+          yield* emitProviderEvent({
+            type: "turn_item.updated",
+            driver,
+            turnItem: {
+              ...request.turnItem,
+              status: "cancelled",
+              completedAt: now,
+              updatedAt: now,
+            },
+          });
+        });
+
+        // Some agents accept T3's requests themselves, so the person is asked here, not through them.
+        const askInApp = Effect.fn("AcpAdapterV2.askInApp")(
+          function* (threadId: ThreadId, t3Request: McpProviderSessions.T3ApprovalRequest) {
+            const generation = yield* Ref.get(runtimeCallbackGeneration);
+            const id = `t3-approval:${yield* random.uuidV4()}`;
+            const admitted = yield* runRuntimeCallbackAtGeneration(
+              generation,
+              Effect.gen(function* () {
+                const context = yield* Ref.get(activeTurn);
+                const sessionId = yield* Ref.get(activeSessionId);
+                if (context?.input.threadId !== threadId || sessionId === null) return undefined;
+                return yield* beginApprovalRequest(
+                  context,
+                  { sessionId, toolCall: { toolCallId: id }, options: [] },
+                  generation,
+                  id,
+                  t3Request,
+                );
+              }),
+            );
+            const asked = Option.getOrUndefined(admitted);
+            if (asked === undefined) return undefined;
+            const decision = yield* Deferred.await(asked.decision).pipe(
+              // The call ended while the card was open.
+              Effect.onInterrupt(() =>
+                Effect.flatMap(Ref.get(pendingRuntimeRequests), (current) => {
+                  const request = current.get(String(asked.requestId));
+                  return request === undefined ? Effect.void : endCancelledRequest(request);
+                }),
+              ),
+              Effect.ensuring(
+                Effect.andThen(
+                  Ref.update(pendingRuntimeRequests, (current) => {
+                    const updated = new Map(current);
+                    updated.delete(String(asked.requestId));
+                    return updated;
+                  }),
+                  Deferred.succeed(asked.nativeResponseAcknowledgement, undefined),
+                ),
+              ),
+            );
+            return decision === "accept";
+          },
+          Effect.orElseSucceed(() => undefined),
+        );
+
         const cancelPendingRuntimeRequests = Effect.fnUntraced(function* (
           options: { readonly stopMcpCalls: boolean } = { stopMcpCalls: true },
         ) {
@@ -8880,50 +8978,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             [...current.values()],
             new Map<string, PendingRuntimeRequest>(),
           ]);
-          if (requests.length === 0) return;
-
-          const now = yield* DateTime.now;
-          yield* Effect.forEach(
-            requests,
-            (request) =>
-              Effect.gen(function* () {
-                const cancelled = yield* request.type === "approval"
-                  ? Deferred.succeed(request.decision, "cancel")
-                  : Deferred.succeed(request.answers, null);
-                if (!cancelled) return;
-
-                yield* emitProviderEvent({
-                  type: "runtime_request.updated",
-                  driver,
-                  threadId: request.node.threadId,
-                  runtimeRequest: {
-                    ...request.runtimeRequest,
-                    status: "cancelled",
-                    resolvedAt: now,
-                  },
-                });
-                yield* emitProviderEvent({
-                  type: "node.updated",
-                  driver,
-                  node: {
-                    ...request.node,
-                    status: "cancelled",
-                    completedAt: now,
-                  },
-                });
-                yield* emitProviderEvent({
-                  type: "turn_item.updated",
-                  driver,
-                  turnItem: {
-                    ...request.turnItem,
-                    status: "cancelled",
-                    completedAt: now,
-                    updatedAt: now,
-                  },
-                });
-              }),
-            { concurrency: 1, discard: true },
-          );
+          yield* Effect.forEach(requests, endCancelledRequest, { concurrency: 1, discard: true });
         });
 
         const mutateCarryoverSubagentStatus = Effect.fnUntraced(function* (
@@ -11781,6 +11836,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
           sessionId: string,
         ) {
+          yield* mcpSessions.asksInApp(turnInput.threadId, (request) =>
+            askInApp(turnInput.threadId, request),
+          );
           const mcpSession = yield* mcpSessions.read(turnInput.threadId);
           const toolExposure = mcpToolExposureMode(flavor.deferMcpTools);
           const instructionState = {

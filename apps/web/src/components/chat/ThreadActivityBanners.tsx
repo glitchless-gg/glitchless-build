@@ -55,6 +55,40 @@ export function extensionStatusBannerItem(
   };
 }
 
+const FIX_UNDO_PROMPT =
+  "Undo points aren't being saved for this project. Read its undo status with t3_project_read and scanUndo, then tell me in plain words what is wrong and which folders take the most space. Turn on repair mode if it would help. Ask me before you skip or delete anything.";
+
+export function undoPointsFailingBannerItem(
+  input: {
+    readonly onAsk: (prompt: string) => void;
+    readonly onOpenSettings: () => void;
+    readonly onDismiss: () => void;
+  },
+  resolve: MessageResolver = m,
+): ComposerBannerStackItem {
+  return {
+    id: "undo-points-failing",
+    variant: "warning",
+    icon: <TriangleAlertIcon />,
+    title: resolve(msg("Undo points aren't being saved")),
+    description: resolve(
+      msg("The project is probably too big to save in one go. Repair it or skip a big folder."),
+    ),
+    actions: (
+      <>
+        <Button size="xs" variant="ghost" onClick={input.onOpenSettings}>
+          {resolve(msg("Undo settings"))}
+        </Button>
+        <Button size="xs" variant="ghost" onClick={() => input.onAsk(FIX_UNDO_PROMPT)}>
+          {resolve(msg("Ask agent to fix it"))}
+        </Button>
+      </>
+    ),
+    dismissLabel: resolve(msg("Dismiss undo points notice")),
+    onDismiss: input.onDismiss,
+  };
+}
+
 /** Subagents and side chats waiting on the user, unless the parent is itself waiting on them. */
 export function childInputNowItem(
   input: {

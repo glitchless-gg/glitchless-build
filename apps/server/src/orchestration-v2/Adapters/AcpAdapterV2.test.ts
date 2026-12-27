@@ -57,6 +57,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Scope from "effect/Scope";
@@ -7980,6 +7981,41 @@ describe("AcpAdapterV2", () => {
       ) {
         return yield* Effect.die("Expected a pending ACP permission request with a provider turn");
       }
+
+      // T3's own request does not go through the agent, which could accept it unseen.
+      const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+      const nextCard = (status: "waiting" | "cancelled") =>
+        runtime.events.pipe(
+          Stream.filterMap((event) =>
+            event.type === "turn_item.updated" &&
+            event.turnItem.type === "approval_request" &&
+            event.turnItem.prompt === "Turn undo off?" &&
+            event.turnItem.status === status
+              ? Result.succeed(event.turnItem)
+              : Result.failVoid,
+          ),
+          Stream.runHead,
+          Effect.map(Option.getOrThrow),
+        );
+      const ask = mcpSessions
+        .askInApp(threadId, { message: "Turn undo off?" })
+        .pipe(Effect.forkScoped);
+      for (const decision of ["accept", "decline"] as const) {
+        const asked = yield* ask;
+        yield* runtime.respondToRuntimeRequest({
+          requestId: (yield* nextCard("waiting")).requestId,
+          decision,
+        });
+        assert.equal(yield* Fiber.join(asked), decision === "accept");
+      }
+      const abandoned = yield* ask;
+      const abandonedCard = yield* nextCard("waiting");
+      yield* Fiber.interrupt(abandoned);
+      assert.equal((yield* nextCard("cancelled")).requestId, abandonedCard.requestId);
+      const unansweredExit = yield* runtime
+        .respondToRuntimeRequest({ requestId: abandonedCard.requestId, decision: "accept" })
+        .pipe(Effect.exit);
+      assert.isTrue(Exit.isFailure(unansweredExit));
 
       const interruptFiber = yield* runtime
         .interruptTurn({

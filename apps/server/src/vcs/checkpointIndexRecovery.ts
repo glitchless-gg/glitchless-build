@@ -8,16 +8,17 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Hash from "effect/Hash";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 import { isProcessAlive } from "../serverRuntimeState.ts";
 import type { StaleCaptureIndex } from "./checkpointCaptureIndex.ts";
 import type * as VcsDriver from "./VcsDriver.ts";
 
 /**
- * Off unless `git config glitchless.checkpointRecovery true`, for one repository or with --global: a
- * run reads every unsaved file of a huge folder and can store gigabytes, so its owner decides.
+ * A run reads every unsaved file of a huge folder and stores it. Someone can turn it on or off for a
+ * repository. While nobody has, repeated timeouts turn it on, if what it would store is modest.
  */
-export const CONFIG_KEY = "glitchless.checkpointRecovery";
+export const TIMEOUTS_BEFORE_AUTOMATIC = 3;
 
 /** Tests shrink these; a batch is also the most one interruption can lose. */
 export const Limits = Context.Reference("t3/vcs/checkpointIndexRecovery/Limits", {
@@ -26,6 +27,7 @@ export const Limits = Context.Reference("t3/vcs/checkpointIndexRecovery/Limits",
     batchFiles: 2_000,
     /** Left free on top of everything still to be stored, on each disk that receives it. */
     minFreeBytes: 20 * 1024 ** 3,
+    automaticMaxBytes: 10 * 1024 ** 3,
     maxRunMs: 60 * 60 * 1000,
     /** Pause after each batch, as a share of the time it took. */
     pauseShare: 0.5,
@@ -38,6 +40,13 @@ const REST_MS = 60 * 60 * 1000;
 
 export interface Run {
   readonly cwd: string;
+  /** Started because captures kept timing out, not because someone turned it on. */
+  readonly automatic: boolean;
+  readonly startedAt: number;
+  /** The folders left out when it listed its files. */
+  skipped: ReadonlyArray<string>;
+  bytesLeft: number | undefined;
+  filesLeft: number | undefined;
   /** The least time staging the rest could take, at this run's own speed. */
   msLeft: number;
   readonly hopelessMs: number;
@@ -45,6 +54,64 @@ export interface Run {
   /** Why the run ended early; undefined once it staged everything it listed. */
   stopped: string | undefined;
 }
+
+const Report = Schema.Struct({
+  cwd: Schema.String,
+  state: Schema.Literals(["running", "finished", "stopped"]),
+  reason: Schema.NullOr(Schema.String),
+  automatic: Schema.Boolean,
+  savedFiles: Schema.Number,
+  filesLeft: Schema.NullOr(Schema.Number),
+  bytesLeft: Schema.NullOr(Schema.Number),
+  updatedAt: Schema.Number,
+  pid: Schema.Number,
+});
+const ReportJson = Schema.fromJsonString(Report);
+const encodeReport = Schema.encodeSync(ReportJson);
+const decodeReport = Schema.decodeUnknownOption(ReportJson);
+const REPORT_FILE = "t3-checkpoint-repair.json";
+
+/** Kept in the repository, so the last result is still there after a restart. */
+export const writeReport = Effect.fnUntraced(function* (
+  gitCommonDir: string,
+  run: Run,
+  live: boolean,
+) {
+  const updatedAt = yield* Clock.currentTimeMillis;
+  const json = encodeReport({
+    cwd: run.cwd,
+    state: live ? "running" : run.stopped === undefined ? "finished" : "stopped",
+    reason: live ? null : (run.stopped ?? null),
+    automatic: run.automatic,
+    savedFiles: run.savedFiles,
+    filesLeft: run.filesLeft ?? null,
+    bytesLeft: run.bytesLeft ?? null,
+    updatedAt,
+    pid: process.pid,
+  });
+  const file = NodePath.join(gitCommonDir, REPORT_FILE);
+  const draft = `${file}.${process.pid}`;
+  // It only informs people, so a run never fails over it.
+  yield* Effect.promise(() =>
+    NodeFSP.writeFile(draft, json)
+      .then(() => NodeFSP.rename(draft, file))
+      .catch(() => undefined),
+  );
+});
+
+/** The repository's latest run. One whose server is gone was interrupted, whatever it last wrote. */
+export const readReport = (gitCommonDir: string) =>
+  Effect.promise(() =>
+    NodeFSP.readFile(NodePath.join(gitCommonDir, REPORT_FILE), "utf8").catch(() => ""),
+  ).pipe(
+    Effect.map((json) =>
+      Option.map(decodeReport(json), (report) =>
+        report.state === "running" && !isProcessAlive(report.pid)
+          ? { ...report, state: "stopped" as const, reason: "interrupted" }
+          : report,
+      ),
+    ),
+  );
 
 export interface RecoveryFile {
   readonly path: string;
@@ -123,24 +190,26 @@ export const removeLeftovers = (objects: string, hostname: string) =>
  * workspace lock.
  */
 export const make = Effect.fnUntraced(function* (
-  isEnabled: (cwd: string) => Effect.Effect<boolean>,
+  /** Undefined while nobody has chosen. */
+  readChoice: (cwd: string) => Effect.Effect<boolean | undefined>,
   extend: (
     input: VcsDriver.VcsCaptureCheckpointInput,
     run: Run,
   ) => Effect.Effect<void, VcsError | StaleCaptureIndex>,
+  ended: (run: Run) => Effect.Effect<void>,
 ) {
   const scope = yield* Effect.scope;
   let running: Run | undefined;
   const restUntil = new Map<string, number>();
-  const toldOff = new Set<string>();
+  const timeouts = new Map<string, number>();
 
   const attempt = Effect.fnUntraced(function* (input: VcsDriver.VcsCaptureCheckpointInput) {
-    if (!(yield* isEnabled(input.cwd))) {
-      if (toldOff.has(input.cwd)) return;
-      toldOff.add(input.cwd);
-      return yield* Effect.logInfo("checkpoint index recovery is off for this folder", {
+    const choice = yield* readChoice(input.cwd);
+    const seen = timeouts.get(input.cwd) ?? 0;
+    if (choice === false || (choice === undefined && seen < TIMEOUTS_BEFORE_AUTOMATIC)) {
+      return yield* Effect.logInfo("checkpoint index recovery not started", {
         cwd: input.cwd,
-        turnOnWith: `git config ${CONFIG_KEY} true`,
+        reason: choice === false ? "turned off" : `${seen} timeouts in a row`,
       });
     }
     const { maxRunMs, hopelessMs } = yield* Limits;
@@ -149,6 +218,11 @@ export const make = Effect.fnUntraced(function* (
     if (running !== undefined || now < (restUntil.get(input.cwd) ?? 0)) return;
     const run: Run = {
       cwd: input.cwd,
+      automatic: choice === undefined,
+      startedAt: now,
+      skipped: [],
+      bytesLeft: undefined,
+      filesLeft: undefined,
       msLeft: 0,
       hopelessMs,
       savedFiles: 0,
@@ -157,13 +231,13 @@ export const make = Effect.fnUntraced(function* (
     running = run;
     yield* Effect.logInfo("checkpoint index recovery started", {
       cwd: input.cwd,
-      turnOffWith: `git config ${CONFIG_KEY} false`,
+      automatic: run.automatic,
     }).pipe(
       Effect.andThen(extend(input, run)),
       Effect.timeoutOption(maxRunMs),
-      Effect.tap((ended) =>
+      Effect.tap((outcome) =>
         Effect.sync(() => {
-          if (Option.isNone(ended)) run.stopped = "time limit";
+          if (Option.isNone(outcome)) run.stopped = "time limit";
         }),
       ),
       Effect.catch((error) =>
@@ -171,6 +245,7 @@ export const make = Effect.fnUntraced(function* (
           run.stopped = error._tag;
         }),
       ),
+      Effect.andThen(Effect.suspend(() => ended(run))),
       Effect.andThen(
         Effect.suspend(() =>
           Effect.logInfo("checkpoint index recovery ended", {
@@ -194,8 +269,16 @@ export const make = Effect.fnUntraced(function* (
 
   return {
     /** Returns at once: whether recovery is on must not cost the failed capture a wait. */
-    start: (input: VcsDriver.VcsCaptureCheckpointInput) => Effect.forkIn(attempt(input), scope),
-    /** Whether a capture of the folder would certainly run out of time while this still works. */
-    hopeless: (cwd: string) => running?.cwd === cwd && running.msLeft > running.hopelessMs,
+    start: (input: VcsDriver.VcsCaptureCheckpointInput) =>
+      Effect.suspend(() => {
+        timeouts.set(input.cwd, (timeouts.get(input.cwd) ?? 0) + 1);
+        return Effect.forkIn(attempt(input), scope);
+      }),
+    succeeded: (cwd: string) => {
+      timeouts.delete(cwd);
+    },
+    /** The run a capture of the folder would certainly run out of time beside, if any. */
+    hopeless: (cwd: string) =>
+      running?.cwd === cwd && running.msLeft > running.hopelessMs ? running : undefined,
   };
 });

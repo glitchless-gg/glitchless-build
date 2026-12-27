@@ -293,7 +293,7 @@ async function removeTestProfile() {
         NodeOS.type() !== "Linux" ||
         attempt >= 10 ||
         !(error instanceof Error) ||
-        !/ENOTCONN|ECONNABORTED|Transport endpoint is not connected|Software caused connection abort/.test(
+        !/ENOTCONN|ECONNABORTED|EROFS|Read-only file system|Transport endpoint is not connected|Software caused connection abort/.test(
           error.message,
         )
       ) {

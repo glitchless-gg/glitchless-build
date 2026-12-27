@@ -12,7 +12,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import { deriveThreadCheckpointSummaries } from "./threadCheckpoints.ts";
+import { deriveThreadCheckpointSummaries, failingUndoPoints } from "./threadCheckpoints.ts";
 
 function checkpoint(
   run: string,
@@ -56,6 +56,20 @@ function message(
     ...overrides,
   };
 }
+
+it("reports undo points as failing only while the latest turns could not be saved", () => {
+  const failing = (...statuses: ReadonlyArray<OrchestrationV2Checkpoint["status"]>) =>
+    failingUndoPoints({
+      checkpoints: statuses.map((status, index) =>
+        checkpoint(`run-${index}`, { status, appRunOrdinal: index + 1 }),
+      ),
+    });
+  const lastSavedAt = "2026-10-25T22:30:00.123Z";
+  expect(failing("ready", "error")).toBeNull();
+  expect(failing("error", "error", "ready")).toBeNull();
+  expect(failing("ready", "error", "stale", "error")).toEqual({ lastSavedAt });
+  expect(failing("error", "error")).toEqual({ lastSavedAt: null });
+});
 
 describe("deriveThreadCheckpointSummaries", () => {
   it("preserves checkpoint order, status, file references and ISO dates while filtering null keys and stale turns", () => {

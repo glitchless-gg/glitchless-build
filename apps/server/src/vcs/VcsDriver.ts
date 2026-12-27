@@ -12,9 +12,16 @@ import { CheckpointRef } from "@t3tools/contracts";
 import * as VcsProcess from "./VcsProcess.ts";
 
 export const CHECKPOINT_REFS_PREFIX = "refs/t3/orchestration-v2/checkpoints";
+/** Checkpoints kept under a name. No thread owns them, so deleting one leaves them alone. */
+export const SAVED_REFS_PREFIX = "refs/t3/saved";
+export const LABEL_TRAILER = "T3-Saved";
 
 export interface VcsCaptureCheckpointInput {
   readonly cwd: string;
+  /** Taken whatever the project's undo mode: a restore's safety copy, or one someone asked for. */
+  readonly requested?: true;
+  /** Recorded in the checkpoint, for one that is kept under a name. */
+  readonly label?: string;
   readonly checkpointRef: CheckpointRef;
   /** The checkpoint this one follows, so a turn that switched branches starts where it landed. */
   readonly previousCheckpointRef?: CheckpointRef;

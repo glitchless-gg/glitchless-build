@@ -32,6 +32,7 @@ import { isGitImport, parseTurnDiffFilesFromNumstat } from "../checkpointing/Dif
 import type { CheckpointStoreError } from "../checkpointing/Errors.ts";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as CheckpointIndexRecovery from "../vcs/checkpointIndexRecovery.ts";
 import { CHECKPOINT_REFS_PREFIX } from "../vcs/VcsDriver.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 
@@ -39,6 +40,12 @@ const ROOT_CHECKPOINT_SCOPE_NAME = "root";
 // The provider turn waits on the baseline, so a workspace too slow for this starts without one.
 // It bounds a copy and the snapshot each; waiting on the lock lets a capture finish the same ref.
 const BASELINE_CAPTURE_BUDGET = "5 seconds";
+// A post-turn capture that keeps timing out holds up the thread's next message each time, so it is
+// tried less and less often, but never given up on: only a capture that works ends the wait.
+// The third also starts the recovery of the folder's index, so it must not wait.
+const TIMEOUTS_BEFORE_BACKOFF = CheckpointIndexRecovery.TIMEOUTS_BEFORE_AUTOMATIC;
+const FIRST_BACKOFF_MS = 5 * 60 * 1000;
+const MAX_BACKOFF_MS = 30 * 60 * 1000;
 // Git processes are already capped server-wide; this keeps one thread from taking every slot.
 const REPOSITORY_SCOPE_CONCURRENCY = 6;
 
@@ -404,6 +411,53 @@ export const layer: Layer.Layer<
       Effect.sync(() => {
         lastCaptures.set(cwd, { count: (lastCaptures.get(cwd)?.count ?? 0) + 1, timedOut });
       });
+    const backoffs = new Map<
+      string,
+      { readonly timeouts: number; readonly retryAt: number; readonly rules: string }
+    >();
+    const signatureOf = (file: string) =>
+      fileSystem.stat(file).pipe(
+        Effect.map(
+          ({ mtime, size }) =>
+            `${Option.match(mtime, { onNone: () => "", onSome: (at) => at.getTime() })}:${size}`,
+        ),
+        Effect.orElseSucceed(() => ""),
+      );
+    // Ignoring or skipping the large folder is how this gets fixed, so either is worth a try at
+    // once. Undo settings are in the repository's config, which a worktree finds through `.git`.
+    const readRules = Effect.fnUntraced(function* (cwd: string) {
+      const dotGit = path.join(cwd, ".git");
+      const link = yield* fileSystem.readFileString(dotGit).pipe(Effect.orElseSucceed(() => ""));
+      const gitDir = /^gitdir: (.+)$/m.exec(link)?.[1];
+      const config =
+        gitDir === undefined
+          ? path.join(dotGit, "config")
+          : path.join(path.resolve(cwd, gitDir), "..", "..", "config");
+      return (yield* Effect.all([
+        signatureOf(path.join(cwd, ".gitignore")),
+        signatureOf(config),
+      ])).join(" ");
+    });
+    const backOff = Effect.fnUntraced(function* (cwd: string) {
+      const timeouts = (backoffs.get(cwd)?.timeouts ?? 0) + 1;
+      const wait =
+        timeouts < TIMEOUTS_BEFORE_BACKOFF
+          ? 0
+          : Math.min(MAX_BACKOFF_MS, FIRST_BACKOFF_MS * 2 ** (timeouts - TIMEOUTS_BEFORE_BACKOFF));
+      backoffs.set(cwd, {
+        timeouts,
+        retryAt: (yield* Clock.currentTimeMillis) + wait,
+        rules: yield* readRules(cwd),
+      });
+    });
+    const isBackedOff = Effect.fnUntraced(function* (cwd: string) {
+      const backoff = backoffs.get(cwd);
+      return (
+        backoff !== undefined &&
+        (yield* Clock.currentTimeMillis) < backoff.retryAt &&
+        (yield* readRules(cwd)) === backoff.rules
+      );
+    });
     const capturesSoFar = (cwd: string) => lastCaptures.get(cwd)?.count ?? 0;
     const withCaptureLock = Effect.fn("CheckpointService.withCaptureLock")(function* <A, E, R>(
       cwd: string,
@@ -412,7 +466,7 @@ export const layer: Layer.Layer<
     ) {
       return yield* withWorkspaceLock(cwd, effect(capturesBeforeLock ?? capturesSoFar(cwd)));
     });
-    // Both callers hold the workspace lock; post-turn captures always probe for recovery.
+    // Both callers hold the workspace lock.
     const captureWorkspaceCheckpoint = Effect.fn("CheckpointService.captureWorkspaceCheckpoint")(
       function* (input: CheckpointStore.CaptureCheckpointInput, baseline = false) {
         const capture = checkpointStore.captureCheckpoint(input);
@@ -425,7 +479,7 @@ export const layer: Layer.Layer<
             Effect.andThen(
               Cache.invalidate(captureTimeouts, input.cwd),
               noteCapture(input.cwd, false),
-            ),
+            ).pipe(Effect.andThen(Effect.sync(() => backoffs.delete(input.cwd)))),
           ),
           Effect.tapError((error) =>
             error._tag === "VcsProcessTimeoutError" || error._tag === "TimeoutError"
@@ -433,6 +487,9 @@ export const layer: Layer.Layer<
                   const previous = yield* Cache.get(captureTimeouts, input.cwd);
                   yield* Cache.set(captureTimeouts, input.cwd, previous + 1);
                   yield* noteCapture(input.cwd, !baseline);
+                  // Zero marks one skipped while its index is recovered, which cost no wait.
+                  const waited = error._tag === "TimeoutError" || error.timeoutMs > 0;
+                  if (!baseline && waited) yield* backOff(input.cwd);
                 })
               : Effect.andThen(
                   Cache.invalidate(captureTimeouts, input.cwd),
@@ -716,6 +773,11 @@ export const layer: Layer.Layer<
             lastCapture !== undefined &&
             lastCapture.timedOut &&
             lastCapture.count > capturesBeforeLock;
+          const skipped = timedOutWhileWaiting
+            ? "a capture timed out in its folder while it waited"
+            : input.cleanHead === undefined && (yield* isBackedOff(input.scope.cwd))
+              ? "repeated capture timeouts"
+              : undefined;
           // `range` is undefined when the capture did not read the previous checkpoint itself.
           type Captured = {
             readonly status: "ready" | "missing" | "error";
@@ -736,11 +798,12 @@ export const layer: Layer.Layer<
                     head: input.cleanHead,
                   })
                   .pipe(Effect.as({ status: "ready" as const }));
-          const captured: Captured = timedOutWhileWaiting
-            ? yield* Effect.logWarning(
-                "orchestration V2 checkpoint capture skipped after a capture timed out in its folder",
-                { scopeId: input.scope.id, checkpointRef },
-              ).pipe(Effect.as({ status: "error" as const }))
+          const captured: Captured = skipped
+            ? yield* Effect.logWarning("orchestration V2 checkpoint capture skipped", {
+                scopeId: input.scope.id,
+                checkpointRef,
+                reason: skipped,
+              }).pipe(Effect.as({ status: "error" as const }))
             : yield* snapshot.pipe(
                 Effect.catchTags({
                   VcsUnsupportedOperationError: () =>
@@ -930,6 +993,7 @@ export const layer: Layer.Layer<
                   yield* checkpointStore.captureCheckpoint({
                     ...folder,
                     checkpointRef: preRewindRef,
+                    requested: true,
                   });
                 }
                 snapshots.push({ ...folder, checkpointRef: preRewindRef });

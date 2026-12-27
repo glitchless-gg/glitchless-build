@@ -9,6 +9,10 @@ import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 
 export interface CaptureCheckpointInput {
   readonly cwd: string;
+  /** Taken whatever the project's undo mode: a restore's safety copy, or one someone asked for. */
+  readonly requested?: true;
+  /** Recorded in the checkpoint, for one that is kept under a name. */
+  readonly label?: string;
   readonly checkpointRef: CheckpointRef;
   /** The checkpoint this one follows, so a turn that switched branches starts where it landed. */
   readonly previousCheckpointRef?: CheckpointRef;
