@@ -12,6 +12,7 @@ import {
   ContextHandoffId,
   MessageId,
   type ModelSelection,
+  type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
   type OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2ThreadShellSnapshot,
@@ -1960,6 +1961,35 @@ it.effect(
       yield* assertCount(1);
       yield* emitSubagentItem("b", "completed", ThreadId.make("thread:running-subagent-count:b"));
       yield* assertCount(undefined);
+
+      const assertHypercook = Effect.fnUntraced(function* (expected: true | undefined) {
+        const snapshot = yield* store.getShellSnapshot();
+        for (const shell of [
+          yield* store.getThreadShell(threadId),
+          snapshot.threads.find((row) => row.id === threadId),
+          ProjectionStore.threadShellFromProjection(yield* store.getThreadProjection(threadId)),
+        ])
+          assert.equal(shell?.hypercook, expected);
+      });
+      const updateRun = (fields: Partial<OrchestrationV2Run>) =>
+        store.apply({
+          id: EventId.make(`event:running-subagent-count:run:${seq++}`),
+          type: "run.updated",
+          threadId,
+          runId: activeRun.id,
+          driver,
+          occurredAt: at,
+          payload: { ...activeRun, ...fields },
+        });
+      yield* assertHypercook(undefined);
+      yield* updateRun({ gameSkills: ["hypercook", "first-playable"] });
+      yield* assertHypercook(true);
+      // The lead's turn can end while the helpers it assigned are still at it.
+      yield* emitSubagentItem("c", "running", ThreadId.make("thread:running-subagent-count:c"));
+      yield* updateRun({ gameSkills: ["hypercook"], status: "completed", completedAt: at });
+      yield* assertHypercook(true);
+      yield* emitSubagentItem("c", "completed", ThreadId.make("thread:running-subagent-count:c"));
+      yield* assertHypercook(undefined);
     }).pipe(Effect.provide(layerTest)),
 );
 

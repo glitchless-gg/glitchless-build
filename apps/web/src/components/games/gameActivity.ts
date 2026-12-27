@@ -45,6 +45,7 @@ export interface StudioGame {
   readonly notice?: StudioItem["kind"] | undefined;
   readonly helpers: number;
   readonly cooking: boolean;
+  readonly hypercook?: boolean | undefined;
   readonly work?: StudioWork | undefined;
   /** What each computer was doing for this game when its updates stopped. */
   readonly away?: ReadonlyMap<EnvironmentId, StudioAway> | undefined;
@@ -298,6 +299,7 @@ export function studioActivity(input: {
       notice: first?.kind,
       helpers,
       cooking: !!working,
+      hypercook: leads.some((lead) => lead.hypercook),
       work: working &&
         refs && {
           lead: working,

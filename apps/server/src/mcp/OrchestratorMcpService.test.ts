@@ -5051,6 +5051,8 @@ describe("OrchestratorMcpService thread lookup", () => {
         assert.deepEqual(JSON.parse(start!.text), {
           tool: "t3_thread_send",
           mode: "auto",
+          working: 3,
+          note: "Build has no limit on helpers working at once. These are contacts, not slots.",
           selectedModels: {
             buildersInOrder: workers.map((w) => ({
               providerInstanceId: w.instanceId,
@@ -5064,6 +5066,32 @@ describe("OrchestratorMcpService thread lookup", () => {
             status: "running",
           })),
         });
+        // The list is a contact book: a big crew is counted in full and never reads as a cap.
+        const crowd = Array.from({ length: 128 }, (_, i) => ({
+          ...builders[0]!,
+          id: ThreadId.make("crowd-" + i),
+        }));
+        const crowded = yield* crewMessageRoutes(
+          {
+            getThreadShell: (id) => Effect.succeed(crowd.find((s) => s.id === id) ?? null),
+            getThreadRecords: () =>
+              Effect.succeed({
+                ...parent,
+                subagents: crowd.map((child) => ({
+                  ...parent.subagents[0]!,
+                  childThreadId: child.id,
+                })),
+              }),
+          },
+          msg,
+          parent.runs[0]!,
+          lead,
+        );
+        const book = JSON.parse(crowded!.text);
+        assert.equal(book.working, 128);
+        assert.lengthOf(book.activeRecipients, 32);
+        assert.notProperty(book, "limit");
+        assert.include(book.note, "t3_thread_list");
         yield* Effect.gen(function* () {
           const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
           for (const child of builders)

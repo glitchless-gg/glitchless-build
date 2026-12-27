@@ -14089,6 +14089,7 @@
   "81637e5d81ca080e": "Verbinde",
   "290697130e4e1406": "Verbindung wird wiederhergestellt",
   "63017a5a1c6eb4e8": "Offline",
+  "151689a921ee10aa": "Hypercook läuft",
   "5b20176f6dde1511": "In Arbeit",
   "6268469827bc3657": "Plan bereit",
   "1afc6188772d29dd": "Thread konnte nicht zurückgestellt werden",
@@ -17841,6 +17842,10 @@
     },
     " kann nicht geladen werden"
   ],
+  "fea952de9c34c4f1": "Hypercook",
+  "9d185a9095477f79": "Deine Nachricht fordert Hypercook bereits an.",
+  "e2ad164054b42f8e": "Mehr Zeit für diese Nachricht: Referenzen studieren, spielen, ausfeilen und dann ein zweiter Durchgang. Verbraucht mehr Zeit und Tokens.",
+  "c1a7fb78b689ac66": "Hypercook",
   "578398896f46bdc1": "Designfarbe",
   "a907c8bc300025c5": "Rot",
   "1f72c99a5d039dd0": "Orange",
@@ -18060,6 +18065,7 @@
     ],
     " auszuführen?"
   ],
+  "fecf4521c0c4812c": "Für dieses Tool in diesem Chat nicht mehr fragen",
   "f068d785016c5b55": [
     "Diese Nachricht von ",
     [
@@ -18122,6 +18128,19 @@
     },
     " kann nicht geladen werden"
   ],
+  "4aacb5b3bb7f81aa": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " darf in diesem Chat ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ohne Nachfrage ausführen"
+  ],
+  "08b2a7e156b013a7": "Wieder fragen",
   "247271111f0b1553": [
     "Bei ",
     [
@@ -22902,7 +22921,6 @@
   "a780192787ba0339": "Deaktivieren",
   "c05ff29f8417dfd6": "Anleitung öffnen",
   "9253d36521a2704f": "Erste spielbare Version",
-  "fea952de9c34c4f1": "Hypercook",
   "b89b3cd82d9d2948": "Spielchronik",
   "657b399f3181adec": "Lokale Fehlersuche",
   "37b1ae13bda02bdf": "Spieloberfläche",
@@ -23339,6 +23357,7 @@
     }
   ],
   "1435ad11b1e8a56b": "Schwarm",
+  "f76686add3e04efd": "Hypercook läuft",
   "1f10e89dd6e464a1": "In Arbeit",
   "fa7abddc6635a0c7": "Vorschau",
   "97c992c9af5659c7": "Wer soll aufhören?",
@@ -23391,7 +23410,6 @@
   ],
   "bad8d825cfbc6c4c": "Auto",
   "2d16d82400e06669": "Skills angehängt",
-  "c1a7fb78b689ac66": "Hypercook",
   "1bd6f9501dc8dffa": [
     "Mit",
     " ",

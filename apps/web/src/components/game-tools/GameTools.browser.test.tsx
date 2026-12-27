@@ -31,6 +31,9 @@ import { environmentSession } from "~/state/session";
 import { GameContext } from "../games/gameContext";
 import { GameTools } from "./GameTools";
 import { GameToolsPrompt } from "./GameToolsPrompt";
+import { HypercookToggle } from "../chat/HypercookToggle";
+import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
+import { selectGameSkills } from "@t3tools/shared/gameSkills";
 import { NewProjectSummary, type NewProjectRequest } from "../CommandPaletteAddProject";
 import {
   markNewGame,
@@ -237,6 +240,41 @@ it.each([1320, 375])(
     }
   },
 );
+
+it("switches Hypercook on and off in the message, and leaves a request in the creator's own words alone", async () => {
+  using host = tools();
+  const draft = DraftId.make("hypercook-draft");
+  const { setPrompt } = useComposerDraftStore.getState();
+  using _draft = { [Symbol.dispose]: () => setPrompt(draft, "") };
+  const prompt = () => useComposerDraftStore.getState().getComposerDraft(draft)?.prompt ?? "";
+  await using _screen = await render(
+    host.panel(
+      <HypercookToggle
+        environmentId={environmentId}
+        projectId={game.id}
+        driver={ProviderDriverKind.make("claudeAgent")}
+        overrides={undefined}
+        draft={draft}
+        onPromptEdit={(edit) => setPrompt(draft, edit(prompt()))}
+      />,
+    ),
+  );
+  const toggle = button("Hypercook");
+  const pressed = (on: boolean) =>
+    expect.element(toggle).toHaveAttribute("aria-pressed", String(on));
+  await act(async () => setPrompt(draft, "Polish the boss fight"));
+  await pressed(false);
+  await toggle.click();
+  await pressed(true);
+  const [skill] = selectGameSkills({ text: prompt(), driver: "claudeAgent", disabled: [] });
+  expect(skill).toBe("hypercook");
+  await toggle.click();
+  await pressed(false);
+  expect(prompt()).toBe("Polish the boss fight");
+  await act(async () => setPrompt(draft, "Work overnight on the boss fight"));
+  await pressed(true);
+  await expect.element(toggle).toHaveAttribute("aria-disabled", "true");
+});
 
 it("does not nudge over project-owned bridges or thread opt-outs", async () => {
   using host = tools(

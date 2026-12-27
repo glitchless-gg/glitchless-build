@@ -2786,6 +2786,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   ),
   /** Active subagents currently running on this thread, including during an active run. Absent when 0 with no pending subagent tasks, or from older servers. */
   runningSubagentCount: Schema.optional(NonNegativeInt),
+  /** Active work here, or the turn that assigned it, carries the Hypercook guide. Absent otherwise. */
+  hypercook: Schema.optional(Schema.Boolean),
   providerInstanceHistory: Schema.optional(Schema.Array(ProviderInstanceId)).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
@@ -2880,6 +2882,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   ),
   pendingBackgroundTasks: Schema.optionalKey(Schema.Array(OrchestrationV2PendingBackgroundTask)),
   runningSubagentCount: OrchestrationV2ThreadShell.fields.runningSubagentCount,
+  hypercook: OrchestrationV2ThreadShell.fields.hypercook,
   providerInstanceHistory: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
   goal: OrchestrationV2ThreadShell.fields.goal,
   itemCount: Schema.optionalKey(OrchestrationV2ThreadShell.fields.itemCount),

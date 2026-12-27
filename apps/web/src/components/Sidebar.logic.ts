@@ -897,6 +897,7 @@ type ThreadStatusInput = Pick<
   | "connectionPhase"
   | "remoteWorking"
   | "runningSubagentCount"
+  | "hypercook"
 > & {
   lastVisitedAt?: string | null | undefined;
   pendingBackgroundTasks?: SidebarThreadSummary["pendingBackgroundTasks"] | undefined;
@@ -1344,9 +1345,9 @@ export function resolveThreadStatusPill(input: {
     thread.runtime?.status === "waiting"
   ) {
     return {
-      label: msg("Cooking"),
-      colorClass: "text-success-foreground",
-      dotClass: "bg-success",
+      label: thread.hypercook ? msg("Hypercooking") : msg("Cooking"),
+      colorClass: thread.hypercook ? "text-hypercook-foreground" : "text-success-foreground",
+      dotClass: thread.hypercook ? "bg-hypercook" : "bg-success",
       pulse: true,
     };
   }

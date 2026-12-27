@@ -21,6 +21,7 @@ import {
 } from "@t3tools/shared/mcpApp";
 import { parseThreadLinkHref, threadLinkCandidates } from "@t3tools/shared/threadLinks";
 import { useNavigate } from "@tanstack/react-router";
+import * as Predicate from "effect/Predicate";
 import { msg, T, useGT, Var } from "gt-react";
 import { Minimize2Icon } from "lucide-react";
 import { useEffect, useRef, useState, type FocusEvent, type ToggleEvent } from "react";
@@ -28,7 +29,11 @@ import { flushSync } from "react-dom";
 
 import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
 import { APP_BASE_NAME, APP_VERSION } from "~/branding";
-import { isConfirmDialogActive, requestConfirmDialog } from "~/confirmDialog";
+import {
+  isConfirmDialogActive,
+  requestConfirmDialog,
+  type ConfirmDialogRemember,
+} from "~/confirmDialog";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { Button } from "~/components/ui/button";
@@ -44,6 +49,7 @@ import { mcpAppEnvironment } from "~/state/mcpApps";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { observeResize } from "~/lib/observeResize";
 import { attachMcpAppDocumentLink } from "./mcpAppDocumentLink";
+import { approveMcpAppTool, revokeMcpAppTool, useMcpAppToolGrants } from "./mcpAppToolGrants";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
 import { buildThreadRouteParams } from "~/threadRoutes";
 
@@ -56,6 +62,11 @@ const commandFailure = (result: {
       error instanceof Error && error.message.trim() !== "" ? error.message : "Request failed.",
   });
 };
+
+const isDestructive = (tool: unknown) =>
+  Predicate.isObject(tool) &&
+  Predicate.isObject(tool.annotations) &&
+  tool.annotations.destructiveHint === true;
 
 const fullscreenSupported =
   typeof HTMLElement !== "undefined" && "popover" in HTMLElement.prototype;
@@ -261,9 +272,9 @@ export function McpAppFrame(props: {
       };
     };
     // Return inline so approvals stay visible above the app.
-    const ask = async (message: string) => {
+    const ask = async (message: string, remember?: ConfirmDialogRemember) => {
       flushSync(() => setDisplayMode("inline"));
-      const approved = await requestConfirmDialog(message);
+      const approved = await requestConfirmDialog(message, remember && { remember });
       if (approved === undefined) {
         throw new McpAppHostRefusal({ message: "T3 could not ask for approval here." });
       }
@@ -303,9 +314,28 @@ export function McpAppFrame(props: {
         if (!info.value.callable)
           throw new McpAppHostRefusal({ message: "This app cannot call that tool." });
         if (!info.value.readOnly) {
-          const approved = await ask(
-            `${m(msg`Allow ${{ server: app.server }} to run ${{ tool: info.value.title ?? name }}?`)}\n${JSON.stringify(args, null, 2)}`,
-          );
+          const title = info.value.title ?? name;
+          const question = `${m(msg`Allow ${{ server: app.server }} to run ${{ tool: title }}?`)}\n${JSON.stringify(args, null, 2)}`;
+          const { conversationThreadId, itemId } = readLive().props;
+          const approved = isDestructive(info.value.tool)
+            ? await ask(question)
+            : await approveMcpAppTool(
+                {
+                  environmentId,
+                  conversationThreadId,
+                  server: app.server,
+                  tool: name,
+                  title,
+                  itemId,
+                },
+                (onRemember) => {
+                  requireCurrentDocument();
+                  return ask(question, {
+                    label: m(msg("Don't ask again for this tool in this chat")),
+                    onRemember,
+                  });
+                },
+              );
           if (approved !== true) throw new McpAppHostRefusal({ message: "Declined by the user." });
         }
         requireCurrentDocument();
@@ -566,4 +596,35 @@ export function McpAppFrame(props: {
       </div>
     </div>
   );
+}
+
+/** Shown under the app where the user chose not to be asked again. */
+export function McpAppToolGrants(props: {
+  readonly environmentId: EnvironmentId;
+  readonly conversationThreadId: ThreadId;
+  readonly itemId: TurnItemId;
+}) {
+  const grants = useMcpAppToolGrants((state) => state.grants);
+  return [...grants]
+    .filter(
+      ([, grant]) =>
+        grant.itemId === props.itemId &&
+        grant.conversationThreadId === props.conversationThreadId &&
+        grant.environmentId === props.environmentId,
+    )
+    .map(([key, grant]) => (
+      <div
+        key={key}
+        className="flex items-center justify-between gap-2 px-1 pt-1 text-muted-foreground text-xs"
+      >
+        <span className="min-w-0 truncate">
+          <T>
+            <Var>{grant.server}</Var> can run <Var>{grant.title}</Var> without asking in this chat
+          </T>
+        </span>
+        <Button size="xs" variant="ghost" onClick={() => revokeMcpAppTool(grant)}>
+          <T>Ask again</T>
+        </Button>
+      </div>
+    ));
 }

@@ -986,7 +986,8 @@ export const OrchestratorMcpCapabilitiesResult = Schema.Struct({
     threadManagement: Schema.Boolean,
     incrementalThreadRead: Schema.Boolean,
     scheduledTasks: Schema.Boolean,
-    maxBatchThreads: Schema.Number,
+    /** Leads look here for a crew size limit. Any number nearby gets read as one. */
+    helpersAtOnce: Schema.Literal("unlimited"),
   }),
 });
 export type OrchestratorMcpCapabilitiesResult = typeof OrchestratorMcpCapabilitiesResult.Type;

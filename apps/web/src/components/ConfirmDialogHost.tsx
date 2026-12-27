@@ -1,7 +1,7 @@
 import { msg, T, useMessages } from "gt-react";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
-import { confirmDialogsFor } from "../confirmDialog";
+import { confirmDialogsFor, type ConfirmDialogRemember } from "../confirmDialog";
 import { useOwnerWindow } from "../lib/ownerWindow";
 import {
   AlertDialog,
@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from "./ui/alert-dialog";
 import { Button } from "./ui/button";
+import { Checkbox } from "./ui/checkbox";
 import type { MessageResolver } from "../i18n/messages";
 
 type ConfirmationCopy = {
@@ -60,8 +61,12 @@ export function ConfirmDialogHost() {
   const copy = resolveConfirmDialogCopy(state.status === "idle" ? "" : state.message, m);
   const confirmVariant = state.status === "idle" ? "default" : state.variant;
   const focusConfirm = state.status !== "idle" && state.initialFocus === "confirm";
+  const remember = state.status === "idle" ? undefined : state.remember;
+  // Holds the question it was ticked for, so the next one starts unticked.
+  const [ticked, setTicked] = useState<ConfirmDialogRemember | null>(null);
+  const remembered = remember !== undefined && ticked === remember;
   const onCancel = () => queue.respond(state, false);
-  const onConfirm = () => queue.respond(state, true);
+  const onConfirm = () => queue.respond(state, true, remembered);
 
   return (
     <AlertDialog
@@ -80,6 +85,15 @@ export function ConfirmDialogHost() {
             <AlertDialogDescription className="whitespace-pre-line">
               {copy.description}
             </AlertDialogDescription>
+          ) : null}
+          {remember ? (
+            <label className="flex cursor-pointer items-center gap-2 pt-2 text-left text-sm">
+              <Checkbox
+                checked={remembered}
+                onCheckedChange={(checked) => setTicked(checked ? remember : null)}
+              />
+              <span>{remember.label}</span>
+            </label>
           ) : null}
         </AlertDialogHeader>
         <AlertDialogFooter>

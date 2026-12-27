@@ -19,6 +19,7 @@ import {
   PlayIcon,
   UserRoundIcon,
   WifiOffIcon,
+  FlameIcon,
 } from "lucide-react";
 import { redactBroadcastText } from "../../broadcast/broadcastText";
 import { cn } from "../../lib/utils";
@@ -68,7 +69,13 @@ function GameObjective({
   );
 }
 
-function GameState({ status }: { readonly status: StudioGame["status"] }) {
+function GameState({
+  status,
+  hypercook,
+}: {
+  readonly status: StudioGame["status"];
+  readonly hypercook?: boolean | undefined;
+}) {
   const gt = useGT();
   const {
     label,
@@ -77,7 +84,9 @@ function GameState({ status }: { readonly status: StudioGame["status"] }) {
   } = {
     attention: { label: gt`Needs you`, icon: UserRoundIcon, style: "text-warning-foreground" },
     ready: { label: gt`Ready`, icon: CheckCircle2Icon, style: "text-success-foreground" },
-    working: { label: gt`Cooking`, icon: CircleDashedIcon, style: "text-info-foreground" },
+    working: hypercook
+      ? { label: gt`Hypercooking`, icon: FlameIcon, style: "text-hypercook-foreground" }
+      : { label: gt`Cooking`, icon: CircleDashedIcon, style: "text-info-foreground" },
     idle: { label: gt`Idle`, icon: CircleIcon, style: "text-muted-foreground" },
     offline: { label: gt`Offline`, icon: WifiOffIcon, style: "text-muted-foreground" },
   }[status];
@@ -161,9 +170,11 @@ export function StudioGameCard({
                 {status === "attention" && entry.notice ? (
                   <StudioNotice kind={entry.notice} />
                 ) : (
-                  <GameState status={status} />
+                  <GameState status={status} hypercook={entry.hypercook} />
                 )}
-                {entry.cooking && status !== "working" && <GameState status="working" />}
+                {entry.cooking && status !== "working" && (
+                  <GameState status="working" hypercook={entry.hypercook} />
+                )}
               </span>
               {status !== "offline" && (
                 <ChevronRightIcon

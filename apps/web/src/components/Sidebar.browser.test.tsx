@@ -906,16 +906,16 @@ describe("sidebar thread card layout", () => {
     {
       name: "one machine folds the environment line",
       layout: {},
-      heights: [64, 64, 82, 64, 64],
+      heights: [64, 64, 82, 88, 64],
       environments: 1,
     },
-    { name: "default", layout: {}, heights: [82, 82, 82, 82, 82] },
+    { name: "default", layout: {}, heights: [82, 82, 82, 88, 82] },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
-      heights: [82, 82, 82, 82, 82],
+      heights: [82, 82, 82, 88, 82],
     },
     {
       name: "everything on one line",
@@ -936,7 +936,7 @@ describe("sidebar thread card layout", () => {
         bottom: [],
         hidden: ["environment"],
       },
-      heights: [40, 40, 40, 40, 40],
+      heights: [40, 40, 40, 64, 40],
     },
     {
       name: "fixed height",
@@ -947,7 +947,7 @@ describe("sidebar thread card layout", () => {
         // An older layout that kept only one line still means a fixed height.
         keep: ["bottom"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [82, 82, 82, 88, 82],
     },
     {
       // A kept line with nothing on it still folds.
@@ -959,7 +959,7 @@ describe("sidebar thread card layout", () => {
         hidden: ["projectName", "terminals", "issues"],
         keep: ["middle", "bottom"],
       },
-      heights: [58, 58, 58, 58, 58],
+      heights: [58, 58, 58, 64, 58],
     },
     {
       name: "fixed height with only the title",
@@ -980,7 +980,7 @@ describe("sidebar thread card layout", () => {
         ],
         keep: ["middle", "bottom"],
       },
-      heights: [64, 64, 64, 64, 64],
+      heights: [64, 64, 64, 88, 64],
     },
     {
       name: "fixed height with only agents under the title",
@@ -991,7 +991,7 @@ describe("sidebar thread card layout", () => {
         hidden: ["branch", "terminals", "pullRequest", "issues", "time"],
         keep: ["middle", "bottom"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [82, 82, 82, 88, 82],
     },
     {
       // The time keeps a sparse card's last line, so that line never folds.
@@ -1007,14 +1007,14 @@ describe("sidebar thread card layout", () => {
       // Under Fit, only the long title takes a second line; the hint stays at one line.
       name: "title wrapping onto two lines",
       layout: { middle: ["title:wrap"] },
-      heights: [82, 102, 82, 82, 82],
-      reserved: [82, 82, 82, 82, 82],
+      heights: [82, 102, 82, 88, 82],
+      reserved: [82, 82, 82, 88, 82],
     },
     {
       // Same height reserves the second line on every card.
       name: "title wrapping, same height",
       layout: { middle: ["title:wrap"], keep: ["middle", "bottom"] },
-      heights: [102, 102, 102, 102, 102],
+      heights: [102, 102, 102, 108, 102],
     },
     {
       // On the top line hover controls narrow the title, so it reserves both lines to not jump.
@@ -1025,7 +1025,7 @@ describe("sidebar thread card layout", () => {
         bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
         hidden: ["projectName"],
       },
-      heights: [78, 78, 78, 78, 78],
+      heights: [78, 78, 78, 84, 78],
     },
     {
       // With the time hidden, a status still shows, at the end of the top line.
@@ -1036,7 +1036,7 @@ describe("sidebar thread card layout", () => {
         bottom: ["branch", "spacer", "terminals", "pullRequest", "issues", "agents"],
         hidden: ["time"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [82, 82, 82, 88, 82],
     },
     {
       // A time that ends the top line sits in the status slot, even after agents fold into it.
@@ -1047,7 +1047,7 @@ describe("sidebar thread card layout", () => {
         bottom: ["branch", "agents"],
         hidden: ["projectName", "terminals", "pullRequest", "issues", "environment"],
       },
-      heights: [40, 58, 58, 58, 58],
+      heights: [40, 58, 58, 64, 58],
     },
     {
       name: "compact forms",
@@ -1056,7 +1056,7 @@ describe("sidebar thread card layout", () => {
         middle: ["title", "environment:compact"],
         bottom: ["terminals", "pullRequest", "issues", "spacer", "agents"],
       },
-      heights: [64, 64, 82, 64, 64],
+      heights: [64, 64, 82, 88, 64],
     },
     {
       name: "empty middle, title on the bottom line",
@@ -1075,7 +1075,7 @@ describe("sidebar thread card layout", () => {
         middle: ["title"],
         bottom: ["environment:wide", "branch", "spacer", "pullRequest", "issues", "agents"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [82, 82, 82, 88, 82],
       environments: 2,
     },
     {
@@ -1085,7 +1085,7 @@ describe("sidebar thread card layout", () => {
         middle: [],
         bottom: ["branch", "spacer", "pullRequest", "agents"],
       },
-      heights: [40, 58, 58, 58, 58],
+      heights: [40, 58, 58, 64, 58],
       environments: 2,
     },
   ])("$name: every card fits the height it reserves", async (row) => {
@@ -1264,7 +1264,8 @@ describe("sidebar thread card layout", () => {
         expect(inlineTime, `${state}: time outside the status slot`).toBeNull();
       }
       if (state === "working") {
-        // The status takes the time's place: on its line, or the top line when the time is hidden.
+        // The label goes under the title. Where the time has a line of its own, or the title is
+        // last, the status takes the time's place.
         const timeLine =
           (["middle", "bottom"] as const).find(
             (line) =>
@@ -1277,8 +1278,9 @@ describe("sidebar thread card layout", () => {
         }
         const lines = [...card.children];
         const statusLine = lines.findIndex((line) => line.contains(working));
+        const titleLast = "bottom" in layout && (layout.bottom as string[]).includes("title");
         expect(statusLine, "working: line holding the status").toBe(
-          timeLine === "top" ? 0 : timeLine === "bottom" ? lines.length - 1 : 1,
+          timeLine === "top" && titleLast ? 0 : timeLine === "middle" ? 1 : lines.length - 1,
         );
       }
       // Build only labels individual machines when the user has more than one.
@@ -1335,6 +1337,7 @@ describe("sidebar thread card layout", () => {
       },
       pendingBackgroundTasks: [],
       runningSubagentCount: 4,
+      hypercook: true,
     });
     const workingWithoutSubagents = makeThreadFixture({
       environmentId: proj.environmentId,
@@ -1397,6 +1400,16 @@ describe("sidebar thread card layout", () => {
 
     await expect.element(screen.getByText(workingWithSubagents.title)).toBeVisible();
     await expect.element(screen.getByText(workingWithoutSubagents.title)).toBeVisible();
+    await expect
+      .element(
+        screen.getByRole("button", { name: `${workingWithSubagents.title}, Hypercooking, t3code` }),
+      )
+      .toBeVisible();
+    await expect
+      .element(
+        screen.getByRole("button", { name: `${workingWithoutSubagents.title}, Cooking, t3code` }),
+      )
+      .toBeVisible();
 
     await expect.element(screen.getByText("Waiting for playtest")).toBeVisible();
     const withBadgeRow = screen.container.querySelector<HTMLElement>(
@@ -1409,6 +1422,12 @@ describe("sidebar thread card layout", () => {
     const badge = withBadgeRow.querySelector('[role="img"][aria-label="4 subagents running"]');
     expect(badge).not.toBeNull();
     expect(badge?.textContent).toBe("4");
+    // The label is wide; on the game name's line it would squeeze the name out.
+    const nameLine = withBadgeRow.querySelector("[data-testid=sidebar-row-card] > div > div")!;
+    expect(nameLine.textContent).toContain("t3code");
+    expect(nameLine.textContent).not.toContain("Hypercooking");
+    expect(withBadgeRow.querySelectorAll(".lucide-flame")).toHaveLength(3);
+    expect(withoutBadgeRow.querySelectorAll(".lucide-flame")).toHaveLength(1);
     expect(withoutBadgeRow.querySelector('[role="img"][aria-label*="subagent"]')).toBeNull();
   });
 

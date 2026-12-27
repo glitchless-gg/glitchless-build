@@ -14186,6 +14186,7 @@
   "81637e5d81ca080e": "Conectando",
   "290697130e4e1406": "Reconectando",
   "63017a5a1c6eb4e8": "Sin conexión",
+  "151689a921ee10aa": "En Hypercook",
   "5b20176f6dde1511": "Preparando",
   "6268469827bc3657": "Plan listo",
   "1afc6188772d29dd": "No se pudo posponer el hilo",
@@ -17902,6 +17903,10 @@
       "v": "v"
     }
   ],
+  "fea952de9c34c4f1": "Hypercook",
+  "9d185a9095477f79": "Tu mensaje ya pide Hypercook.",
+  "e2ad164054b42f8e": "Dedica más tiempo a este mensaje: estudia referencias, juega, pule y luego da una segunda pasada. Usa más tiempo y tokens.",
+  "c1a7fb78b689ac66": "Hypercook",
   "578398896f46bdc1": "Color del tema",
   "a907c8bc300025c5": "Rojo",
   "1f72c99a5d039dd0": "Naranja",
@@ -18121,6 +18126,7 @@
     ],
     "?"
   ],
+  "fecf4521c0c4812c": "No volver a preguntar por esta herramienta en este chat",
   "f068d785016c5b55": [
     "¿Enviar este mensaje desde ",
     [
@@ -18182,6 +18188,19 @@
       "v": "v"
     }
   ],
+  "4aacb5b3bb7f81aa": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " puede ejecutar ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " sin preguntar en este chat"
+  ],
+  "08b2a7e156b013a7": "Volver a preguntar",
   "247271111f0b1553": [
     "Iniciar sesión en ",
     [
@@ -22916,7 +22935,6 @@
   "a780192787ba0339": "Desactivar",
   "c05ff29f8417dfd6": "Abrir guía",
   "9253d36521a2704f": "Primer prototipo jugable",
-  "fea952de9c34c4f1": "Hypercook",
   "b89b3cd82d9d2948": "Cronista del juego",
   "657b399f3181adec": "Depuración local",
   "37b1ae13bda02bdf": "Interfaz del juego",
@@ -23353,6 +23371,7 @@
     }
   ],
   "1435ad11b1e8a56b": "Enjambre",
+  "f76686add3e04efd": "En Hypercook",
   "1f10e89dd6e464a1": "Preparando",
   "fa7abddc6635a0c7": "Vista previa",
   "97c992c9af5659c7": "¿A quién quieres detener?",
@@ -23405,7 +23424,6 @@
   ],
   "bad8d825cfbc6c4c": "Automático",
   "2d16d82400e06669": "Habilidades adjuntas",
-  "c1a7fb78b689ac66": "Hypercook",
   "1bd6f9501dc8dffa": [
     "Conéctate a",
     " ",

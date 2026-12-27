@@ -429,10 +429,12 @@ export function CrewBanner({
   active,
   theme,
   preview = false,
+  hypercook = false,
 }: {
   active: number;
   theme: CrewTheme | null;
   preview?: boolean;
+  hypercook?: boolean;
 }) {
   const gt = useGT();
   return (
@@ -448,7 +450,7 @@ export function CrewBanner({
         <strong>
           {active > 1
             ? (theme?.calls.swarm ?? <T>Swarm</T>)
-            : (theme?.calls.cook ?? <T>Cooking</T>)}
+            : (theme?.calls.cook ?? (hypercook ? <T>Hypercooking</T> : <T>Cooking</T>))}
         </strong>
         <div>{preview ? <T>Preview</T> : gt`${{ active }} active`}</div>
       </div>

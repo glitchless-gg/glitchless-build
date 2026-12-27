@@ -20,6 +20,11 @@ import type { ProjectionStoreV2Shape } from "./ProjectionStore.ts";
 
 const encodeRoutes = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
+// These bound the text sent each turn, never the crew. A lead once read a bare
+// `limit` here as a cap on workers and stopped hiring.
+const LISTED_ACTIVE_HELPERS = 32;
+const LISTED_IDLE_HELPERS = 8;
+
 export function canSupplyLeadContext(message: OrchestrationV2ConversationMessage) {
   return (
     message.delegatedCompletion !== undefined ||
@@ -57,14 +62,17 @@ export const crewMessageRoutes = Effect.fn("crewMessageRoutes")(function* (
   const recipients: Record<string, string | boolean | undefined>[] = [];
   const idle: typeof recipients = [];
   const seen = new Set<string>();
+  let working = 0;
   for (const task of view.subagents.toReversed()) {
     const id = task.childThreadId;
     if (!id || task.origin !== "app_owned" || task.remoteChild || seen.has(id)) continue;
     seen.add(id);
     const retained = task.status === "completed" && task.glitchlessKeepAwake;
     if (!retained && !isOrchestrationV2WorkActive(task.status)) continue;
+    if (task.cancelledRunId !== undefined) continue;
+    if (!retained) working++;
     const list = retained ? idle : recipients;
-    if (list.length === 8 || task.cancelledRunId !== undefined) continue;
+    if (list.length === (retained ? LISTED_IDLE_HELPERS : LISTED_ACTIVE_HELPERS)) continue;
     const child = yield* projections.getThreadShell(id).pipe(Effect.orElseSucceed(() => null));
     if (!child || !canMessageCrewAssignment(view.thread, crew, child, task)) continue;
     list.push({
@@ -98,10 +106,20 @@ export const crewMessageRoutes = Effect.fn("crewMessageRoutes")(function* (
               },
             }
           : {}),
-        ...(recipients.length || idle.length ? { tool: "t3_thread_send", mode: "auto" } : {}),
+        ...(recipients.length || idle.length
+          ? {
+              tool: "t3_thread_send",
+              mode: "auto",
+              working,
+              note:
+                "Build has no limit on helpers working at once. These are contacts, not slots." +
+                (working > recipients.length && recipients.length === LISTED_ACTIVE_HELPERS
+                  ? " Only the newest are listed. Find the rest with t3_thread_list and includeSubagents."
+                  : ""),
+            }
+          : {}),
         activeRecipients: recipients,
         ...(idle.length ? { idleRecipients: idle } : {}),
-        ...(recipients.length === 8 || idle.length === 8 ? { limit: 8 } : {}),
       }),
     };
 });

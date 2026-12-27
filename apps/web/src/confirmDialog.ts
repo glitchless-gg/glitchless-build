@@ -2,10 +2,19 @@ import type { ConfirmDialogOptions, ConfirmDialogVariant } from "@t3tools/contra
 
 import { useThreadPopoutStore } from "./threadPopoutStore";
 
+/** Adds a checkbox. `onRemember` runs only when the user confirms with it ticked. */
+export type ConfirmDialogRemember = {
+  readonly label: string;
+  readonly onRemember: () => void;
+};
+
+type ConfirmRequestOptions = ConfirmDialogOptions & { readonly remember?: ConfirmDialogRemember };
+
 type Confirmation = {
   readonly message: string;
   readonly variant: ConfirmDialogVariant;
   readonly initialFocus: ConfirmDialogOptions["initialFocus"];
+  readonly remember: ConfirmDialogRemember | undefined;
 };
 
 type ConfirmDialogState =
@@ -27,8 +36,8 @@ function createConfirmDialogQueue() {
   function showNext() {
     const next = pending[0];
     if (!next) return publish(idleState);
-    const { message, variant, initialFocus } = next;
-    publish({ status: "confirming", message, variant, initialFocus });
+    const { message, variant, initialFocus, remember } = next;
+    publish({ status: "confirming", message, variant, initialFocus, remember });
   }
 
   function reset() {
@@ -45,21 +54,23 @@ function createConfirmDialogQueue() {
         if (listeners.delete(listener) && listeners.size === 0) reset();
       };
     },
-    request(message: string, options?: ConfirmDialogOptions) {
+    request(message: string, options?: ConfirmRequestOptions) {
       if (listeners.size === 0) return undefined;
       return new Promise<boolean>((resolve) => {
         pending.push({
           message,
           variant: options?.variant ?? "default",
           initialFocus: options?.initialFocus,
+          remember: options?.remember,
           resolve,
         });
         if (state.status === "idle") showNext();
       });
     },
     // A late click or animation callback must never answer the next question.
-    respond(shown: ConfirmDialogState, confirmed: boolean) {
+    respond(shown: ConfirmDialogState, confirmed: boolean, remember = false) {
       if (state !== shown || state.status !== "confirming") return;
+      if (confirmed && remember) state.remember?.onRemember();
       pending.shift()?.resolve(confirmed);
       publish({ ...state, status: "closing" });
     },
@@ -92,7 +103,7 @@ function workingWindow() {
 /** Undefined means no themed host is available. */
 export function requestConfirmDialog(
   message: string,
-  options?: ConfirmDialogOptions,
+  options?: ConfirmRequestOptions,
   view = workingWindow(),
 ): Promise<boolean> | undefined {
   if (view?.closed) return undefined;

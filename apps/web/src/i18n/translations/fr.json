@@ -14047,6 +14047,7 @@
   "81637e5d81ca080e": "Connexion",
   "290697130e4e1406": "Reconnexion",
   "63017a5a1c6eb4e8": "Hors ligne",
+  "151689a921ee10aa": "En Hypercook",
   "5b20176f6dde1511": "En préparation",
   "6268469827bc3657": "Plan prêt",
   "1afc6188772d29dd": "Impossible de reporter le fil",
@@ -17743,6 +17744,10 @@
       "v": "v"
     }
   ],
+  "fea952de9c34c4f1": "Hypercook",
+  "9d185a9095477f79": "Votre message demande déjà Hypercook.",
+  "e2ad164054b42f8e": "Consacre plus de temps à ce message : étudie des références, joue, peaufine, puis fait un second passage. Utilise plus de temps et de tokens.",
+  "c1a7fb78b689ac66": "Hypercook",
   "578398896f46bdc1": "Couleur du thème",
   "a907c8bc300025c5": "Rouge",
   "1f72c99a5d039dd0": "Orange",
@@ -17961,6 +17966,7 @@
     ],
     " ?"
   ],
+  "fecf4521c0c4812c": "Ne plus demander pour cet outil dans ce chat",
   "f068d785016c5b55": [
     "Envoyer ce message depuis ",
     [
@@ -18023,6 +18029,19 @@
       "v": "v"
     }
   ],
+  "4aacb5b3bb7f81aa": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " peut exécuter ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " sans demander dans ce chat"
+  ],
+  "08b2a7e156b013a7": "Demander à nouveau",
   "247271111f0b1553": [
     "Se connecter à ",
     [
@@ -22744,7 +22763,6 @@
   "a780192787ba0339": "Désactiver",
   "c05ff29f8417dfd6": "Ouvrir le guide",
   "9253d36521a2704f": "Premier prototype jouable",
-  "fea952de9c34c4f1": "Hypercook",
   "b89b3cd82d9d2948": "Chroniqueur du jeu",
   "657b399f3181adec": "Débogage local",
   "37b1ae13bda02bdf": "Interface du jeu",
@@ -23181,6 +23199,7 @@
     }
   ],
   "1435ad11b1e8a56b": "Essaim",
+  "f76686add3e04efd": "En Hypercook",
   "1f10e89dd6e464a1": "En préparation",
   "fa7abddc6635a0c7": "Aperçu",
   "97c992c9af5659c7": "Qui souhaitez-vous arrêter ?",
@@ -23233,7 +23252,6 @@
   ],
   "bad8d825cfbc6c4c": "Auto",
   "2d16d82400e06669": "Compétences jointes",
-  "c1a7fb78b689ac66": "Hypercook",
   "1bd6f9501dc8dffa": [
     "Connectez-vous à",
     " ",

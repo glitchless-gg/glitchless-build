@@ -1,4 +1,5 @@
 import { GameToolsPrompt } from "../game-tools/GameToolsPrompt";
+import { HypercookToggle } from "./HypercookToggle";
 import { GameContext } from "../games/gameContext";
 import { sendDevinApproval } from "../games/devinChatApproval";
 import { approvesDevinFive } from "@t3tools/shared/devinApproval";
@@ -3334,6 +3335,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? 0
       : expandedControlsIconOnlyBlockCount;
   const firstBuild = gameContext?.firstBuild;
+  // Helpers inherit Hypercook from the turn that assigned them. Only a lead chat can ask for it.
+  const canHypercook =
+    !!gameContext?.game &&
+    !activePendingProgress &&
+    (!activeThread ||
+      (!activeThread.delegatedFrom && activeThread.lineage.relationshipToParent !== "subagent"));
   const [showToolsFor, setShowToolsFor] = useState<string>();
   const setupKey = firstBuild && JSON.stringify([environmentId, activeProjectId]);
   const simple =
@@ -5122,6 +5129,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 )}
               >
                 {composerAttachButton ? <div className="me-2">{composerAttachButton}</div> : null}
+                {canHypercook ? (
+                  <HypercookToggle
+                    environmentId={environmentId}
+                    projectId={activeProjectId}
+                    driver={selectedProvider}
+                    overrides={activeThread?.toolOverrides}
+                    draft={composerDraftTarget}
+                    onPromptEdit={editPromptFromTraitsStable}
+                  />
+                ) : null}
                 <div
                   data-chat-composer-actions="right"
                   data-chat-composer-transition-actions="true"

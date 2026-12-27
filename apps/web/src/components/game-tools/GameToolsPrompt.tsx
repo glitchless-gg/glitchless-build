@@ -225,12 +225,12 @@ export function GameToolsPrompt({
     !fresh && !prompt.trim() && canManage
       ? (game?.gameRun?.gameSkills?.filter(isGameSkill) ?? [])
       : [];
-  // Keep the compact composer quiet, but preview this high-cost opt-in.
+  // The composer's own switch already shows a Hypercook request.
   const shown = simple
-    ? selected.filter((skill) => skill === "hypercook")
+    ? []
     : receipt.length
       ? receipt
-      : selected;
+      : selected.filter((skill) => skill !== "hypercook");
   const empty = fresh && !prompt.trim();
   const firstGame =
     empty &&

@@ -77,10 +77,12 @@ export function CrewEntrance({
   runId,
   active,
   cooking,
+  hypercook = false,
 }: {
   runId: string | undefined;
   active: number;
   cooking?: boolean;
+  hypercook?: boolean;
 }) {
   const theme = useCrewTheme();
   const portal = usePortalContainer();
@@ -123,7 +125,7 @@ export function CrewEntrance({
       data-effect={effect}
       style={theme ? ({ "--signal": theme.accent } as CSSProperties) : undefined}
     >
-      <CrewBanner active={active} theme={theme} />
+      <CrewBanner active={active} theme={theme} hypercook={hypercook} />
     </div>,
     portal ?? document.body,
   );

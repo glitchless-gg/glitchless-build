@@ -14156,6 +14156,7 @@
   "81637e5d81ca080e": "Ansluter",
   "290697130e4e1406": "Återansluter",
   "63017a5a1c6eb4e8": "Offline",
+  "151689a921ee10aa": "Hypercook pågår",
   "5b20176f6dde1511": "På gång",
   "6268469827bc3657": "Planen är klar",
   "1afc6188772d29dd": "Kunde inte snooza tråden",
@@ -17865,6 +17866,10 @@
       "v": "v"
     }
   ],
+  "fea952de9c34c4f1": "Hypercook",
+  "9d185a9095477f79": "Ditt meddelande ber redan om Hypercook.",
+  "e2ad164054b42f8e": "Lägger mer tid på det här meddelandet: studerar referenser, spelar, finslipar och gör sedan en andra omgång. Använder mer tid och tokens.",
+  "c1a7fb78b689ac66": "Hypercook",
   "578398896f46bdc1": "Temafärg",
   "a907c8bc300025c5": "Röd",
   "1f72c99a5d039dd0": "Orange",
@@ -18083,6 +18088,7 @@
     ],
     "?"
   ],
+  "fecf4521c0c4812c": "Fråga inte igen om det här verktyget i den här chatten",
   "f068d785016c5b55": [
     "Skicka det här meddelandet från ",
     [
@@ -18145,6 +18151,19 @@
       "v": "v"
     }
   ],
+  "4aacb5b3bb7f81aa": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " får köra ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " utan att fråga i den här chatten"
+  ],
+  "08b2a7e156b013a7": "Fråga igen",
   "247271111f0b1553": [
     "Logga in på ",
     [
@@ -22873,7 +22892,6 @@
   "a780192787ba0339": "Stäng av",
   "c05ff29f8417dfd6": "Öppna guiden",
   "9253d36521a2704f": "Första spelbara versionen",
-  "fea952de9c34c4f1": "Hypercook",
   "b89b3cd82d9d2948": "Spelkrönikör",
   "657b399f3181adec": "Lokal felsökning",
   "37b1ae13bda02bdf": "Spelgränssnitt",
@@ -23312,6 +23330,7 @@
     }
   ],
   "1435ad11b1e8a56b": "Svärm",
+  "f76686add3e04efd": "Hypercook pågår",
   "1f10e89dd6e464a1": "På gång",
   "fa7abddc6635a0c7": "Förhandsvisning",
   "97c992c9af5659c7": "Vem vill du stoppa?",
@@ -23364,7 +23383,6 @@
   ],
   "bad8d825cfbc6c4c": "Auto",
   "2d16d82400e06669": "Bifogade färdigheter",
-  "c1a7fb78b689ac66": "Hypercook",
   "1bd6f9501dc8dffa": [
     "Anslut till",
     " ",

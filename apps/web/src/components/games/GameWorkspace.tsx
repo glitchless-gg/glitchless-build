@@ -425,6 +425,7 @@ function GameBindings({
             t.glitchlessWriterBase === undefined &&
             (t.glitchlessSharedWriter || !!t.glitchlessFolder),
         )}
+        hypercook={active.some((t) => !!t.runId && !!value.hypercookTurns?.has(t.runId))}
       />
       <GamePlayProvider
         {...play}

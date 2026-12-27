@@ -14170,6 +14170,7 @@
   "81637e5d81ca080e": "Connecting",
   "290697130e4e1406": "Reconnecting",
   "63017a5a1c6eb4e8": "Offline",
+  "151689a921ee10aa": "Hypercooking",
   "5b20176f6dde1511": "Cooking",
   "6268469827bc3657": "Plan Ready",
   "1afc6188772d29dd": "Could not snooze thread",
@@ -17881,6 +17882,10 @@
       "v": "v"
     }
   ],
+  "fea952de9c34c4f1": "Hypercook",
+  "9d185a9095477f79": "Your message already asks for Hypercook.",
+  "e2ad164054b42f8e": "Spend longer on this message: study references, play it, polish it, then do a second pass. Uses more time and tokens.",
+  "c1a7fb78b689ac66": "Hypercook",
   "578398896f46bdc1": "Theme color",
   "a907c8bc300025c5": "Red",
   "1f72c99a5d039dd0": "Orange",
@@ -18099,6 +18104,7 @@
     ],
     "?"
   ],
+  "fecf4521c0c4812c": "Don't ask again for this tool in this chat",
   "f068d785016c5b55": [
     "Send this message from ",
     [
@@ -18162,6 +18168,19 @@
     },
     " app"
   ],
+  "4aacb5b3bb7f81aa": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " can run ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " without asking in this chat"
+  ],
+  "08b2a7e156b013a7": "Ask again",
   "247271111f0b1553": [
     "Sign in to ",
     [
@@ -22900,7 +22919,6 @@
   "a780192787ba0339": "Turn off",
   "c05ff29f8417dfd6": "Open guide",
   "9253d36521a2704f": "First playable",
-  "fea952de9c34c4f1": "Hypercook",
   "b89b3cd82d9d2948": "Game Historian",
   "657b399f3181adec": "Local debugging",
   "37b1ae13bda02bdf": "Game UI",
@@ -23338,6 +23356,7 @@
     }
   ],
   "1435ad11b1e8a56b": "Swarm",
+  "f76686add3e04efd": "Hypercooking",
   "1f10e89dd6e464a1": "Cooking",
   "fa7abddc6635a0c7": "Preview",
   "97c992c9af5659c7": "Who should stop?",
@@ -23390,7 +23409,6 @@
   ],
   "bad8d825cfbc6c4c": "Auto",
   "2d16d82400e06669": "Skills attached",
-  "c1a7fb78b689ac66": "Hypercook",
   "1bd6f9501dc8dffa": [
     "Connect to",
     " ",

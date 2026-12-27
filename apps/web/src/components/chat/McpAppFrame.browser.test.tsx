@@ -43,21 +43,36 @@ ask(3, "ui/update-model-context", { content: [{ type: "text", text: "note" }] })
 ${sizeChanged(777)}`;
 
 const asset = vi.hoisted(() => ({ html: "", proof: undefined as string | undefined }));
-const commands = vi.hoisted(() => ({ labels: [] as Array<string> }));
+const commands = vi.hoisted(() => ({
+  labels: [] as Array<string>,
+  called: [] as Array<string>,
+  readOnly: true,
+}));
 const setup = (html: string, proof: string | null = DOCUMENT_PROOF) => {
   asset.html = html;
   asset.proof = proof ?? undefined;
   commands.labels = [];
+  commands.called = [];
+  commands.readOnly = true;
 };
 
 vi.mock(import("~/state/use-atom-command"), () => ({
-  useAtomCommand: ((command: { readonly label: string }) => async () => {
-    commands.labels.push(command.label);
-    return {
-      _tag: "Success",
-      value: { callable: true, readOnly: true, content: [], contents: [] },
-    };
-  }) as never,
+  useAtomCommand: ((command: { readonly label: string }) =>
+    async (request: { readonly input: { readonly name?: string } }) => {
+      commands.labels.push(command.label);
+      const name = request.input.name;
+      if (command.label.endsWith(":call-tool")) commands.called.push(name!);
+      return {
+        _tag: "Success",
+        value: {
+          callable: true,
+          readOnly: commands.readOnly,
+          tool: { name, annotations: { destructiveHint: name === "wipe" } },
+          content: [],
+          contents: [],
+        },
+      };
+    }) as never,
 }));
 
 vi.mock(import("~/assets/longLivedAssetUrls"), () => ({
@@ -69,7 +84,8 @@ vi.mock(import("~/assets/longLivedAssetUrls"), () => ({
   }),
 }));
 
-import { McpAppFrame } from "./McpAppFrame";
+import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import { McpAppFrame, McpAppToolGrants } from "./McpAppFrame";
 import { attachMcpAppDocumentLink } from "./mcpAppDocumentLink";
 
 describe("McpAppFrame", () => {
@@ -207,6 +223,90 @@ describe("McpAppFrame", () => {
         "environment-command:mcp-apps:update-model-context",
       ]),
     );
+  });
+
+  it("stops asking for a tool only in the chat where the user said so", async () => {
+    setup(
+      injectMcpAppDocumentBootstrap(
+        `<script>
+let id = 0;
+addEventListener("message", (event) => {
+  if (event.data?.call) parent.postMessage({ jsonrpc: "2.0", id: ++id, method: "tools/call", params: { name: event.data.call, arguments: {} } }, "*");
+  else if (event.data?.id === "init") ${sizeChanged(200)}
+});
+parent.postMessage({ jsonrpc: "2.0", id: "init", method: "ui/initialize", params: {} }, "*");
+</script>`,
+        DOCUMENT_PROOF,
+      ),
+    );
+    commands.readOnly = false;
+    const chat = (name: string) => {
+      const target = {
+        environmentId: EnvironmentId.make("environment"),
+        conversationThreadId: ThreadId.make(name),
+        itemId: TurnItemId.make(`item-${name}`),
+      };
+      return (
+        <div>
+          <McpAppFrame
+            {...target}
+            threadId={ThreadId.make(name)}
+            revision="1"
+            app={{
+              attachmentId: name,
+              server: "Demo",
+              tool: "show",
+              resourceUri: "ui://demo/app",
+            }}
+            onSendMessage={undefined}
+          />
+          <McpAppToolGrants {...target} />
+        </div>
+      );
+    };
+    await using screen = await render(
+      <>
+        <ConfirmDialogHost />
+        {chat("one")}
+        {chat("two")}
+      </>,
+    );
+    const frames = screen.getByTitle("Demo app");
+    const call = async (index: number, tool: string) => {
+      const frame = frames.nth(index).element() as HTMLIFrameElement;
+      await expect.element(frame.parentElement!.parentElement!).toHaveStyle({ height: "200px" });
+      frame.contentWindow!.postMessage({ call: tool }, "*");
+    };
+    const dialog = screen.getByRole("alertdialog");
+    const remember = dialog.getByRole("checkbox");
+    const confirm = dialog.getByRole("button", { name: "Confirm" });
+
+    // Two calls arrive together, and one answer covers both.
+    await call(0, "save");
+    await call(0, "save");
+    await remember.click();
+    await confirm.click();
+    await vi.waitFor(() => expect(commands.called).toEqual(["save", "save"]));
+    await expect.element(dialog).not.toBeInTheDocument();
+    await call(0, "save");
+    await vi.waitFor(() => expect(commands.called).toHaveLength(3));
+
+    await call(1, "save");
+    await expect.element(remember).not.toBeChecked();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+
+    await call(0, "wipe");
+    await expect.element(confirm).toBeVisible();
+    await expect.element(remember).not.toBeInTheDocument();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(commands.called).toHaveLength(3);
+
+    await screen.getByRole("button", { name: "Ask again" }).click();
+    await call(0, "save");
+    await expect.element(confirm).toBeVisible();
+    expect(commands.called).toHaveLength(3);
   });
 
   it("opens a same-environment thread link in T3 instead of a browser tab", async () => {

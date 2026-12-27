@@ -11,6 +11,7 @@ import {
   PencilIcon,
   PlusIcon,
   Settings2Icon,
+  FlameIcon,
 } from "lucide-react";
 import { useState } from "react";
 import { useBroadcastMode } from "~/broadcast/broadcastMode";
@@ -59,6 +60,9 @@ type GameActivity = {
 function compareActivity(left: GameActivity, right: GameActivity) {
   return (
     priority[left.status] - priority[right.status] ||
+    (left.status === "working"
+      ? Number(!!right.thread.hypercook) - Number(!!left.thread.hypercook)
+      : 0) ||
     right.thread.updatedAt.localeCompare(left.thread.updatedAt)
   );
 }
@@ -92,9 +96,18 @@ function gameActivity(
   return { byGame, next };
 }
 
-function ActivityLabel({ status, label }: { status: GameActivity["status"]; label: string }) {
-  const Icon =
-    status === "attention"
+function ActivityLabel({
+  status,
+  label,
+  hypercook = false,
+}: {
+  status: GameActivity["status"];
+  label: string;
+  hypercook?: boolean;
+}) {
+  const Icon = hypercook
+    ? FlameIcon
+    : status === "attention"
       ? UserExclamationIcon
       : status === "ready"
         ? CircleCheckIcon
@@ -107,7 +120,9 @@ function ActivityLabel({ status, label }: { status: GameActivity["status"]; labe
           ? "text-warning-foreground"
           : status === "ready"
             ? "text-success-foreground"
-            : "text-info-foreground",
+            : hypercook
+              ? "text-hypercook-foreground"
+              : "text-info-foreground",
       )}
     >
       <Icon aria-hidden className="size-3.5 shrink-0" />
@@ -280,7 +295,15 @@ export function GameLibrary({
                             {g.displayName}
                           </span>
                           {work ? (
-                            <ActivityLabel status={work.status} label={labels[work.status]} />
+                            <ActivityLabel
+                              status={work.status}
+                              hypercook={work.status === "working" && !!work.thread.hypercook}
+                              label={
+                                work.status === "working" && work.thread.hypercook
+                                  ? gt`Hypercooking`
+                                  : labels[work.status]
+                              }
+                            />
                           ) : null}
                           {!broadcast ? (
                             <span className="block truncate text-xs text-muted-foreground">

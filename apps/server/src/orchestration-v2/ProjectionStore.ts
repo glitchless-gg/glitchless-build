@@ -1,5 +1,6 @@
 import type { ProjectThreadAwarenessV2Input } from "@t3tools/shared/agentAwareness";
 import {
+  isOrchestrationV2WorkActive,
   isIntermediateCheckpointBaseline,
   findProviderHandoffAtRewindBoundary,
   applyOrchestrationV2ThreadVisit,
@@ -1503,6 +1504,7 @@ type ShellThreadRow = {
   readonly active_run_status: string | null;
   readonly activity_run_status: string | null;
   readonly activity_run_started_at: string | null;
+  readonly hypercook: number;
   readonly runless_work_status: string | null;
   readonly runless_work_started_at: string | null;
   readonly last_error: string | null;
@@ -2214,6 +2216,14 @@ export function threadShellFromProjection(
     activeProviderThreadId: projection.thread.activeProviderThreadId,
     runs,
   });
+  const workingRunIds = new Set(liveRunIds);
+  for (const item of projection.turnItems) {
+    if (item.type === "subagent" && item.runId !== null && isOrchestrationV2WorkActive(item.status))
+      workingRunIds.add(item.runId);
+  }
+  const hypercook = projection.runs.some(
+    (run) => workingRunIds.has(run.id) && run.gameSkills?.includes("hypercook"),
+  );
   return {
     createdBy: projection.thread.createdBy,
     creationSource: projection.thread.creationSource,
@@ -2298,6 +2308,7 @@ export function threadShellFromProjection(
     ...(runningSubagentCount > 0 || pendingBackgroundTasks.some((task) => task.kind === "subagent")
       ? { runningSubagentCount }
       : {}),
+    ...(hypercook ? { hypercook } : {}),
     providerInstanceHistory: providerInstanceHistoryForShell({
       threadId: projection.thread.id,
       providerThreads: projection.providerThreads,
@@ -2437,6 +2448,7 @@ type ShellThreadState = {
   readonly hasActionableProposedPlan: boolean;
   readonly pendingBackgroundTasks: OrchestrationV2ThreadShell["pendingBackgroundTasks"];
   readonly runningSubagentCount: number;
+  readonly hypercook: boolean;
   readonly providerInstanceHistory: OrchestrationV2ThreadShell["providerInstanceHistory"];
   readonly goal: OrchestrationV2ThreadShell["goal"];
   readonly itemCount: number;
@@ -2626,6 +2638,7 @@ function shellFromState(input: {
     (input.state.pendingBackgroundTasks?.some((task) => task.kind === "subagent") ?? false)
       ? { runningSubagentCount: input.state.runningSubagentCount }
       : {}),
+    ...(input.state.hypercook ? { hypercook: true } : {}),
     providerInstanceHistory: input.state.providerInstanceHistory,
     goal: input.state.goal,
     itemCount: input.state.itemCount,
@@ -10697,6 +10710,11 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
 
     // Mirrors isBackgroundWakeRunForShell. Stored sources keep the legacy encoding, where a
     // command is background_command and a subagent is background_task with work "subagent".
+    const isHypercookRun = (alias: string) => sql`EXISTS (
+      SELECT 1 FROM json_each(${sql.literal(`${alias}.payload_json`)}, '$.gameSkills')
+      WHERE value = 'hypercook'
+    )`;
+
     const isBackgroundWakeShellRun = (alias: string) => {
       const run = sql.literal(alias);
       return sql`EXISTS (
@@ -10804,6 +10822,28 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 ORDER BY r.ordinal DESC, r.run_id DESC
                 LIMIT 1
               ) AS activity_run_started_at,
+              (
+                EXISTS (
+                  SELECT 1
+                  FROM orchestration_v2_projection_runs r
+                    INDEXED BY orchestration_v2_projection_runs_thread_status_idx
+                  WHERE r.thread_id = t.thread_id
+                    AND r.status IN ('preparing', 'starting', 'running', 'waiting')
+                    AND NOT ${isSilentShellRun("r")}
+                    AND ${isHypercookRun("r")}
+                ) OR EXISTS (
+                  SELECT 1
+                  FROM orchestration_v2_projection_turn_items i
+                    INDEXED BY orchestration_v2_projection_turn_items_shell_pending_idx
+                  CROSS JOIN orchestration_v2_projection_runs r ON r.run_id = i.run_id
+                  WHERE i.thread_id = t.thread_id
+                    AND i.type IN ('command_execution', 'dynamic_tool', 'subagent')
+                    AND i.status NOT IN ('completed', 'interrupted', 'failed', 'cancelled')
+                    AND i.type = 'subagent'
+                    AND i.status IN ('pending', 'running', 'waiting')
+                    AND ${isHypercookRun("r")}
+                )
+              ) AS hypercook,
               ${runlessWorkShellColumn("status")} AS runless_work_status,
               ${runlessWorkShellColumn("started_at")} AS runless_work_started_at,
               (
@@ -11713,6 +11753,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           hasActionableProposedPlan: row.has_actionable_proposed_plan === 1,
           pendingBackgroundTasks,
           runningSubagentCount,
+          hypercook: row.hypercook === 1,
           providerInstanceHistory: providerInstanceHistoryForShell({
             threadId: thread.id,
             providerThreads: providerThreadsByThreadId.get(thread.id) ?? [],

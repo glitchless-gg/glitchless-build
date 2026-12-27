@@ -18325,6 +18325,7 @@
   "81637e5d81ca080e": "Łączenie",
   "290697130e4e1406": "Ponowne łączenie",
   "63017a5a1c6eb4e8": "Offline",
+  "151689a921ee10aa": "Trwa Hypercook",
   "5b20176f6dde1511": "Tworzenie",
   "6268469827bc3657": "Plan gotowy",
   "1afc6188772d29dd": "Nie udało się uśpić wątku",
@@ -22628,6 +22629,10 @@
       "v": "v"
     }
   ],
+  "fea952de9c34c4f1": "Hypercook",
+  "9d185a9095477f79": "Twoja wiadomość już prosi o Hypercook.",
+  "e2ad164054b42f8e": "Więcej czasu na tę wiadomość: analiza referencji, granie, szlifowanie, a potem drugie podejście. Zużywa więcej czasu i tokenów.",
+  "c1a7fb78b689ac66": "Hypercook",
   "578398896f46bdc1": "Kolor motywu",
   "a907c8bc300025c5": "Czerwony",
   "1f72c99a5d039dd0": "Pomarańczowy",
@@ -22846,6 +22851,7 @@
     ],
     "?"
   ],
+  "fecf4521c0c4812c": "Nie pytaj ponownie o to narzędzie na tym czacie",
   "f068d785016c5b55": [
     "Wysłać tę wiadomość z ",
     [
@@ -22909,6 +22915,19 @@
     },
     " "
   ],
+  "4aacb5b3bb7f81aa": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " może na tym czacie uruchamiać ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " bez pytania"
+  ],
+  "08b2a7e156b013a7": "Pytaj ponownie",
   "247271111f0b1553": [
     "Zaloguj się do ",
     [
@@ -28100,7 +28119,6 @@
   "a780192787ba0339": "Wyłącz",
   "c05ff29f8417dfd6": "Otwórz instrukcję",
   "9253d36521a2704f": "Pierwsza grywalna wersja",
-  "fea952de9c34c4f1": "Hypercook",
   "b89b3cd82d9d2948": "Kronikarz gry",
   "657b399f3181adec": "Debugowanie lokalne",
   "37b1ae13bda02bdf": "Interfejs gry",
@@ -28538,6 +28556,7 @@
     }
   ],
   "1435ad11b1e8a56b": "Rój",
+  "f76686add3e04efd": "Trwa Hypercook",
   "1f10e89dd6e464a1": "Tworzenie",
   "fa7abddc6635a0c7": "Podgląd",
   "97c992c9af5659c7": "Kogo zatrzymać?",
@@ -28590,7 +28609,6 @@
   ],
   "bad8d825cfbc6c4c": "Auto",
   "2d16d82400e06669": "Dołączone umiejętności",
-  "c1a7fb78b689ac66": "Hypercook",
   "1bd6f9501dc8dffa": [
     "Połącz się z",
     " ",

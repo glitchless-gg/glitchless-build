@@ -527,12 +527,19 @@ export function sidebarCardHeightRem(input: {
   bottomFolds: boolean;
   titleLine: Exclude<SidebarRowLine, "hidden">;
   reservesWrappedTitle: boolean;
+  holdsCookingLabel?: boolean;
 }): number {
   return (
     (16 +
       20 +
       (input.middleFolds ? 0 : 24) +
-      (input.bottomFolds ? 0 : input.titleLine === "bottom" ? 22 : 18) +
+      (input.bottomFolds
+        ? 0
+        : input.holdsCookingLabel
+          ? 24
+          : input.titleLine === "bottom"
+            ? 22
+            : 18) +
       (input.reservesWrappedTitle ? 20 : 0)) /
     16
   );
@@ -646,10 +653,25 @@ const TOP_STATUS_ICONS = {
   woke: AlarmClockIcon,
 } as const;
 
-function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: string }) {
+function TopStatusIcon(props: {
+  icon: keyof typeof TOP_STATUS_ICONS;
+  className: string;
+  helpers: number;
+}) {
   const Icon = TOP_STATUS_ICONS[props.icon];
-  return <Icon aria-hidden className={cn("shrink-0", props.className)} />;
+  const icon = <Icon aria-hidden className={cn("shrink-0", props.className)} />;
+  if (props.icon !== "working" || props.helpers === 0) return icon;
+  // Heat is a number of flames, not a color: amber and red already mean a thread needs the user.
+  return (
+    <span aria-hidden className="inline-flex shrink-0 -space-x-1.5">
+      {icon}
+      <Icon className={cn("shrink-0", props.className)} />
+      {props.helpers >= swarmHelpers ? <Icon className={cn("shrink-0", props.className)} /> : null}
+    </span>
+  );
 }
+
+const swarmHelpers = 4;
 
 type SidebarThreadRowProps = {
   thread: SidebarThreadSummary;
@@ -904,6 +926,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
     thread.settledOverride !== "settled";
   const cooking = status === "working";
+  const hypercooking = cooking && thread.hypercook === true;
   const shouldRecede =
     !cooking &&
     shouldRecedeThreadListRow({
@@ -919,12 +942,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           label:
             status === "preparing"
               ? gt`Setting up`
-              : thread.goal?.status === "active"
-                ? gt({ context: "thread status: working on a goal" })`Goal`
-                : gt`Cooking`,
+              : hypercooking
+                ? gt`Hypercooking`
+                : thread.goal?.status === "active"
+                  ? gt({ context: "thread status: working on a goal" })`Goal`
+                  : gt`Cooking`,
           icon: cooking ? ("working" as const) : ("preparing" as const),
           className: cooking
-            ? "rounded-md bg-success/12 px-1.5 text-sm leading-5 font-semibold text-success-foreground [&_svg]:fill-success/25"
+            ? cn(
+                "rounded-md px-1.5 text-sm leading-5 font-semibold whitespace-nowrap",
+                hypercooking
+                  ? "bg-hypercook/15 text-hypercook-foreground [&_svg]:fill-hypercook/60"
+                  : "bg-success/12 text-success-foreground [&_svg]:fill-success/25",
+              )
             : "text-info-foreground",
         }
       : status === "waiting"
@@ -1526,7 +1556,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       />
     ) : (
       <span className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}>
-        <TopStatusIcon icon={topStatus.icon} className="size-4" />
+        <TopStatusIcon icon={topStatus.icon} className="size-4" helpers={runningSubagents} />
         {/* Not a live region: a collapsed sidebar is inert, so
             BackgroundThreadAnnouncer and the open thread's
             timeline speak status changes instead. */}
@@ -1676,6 +1706,43 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         token.id !== "time" &&
         !endsOutline(token),
     );
+  // A time that ends the top line sits in the status slot, where hover swaps it for row controls.
+  // Read from the layout: agents folded in from another line join after it.
+  const slotTime = props.layout.top.at(-1)?.id === "time" ? props.layout.top.at(-1) : undefined;
+  const timeInStatusSlot = slotTime !== undefined;
+  // A hidden time leaves the status in the corner, so a status never goes missing.
+  const statusInSlot = timeInStatusSlot || props.layout.hidden.some((token) => token.id === "time");
+  // The cooking label is wide enough to squeeze out the game's name, so it goes under the title.
+  // Badges that cannot shrink leave it that line: the helper count takes the status slot and the
+  // rest join the title.
+  const cookingUnderTitle =
+    cooking &&
+    !pendingSync &&
+    variant === "card" &&
+    titleLine !== "bottom" &&
+    (statusInSlot || props.layout.top.some((token) => token.id === "time"));
+  const leavesCookingLine = (token: SidebarRowToken) =>
+    token.id === "terminals" ||
+    token.id === "pullRequest" ||
+    token.id === "issues" ||
+    token.id === "agents";
+  const cardLines = cookingUnderTitle
+    ? {
+        ...props.layout,
+        top: props.layout.top.filter((token) => token.id !== "time"),
+        [titleLine]: [
+          ...props.layout[titleLine].filter((token) => token.id !== "time"),
+          ...props.layout.bottom.filter(leavesCookingLine),
+        ],
+        bottom: props.layout.bottom.filter(
+          (token) => token.id !== "subagents" && !leavesCookingLine(token),
+        ),
+      }
+    : props.layout;
+  const slotSubagents =
+    cookingUnderTitle && props.layout.bottom.some((token) => token.id === "subagents")
+      ? subagentsBadge
+      : null;
   const resolvedLines = resolveSidebarRowLines(
     inFolderVariant
       ? {
@@ -1702,21 +1769,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           hasContent: (token) => nodeFor(token) !== null,
         }
       : {
-          lines: props.layout,
+          lines: cardLines,
           titleLine,
           keepLines: props.layout.keepLines,
           hasContent: (token) => nodeFor(token) !== null,
         },
   );
   const middleFolds = resolvedLines.middle === null;
-  const bottomFolds = resolvedLines.bottom === null;
+  const bottomFolds = resolvedLines.bottom === null && !cookingUnderTitle;
   const tokensFor = (line: "top" | "middle" | "bottom") => resolvedLines[line] ?? [];
-  // A time that ends the top line sits in the status slot, where hover swaps it for row controls.
-  // Read from the layout: agents folded in from another line join after it.
-  const slotTime = props.layout.top.at(-1)?.id === "time" ? props.layout.top.at(-1) : undefined;
-  const timeInStatusSlot = slotTime !== undefined;
-  // A hidden time leaves the status in the corner, so a status never goes missing.
-  const statusInSlot = timeInStatusSlot || props.layout.hidden.some((token) => token.id === "time");
   const topTokens = tokensFor("top").filter((token) => token !== slotTime);
   // The pin sits after a leading project icon, where it sat before the line could be arranged.
   const leadingTopTokens = topTokens[0]?.id === "projectIcon" ? 1 : 0;
@@ -1724,7 +1785,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     <div
       className={cn(
         // A kept line holds its height with nothing on it.
-        "mt-0.5 flex min-h-4 min-w-0 items-center gap-1.5 overflow-x-clip text-secondary-label text-xs",
+        "flex min-w-0 items-center gap-1.5 overflow-x-clip text-secondary-label text-xs",
+        cookingUnderTitle ? "mt-1 min-h-5" : "mt-0.5 min-h-4",
         // Clipped across only: the line can be shorter than the badge's reach below the icon.
         LINE_BADGE_ROOM_CLASS_NAME,
         titleLine === "bottom" &&
@@ -1732,6 +1794,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           (titleWraps ? (titleGrows ? "min-h-5 items-start" : "h-10 items-start") : "h-5"),
       )}
     >
+      {cookingUnderTitle ? statusNode : null}
       {renderLine("bottom", tokensFor("bottom"))}
     </div>
   );
@@ -1745,6 +1808,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     bottomFolds,
     titleLine,
     reservesWrappedTitle: titleWraps && !titleGrows,
+    holdsCookingLabel: cookingUnderTitle,
   })}rem`;
   const shows = (id: SidebarRowItemId) => !props.layout.hidden.some((token) => token.id === id);
 
@@ -1946,7 +2010,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         topStatus.className,
                       )}
                     >
-                      <TopStatusIcon icon={topStatus.icon} className="size-3" />
+                      <TopStatusIcon
+                        icon={topStatus.icon}
+                        className="size-3"
+                        helpers={runningSubagents}
+                      />
                       {outline ? null : topStatus.label}
                     </span>
                   ) : outline ? null : (
@@ -2154,7 +2222,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     "flex items-center self-center justify-self-end tabular-nums text-secondary-label",
                   )}
                 >
-                  {statusInSlot && statusNode !== null ? (
+                  {cookingUnderTitle ? (
+                    slotSubagents
+                  ) : statusInSlot && statusNode !== null ? (
                     statusNode
                   ) : timeInStatusSlot ? (
                     <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
