@@ -96,6 +96,7 @@ import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRe
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as ProjectUndo from "./checkpointing/ProjectUndo.ts";
 import * as UndoNotice from "./checkpointing/UndoNotice.ts";
+import * as ProjectTrouble from "./project/ProjectTrouble.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
@@ -703,6 +704,7 @@ const layerProjectUndo = ProjectUndo.layer.pipe(
 
 const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
   Layer.provide(UndoNotice.layer.pipe(Layer.provide(layerProjectUndo))),
+  Layer.provide(ProjectTrouble.layer),
   Layer.provide(
     WorkflowForge.layer.pipe(
       Layer.provide(layerIssueService),
@@ -802,7 +804,9 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.effectDiscard(GameHistorian.make.pipe(Effect.flatMap((service) => service.start()))).pipe(
     Layer.provide(layerDesktopTelemetryReceiver),
     Layer.provide(ProjectionStoreV2.layer),
+    Layer.provide(ProjectTrouble.layer),
   ),
+  ProjectTrouble.layerWatch.pipe(Layer.provide(ProjectTrouble.layer)),
   StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   DatabaseStorage.layer.pipe(
     Layer.provide(ProjectionMaintenance.layer),

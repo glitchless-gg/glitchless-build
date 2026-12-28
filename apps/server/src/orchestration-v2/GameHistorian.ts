@@ -5,6 +5,7 @@ import {
   isOrchestrationV2WorkActive,
   resolveProjectProviderInstanceEnabled,
   type ModelSelection,
+  type GameDesignFailure,
   type GameDirection,
   type GameEvidence,
   type OrchestrationV2AppThread,
@@ -51,6 +52,7 @@ import { PlayableChecks } from "../project/PlayableChecks.ts";
 import { confirmsCurrentQuest, readWriterPage, writerPageError } from "../project/WriterPage.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
+import { ProjectTrouble } from "../project/ProjectTrouble.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { makeHistorianArt } from "./HistorianArt.ts";
 import { evidenceExcerpt, historianEvidence, historianFingerprint } from "./HistorianEvidence.ts";
@@ -227,7 +229,6 @@ export function historianPrompt(
 export const historianRenderer = Effect.fn("GameHistorian.renderer")(function* (
   instances: typeof ProviderInstanceRegistry.ProviderInstanceRegistry.Service,
   { instanceId, model }: ModelSelection,
-  retry = false,
 ) {
   const instance = yield* instances.getInstance(instanceId);
   if (
@@ -236,37 +237,45 @@ export const historianRenderer = Effect.fn("GameHistorian.renderer")(function* (
     !instance.textGeneration.writeGamePage
   ) {
     yield* Effect.annotateCurrentSpan("historian.blocked", "provider");
-    return;
+    return { blocked: "unavailable" as const };
   }
   let snapshot = yield* instance.snapshot.getSnapshot;
-  // After restart, the chat picker can show a cached catalog while the live
-  // driver has not checked its sign-in yet. Only an explicit retry probes it.
-  if (
-    retry &&
-    instance.driverKind === "antigravity" &&
-    snapshot.auth.status === "unknown" &&
-    snapshot.availability !== "unavailable" &&
-    instance.refreshModels
-  ) {
-    yield* instance.refreshModels({ textOnly: true }).pipe(Effect.ignore);
+  // After a start, chat can already work while the driver has not checked its
+  // sign-in yet. Unknown is not signed out, so check before giving up.
+  if (snapshot.auth.status === "unknown" && snapshot.availability !== "unavailable") {
+    yield* (
+      instance.driverKind === "antigravity"
+        ? (instance.refreshModels?.({ textOnly: true }) ?? Effect.void)
+        : instance.snapshot.refresh
+    ).pipe(Effect.ignore);
     snapshot = yield* instance.snapshot.getSnapshot;
   }
   // Log only a fixed reason. Never include a prompt, an account or a project path.
-  let blocked: string | undefined;
+  let blocked: GameDesignFailure | undefined;
   if (snapshot.auth.status !== "authenticated") blocked = "sign-in";
   else if (snapshot.status !== "ready" || snapshot.availability === "unavailable")
     blocked = "unavailable";
-  else if (snapshot.supportsTextGeneration === false) blocked = "text-generation";
+  else if (snapshot.supportsTextGeneration === false) blocked = "model";
   else if (exhaustedUsageWindow(snapshot, DateTime.toEpochMillis(yield* DateTime.now), model))
     blocked = "usage-limit";
   else if (!snapshot.models.some((m) => m.slug === model && m.supportsTextGeneration !== false))
     blocked = "model";
   if (blocked) {
     yield* Effect.annotateCurrentSpan("historian.blocked", blocked);
-    return;
+    return { blocked };
   }
-  return instance.textGeneration.writeGamePage;
+  return { render: instance.textGeneration.writeGamePage };
 });
+
+const gameDesignUpdate = "Game Design page update";
+const failureReasons: Record<GameDesignFailure, string> = {
+  "sign-in": "the model that writes it is not signed in",
+  "usage-limit": "the plan that writes it has reached its usage limit",
+  unavailable: "the app or account that writes it is not available",
+  model: "the model chosen to write it is not available",
+  provider: "the model that writes it returned an error",
+  page: "the model returned a page Build could not use",
+};
 
 const completeDesign = Schema.is(GameDesign);
 const summaryFields = [
@@ -346,6 +355,7 @@ export const composeHistorianUpdate = Effect.fn("GameHistorian.compose")(functio
   evidence: readonly GameEvidence[];
   render: (prompt: string) => Effect.Effect<string, { readonly detail: string }>;
   stillCurrent: Effect.Effect<boolean>;
+  onFailure?: (failure: "provider" | "page", detail: string) => void;
 }) {
   const { saved, evidence, revisionImages } = input;
   // Only require an objective when we actually requested one. Ordinary turns
@@ -448,6 +458,7 @@ export const composeHistorianUpdate = Effect.fn("GameHistorian.compose")(functio
       input.prompt +
       "\n\nRepair the page and return only the corrected HTML. Validation error (untrusted data): " +
       error;
+    input.onFailure?.(Result.isFailure(output) ? "provider" : "page", error);
   }
   return pending ? withQuestConfirmation(pending, saved, evidence) : ("failed" as const);
 });
@@ -597,6 +608,7 @@ export const make = Effect.gen(function* () {
   const playableChecks = yield* PlayableChecks;
   const desktop = yield* Effect.serviceOption(DesktopTelemetryReceiver.DesktopTelemetryReceiver);
   const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+  const trouble = yield* ProjectTrouble;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const path = yield* Path.Path;
   const fs = yield* FileSystem.FileSystem;
@@ -750,9 +762,18 @@ export const make = Effect.gen(function* () {
       settleTurns();
       return yield* failedRetry;
     }
-    const markUnavailable = saved?.historian?.failed
-      ? Effect.void
-      : settings.updateGameDesign(projectId, saved?.revision ?? 0, "failed").pipe(Effect.asVoid);
+    const markUnavailable = (failure: GameDesignFailure) =>
+      saved?.historian?.failed && saved.historian.failure === failure
+        ? Effect.void
+        : settings
+            .updateGameDesign(projectId, saved?.revision ?? 0, "failed", failure)
+            .pipe(Effect.asVoid);
+    const tellLead = (failure: GameDesignFailure, detail?: string) =>
+      trouble.failed(projectId, {
+        what: gameDesignUpdate,
+        reason: failureReasons[failure] + (detail ? `: ${detail}` : ""),
+        background: true,
+      });
     const since = Option.isSome(desktop)
       ? ((yield* desktop.value.buildTaskAttempts)?.since ?? null)
       : null;
@@ -772,11 +793,15 @@ export const make = Effect.gen(function* () {
       },
       (effect) => effect.pipe(Effect.ignoreCause),
     );
-    const render = yield* historianRenderer(instances, selection, trigger === "retry");
+    const { render, blocked } = yield* historianRenderer(instances, selection);
     if (!render) {
-      yield* markUnavailable;
+      yield* tellLead(blocked);
+      yield* markUnavailable(blocked);
       return yield* recordOutcome("Blocked");
     }
+    let failure: { readonly reason: GameDesignFailure; readonly detail?: string } = {
+      reason: "page",
+    };
     let discarded = false;
     const stillCurrent = Effect.gen(function* () {
       const check = yield* latest(threadId);
@@ -825,6 +850,7 @@ export const make = Effect.gen(function* () {
       saved,
       evidence,
       stillCurrent,
+      onFailure: (reason, detail) => void (failure = { reason, detail }),
       render: (input) => {
         attempts++;
         return measuredPage(usageFile, selection, (onUsage) =>
@@ -858,8 +884,14 @@ export const make = Effect.gen(function* () {
     if (verified !== "failed") settleTurns();
     if (!verified) return yield* Effect.annotateCurrentSpan("historian.outcome", "skipped");
     const base = latestRecord?.revision ?? 0;
-    const next = (yield* settings.updateGameDesign(projectId, base, verified))
-      .projectSettingsOverrides[projectId]?.gameDirection;
+    if (verified === "failed") yield* tellLead(failure.reason, failure.detail);
+    else yield* trouble.worked(projectId, gameDesignUpdate);
+    const next = (yield* settings.updateGameDesign(
+      projectId,
+      base,
+      verified,
+      verified === "failed" ? failure.reason : undefined,
+    )).projectSettingsOverrides[projectId]?.gameDirection;
     yield* Effect.annotateCurrentSpan(
       "historian.outcome",
       verified === "failed" ? "failed" : next && next.revision !== base ? "saved" : "unchanged",

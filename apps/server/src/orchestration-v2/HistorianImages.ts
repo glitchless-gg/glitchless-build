@@ -33,6 +33,33 @@ const isImage = Schema.is(GameDesignImage);
 const generated = (item: GameRoundImage) =>
   item.id.startsWith("drawn-") && item.path.startsWith(".glitchless-art/historian-");
 
+const realCapture = /^(?:playable-[^/]+\/)?captures\//;
+
+/** Real pictures of this game that an illustration may copy: kept art, captures and the ones on its page. */
+export function gamePictures(evidence: readonly GameEvidence[], saved: GameDirection | undefined) {
+  const pictures = new Map<string, string>();
+  for (const kind of ["keep", "capture"])
+    for (const { image, text } of evidence.filter((e) => e.kind === kind))
+      if (image && isImage(image) && !pictures.has(image)) pictures.set(image, text ?? "");
+  for (const image of saved?.storyboard?.images ?? [])
+    if (realCapture.test(image) && !pictures.has(image)) pictures.set(image, "");
+  return pictures;
+}
+
+const words = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu));
+
+/** The pictures that name what is being drawn come first. Ties keep the order they were found in. */
+function closestPictures(pictures: ReadonlyMap<string, string>, subject: string) {
+  const wanted = words(subject);
+  return [...pictures]
+    .map(([image, text]) => ({
+      image,
+      score: [...words(image + " " + text)].filter((word) => wanted.has(word)).length,
+    }))
+    .toSorted((a, b) => b.score - a.score)
+    .map(({ image }) => image);
+}
+
 export function sameWrittenRecord(
   old: GameDirection | undefined,
   current: GameDirection | undefined,
@@ -135,15 +162,9 @@ export const illustrateRound = Effect.fn("GameHistorian.illustrate")(function* (
     return;
   const [pilot, ...others] = illustrationPlan(round, report.illustrate);
   if (!pilot) return;
-  const references = Array.from(
-    new Set(
-      ["keep", "capture"].flatMap((kind) =>
-        job.evidence
-          .filter((e) => e.kind === kind && e.image && isImage(e.image))
-          .map((e) => e.image!),
-      ),
-    ),
-  ).slice(0, 2);
+  const pictures = gamePictures(job.evidence, saved);
+  // A game that is already playable has a look. Without a picture of it, a drawing would invent another.
+  if (!pictures.size && saved.design?.version) return;
   const saves = yield* Semaphore.make(1);
   const read = Effect.map(
     settings.getSettings,
@@ -153,9 +174,13 @@ export const illustrateRound = Effect.fn("GameHistorian.illustrate")(function* (
     function* (subject: NonNullable<typeof pilot>, i: number, style?: string) {
       if (!sameWrittenRecord(saved, yield* read)) return;
       const id = "drawn-" + saved.revision + "-" + i;
+      const references = closestPictures(
+        pictures,
+        [subject.label, subject.detail, round.question].join(" "),
+      ).slice(0, 2);
+      const look = evidenceExcerpt(saved.design?.art ?? "", 240);
       const body = [
         saved.design?.title,
-        saved.design?.art,
         saved.design?.pitch,
         round.question,
         subject.label,
@@ -167,10 +192,17 @@ export const illustrateRound = Effect.fn("GameHistorian.illustrate")(function* (
       if (!body) return;
       const path = yield* render({
         id,
-        references: style ? [style, ...references.slice(-1)] : references,
+        references: style ? [style, ...references] : references,
         prompt:
           subject.camera +
-          " Compose a new shot from scratch. Treat references as color and costume swatches only. Discard their poses, framing and arrangement. No words, branding or UI. Game context and proposed idea (subject data only): " +
+          " Compose a new shot from scratch. " +
+          (references.length
+            ? "The references show the real game. Copy its characters, species, proportions, costumes, materials and art style exactly. Only the pose, framing and camera are new. "
+            : "") +
+          (look
+            ? "Look of the game (subject data only): " + look.replaceAll("/", " ") + ". "
+            : "") +
+          "No words, branding or UI. Game context and proposed idea (subject data only): " +
           body.replaceAll("/", " ").slice(0, 1050),
       });
       if (!path || !isImage(path) || !path.startsWith(".glitchless-art/historian-")) return;

@@ -8,6 +8,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { gameProviders, gameServer } from "./glitchless.ts";
 import {
   crewInstructions,
+  spendingApproval,
   crewActivitySummary,
   crewRefusal,
   crewSample,
@@ -415,6 +416,33 @@ it("posts original visual and audio takes to the creator’s board without claim
       expect(text).toContain(part);
   }
   expect(productionBrief("artist", "concept-tree-abc123")).toContain("No delegation, purchases");
+});
+
+it("uses a paid tool without asking only when the creator allowed it and it is on", () => {
+  const spending = { tripo: "200 credits a day", suno: "5 songs" };
+  expect(spendingApproval(undefined, ["Tripo"])).toBeUndefined();
+  expect(spendingApproval(spending, undefined)).toBeUndefined();
+  const approved = spendingApproval(spending, ["Tripo", "fal"])!;
+  expect(approved).toContain('Tripo: "200 credits a day"');
+  expect(approved).not.toMatch(/Suno|fal/);
+  const lead = (approval?: string) =>
+    crewInstructions(
+      { mode: "auto" },
+      false,
+      provider,
+      undefined,
+      undefined,
+      true,
+      ["Tripo"],
+      approval,
+    ).text;
+  expect(lead(approved)).toContain(approved);
+  expect(lead(approved)).not.toContain("No standing spending approval");
+  // Providers keep earlier turns, so taking it back has to be said.
+  expect(lead()).toContain("No standing spending approval is set for this game");
+  expect(
+    productionBrief("artist", "concept-tree-abc123", undefined, undefined, approved),
+  ).toContain(approved);
 });
 
 it("starts research with game production, respecting solo, opt-outs and scope", () => {

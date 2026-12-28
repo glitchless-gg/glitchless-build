@@ -221,6 +221,7 @@ const handlers = {
         const service = yield* ThreadMetadataMcpService.ThreadMetadataMcpService;
         return yield* service.update(scope, input);
       }),
+    "crew-follow-up",
   ),
   t3_thread_send: McpToolAccess.afterForwarding(
     McpToolAccess.writesThreads(

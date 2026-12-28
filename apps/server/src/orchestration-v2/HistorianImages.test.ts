@@ -77,16 +77,20 @@ it.effect(
       expect(illustrationPlan(round, "minor")).toHaveLength(2);
       expect(illustrationPlan(round, "major")).toHaveLength(5);
       const calls: string[][] = [];
+      const prompts: string[] = [];
       yield* illustrateRound({
         ...job,
-        render: ({ references, id }) =>
+        render: ({ references, id, prompt }) =>
           Effect.sync(() => {
             calls.push([...references]);
+            prompts.push(prompt);
             if (calls.length > 1) throw new Error("second illustration failed");
             return ".glitchless-art/historian-" + id + "-abc.png";
           }),
       });
-      expect(calls[0]).toEqual(["art/dusk.png", "captures/bridge.png"]);
+      // The round is about the bridge, so its capture leads.
+      expect(calls[0]).toEqual(["captures/bridge.png", "art/dusk.png"]);
+      expect(prompts[0]).toContain("Copy its characters");
       expect(calls[1]?.[0]).toContain("historian-drawn-2-0");
       const current = project(yield* settings.getSettings);
       const final = yield* decodeRecord(current.gameDirection);

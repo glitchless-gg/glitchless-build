@@ -1,10 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { type GameDirection, type GameQuest, isManagedSettingPath } from "@t3tools/contracts";
+import {
+  type GameDesignFailure,
+  type GameDirection,
+  type GameQuest,
+  isManagedSettingPath,
+} from "@t3tools/contracts";
 import { historianEdit, sameQuest } from "@t3tools/shared/gameDirection";
 import * as Hash from "effect/Hash";
 import * as Schema from "effect/Schema";
-import { T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import {
   BookOpenCheckIcon,
   FlagIcon,
@@ -267,6 +272,15 @@ export function HistorianReview({
   );
 }
 
+const FAILURE_REASONS: Record<GameDesignFailure, string> = {
+  "sign-in": msg("Sign in to the Writer’s provider in Settings, then retry."),
+  "usage-limit": msg("The Writer’s plan has reached its usage limit."),
+  unavailable: msg("The Writer’s provider is not available. Check it in Settings."),
+  model: msg("The Writer’s model is not available. Pick another one in Worker models."),
+  provider: msg("The Writer’s model returned an error."),
+  page: msg("The Writer returned a page Build could not use."),
+};
+
 export function HistorianBanner({
   historian,
   view,
@@ -279,6 +293,7 @@ export function HistorianBanner({
   dismiss?: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const play = useGamePlay();
   const { failed, summary, undo, clarification } = historian;
   const question = !failed && edit && clarification;
@@ -298,7 +313,10 @@ export function HistorianBanner({
         </ComposerBanner.Icon>
         <ComposerBanner.Content role="status">
           {failed ? (
-            <T>Board update failed</T>
+            <span className="wrap-anywhere">
+              <T>Board update failed</T>
+              {historian.failure && <> · {messages(FAILURE_REASONS[historian.failure])}</>}
+            </span>
           ) : question ? (
             <span className="wrap-anywhere">
               <strong className="font-medium text-primary">

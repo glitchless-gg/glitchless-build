@@ -1165,7 +1165,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
           const seat: Seat = {
             key: row.key,
             status: row.status,
-            assignment: subagent?.title,
+            assignment: title,
             progress: subagent?.progress,
             update: formatCompactPreview(
               (subagent ? subagentDetailPreview(subagent) : null) ??

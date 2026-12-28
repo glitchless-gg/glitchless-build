@@ -1,9 +1,15 @@
+import * as NodeV8 from "node:v8";
+
 import { NodeId, ThreadId, TurnItemId, type OrchestrationV2TurnItem } from "@t3tools/contracts";
 import { toolOutputImages } from "@t3tools/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import { stripUnservedToolOutputImageBytes } from "./toolOutputImageBytes.ts";
+
+// A long-running server compiles enough regexps for V8 to stop optimizing new ones. Set this before
+// any test runs: a regexp that is already compiled keeps its optimized code.
+NodeV8.setFlagsFromString("--no-regexp-optimization");
 
 const PNG_BYTES = 3_000;
 const PNG_BASE64 = Buffer.alloc(PNG_BYTES, 7).toString("base64");
@@ -67,6 +73,19 @@ describe("stripUnservedToolOutputImageBytes", () => {
         dimensions: { originalWidth: 180, originalHeight: 180 },
         sizeBytes: PNG_BYTES,
       },
+    });
+  });
+
+  it("strips a 5 MB picture when V8 no longer optimizes new regexps", () => {
+    const bytes = 5_000_000;
+    const item = toolItem({
+      type: "image",
+      file: { base64: Buffer.alloc(bytes, 7).toString("base64"), type: "image/png" },
+    });
+
+    expect(outputOf(stripUnservedToolOutputImageBytes(item))).toEqual({
+      type: "image",
+      file: { type: "image/png", sizeBytes: bytes },
     });
   });
 

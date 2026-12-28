@@ -35,6 +35,12 @@ const PROBLEMS: Record<ProjectUndoProblem, string> = {
   failed: "It did not work. Nothing else was changed.",
 };
 
+// Antigravity drops a tool call after three minutes, and the answer with it.
+const IN_APP_WAIT = "150 seconds";
+
+const WAITING_IN_CHAT =
+  "Nobody has answered yet, so nothing was changed. The question stays in the chat. Do not ask again. Carry on with other work and mention it in your summary. When their answer arrives as a message, make this same call again.";
+
 const refused = (message: string) =>
   new OrchestratorMcpFailure({ code: "invalid_request", message });
 
@@ -114,12 +120,23 @@ export const updateUndo = Effect.fn("ProjectToolkit.updateUndo")(function* (
       );
     }
     const message = questions.join("\n\n");
-    const answer = yield* McpClientInput.askApproval({
-      key: "project-undo",
-      // Agreeing to one thing is not agreeing to another, or to the same one grown larger.
-      state: encodeAsked({ projectId, changes, message }),
-      message,
-    });
+    // Agreeing to one thing is not agreeing to another, or to the same one grown larger.
+    const state = encodeAsked({ projectId, changes, message });
+    // Skipping a folder deletes nothing, so a yes that comes later is still safe to act on.
+    const chat = changes.every(({ type }) => type === "skip") ? thread?.threadId : undefined;
+    const later = chat === undefined ? undefined : yield* undo.laterAnswer(chat, state);
+    if (later === "waiting") return yield* refused(WAITING_IN_CHAT);
+    const answer =
+      later === "yes"
+        ? "accepted"
+        : later === "no"
+          ? "declined"
+          : yield* McpClientInput.askApproval({
+              key: "project-undo",
+              state,
+              message,
+              wait: IN_APP_WAIT,
+            });
     switch (answer) {
       case "accepted":
         break;
@@ -128,6 +145,12 @@ export const updateUndo = Effect.fn("ProjectToolkit.updateUndo")(function* (
         return yield* refused("Waiting for approval.");
       case "declined":
         return yield* refused("The user said no. Nothing was changed. Do not ask again this turn.");
+      case "unanswered":
+        return yield* refused(
+          chat !== undefined && (yield* undo.askLater(chat, state, message))
+            ? WAITING_IN_CHAT
+            : "Nobody answered in time, so nothing was changed. Carry on with other work. In your summary, tell the user in one sentence what needs their OK, and ask again when they reply.",
+        );
       default:
         return yield* refused(
           "Nothing was changed: this needs the user's own approval, which cannot be asked for here. They can do it in Project settings, under Undo history.",

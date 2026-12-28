@@ -518,7 +518,7 @@ export function historianEdit(
     }
     case "retry": {
       if (!notice?.failed) return null;
-      const { failed: _failed, ...rest } = notice;
+      const { failed: _failed, failure: _failure, ...rest } = notice;
       return { ...settings, gameDirection: { ...next, historian: { ...rest, retry: base + 1 } } };
     }
     case "right":

@@ -63,11 +63,23 @@ export function boardTarget(cwd, parent, files) {
         throw new Error("Use files relative to the current assignment.");
       const full = NodePath.resolve(work, relative);
       requireLocal(work, full);
-      if (parent && !NodeFS.statSync(full, { throwIfNoEntry: false })?.isFile())
-        throw new Error(
-          "File missing in this assignment. Post files relative to your own folder. For shared game files, send the exact paths to the lead to post from the game root.",
-        );
-      return NodePath.relative(root, full);
+      if (!parent || NodeFS.statSync(full, { throwIfNoEntry: false })?.isFile())
+        return NodePath.relative(root, full);
+      // Helpers often save finished pictures in the game's shared folders. Those
+      // are fine to post. Another helper's folder is not.
+      const shared = NodePath.resolve(root, file);
+      requireLocal(root, shared);
+      const [folder] = NodePath.relative(root, shared).split(NodePath.sep);
+      if (
+        folder !== NodePath.basename(work) &&
+        !assignment.test(folder) &&
+        !folder.startsWith(".") &&
+        NodeFS.statSync(shared, { throwIfNoEntry: false })?.isFile()
+      )
+        return NodePath.relative(root, shared);
+      throw new Error(
+        `No file at ${file} in your folder or the game's shared folders. Check the path. For another helper's file, send the exact paths to the lead.`,
+      );
     }),
   };
 }

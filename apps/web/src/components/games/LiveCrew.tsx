@@ -84,7 +84,9 @@ export function LiveCrew({ rail = false, models = false }: { rail?: boolean; mod
         ? byId.get(task.childThreadId)
         : undefined;
     const record = records.get(task.id);
-    const title = formatSubagentDisplayTitle(task.title?.trim() || gt`Subagent`);
+    const title = formatSubagentDisplayTitle(
+      shell?.title.trim() || task.title?.trim() || gt`Subagent`,
+    );
     const seatProviders = remote ? providersByEnvironment.get(remote.environmentId) : providers;
     const model = crewSeatModel({
       task: record,
@@ -108,7 +110,7 @@ export function LiveCrew({ rail = false, models = false }: { rail?: boolean; mod
         />
       ),
       role: crewRole(task) ?? ("builder" as const),
-      assignment: task.title,
+      assignment: title,
       progress: task.progress,
       attention: shell ? subagentRequest(shell) : null,
       child: shell?.activeRunId

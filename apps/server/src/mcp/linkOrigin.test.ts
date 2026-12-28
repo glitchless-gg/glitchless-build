@@ -709,15 +709,202 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
     }),
   );
 
+  const askQuestion = Effect.fnUntraced(function* (
+    threadId: ThreadId,
+    name: string,
+    requestId = RuntimeRequestId.make(`request:${name}`),
+  ) {
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const sessionId = ProviderSessionId.make(`session:${name}`);
+    const nodeId = NodeId.make(`node:${name}`);
+    const now = yield* DateTime.now;
+    const event = { threadId, occurredAt: now };
+    yield* projections.apply({
+      ...event,
+      id: EventId.make(`${name}:session`),
+      type: "provider-session.attached",
+      payload: {
+        id: sessionId,
+        driver: adapter.driver,
+        providerInstanceId: instanceId,
+        status: "ready",
+        cwd: "/repo",
+        model: "gpt-5",
+        capabilities: CodexProviderCapabilitiesV2,
+        createdAt: now,
+        updatedAt: now,
+        lastError: null,
+      },
+    });
+    yield* projections.apply({
+      ...event,
+      id: EventId.make(`${name}:request`),
+      type: "runtime-request.updated",
+      payload: {
+        id: requestId,
+        nodeId,
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind: "user_input",
+        status: "pending",
+        responseCapability: { type: "live", providerSessionId: sessionId },
+        createdAt: now,
+        resolvedAt: null,
+      },
+    });
+    yield* projections.apply({
+      ...event,
+      id: EventId.make(`${name}:item`),
+      type: "turn-item.updated",
+      payload: {
+        id: TurnItemId.make(`item:${name}`),
+        threadId,
+        runId: null,
+        nodeId,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 1,
+        status: "waiting",
+        title: null,
+        startedAt: now,
+        completedAt: null,
+        updatedAt: now,
+        type: "user_input_request",
+        requestId,
+        questions: [
+          {
+            id: "colour",
+            header: "Colour",
+            question: "Which colour?",
+            options: [
+              { label: "Red", description: "Red" },
+              { label: "Green", description: "Green" },
+            ],
+            multiSelect: false,
+          },
+        ],
+      },
+    });
+    return requestId;
+  });
+
+  it.effect("lets a crew lead rename its own helpers, answer them and touch no other thread", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const modelSelection = { instanceId, model: "gpt-5" };
+      const outside = yield* launch(claudeCode, "Outside the crew");
+      const crew = Effect.fnUntraced(function* (name: string, mode: "solo" | "swarm") {
+        const threadId = ThreadId.make(`thread:${name}`);
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make(`create:${name}`),
+          threadId,
+          projectId,
+          title: name,
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "user",
+          creationSource: "web",
+          glitchlessCrew: { mode, workers: [modelSelection] },
+        });
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(`start:${name}`),
+          threadId,
+          messageId: MessageId.make(`message:${name}`),
+          text: "Build a playable.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+        return threadId;
+      });
+      const callFrom = (from: ThreadId, name: string, args: Record<string, unknown>) =>
+        call(
+          {
+            ...claudeCode,
+            requestNamespace: `provider:${from}`,
+            thread: {
+              threadId: from,
+              providerSessionId: "session",
+              providerInstanceId: instanceId,
+            },
+            client: undefined,
+          },
+          name,
+          args,
+        );
+      const rename = (from: ThreadId, threadId: ThreadId | undefined, title: string) =>
+        callFrom(from, "t3_thread_update", {
+          ...(threadId && { threadId }),
+          action: "rename",
+          title,
+        });
+      const answer = (from: ThreadId, threadId: ThreadId, requestId: RuntimeRequestId) =>
+        callFrom(from, "t3_pending_request", {
+          action: "respond",
+          threadId,
+          requestId,
+          answers: { colour: "Green" },
+        });
+      const lead = yield* crew("lead", "swarm");
+      const run = (yield* projections.getThreadRecords(lead, ["runs"])).runs[0]!;
+      yield* orchestrator.dispatch({
+        type: "delegated_task.request",
+        commandId: CommandId.make("delegate:lead"),
+        parentThreadId: lead,
+        parentRunId: run.id,
+        parentNodeId: run.rootNodeId!,
+        task: "Paint the kitchen",
+        title: "Paint the kitchen",
+        completionWake: "always",
+        modelSelection,
+        runtimeMode: "auto",
+        interactionMode: "default",
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+      const { subagents } = yield* projections.getThreadRecords(lead, ["subagents"]);
+      const helper = subagents[0]!.childThreadId!;
+
+      const renamed = yield* rename(lead, helper, "Light the kitchen");
+      assert.equal(renamed.isError, false, JSON.stringify(renamed.content));
+      assert.equal((yield* projections.getThreadShell(helper))?.title, "Light the kitchen");
+      const own = yield* rename(lead, undefined, "Kitchen scene");
+      assert.equal(own.isError, false, JSON.stringify(own.content));
+      assert.equal((yield* projections.getThreadShell(lead))?.title, "Kitchen scene");
+
+      const solo = yield* crew("solo", "solo");
+      for (const [from, target] of [
+        [lead, outside],
+        [solo, helper],
+        [helper, lead],
+      ] as const)
+        assert.equal(failureCode(yield* rename(from, target, "Not yours")), "capability_denied");
+
+      const question = yield* askQuestion(helper, "helper-question");
+      assert.equal(failureCode(yield* answer(solo, helper, question)), "capability_denied");
+      const mine = yield* askQuestion(lead, "lead-question");
+      assert.equal(failureCode(yield* answer(helper, lead, mine)), "capability_denied");
+      const undo = yield* askQuestion(lead, "undo", RuntimeRequestId.make("undo-approval:a:b"));
+      assert.equal(failureCode(yield* answer(lead, lead, undo)), "capability_denied");
+      const answered = yield* answer(lead, helper, question);
+      assert.equal(answered.isError, false, JSON.stringify(answered.content));
+    }),
+  );
+
   it.effect("records an agent's answer to a live question as the agent's, not the user's", () =>
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const threadId = ThreadId.make("thread:live-question-agent-answer");
-      const sessionId = ProviderSessionId.make("session:live-question-agent-answer");
-      const requestId = RuntimeRequestId.make("request:live-question-agent-answer");
-      const nodeId = NodeId.make("node:live-question-agent-answer");
-      const now = yield* DateTime.now;
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make("create:live-question-agent-answer"),
@@ -732,75 +919,7 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
         createdBy: "user",
         creationSource: "web",
       });
-      const event = { threadId, occurredAt: now };
-      yield* projections.apply({
-        ...event,
-        id: EventId.make("live-question-agent-answer:session"),
-        type: "provider-session.attached",
-        payload: {
-          id: sessionId,
-          driver: adapter.driver,
-          providerInstanceId: instanceId,
-          status: "ready",
-          cwd: "/repo",
-          model: "gpt-5",
-          capabilities: CodexProviderCapabilitiesV2,
-          createdAt: now,
-          updatedAt: now,
-          lastError: null,
-        },
-      });
-      yield* projections.apply({
-        ...event,
-        id: EventId.make("live-question-agent-answer:request"),
-        type: "runtime-request.updated",
-        payload: {
-          id: requestId,
-          nodeId,
-          providerTurnId: null,
-          nativeRequestRef: null,
-          kind: "user_input",
-          status: "pending",
-          responseCapability: { type: "live", providerSessionId: sessionId },
-          createdAt: now,
-          resolvedAt: null,
-        },
-      });
-      yield* projections.apply({
-        ...event,
-        id: EventId.make("live-question-agent-answer:item"),
-        type: "turn-item.updated",
-        payload: {
-          id: TurnItemId.make("item:live-question-agent-answer"),
-          threadId,
-          runId: null,
-          nodeId,
-          providerThreadId: null,
-          providerTurnId: null,
-          nativeItemRef: null,
-          parentItemId: null,
-          ordinal: 1,
-          status: "waiting",
-          title: null,
-          startedAt: now,
-          completedAt: null,
-          updatedAt: now,
-          type: "user_input_request",
-          requestId,
-          questions: [
-            {
-              id: "colour",
-              header: "Colour",
-              question: "Which colour?",
-              options: [
-                { label: "Red", description: "Red" },
-                { label: "Green", description: "Green" },
-              ],
-              multiSelect: false,
-            },
-          ],
-        },
-      });
+      const requestId = yield* askQuestion(threadId, "live-question-agent-answer");
 
       const answered = yield* call(trusted, "t3_pending_request", {
         action: "respond",

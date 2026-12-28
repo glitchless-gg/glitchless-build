@@ -162,6 +162,14 @@ export const SpawnExecutableResolution = Context.Reference<SpawnExecutableResolv
   },
 );
 
+/** A Git to run on Windows when PATH has none. It stays off PATH, so agents never find a Git without its bash. */
+export const FallbackGit = Context.Reference<{ executable: string | undefined }>(
+  "@t3tools/shared/shell/FallbackGit",
+  {
+    defaultValue: () => ({ executable: undefined }),
+  },
+);
+
 export interface WindowsEnvironmentProbeOptions {
   readonly loadProfile?: boolean;
 }
@@ -1367,7 +1375,14 @@ export const resolveSpawnCommand = Effect.fnUntraced(function* (
   if (cached !== undefined && cached.expiresAtNanos > nowNanos) {
     resolvedExecutable = cached.resolvedPath;
   } else {
-    const found = yield* Effect.promise(async () => resolveExecutable(command, platform, env));
+    const { executable: fallbackGit } = yield* FallbackGit;
+    const found = yield* Effect.promise(
+      async () =>
+        (await resolveExecutable(command, platform, env)) ??
+        (command === "git" && fallbackGit !== undefined
+          ? resolveExecutable(fallbackGit, platform, env)
+          : undefined),
+    );
     resolvedExecutable = found === undefined ? null : preferGitForWindowsBinary(found, env);
     if (!explicitPath && resolvedExecutable !== null) {
       cacheCommandResolution(cache, cacheKey, resolvedExecutable, nowNanos);

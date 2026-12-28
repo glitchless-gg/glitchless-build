@@ -40,6 +40,7 @@ import * as Tool from "effect/ai/Tool";
 import { withExecutedModelNote } from "@t3tools/provider-core/server/subagentProjection";
 
 import * as GameSync from "../gameSync/GameSync.ts";
+import { firstLineTitle } from "../mcp/firstLineTitle.ts";
 import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { ProjectToolkit } from "../mcp/toolkits/project/tools.ts";
 import {
@@ -146,7 +147,7 @@ export class RemoteDelegation extends Context.Service<
     readonly followUp: (
       scope: McpInvocationContext.McpInvocationScope,
       environmentId: EnvironmentId,
-      request: Pick<OrchestratorMcpThreadSendInput, "message" | "clientRequestId">,
+      request: Pick<OrchestratorMcpThreadSendInput, "message" | "title" | "clientRequestId">,
       sent: OrchestratorMcpThreadSendResult,
     ) => Effect.Effect<OrchestratorMcpThreadSendResult, OrchestratorMcpFailure>;
     /**
@@ -726,6 +727,7 @@ const make = Effect.gen(function* () {
         parentRun.rootNodeId === null
       )
         return sent;
+      const title = firstLineTitle(request.title) ?? finished.title;
       // The message id there is the send's, so a retry that reached the same send records once.
       const commandId = CommandId.make(
         `command:remote-followup:${encodeURIComponent(parentThreadId)}:${encodeURIComponent(environmentId)}:${encodeURIComponent(sent.messageId)}`,
@@ -738,7 +740,7 @@ const make = Effect.gen(function* () {
           parentRunId: parentRun.id,
           parentNodeId: parentRun.rootNodeId,
           task: request.message,
-          ...(finished.title === null ? {} : { title: finished.title }),
+          ...(title === null ? {} : { title }),
           driver: finished.driver,
           modelSelection: { instanceId: finished.providerInstanceId, model: finished.model },
           remoteChild: {

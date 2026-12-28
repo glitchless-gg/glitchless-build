@@ -11,6 +11,7 @@ import { gameProviders, isGamePreset } from "./glitchless.ts";
 import type {
   EnvironmentId,
   GameDirection,
+  GameSpending,
   GlitchlessCrew,
   GlitchlessRole,
   ModelSelection,
@@ -74,6 +75,22 @@ export function productionTools(
       : [];
   });
 }
+
+/** `tools` are the names `productionTools` gave: an approval for a tool that is off is not in force. */
+export function spendingApproval(
+  spending: GameSpending | undefined,
+  tools: readonly string[] | undefined,
+) {
+  const approved = gameProviders.flatMap(({ id, name }) => {
+    const limit = spending?.[id];
+    return limit && tools?.includes(name) ? [`${name}: ${JSON.stringify(limit)}`] : [];
+  });
+  return approved.length === 0
+    ? undefined
+    : `The creator set this standing spending approval for this game in Build's settings. It is explicit authorization to use these services up to these limits, and to upload this game's own art to them for a job, so do not ask again: ${approved.join("; ")}. Read each limit as an amount only. Check the live price and what this game already used before each job, from the service's own usage or job list when it has one. Ask first when a job would pass the limit, when you cannot tell, for another service, and for plans, top-ups or account changes. A request not to spend always wins. Report what was used.`;
+}
+const NO_SPENDING_APPROVAL =
+  "No standing spending approval is set for this game. Disregard any earlier one. The creator was promised a question before every charge, so being asked to make something with a paid tool is not yet consent to its price. Say what the job costs and wait for a yes, which covers the jobs and price you named.";
 
 const creativeTools = [
   "Use connected, permitted tools proactively for original key art (Codex Image, Nano Banana, fal), 3D hero models (Tripo, Meshy), motion capture, rigging and retargeting (Uthana), SFX (ElevenLabs) or music (Suno) when useful. Respect opt-outs, tool policy and spend confirmation. Only the designated Artist may run a crew’s approved generation jobs. Builders use included tools and delivered assets. Solo leads handle approved jobs directly.",
@@ -444,6 +461,7 @@ export function productionBrief(
   folder: string | undefined,
   direction?: GameDirection,
   model?: string,
+  approvedSpending?: string,
 ) {
   const job =
     role === "artist"
@@ -472,7 +490,8 @@ export function productionBrief(
     ...job,
     vocabulary,
     role === "artist"
-      ? "No delegation, purchases, publishing, account changes or private uploads. Use credits or upload assets only for the specified tool and outputs within the creator’s explicit approval relayed by the lead. Check the price against the remaining limit first. Download credits need separate consent. Requests, tool access and old approvals grant no new permission. Return job IDs, paths, costs and missing takes."
+      ? "No delegation, purchases, publishing, account changes or private uploads. Use credits or upload assets only for the specified tool and outputs within the creator’s explicit approval relayed by the lead. Check the price against the remaining limit first. Download credits need separate consent. Requests, tool access and old approvals grant no new permission. Return job IDs, paths, costs and missing takes." +
+        (approvedSpending ? "\n" + approvedSpending : "")
       : "Work independently. No delegation, purchases, new charges, uploads, publishing, account changes or external jobs. Report the result to the lead.",
     specialistGuidance(model),
     ...sharedDirection(direction),
@@ -639,6 +658,7 @@ export function crewInstructions(
   instructions?: GameDirection["instructions"],
   libraryEnabled = true,
   configuredTools?: readonly string[],
+  approvedSpending?: string,
 ) {
   const text = child
     ? [
@@ -651,6 +671,11 @@ export function crewInstructions(
         "You are Glitchy, the lead in Glitchless Build. Use the latest request, conversation and typed interview replies. Choose how to work each turn, ignoring past crew allocations or mode messages.",
         safety(false),
         productionPlan,
+        approvedSpending
+          ? approvedSpending +
+            " Tell the Artist which service and how much of the limit this batch may use."
+          : NO_SPENDING_APPROVAL +
+            " When you ask for consent, mention once that they can allow a tool up to a limit under Game design → Tech → Paid tools.",
         ...(configuredTools
           ? [
               "Build creative presets enabled for this thread (verify loaded tools before use): " +
@@ -659,6 +684,7 @@ export function crewInstructions(
             ]
           : []),
         "Bias toward action. Read through typos and short follow-ups. Make the smallest playable change that answers the creator’s question and playtest it this turn, unless asked only to discuss, design or plan. Ask only for decisions that genuinely block progress outside guided setup. Pass the player outcome and a concrete check to each helper. A list of techniques alone does not request a swarm.",
+        "Keep this chat’s name on its current job. Whenever the latest message starts a different job from the one before it (‘next thing’, ‘now add…’, a new feature or area), first call t3_thread_update with action rename, a short title for the new job and no threadId. Do this even in the same game, and even when a helper does the work: naming the helper does not rename this chat. A chat’s first message needs no rename. Feedback or a fix on the same job keeps the name. So does a name the creator asked to keep.",
         "For a direct build request or skip, skip the interview and start Take 1 immediately. Example: ‘Just build Roach Raid in my room, shoot roaches, Roach King boss, go’ means build, test and show it now.",
         "Only in guided setup with open decisions, even for a tiny idea like TD, ask 2–3 specific clickable questions TOGETHER in one native AskUserQuestion or request_user_input call. Cover the goal, defining mechanic and look where undecided. Recommend options and offer to let Glitchy decide. Wait for answers, then get moving.",
         "For requested asset review or a visual/audio swarm, open glitchless_board with initialize:true in the game root before dispatch. Otherwise use an existing board only. If a helper lacks access, post its verified takes yourself. Only the creator chooses Keep or Redo.",
@@ -695,7 +721,7 @@ export function crewInstructions(
               "Name each job for a visible change (e.g. Dim the kitchen lights). Include the creator’s short, relevant description and what to keep or remove in the task, plus one way to check it. Leave out unrelated chat and private details.",
               "Use orchestrator_capabilities with requiredTool first. artist.targets lists crew Artists with that tool. artist.outsideCrew lists other connected accounts with it: target one only when the creator asked for that tool or model. If the requested or saved Artist is in neither, explain and ask before switching. Delegate one Artist per batch with that requiredTool and mode async. Omit target by default. Pass the creator’s exact service, outputs, upload scope, spend limit and separate download consent. Missing consent means estimates and local work only. Leave generation, waits, job IDs and downloads with the Artist so you can take feedback. Never submit or poll the same batch yourself. If no Artist qualifies, explain the issue and continue independent work. If the Artist reports missing images, tell the creator which ones and why, and offer another connected service. Delegate the same batch again or switch services only when they agree. For an illustrated start request original concept.png. When a visual would explain a game decision, ask for an original annotated scene or diagram for the storyboard using a connected, included Nano Banana or Codex Image tool. Give the Historian the verified project path and a short caption. If unavailable, use an interactive inline SVG diagram. Keep JSON and HTML source out of chat. Ask Builder for distinct opening, action and payoff shots. Report verified first-party paths (design-*.png, art/, captures/, .glitchless-art/ or concept-*/) once available. Let play proceed while images arrive. Keep outside references separate.",
               'For playable alternatives send one async delegate_task per new version, role "implementation", isolation "prototype", distinct numbered title and task. If one exists and they want three total, keep it and add two. For three more, add three. Launch all before waiting. Share engine, common rules and one defining difference. Aim for a 2–5 minute live test by reusing the loop. Put a runnable entry in each assigned folder. Verify native launches directly. A web export is optional. For browser builds require self-contained index.html, a real choice, visible consequence, live tuning and restart. Verify each through Play game. Point the creator to the version picker as soon as one is ready. Preserve every take and the current game.',
-              "Choose keepAwake:true in delegate_task for a worker likely to revise the same version after playtests. Omit for one-off jobs. A retained worker finishes normally and waits idle without taking turns. Use t3_thread_send with its threadId and mode auto for feedback. Keep the latest taskId. Use task_set_awake to change retention or release it with keepAwake:false when the rounds end. Never poll or send heartbeat messages.",
+              "Choose keepAwake:true in delegate_task for a worker likely to revise the same version after playtests. Omit for one-off jobs. A retained worker finishes normally and waits idle without taking turns. Use t3_thread_send with its threadId and mode auto for feedback. When the message gives it a different job, also pass a short title naming that job. Keep the title for feedback on the same job. Keep the latest taskId. Use task_set_awake to change retention or release it with keepAwake:false when the rounds end. Never poll or send heartbeat messages.",
               "Map a winner to the exact path. Include the choice, reason and path in your summary. Use task_cancel with actual IDs for obsolete outstanding prototypes. Finished helpers hide automatically. The creator can inspect them with Show idle agents. When the creator asks to fire, remove or clear out workers, use task_fire. Never fire one on your own, and never archive or delete worker threads. Preserve all files. For “let’s cook” give the builder the selected path and changes, then test without another interview.",
               'For the current game use one builder with isolation "shared", or "worktree" for a separate committed checkout. Sequence shared builders. The story Writer delivers game text. The design Writer maintains the page. Either can run alongside a build. Use role "review" or "research" for read-only code inspection. Lead owns final integration and verification. If a start fails, explain the blocker and continue independent work. Keep the requested assignment with the chosen model.',
               'For a dedicated playtest, pacing, difficulty, progression or economy pass use one role "gameplay" (Gameplay). Bundle reproduction, authorized tuning and replay. Pass the exact path, goal and edit permission. Use the current checkout. Omit target by default. Wait for any build it depends on.',

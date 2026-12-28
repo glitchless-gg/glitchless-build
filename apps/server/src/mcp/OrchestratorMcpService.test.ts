@@ -5098,15 +5098,14 @@ describe("OrchestratorMcpService thread lookup", () => {
             yield* mcp.sendToThread(scope, {
               threadId: child.id,
               message: msg.text,
+              ...(child === builders[0] ? { title: "Upgrade card art" } : {}),
               mode: "steer",
             });
           yield* mcp
             .sendToThread(scope, { threadId: stopped.id, message: msg.text })
             .pipe(Effect.flip);
-          assert.deepEqual(
-            calls,
-            builders.map((child) => child.id),
-          );
+          // Renamed before the send, whose new task copies the thread's title.
+          assert.deepEqual(calls, ["Upgrade card art", ...builders.map((child) => child.id)]);
         }).pipe(
           Effect.provide(
             service(shells, sent, {
@@ -5116,6 +5115,11 @@ describe("OrchestratorMcpService thread lookup", () => {
                   ...parent,
                   thread: all.find((c) => c.id === threadId)!,
                 } as unknown as OrchestrationV2ThreadProjection),
+              dispatch: (command) => {
+                assert.equal(command.type, "thread.metadata.update");
+                if (command.type === "thread.metadata.update") calls.push(command.title!);
+                return Effect.succeed({ sequence: 1, storedEvents: [] } as never);
+              },
               sendToThread: (request) => {
                 assert.equal(request.senderThreadId, lead.id);
                 assert.equal(request.text, msg.text);

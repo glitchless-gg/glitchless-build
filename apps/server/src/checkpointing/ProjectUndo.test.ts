@@ -271,6 +271,31 @@ it.live("deletes a temporary folder only once it is finished and nothing in it i
   }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );
 
+it.live("a late answer counts for a day, for exactly what was asked", () =>
+  Effect.gen(function* () {
+    const { undo } = yield* makeFixture;
+    const sql = yield* SqlClient.SqlClient;
+    const said = (state: string) => undo.laterAnswer(threadId, state);
+    const reply = (answer: string, at: string) =>
+      sql`UPDATE orchestration_v2_projection_runtime_requests SET status = 'resolved',
+        resolved_at = ${at}, payload_json = json_set(payload_json, '$.answers',
+        json(${`{"approve":"${answer}"}`})) WHERE status = 'pending'`;
+    const now = DateTime.formatIso(yield* DateTime.now);
+    assert.isUndefined(yield* said("skip renders"));
+    assert.isTrue(yield* undo.askLater(threadId, "skip renders", "Leave renders out of undo?"));
+    assert.strictEqual(yield* said("skip renders"), "waiting");
+    yield* reply("Yes, go ahead", now);
+    assert.strictEqual(yield* said("skip renders"), "yes");
+    assert.isUndefined(yield* said("skip renders and saves"));
+    yield* undo.askLater(threadId, "skip saves", "Leave saves out of undo?");
+    yield* reply("No, keep undo", now);
+    assert.strictEqual(yield* said("skip saves"), "no");
+    yield* undo.askLater(threadId, "skip music", "Leave music out of undo?");
+    yield* reply("Yes, go ahead", "2026-01-01T00:00:00.000Z");
+    assert.isUndefined(yield* said("skip music"));
+  }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
 it.live("tells Glitchy when undo keeps failing, and about a milestone until a point is saved", () =>
   Effect.gen(function* () {
     const { change, checkpoint, undo } = yield* makeFixture;

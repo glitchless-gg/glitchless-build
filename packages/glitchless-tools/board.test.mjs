@@ -101,6 +101,17 @@ NodeTest.test("an Artist can list before setup and post only to the selected gam
     NodeAssert.throws(() =>
       boardTarget(folder, parent, ["concept-artist-Ac12bD/../sibling/file.png"]),
     );
+    NodeFS.mkdirSync(NodePath.join(game, "captures"));
+    NodeFS.writeFileSync(NodePath.join(game, "captures/oak.png"), "oak");
+    NodeAssert.deepEqual(boardTarget(folder, parent, ["captures/oak.png"]).files, [
+      NodePath.join("captures", "oak.png"),
+    ]);
+    const other = "concept-builder-Zy98xW/oak.png";
+    NodeFS.mkdirSync(NodePath.join(game, NodePath.dirname(other)));
+    NodeFS.writeFileSync(NodePath.join(game, other), "oak");
+    NodeAssert.throws(() => boardTarget(folder, parent, [other]), /No file at/);
+    NodeFS.rmSync(NodePath.join(game, "captures"), { recursive: true });
+    NodeFS.rmSync(NodePath.join(game, NodePath.dirname(other)), { recursive: true });
     const child = NodeChildProcess.spawn(
       process.execPath,
       [

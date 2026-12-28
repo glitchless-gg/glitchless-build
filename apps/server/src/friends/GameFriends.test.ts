@@ -170,6 +170,8 @@ const computer = Effect.fn("computer")(function* (gitHub: Layer.Layer<GitHubAcce
           status: () => Effect.die("unused"),
           approvalNeeded: () => Effect.die("unused"),
           notice: () => Effect.undefined,
+          askLater: () => Effect.die("unused"),
+          laterAnswer: () => Effect.die("unused"),
           change: (_, change) =>
             Effect.sync(() => {
               if (change.type === "save") saves.push(change.name);

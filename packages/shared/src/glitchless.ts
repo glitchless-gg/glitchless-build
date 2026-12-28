@@ -376,3 +376,11 @@ export function initialBuildSettings() {
     },
   };
 }
+
+/** An editor's connection is there only while the editor is open, so say that and not the transport error. */
+export function editorNotOpen(server: string, error: string) {
+  const editor = localEditorTools.find(({ id }) => id === server);
+  return editor && /127\.0\.0\.1|localhost|initialize request|connection refused/i.test(error)
+    ? `${editor.name} is not open, or its connection is off, so this chat cannot use its tools. Open the project in ${editor.name}, then send another message.`
+    : undefined;
+}

@@ -6,6 +6,7 @@ import type {
 import { isWorkspaceImagePreviewPath } from "@t3tools/shared/filePreview";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import {
+  isBase64Body,
   MAX_TOOL_OUTPUT_IMAGE_BASE64_LENGTH,
   MAX_TOOL_OUTPUT_IMAGES,
 } from "@t3tools/shared/toolOutput";
@@ -325,14 +326,12 @@ interface ToolPayloadBudget {
   images: number;
 }
 
-const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
-
 const isKeptImageData = (value: unknown): value is string =>
   typeof value === "string" &&
   value.length > 0 &&
   value.length <= MAX_TOOL_OUTPUT_IMAGE_BASE64_LENGTH &&
   value.length % 4 === 0 &&
-  BASE64_PATTERN.test(value);
+  isBase64Body(value);
 
 function sanitizeToolValue(
   value: unknown,

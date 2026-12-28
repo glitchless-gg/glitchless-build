@@ -40,6 +40,7 @@ import { LABEL_TRAILER, SAVED_REFS_PREFIX } from "../vcs/VcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as CheckpointStore from "./CheckpointStore.ts";
 import * as UndoCleanUp from "./undoCleanUp.ts";
+import * as UndoQuestion from "./undoQuestion.ts";
 import * as UndoFolderScan from "./undoFolderScan.ts";
 
 const SCAN_FRESH_MS = 10 * 60_000;
@@ -146,6 +147,17 @@ export class ProjectUndo extends Context.Service<
       change: ProjectUndoChange,
       actor: Actor,
     ) => Effect.Effect<ProjectUndoChangeResult>;
+    /** Leaves a question in the chat that nobody was there to answer. False when it could not. */
+    readonly askLater: (
+      threadId: ThreadId,
+      state: string,
+      question: string,
+    ) => Effect.Effect<boolean>;
+    /** The person's answer to `askLater` about exactly `state`. */
+    readonly laterAnswer: (
+      threadId: ThreadId,
+      state: string,
+    ) => Effect.Effect<"yes" | "no" | "waiting" | undefined>;
   }
 >()("t3/checkpointing/ProjectUndo") {}
 
@@ -841,6 +853,28 @@ const make = Effect.gen(function* () {
       ),
   );
 
+  const inChat = <A, E>(
+    effect: Effect.Effect<
+      A,
+      E,
+      SqlClient.SqlClient | EventSink.EventSinkV2 | IdAllocator.IdAllocatorV2 | Digest.Digest
+    >,
+  ) =>
+    effect.pipe(
+      Effect.provideService(SqlClient.SqlClient, sql),
+      Effect.provideService(EventSink.EventSinkV2, eventSink),
+      Effect.provideService(IdAllocator.IdAllocatorV2, idAllocator),
+      Effect.provideService(Digest.Digest, digest),
+      Effect.tapCause((cause) => Effect.logWarning("undo question failed", { cause })),
+    );
+  const askLater: ProjectUndo["Service"]["askLater"] = (...input) =>
+    inChat(UndoQuestion.ask(...input)).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    );
+  const laterAnswer: ProjectUndo["Service"]["laterAnswer"] = (...input) =>
+    inChat(UndoQuestion.answer(...input)).pipe(Effect.orElseSucceed(() => undefined));
+
   const questionFor = Effect.fnUntraced(function* (
     projectId: ProjectId,
     requested: ProjectUndoChange,
@@ -904,7 +938,7 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  return ProjectUndo.of({ status, change, approvalNeeded, notice });
+  return ProjectUndo.of({ status, change, approvalNeeded, notice, askLater, laterAnswer });
 });
 
 export const layer = Layer.effect(ProjectUndo, make);

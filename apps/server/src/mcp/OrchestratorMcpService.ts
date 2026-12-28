@@ -4815,6 +4815,18 @@ const make = Effect.gen(function* () {
         requestKey: key,
         operation: "thread-send",
       });
+      // Before the send: a follow-up's task takes the thread's title when it starts.
+      const title = firstLineTitle(input.title) ?? target.thread.title;
+      if (title !== target.thread.title) {
+        yield* threadManagement
+          .dispatch({
+            type: "thread.metadata.update",
+            commandId: stableCommandId({ scope, requestKey: key, operation: "thread-send-title" }),
+            threadId: input.threadId,
+            title,
+          })
+          .pipe(Effect.mapError(threadManagementFailure));
+      }
       const result = yield* threadManagement
         .sendToThread({
           projectId: target.thread.projectId,
@@ -4853,7 +4865,7 @@ const make = Effect.gen(function* () {
         );
       return {
         threadId: input.threadId,
-        link: threadLinkFor(scope, input.threadId, target.thread.title),
+        link: threadLinkFor(scope, input.threadId, title),
         messageId,
         runId: result.run.id,
         ...(result.run.delegatedTaskId === undefined ? {} : { taskId: result.run.delegatedTaskId }),

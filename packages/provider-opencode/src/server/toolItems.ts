@@ -5,6 +5,7 @@ import { HTML_RENDER_TOOL_NAME } from "@t3tools/shared/htmlRender";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivity";
 import {
+  isBase64Body,
   MAX_TOOL_OUTPUT_IMAGES,
   readToolOutputImage,
   SEND_TO_USER_TOOL_NAME,
@@ -18,9 +19,11 @@ export function openCodeToolOutput(
 ) {
   const images: Array<ToolOutputImage & { type: "image" }> = [];
   for (const file of files) {
-    const match = /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(file.uri);
-    if (match?.[1]?.toLowerCase() !== file.mime.toLowerCase()) continue;
-    const image = readToolOutputImage({ type: "image", mimeType: file.mime, data: match?.[2] });
+    const prefix = /^data:(image\/[a-z0-9.+-]+);base64,/i.exec(file.uri);
+    if (prefix?.[1]?.toLowerCase() !== file.mime.toLowerCase()) continue;
+    const data = file.uri.slice(prefix[0].length);
+    if (!isBase64Body(data)) continue;
+    const image = readToolOutputImage({ type: "image", mimeType: file.mime, data });
     if (image === null) continue;
     images.push({ type: "image", ...image });
     if (images.length === MAX_TOOL_OUTPUT_IMAGES) break;

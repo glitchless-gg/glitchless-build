@@ -6,6 +6,7 @@ import {
   productionBrief,
   productionTools,
   referenceBrief,
+  spendingApproval,
 } from "@t3tools/shared/glitchlessCrew";
 import {
   decisionHandoff,
@@ -72,6 +73,7 @@ import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
 import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
 import { UndoNotice } from "../checkpointing/UndoNotice.ts";
 import { PlayableChecks } from "../project/PlayableChecks.ts";
+import { ProjectTrouble } from "../project/ProjectTrouble.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as CheckpointService from "./CheckpointService.ts";
 import * as EventSink from "./EventSink.ts";
@@ -794,6 +796,7 @@ export const layer: Layer.Layer<
     const mcpAppModelContext = yield* McpAppModelContext.McpAppModelContext;
     const playableChecks = yield* PlayableChecks;
     const undoNotice = yield* UndoNotice;
+    const projectTrouble = yield* ProjectTrouble;
     const previewAgentActivity = yield* PreviewAgentActivity.PreviewAgentActivity;
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
     const finalizationObserver = yield* RunFinalizationService.RunFinalizationObserver;
@@ -1235,10 +1238,14 @@ export const layer: Layer.Layer<
             return null;
           }
           const gameTools = applyThreadToolOverrides(settings, input.appThread.toolOverrides);
+          const creativeTools = input.appThread.glitchlessCrew
+            ? productionTools(gameTools)
+            : undefined;
           return {
             responseStreamingMode: settings.responseStreamingMode,
             gameDirection: overrides.gameDirection,
-            creativeTools: input.appThread.glitchlessCrew ? productionTools(gameTools) : undefined,
+            creativeTools,
+            approvedSpending: spendingApproval(overrides.spending, creativeTools),
             libraryEnabled:
               enabledGameSkill("game-ui-design", gameTools.disabledSkills) &&
               gameTools.mcpServers["glitchless-ui"]?.enabled === true,
@@ -2441,6 +2448,7 @@ export const layer: Layer.Layer<
                       input.appThread.glitchlessArt,
                       preparation.gameDirection,
                       input.modelSelection.model,
+                      preparation.approvedSpending,
                     ),
                   }
                 : input.appThread.glitchlessCrew
@@ -2452,6 +2460,7 @@ export const layer: Layer.Layer<
                       preparation.gameDirection?.instructions,
                       preparation.libraryEnabled,
                       preparation.creativeTools,
+                      preparation.approvedSpending,
                     )
                   : undefined;
         const board =
@@ -2465,6 +2474,10 @@ export const layer: Layer.Layer<
           !role && !isDelegatedAppThread(input.appThread)
             ? yield* playableChecks.latest(input.appThread)
             : undefined;
+        const trouble =
+          !role && !isDelegatedAppThread(input.appThread) && input.appThread.glitchlessCrew
+            ? yield* projectTrouble.notice(input.appThread.projectId)
+            : undefined;
         const undoState =
           !role && !isDelegatedAppThread(input.appThread) && input.message.createdBy === "user"
             ? yield* undoNotice(
@@ -2474,6 +2487,7 @@ export const layer: Layer.Layer<
             : undefined;
         const appContext = [
           ...(undoState ? [{ key: "glitchless_undo", text: undoState }] : []),
+          ...(trouble ? [{ key: "glitchless_trouble", text: trouble }] : []),
           ...(yield* McpAppModelContext.forProvider(mcpAppModelContext, input.run.threadId)),
           ...(loadFailure
             ? [

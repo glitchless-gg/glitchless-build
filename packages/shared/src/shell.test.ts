@@ -21,6 +21,7 @@ import {
   makePathDirectoryListings,
   PathDirectoryListings,
   type CommandAvailabilityChecker,
+  FallbackGit,
   gitForWindowsBash,
   isCommandAvailable,
   listLoginShellCandidates,
@@ -474,6 +475,28 @@ effectIt.layer(NodeServices.layer)("resolveSpawnCommand", (it) => {
         Effect.provideService(CommandResolutionCache, new Map()),
       ),
     ),
+  );
+
+  it.effect("runs the fallback git on Windows only while PATH has none", () =>
+    Effect.gen(function* () {
+      const own = "C:\\Build\\tools\\git\\cmd\\git.exe";
+      const installed = "C:\\Program Files\\Git\\cmd\\git.exe";
+      const files = new Set<string>();
+      const lookup = (command: string, PATH: string) =>
+        resolveSpawnCommand(command, ["status"], { env: { PATH } }).pipe(
+          Effect.map((resolved) => resolved.command),
+          Effect.provideService(HostProcess.Platform, "win32"),
+          Effect.provideService(FallbackGit, { executable: own }),
+          Effect.provideService(SpawnExecutableResolution, (name, _platform, env) =>
+            files.has(name) ? name : name === "git" && env.PATH ? installed : undefined,
+          ),
+        );
+      expect(yield* lookup("git", "")).toBe("git");
+      files.add(own);
+      expect(yield* lookup("git", "")).toBe(own);
+      expect(yield* lookup("gh", "")).toBe("gh");
+      expect(yield* lookup("git", "C:\\Program Files\\Git\\cmd")).toBe(installed);
+    }).pipe(Effect.provideService(CommandResolutionCache, new Map())),
   );
 
   it.effect("runs Windows executables directly without a shell", () =>

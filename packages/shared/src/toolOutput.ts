@@ -411,6 +411,13 @@ export const MAX_TOOL_OUTPUT_IMAGES = 8;
 export const MAX_TOOL_OUTPUT_IMAGE_BASE64_LENGTH =
   Math.ceil(PROVIDER_SEND_TURN_MAX_IMAGE_BYTES / 3) * 4;
 
+/** Searches for one invalid character: `^[…]+={0,2}$` can overflow V8's stack on bodies over 4 MB. */
+export function isBase64Body(text: string, invalidCharacter = /[^A-Za-z0-9+/]/): boolean {
+  const padding = text.endsWith("==") ? 2 : text.endsWith("=") ? 1 : 0;
+  const end = text.length - padding;
+  return end > 0 && !invalidCharacter.test(text.slice(0, end));
+}
+
 export function toolOutputImageBlocks(value: unknown): ReadonlyArray<unknown> {
   const blocks: unknown[] = [];
   for (const block of outputBlocks(value)) {

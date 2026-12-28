@@ -912,15 +912,18 @@ const studio = Effect.fnUntraced(function* (
   const events = yield* Queue.unbounded<unknown>();
   const runs = new Map<ThreadId, object[]>(threads.map((id) => [id, []]));
   const messages: { runId: RunId }[] = [];
+  // Just started: the provider works, but its sign-in has not been checked yet.
+  let auth = "unknown";
   const instance = {
     enabled: true,
     driverKind: "codex",
     snapshot: {
-      getSnapshot: Effect.succeed({
+      getSnapshot: Effect.sync(() => ({
         status: "ready",
-        auth: { status: "authenticated" },
+        auth: { status: auth },
         models: [{ slug: "writer" }],
-      }),
+      })),
+      refresh: Effect.sync(() => void (auth = "authenticated")),
     },
     textGeneration: { writeGamePage: ({ prompt }: { prompt: string }) => write(prompt) },
   };
@@ -1072,8 +1075,10 @@ it.effect("still finishes the quest when the creator retries a page that failed"
     yield* game.turn(thread, "r1", "I finished the quest.");
     const failed = yield* game.until((d) => !!d.historian?.failed);
     expect(failed.quest?.done).toBe(false);
+    expect(failed.historian?.failure).toBe("page");
     yield* game.edit((entry, revision) => historianEdit(entry, revision, { type: "retry" }));
     const current = yield* game.until((d) => d.quest?.objective === "Light the tower");
+    expect(current.historian?.failure).toBeUndefined();
     expect(current.history?.[0]?.quest).toMatchObject({
       objective: "Cross the bridge",
       done: true,

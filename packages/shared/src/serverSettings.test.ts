@@ -1,6 +1,7 @@
 import {
   DEFAULT_SERVER_SETTINGS,
   ProjectId,
+  type ProjectSettingsOverrides,
   ProviderDriverKind,
   ProviderInstanceId,
   SecretProviderId,
@@ -78,6 +79,17 @@ describe("fallbackTextGenerationModelSelection", () => {
 });
 
 describe("serverSettings helpers", () => {
+  it("keeps a game's spending approval when an older client replaces the entry without it", () => {
+    const projectId = ProjectId.make("project-a");
+    const approved = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      projectSettingsOverrides: { [projectId]: { spending: { tripo: "200 credits a day" } } },
+    });
+    const patched = (entry: ProjectSettingsOverrides) =>
+      applyServerSettingsPatch(approved, { projectSettingsOverrides: { [projectId]: entry } })
+        .projectSettingsOverrides[projectId]?.spending;
+    expect(patched({ defaultAutoPull: true })).toEqual({ tripo: "200 credits a day" });
+    expect(patched({ spending: {} })).toEqual({});
+  });
   it("translates a shipped client's idle compaction switch into a mode", () => {
     const off = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { idleCompaction: "off" });
     expect([off.idleCompaction, off.compactIdleThreads]).toEqual(["off", false]);

@@ -1,6 +1,6 @@
 import { GameFriendsError, type GameFriendsProblem } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveCommandPath } from "@t3tools/shared/shell";
+import { FallbackGit, resolveCommandPath } from "@t3tools/shared/shell";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Digest from "effect/crypto/Digest";
@@ -55,6 +55,7 @@ const GH_DOWNLOADS: Partial<Record<Platform, Download>> = {
   },
 };
 
+// Undo runs this copy too, so a new version must also keep finding the one people already have.
 const MINGIT_VERSION = "2.56.1.2";
 const MINGIT_BASE = "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/";
 const MINGIT_DOWNLOADS: Partial<Record<Platform, Download>> = {
@@ -251,6 +252,8 @@ export const make = Effect.gen(function* () {
 
   const gitFolder = path.join(tools, "git", MINGIT_VERSION);
   const ownGit = path.join(gitFolder, "cmd", "git.exe");
+  // Set before it is downloaded: every lookup checks that the file is there.
+  if (platform === "win32") (yield* FallbackGit).executable = ownGit;
   const git = Effect.gen(function* () {
     const found = yield* onPath("git");
     // Without Apple's tools this file only opens their installer.

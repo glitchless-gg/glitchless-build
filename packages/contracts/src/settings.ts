@@ -1495,6 +1495,16 @@ const GameRecord = Schema.Struct({
     }),
   ),
 });
+/** Why the last Game Design update failed. */
+export const GameDesignFailure = Schema.Literals([
+  "sign-in",
+  "usage-limit",
+  "unavailable",
+  "model",
+  "provider",
+  "page",
+]);
+export type GameDesignFailure = typeof GameDesignFailure.Type;
 // An undo point holds a single before-image and the round that was patched.
 // It cannot recurse through older undo points or duplicate the round archive.
 export const GameDirection = Schema.Struct({
@@ -1504,6 +1514,7 @@ export const GameDirection = Schema.Struct({
     Schema.Struct({
       summary: Schema.optionalKey(designText(160)),
       failed: Schema.optionalKey(Schema.Boolean),
+      failure: ForwardCompatibleOptional(GameDesignFailure),
       retry: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
       clarification: Schema.optionalKey(designText(180)),
       confirmingQuest: Schema.optionalKey(Schema.Boolean),
@@ -1520,10 +1531,21 @@ export const GameDirection = Schema.Struct({
   ),
 });
 export type GameDirection = typeof GameDirection.Type;
+export const GAME_SPENDING_LIMIT = 80;
+/**
+ * The paid creation tools Glitchy may use in this game without asking, each with the creator's own
+ * words for how much. It instructs the agent. Build cannot see or cap what a service charges.
+ */
+export const GameSpending = Schema.Record(
+  Schema.String,
+  TrimmedNonEmptyString.check(Schema.isMaxLength(GAME_SPENDING_LIMIT)),
+);
+export type GameSpending = typeof GameSpending.Type;
 /** Absent keys inherit; null is a value for nullable settings.
  * providerInstances overrides fields per instance; other keys replace the whole setting. */
 export const ProjectSettingsOverrides = Schema.Struct({
   gameDirection: Schema.optionalKey(GameDirection),
+  spending: ForwardCompatibleOptional(GameSpending),
   worktreeCleanup: Schema.optionalKey(WorktreeCleanup),
   defaultModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   defaultRuntimeMode: Schema.optionalKey(RuntimeMode),
@@ -1557,7 +1579,10 @@ export const ProjectSettingsOverrides = Schema.Struct({
   // Sparse: merged per name over the environment's value, not a replacement.
   mcpServers: ForwardCompatibleOptional(McpServerProjectOverrides),
   disabledSkills: ForwardCompatibleOptional(DisabledSkillsProjectOverride),
-} satisfies Record<ProjectScopedServerSettingKey | "providerInstances" | "gameDirection", unknown>);
+} satisfies Record<
+  ProjectScopedServerSettingKey | "providerInstances" | "gameDirection" | "spending",
+  unknown
+>);
 export type ProjectSettingsOverrides = typeof ProjectSettingsOverrides.Type;
 
 // Whole-entry writers must round-trip unknown keys; keep the type closed to catch misspellings.

@@ -1144,6 +1144,7 @@ it.effect("undo is only given up once a person agrees to exactly that", () =>
     const changed: Array<ProjectId> = [];
     const made: Array<string> = [];
     let megabytes = 5;
+    let later: "yes" | "no" | "waiting" | undefined;
     const dependencies = Layer.merge(
       harness.dependencies,
       Layer.mergeAll(
@@ -1162,6 +1163,7 @@ it.effect("undo is only given up once a person agrees to exactly that", () =>
               outcome: "ready",
               question: change.type === "skip" ? `Skip this folder of ${megabytes} MB?` : null,
             }),
+          laterAnswer: () => Effect.sync(() => later),
           change: (projectId, change) =>
             Effect.sync(() => {
               changed.push(projectId);
@@ -1234,5 +1236,18 @@ it.effect("undo is only given up once a person agrees to exactly that", () =>
     expect(new Set(changed)).toEqual(new Set([ownProject]));
     megabytes = 9_000;
     expect((yield* update(both, true, { action: "accept", state })).made).toEqual([]);
+
+    // A question left in the chat is not asked twice, and its answer is the approval.
+    const skip = { skip: ["Renders"] };
+    for (const [answer, outcome] of [
+      ["waiting", []],
+      ["no", []],
+      ["yes", ["skip"]],
+    ] as const) {
+      later = answer;
+      expect(yield* update(skip, true)).toEqual({ made: outcome, asked: undefined });
+    }
+    // A late yes never covers another change in the same call.
+    expect((yield* update(both, true)).made).toEqual([]);
   }),
 );

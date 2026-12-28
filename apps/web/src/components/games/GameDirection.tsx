@@ -29,6 +29,7 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
+import { GameSpending } from "./GameSpending";
 import { GameContext } from "./gameContext";
 import { EarlierChats } from "./GameHistory";
 import { PlayableHistory } from "./FirstBuild";
@@ -251,6 +252,7 @@ function EditVersion({
               </label>
             </div>
           </details>
+          <GameSpending game={game} />
         </>
       )}
       {page === "story" && (

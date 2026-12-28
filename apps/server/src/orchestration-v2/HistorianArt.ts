@@ -24,7 +24,7 @@ import { gameRoot } from "../project/PlayVersions.ts";
 import { cardResponse } from "../provider/CodexGameCards.ts";
 import type * as ServerSettings from "../serverSettings.ts";
 import { evidenceExcerpt } from "./HistorianEvidence.ts";
-import { sameWrittenRecord } from "./HistorianImages.ts";
+import { gamePictures, sameWrittenRecord } from "./HistorianImages.ts";
 
 const isImage = Schema.is(GameDesignImage);
 const folder = ".glitchless-art";
@@ -158,7 +158,7 @@ async function save(
   }
 }
 
-// The model cannot name arbitrary files. Only verified captures, owner-kept
+// The model cannot name arbitrary files. Only this game's captures, owner-kept
 // artwork and the result of this round's first illustration can leave Build.
 export const makeHistorianArt = Effect.fn("GameHistorian.makeArt")(
   function* (ctx: Context) {
@@ -175,11 +175,7 @@ export const makeHistorianArt = Effect.fn("GameHistorian.makeArt")(
     if (!chosen) return;
     const root = yield* Effect.promise(() => gameRoot(ctx.cwd).catch(() => undefined));
     if (!root) return;
-    const allowed = new Set(
-      ctx.evidence.flatMap((entry) =>
-        (entry.kind === "keep" || entry.kind === "capture") && entry.image ? [entry.image] : [],
-      ),
-    );
+    const allowed = new Set(gamePictures(ctx.evidence, ctx.saved).keys());
     const requested = new Set<string>();
     const render: HistorianRender = Effect.fn("GameHistorian.renderConcept")(
       function* ({ prompt, references, id }: Parameters<HistorianRender>[0]) {
@@ -202,7 +198,8 @@ export const makeHistorianArt = Effect.fn("GameHistorian.makeArt")(
           Effect.promise(() => reference(root, name).catch(() => undefined)),
         );
         const images = data.filter((url) => url !== undefined);
-        if (images.length !== references.length) return;
+        // A capture may be gone since the page named it. Draw from the rest, never from none.
+        if (references.length && !images.length) return;
         const output = yield* account.storyboardImage({ prompt: subject, references: images });
         if (output.type !== "ready" || !(yield* eligible(ctx, account))) return;
         const file = yield* Effect.promise(() => save(root, id, output).catch(() => undefined));

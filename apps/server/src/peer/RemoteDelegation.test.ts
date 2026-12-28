@@ -580,7 +580,9 @@ const boxToolkitLayer = (thread: BoxThread) => {
             ),
             Effect.as({ sequence: 0, storedEvents: [] } as never),
           )
-        : Effect.die(`The box does not expect ${command.type}`),
+        : command.type === "thread.metadata.update"
+          ? Effect.succeed({ sequence: 0, storedEvents: [] } as never)
+          : Effect.die(`The box does not expect ${command.type}`),
     stopDelegatedTasks: (input) => recordStop(input.commandId, "delegated-tasks"),
     sendToThread: (input) =>
       Ref.update(thread.sent, (seen) => [...seen, input.text]).pipe(
@@ -2294,6 +2296,7 @@ it.effect("a follow-up sent after the parent's own run ended is still a task", (
         environmentId: box.environmentId,
         threadId: delegated.remoteChild.threadId,
         message: "Now run the slow suite too.",
+        title: "Slow suite",
       });
       expect(sent.isError, JSON.stringify(sent.content)).toBe(false);
       const followUp = sent.structuredContent as { taskId?: NodeId };
@@ -2302,6 +2305,7 @@ it.effect("a follow-up sent after the parent's own run ended is still a task", (
       expect(tasks.find((task) => task.id === followUp.taskId)).toMatchObject({
         runId: parentRunId,
         status: "running",
+        title: "Slow suite",
       });
 
       // Its run there ends with its own reply, and the parent wakes for it.

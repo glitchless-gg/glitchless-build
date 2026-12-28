@@ -362,7 +362,7 @@ const LABELS_NOT_ADDED =
 const PUSH_HOOKS_SKIPPED =
   "The repository's push hooks were not run, because this client cannot ask a person to approve them.";
 
-const pushHooksRefused = (answer: "declined" | "unconfirmed") =>
+const pushHooksRefused = (answer: "declined" | "unconfirmed" | "unanswered") =>
   answer === "declined"
     ? new PullRequestForgeError({ local: "push-hooks-declined", detail: PUSH_HOOKS_DECLINED })
     : new PullRequestForgeError({

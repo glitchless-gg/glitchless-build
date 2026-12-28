@@ -143,6 +143,7 @@ it("follows the active child run, on broadcast too, and never shows commands or 
   const { threadId, runId, historyRunId, base, visibleTurnItems } = makeStreamingTimelineFixture();
   const shell = makeThreadFixture({
     id: threadId,
+    title: "Light the secret level",
     projectId: game.id,
     environmentId: game.environmentId,
     lineage: {
@@ -258,7 +259,7 @@ it("follows the active child run, on broadcast too, and never shows commands or 
   expect(screen.container.innerHTML).not.toMatch(/private-build|Drafting a secret room|Continue/);
   const card = screen.getByRole("button", { name: /^Crew studio/ });
   await card.click();
-  await expect.element(screen.getByText(helper.title)).not.toBeInTheDocument();
+  await expect.element(screen.getByText(shell.title)).not.toBeInTheDocument();
   await act(() =>
     registry.ensureNode(environmentThreadShells.descendantSubagentsAtom(parent)).setInitialValue([
       {
@@ -273,7 +274,8 @@ it("follows the active child run, on broadcast too, and never shows commands or 
       },
     ]),
   );
-  await expect.element(screen.getByText(helper.title)).toBeVisible();
+  // Renamed since its task started.
+  await expect.element(screen.getByText(shell.title)).toBeVisible();
   await expect.element(screen.getByText(/Needs approval/)).toBeVisible();
   await card.click();
 });

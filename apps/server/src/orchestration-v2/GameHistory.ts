@@ -310,7 +310,7 @@ export const makeGameHistory = Effect.gen(function* () {
     if (!notes || input.base !== (saved?.revision ?? 0)) return changed;
     const { instanceId, model } = input.writer;
     if (!resolveProjectProviderInstanceEnabled(config, projectId, instanceId)) return unavailable;
-    const render = yield* historianRenderer(instances, input.writer, input.action === "revise");
+    const { render } = yield* historianRenderer(instances, input.writer);
     if (!render) return unavailable;
     const stillCurrent = Effect.gen(function* () {
       const latest = yield* settings.getSettings;

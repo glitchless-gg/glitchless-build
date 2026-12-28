@@ -1,6 +1,7 @@
 import type { ProviderApprovalPushHooks } from "@t3tools/contracts";
 import type * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -23,13 +24,17 @@ export class McpClientInput extends Context.Service<
   }
 >()("t3/mcp/McpClientInput") {}
 
-/**
- * "asked": the request went out with this call's answer, so the handler ends now and runs again
- * when the client calls back. "unavailable": this client cannot ask a person anything.
- * "unconfirmed": the client replied that the person accepted, and T3 Code, which showed the
- * request to the person itself, has no approval from them for it.
- */
-export type Approval = "accepted" | "declined" | "unconfirmed" | "asked" | "unavailable";
+export type Approval =
+  | "accepted"
+  | "declined"
+  /** The client says the person accepted, but T3 Code asked them itself and has no such answer. */
+  | "unconfirmed"
+  /** The request went out with this call's answer. The handler runs again when the client replies. */
+  | "asked"
+  /** Nobody answered while the tool call could still wait. */
+  | "unanswered"
+  /** This client cannot ask a person anything. */
+  | "unavailable";
 
 /** The client a sessionless `tool_call` hands on: there is no one behind it to ask. */
 export const noClientToAsk = Effect.die(
@@ -106,6 +111,8 @@ export const askApproval = Effect.fn("McpClientInput.askApproval")(function* (in
   readonly state: string;
   readonly message: string;
   readonly pushHooks?: ProviderApprovalPushHooks;
+  /** Stop waiting in the app after this long, for a caller that can use an answer that comes later. */
+  readonly wait?: Duration.Input;
 }): Effect.fn.Return<Approval> {
   const requests = yield* threadRequests;
   const shown = yield* (
@@ -113,7 +120,13 @@ export const askApproval = Effect.fn("McpClientInput.askApproval")(function* (in
       message: input.message,
       pushHooks: input.pushHooks,
     }) ?? Effect.undefined
+  ).pipe(
+    Effect.timeoutOrElse({
+      duration: input.wait ?? Duration.infinity,
+      orElse: () => Effect.succeed("unanswered" as const),
+    }),
   );
+  if (shown === "unanswered") return shown;
   if (shown !== undefined) return shown ? "accepted" : "declined";
   const context = Option.getOrUndefined(yield* Effect.serviceOption(McpSchema.McpRequestContext));
   const elicitation = context?.clientCapabilities.elicitation;

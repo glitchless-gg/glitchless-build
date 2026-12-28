@@ -278,6 +278,38 @@ function reply(text, isError = false) {
   return { isError, content: [{ type: "text", text: text.slice(0, 6000) }] };
 }
 
+// Say what went wrong, so an agent can fix it or tell the creator instead of repeating the call.
+export function failureText(name, error) {
+  // Blender follows the cause with a copy of the whole script it was given.
+  const output = [error.stderr, error.stdout]
+    .filter(Boolean)
+    .join("\n")
+    .split("\nError: script failed, expr:")[0]
+    .trim();
+  if (!error.cmd) {
+    const problem = {
+      ENOENT: "A file or folder it needs is missing. Check the path.",
+      ENOSPC: "This computer has no free disk space.",
+      EACCES: "This computer does not allow access to that file.",
+      EPERM: "This computer does not allow access to that file.",
+      EEXIST: "The output file already exists. Choose a new name.",
+    }[error.code];
+    return problem ? `${problem} (${error.code})` : error.message;
+  }
+  const problem =
+    error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"
+      ? `${name} printed too much to read.`
+      : error.killed
+        ? `${name} took longer than 30 seconds and was stopped. Try a smaller file.`
+        : error.signal
+          ? `${name} crashed (${error.signal}).`
+          : typeof error.code === "string"
+            ? `${name} could not start (${error.code}). Check that it is installed.`
+            : `${name} stopped with an error (code ${error.code}).`;
+  // The cause is at the end, after what the editor prints as it starts.
+  return problem + (output ? "\n" + output.slice(-4000) : "");
+}
+
 export async function editorRequest(id, input, gameRoot, binary) {
   if (!gameRoot || !binary)
     return reply("Select a game and connect the installed editor first.", true);
@@ -290,16 +322,7 @@ export async function editorRequest(id, input, gameRoot, binary) {
     );
     return reply(result || "Done.");
   } catch (error) {
-    return reply(
-      (
-        error.stderr ||
-        error.stdout ||
-        (error.code
-          ? "The editor could not open these files or complete this action."
-          : error.message)
-      ).trim(),
-      true,
-    );
+    return reply(failureText(editors[id].name, error), true);
   }
 }
 

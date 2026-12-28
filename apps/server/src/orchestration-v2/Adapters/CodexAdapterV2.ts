@@ -105,6 +105,7 @@ import * as CodexSchema from "effect-codex-app-server/schema";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
+import { editorNotOpen } from "@t3tools/shared/glitchless";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -691,7 +692,9 @@ function codexMcpAppResourceUri(item: CodexDynamicToolItem): string | undefined 
   return typeof uri === "string" && uri.startsWith(MCP_APP_RESOURCE_SCHEME) ? uri : undefined;
 }
 
-const CODEX_IMAGE_DATA_URL = /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/i;
+const CODEX_IMAGE_DATA_URL_PREFIX = /^data:(image\/[a-z0-9.+-]+);base64,/i;
+// Matching the whole body with `[…]+$` can overflow V8's stack on pictures over 3 MB.
+const CODEX_IMAGE_INVALID_CHARACTER = /[^A-Za-z0-9+/=]/;
 
 function codexDynamicToolOutput(
   item: Extract<CodexDynamicToolItem, { readonly type: "dynamicToolCall" }>,
@@ -699,9 +702,11 @@ function codexDynamicToolOutput(
   if (item.contentItems !== null && item.contentItems !== undefined) {
     return item.contentItems.map((content) => {
       if (content.type !== "inputImage") return content;
-      const match = CODEX_IMAGE_DATA_URL.exec(content.imageUrl);
-      return match?.[1] && match[2]
-        ? { type: "image", mimeType: match[1].toLowerCase(), data: match[2] }
+      const prefix = CODEX_IMAGE_DATA_URL_PREFIX.exec(content.imageUrl);
+      if (!prefix?.[1]) return content;
+      const data = content.imageUrl.slice(prefix[0].length);
+      return data.length > 0 && !CODEX_IMAGE_INVALID_CHARACTER.test(data)
+        ? { type: "image", mimeType: prefix[1].toLowerCase(), data }
         : content;
     });
   }
@@ -3271,7 +3276,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   type: "system_notice",
                   status: "completed",
                   title: `MCP server ${name} failed to start`,
-                  message: failure.message,
+                  message: editorNotOpen(name, failure.message) ?? failure.message,
                   ...(signIn ? { mcpSignIn: { server: name } } : {}),
                   startedAt,
                   completedAt: startedAt,

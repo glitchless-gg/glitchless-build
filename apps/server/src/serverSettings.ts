@@ -1,5 +1,6 @@
 import { applyWriterReport, type WriterReport } from "@t3tools/shared/gameDirection";
 import {
+  type GameDesignFailure,
   type GameDirection,
   DEFAULT_SERVER_SETTINGS,
   type McpServerName,
@@ -380,6 +381,7 @@ function setProjectDesign(
   base: number,
   doc: WriterReport | "failed",
   settingsPath: string,
+  failure?: GameDesignFailure,
 ) {
   // A failed generation is an edit to the status only. Check the same
   // revision under the settings write lock as a successful generation.
@@ -393,7 +395,7 @@ function setProjectDesign(
     // A repeated failure isn't a new notice. Keep a dismissed error hidden,
     // but finish an explicit retry so the creator can try again.
     if (prior?.historian?.failed && !prior.historian.retry) return Effect.succeed(settings);
-    const { retry: _retry, ...notice } = prior?.historian ?? {};
+    const { retry: _retry, failure: _failure, ...notice } = prior?.historian ?? {};
     return Effect.succeed({
       ...settings,
       projectSettingsOverrides: {
@@ -404,7 +406,7 @@ function setProjectDesign(
             current: "",
             ...prior,
             revision: base + 1,
-            historian: { ...notice, failed: true },
+            historian: { ...notice, failed: true, ...(failure && { failure }) },
           },
         },
       },
@@ -489,6 +491,7 @@ export class ServerSettingsService extends Context.Service<
       projectId: ProjectId,
       base: number,
       doc: WriterReport | "failed",
+      failure?: GameDesignFailure,
     ) => Effect.Effect<ServerSettings, ServerSettingsError>;
     /** Keeps the revision a copied game arrived with. A direction already saved here wins. */
     readonly copyGameDirection: (
@@ -577,8 +580,10 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
           return applyProviderInstanceMutation(patched, mutation);
         }),
       ),
-    updateGameDesign: (id, base, doc) =>
-      updateTestSettings((current) => setProjectDesign(current, id, base, doc, "test settings")),
+    updateGameDesign: (id, base, doc, failure) =>
+      updateTestSettings((current) =>
+        setProjectDesign(current, id, base, doc, "test settings", failure),
+      ),
     copyGameDirection: (id, direction) =>
       updateTestSettings((current) =>
         Effect.succeed(withCopiedGameDirection(current, id, direction)),
@@ -1913,9 +1918,9 @@ const make = Effect.gen(function* () {
           return applyProviderInstanceMutation(patched, mutation);
         }),
       ),
-    updateGameDesign: (id, base, doc) =>
+    updateGameDesign: (id, base, doc, failure) =>
       updateAndPersistSettings({}, (current) =>
-        setProjectDesign(current, id, base, doc, settingsPath),
+        setProjectDesign(current, id, base, doc, settingsPath, failure),
       ),
     copyGameDirection: (id, direction) =>
       updateAndPersistSettings({}, (current) =>

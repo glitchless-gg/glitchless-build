@@ -1,6 +1,7 @@
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import {
+  isBase64Body,
   MAX_TOOL_OUTPUT_IMAGE_BASE64_LENGTH,
   readToolOutputImage,
   toolOutputImageBlocks,
@@ -10,7 +11,7 @@ const IMAGE_MIME_KEYS = ["mimeType", "mime_type", "media_type", "type"] as const
 const IMAGE_BODY_KEYS = new Set(["data", "blob", "base64"]);
 const MAX_DEPTH = 32;
 const MIN_BODY_LENGTH = 64;
-const BASE64_BODY = /^[A-Za-z0-9+/_-]+={0,2}$/;
+const NON_BASE64_CHARACTER = /[^A-Za-z0-9+/_-]/;
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -31,8 +32,12 @@ function isImageBody(record: UnknownRecord, key: string | undefined): boolean {
   );
 }
 
-function isBase64Body(value: unknown): value is string {
-  return typeof value === "string" && value.length >= MIN_BODY_LENGTH && BASE64_BODY.test(value);
+function isStrippableBody(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length >= MIN_BODY_LENGTH &&
+    isBase64Body(value, NON_BASE64_CHARACTER)
+  );
 }
 
 function base64DecodedLength(encoded: string): number {
@@ -84,7 +89,7 @@ function strip(
   for (const entryKey in record) {
     if (!Object.hasOwn(record, entryKey)) continue;
     const entry = record[entryKey];
-    if (imageBody && IMAGE_BODY_KEYS.has(entryKey) && isBase64Body(entry)) {
+    if (imageBody && IMAGE_BODY_KEYS.has(entryKey) && isStrippableBody(entry)) {
       next ??= { ...record };
       delete next[entryKey];
       removedBody = entry;

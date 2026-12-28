@@ -2345,9 +2345,16 @@ it.effect.each(["release", "stop", "lead-only stop"] as const)(
           createdBy: "agent",
           creationSource: "mcp",
         });
+      yield* orchestrator.dispatch({
+        type: "thread.metadata.update",
+        commandId: CommandId.make("retitle"),
+        threadId: child,
+        title: "Shorten wave one",
+      });
       yield* feedback("feedback");
       const followup = (yield* tasks).subagents.find((t) => t.id !== initial.id)!;
       assert.equal(followup.childThreadId, child);
+      assert.equal(followup.title, "Shorten wave one");
       assert.isTrue(followup.glitchlessKeepAwake);
       assert.isFalse(
         (yield* tasks).subagents.find((t) => t.id === initial.id)!.glitchlessKeepAwake,
