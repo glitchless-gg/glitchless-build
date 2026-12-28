@@ -281,6 +281,27 @@ export function createProjectEnvironmentAtoms<R, E>(
       label: "environment-data:projects:game-computers",
       tag: WS_METHODS.projectsGameComputers,
     }),
+    friends: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:projects:friends",
+      tag: WS_METHODS.projectsFriends,
+    }),
+    friendsAct: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:friends-act",
+      tag: WS_METHODS.projectsFriendsAct,
+    }),
+    friendsPreview: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:friends-preview",
+      tag: WS_METHODS.projectsFriendsPreview,
+    }),
+    friendsFind: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:friends-find",
+      tag: WS_METHODS.projectsFriendsFind,
+    }),
+    friendsOffers: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:projects:friends-offers",
+      tag: WS_METHODS.projectsFriendsOffers,
+      staleTimeMs: 0,
+    }),
     undoHistoryUsage: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:projects:undo-history-usage",
       tag: WS_METHODS.projectsUndoHistoryUsage,

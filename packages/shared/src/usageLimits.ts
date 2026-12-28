@@ -11,6 +11,7 @@ import {
   isProviderAvailable,
   PROVIDER_DISPLAY_NAMES,
   type ServerProvider,
+  type ServerProviderResetCredits,
   type ServerProviderUsageLimits,
   type ServerProviderUsageWindow,
   type UsageLimitSourceAccount,
@@ -1186,4 +1187,19 @@ export function collectProviderUsageLimits(
     }
   }
   return { createdAt: DateTime.formatIso(DateTime.makeUnsafe(now)), accounts, notices };
+}
+
+/**
+ * The banked resets of the account an instance signs in with. Another login's never stand in:
+ * spending one there would not lift this instance's limit.
+ */
+export function instanceResetCredits(
+  ...args: Parameters<typeof collectProviderUsageLimits>
+): { input: ProviderConsumeResetCreditInput; credits: ServerProviderResetCredits } | null {
+  const [instanceId] = args;
+  const account = collectProviderUsageLimits(...args)?.accounts.find(
+    (candidate) => candidate.instanceId === instanceId,
+  );
+  const credits = account?.limits.resetCredits;
+  return credits ? { input: account.resetCreditInput ?? { instanceId }, credits } : null;
 }

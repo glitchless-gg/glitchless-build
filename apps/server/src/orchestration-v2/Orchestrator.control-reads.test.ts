@@ -1999,6 +1999,17 @@ it.effect(
       const run = parent.runs[0]!;
       const question = { ...parent.messages[0]!, text: "are w eswamring i only se eone agent" };
       assert.include(yield* providerMessageContext(store, question, run), "excluding the lead: 0");
+      const video = {
+        type: "file",
+        id: "take-1",
+        name: "take.mp4",
+        mimeType: "video/mp4",
+        sizeBytes: 9,
+      } as const;
+      const clip = { ...question, text: "Match this dash", attachments: [video] };
+      const withClip = yield* providerMessageContext(store, clip, run);
+      assert.isTrue(withClip.startsWith("Match this dash\n\n"));
+      assert.include(withClip, "ffmpeg");
       const request = {
         type: "delegated_task.request",
         commandId: CommandId.make("crew-review"),

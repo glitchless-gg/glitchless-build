@@ -35,6 +35,7 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as ProjectUndo from "../checkpointing/ProjectUndo.ts";
+import * as GameFriends from "../friends/GameFriends.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
@@ -268,9 +269,10 @@ const serveBox = (seen: Ref.Ref<Seen>, linkSession: Ref.Ref<string>) =>
       Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({})),
       Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
       Layer.provide(
-        Layer.merge(
+        Layer.mergeAll(
           Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
           Layer.mock(ProjectUndo.ProjectUndo)({}),
+          Layer.mock(GameFriends.GameFriends)({}),
         ),
       ),
       Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
@@ -363,6 +365,7 @@ const makeLaptop = Effect.gen(function* () {
         Layer.mock(ProjectService.ProjectService)({}),
         Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
         Layer.mock(ProjectUndo.ProjectUndo)({}),
+        Layer.mock(GameFriends.GameFriends)({}),
         Layer.mock(SecretRequests.SecretRequests)({}),
         ServerSettings.layerTest(),
         // No thread here delegated to the box, so a send there is no follow-up.

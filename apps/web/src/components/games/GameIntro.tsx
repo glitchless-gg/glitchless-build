@@ -6,9 +6,11 @@ import { Button } from "../ui/button";
 
 type Item = CommandPaletteGroup["items"][number];
 
-// Artwork for the three actions belongs to the launcher, never to the project.
-function SourceArt({ kind }: { kind: "new" | "folder" | "repository" }) {
-  const tone = { new: "#3ce9b0", folder: "#78c4ff", repository: "#c8a5ff" }[kind];
+// Artwork for these actions belongs to the launcher, never to the project.
+function SourceArt({ kind }: { kind: "new" | "folder" | "friend" | "repository" }) {
+  const tone = { new: "#3ce9b0", folder: "#78c4ff", friend: "#ffb27d", repository: "#c8a5ff" }[
+    kind
+  ];
   return (
     <span
       aria-hidden
@@ -56,6 +58,16 @@ function SourceArt({ kind }: { kind: "new" | "folder" | "repository" }) {
             <path fill="var(--color-build-ice)" d="M19 17h29v2H19z" />
             <path fill="currentColor" opacity=".58" d="M17 27h27v2H17z" />
           </>
+        ) : kind === "friend" ? (
+          <>
+            <path fill="currentColor" d="M18 9h12v10H18zM16 21h15v9H16z" />
+            <path fill="var(--color-build-ice)" d="M34 9h12v10H34zM33 21h15v9H33z" />
+            <path
+              fill="var(--color-build-night)"
+              d="M21 12h2v3h-2zm4 0h2v3h-2zM37 12h2v3h-2zm4 0h2v3h-2z"
+            />
+            <path fill="var(--color-destructive)" d="M28 23h3v-1h2v1h3v3h-2v2h-4v-2h-2z" />
+          </>
         ) : (
           <>
             <path fill="currentColor" opacity=".58" d="M21 10h4V7h14v3h4v21H21z" />
@@ -88,7 +100,8 @@ export function GameIntro({
   const [remote, setRemote] = useState(false);
   const fresh = items.find((i) => i.value.endsWith(":new"));
   const folder = items.find((i) => i.value.endsWith(":local"));
-  const repos = items.filter((i) => i !== fresh && i !== folder);
+  const friend = items.find((i) => i.value.endsWith(":friend"));
+  const repos = items.filter((i) => i !== fresh && i !== folder && i !== friend);
   const previous = remote ? () => setRemote(false) : back;
   const card =
     "group flex min-w-0 cursor-pointer items-center gap-3 rounded-xl border bg-card p-2 text-left transition-colors hover:border-primary/70 hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-ring sm:flex-col sm:items-stretch sm:gap-2 sm:pb-4";
@@ -155,7 +168,15 @@ export function GameIntro({
           ))}
         </div>
       ) : (
-        <div className={fresh ? "grid gap-2 sm:grid-cols-3" : "grid gap-2 sm:grid-cols-2"}>
+        <div
+          className={
+            fresh && friend
+              ? "grid gap-2 sm:grid-cols-4"
+              : fresh || friend
+                ? "grid gap-2 sm:grid-cols-3"
+                : "grid gap-2 sm:grid-cols-2"
+          }
+        >
           {fresh && (
             <button data-source type="button" className={card} onClick={() => execute(fresh)}>
               <SourceArt kind="new" />
@@ -174,6 +195,17 @@ export function GameIntro({
                 <strong className="block text-sm">{folder.title}</strong>
                 <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
                   {folder.description}
+                </span>
+              </span>
+            </button>
+          )}
+          {friend && (
+            <button data-source type="button" className={card} onClick={() => execute(friend)}>
+              <SourceArt kind="friend" />
+              <span className="px-1">
+                <strong className="block text-sm">{friend.title}</strong>
+                <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                  {friend.description}
                 </span>
               </span>
             </button>

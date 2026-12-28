@@ -61,6 +61,7 @@ import { DevinCloudRow } from "./DevinCloud";
 import { TourButton } from "../onboarding/TourButton";
 import { GameContext } from "./gameContext";
 import { useAssetBoard, useGameLibrary } from "./useGameLibrary";
+import { GameFriends } from "./GameFriends";
 import { GameSync } from "./GameSync";
 import { GameTasks } from "./GameTasks";
 
@@ -482,6 +483,9 @@ export function GameRail({
             />
           )}
         </DevinCloudRow>
+      )}
+      {game && game.workspaceRoot !== sampleWorkspace && (
+        <GameFriends key={game.environmentId + game.id} game={game} />
       )}
       {dialog}
     </section>

@@ -25,6 +25,7 @@ import { FetchHttpClient } from "effect/http";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import { launchGame } from "./project/GameLaunch.ts";
 import { playableCheckpoint, playableHead } from "./project/PlayableCheckpoint.ts";
+import { playsNatively } from "./project/PlayVersions.ts";
 import { PlayableChecks } from "./project/PlayableChecks.ts";
 import { makeGameLibrary, makeAssetBoards, type AssetBoards } from "./gameLibrary.ts";
 import { makeNativePlaytest, type PlaytestControl } from "./nativePlaytest.ts";
@@ -34,6 +35,7 @@ import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
+import * as GameFriends from "./friends/GameFriends.ts";
 import * as GameSync from "./gameSync/GameSync.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 
@@ -2231,6 +2233,7 @@ export const layerWsRpc = (
       const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
       const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
       const gameSync = yield* GameSync.GameSync;
+      const gameFriends = yield* GameFriends.GameFriends;
       const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
       const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
       const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
@@ -4093,7 +4096,7 @@ export const layerWsRpc = (
         [WS_METHODS.projectsGameHistory]: gameHistory,
         [WS_METHODS.projectsGameChoices]: generateGameChoices,
         [WS_METHODS.projectsGameLibrary]: () => gameLibrary,
-        [WS_METHODS.projectsPlayableHeads]: ({ projectIds }) =>
+        [WS_METHODS.projectsPlayableHeads]: ({ projectIds, native }) =>
           Effect.forEach(
             new Set(projectIds),
             (projectId) =>
@@ -4105,7 +4108,12 @@ export const layerWsRpc = (
                   managedFolders.namedProjectsRoot,
                   project.value.workspaceRoot,
                 );
-                return commit ? [{ projectId, commit }] : [];
+                if (commit) return [{ projectId, commit }];
+                const { workspaceRoot } = project.value;
+                return native &&
+                  (yield* Effect.promise(() => playsNatively(workspaceRoot).catch(() => false)))
+                  ? [{ projectId, native: true as const }]
+                  : [];
               }).pipe(Effect.orElseSucceed(() => [])),
             { concurrency: 4 },
           ).pipe(Effect.map((rows) => rows.flat())),
@@ -4137,6 +4145,11 @@ export const layerWsRpc = (
         ),
         [WS_METHODS.projectsSyncGame]: (input) => gameSync.start(input),
         [WS_METHODS.projectsGameComputers]: ({ projectId }) => gameSync.computers(projectId),
+        [WS_METHODS.projectsFriends]: ({ projectId }) => gameFriends.watch(projectId),
+        [WS_METHODS.projectsFriendsAct]: (action) => gameFriends.act(action),
+        [WS_METHODS.projectsFriendsPreview]: ({ projectId }) => gameFriends.preview(projectId),
+        [WS_METHODS.projectsFriendsFind]: ({ name }) => gameFriends.find(name),
+        [WS_METHODS.projectsFriendsOffers]: () => gameFriends.offers,
         [WS_METHODS.projectsUndoHistoryUsage]: ({ projectId }) =>
           projectService.getById(projectId).pipe(
             Effect.flatMap((project) =>
@@ -5051,6 +5064,7 @@ export const layer = Layer.unwrap(
     const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const gameSync = yield* GameSync.GameSync;
+    const gameFriends = yield* GameFriends.GameFriends;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
     const sql = yield* SqlClient.SqlClient;
@@ -5174,7 +5188,12 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerLinks.PeerLinks, peerLinks)),
               Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
-              Layer.provide(Layer.succeed(GameSync.GameSync, gameSync)),
+              Layer.provide(
+                Layer.merge(
+                  Layer.succeed(GameSync.GameSync, gameSync),
+                  Layer.succeed(GameFriends.GameFriends, gameFriends),
+                ),
+              ),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
               Layer.provide(

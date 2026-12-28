@@ -1,13 +1,21 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { T, useGT } from "gt-react";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRightIcon, BotIcon, Gamepad2Icon, PencilLineIcon, PlusIcon } from "lucide-react";
+import {
+  ArrowUpRightIcon,
+  BotIcon,
+  Gamepad2Icon,
+  HandshakeIcon,
+  PencilLineIcon,
+  PlusIcon,
+} from "lucide-react";
 
 import { openCommandPalette, openNewGame } from "../commandPaletteBus";
 import { isElectron } from "../env";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { Button } from "./ui/button";
 
+import { openJoinGame, useCanJoinGame } from "./games/joinGameStore";
 import { TourButton } from "./onboarding/TourButton";
 import { SidebarInset } from "./ui/sidebar";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
@@ -16,6 +24,7 @@ export function NoProjectsHero() {
   const gt = useGT();
   const contentArea = workspaceAreaProps("home", 1, gt`Home`);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const canJoin = useCanJoinGame(primaryEnvironmentId);
 
   return (
     <SidebarInset
@@ -76,6 +85,16 @@ export function NoProjectsHero() {
               className="mt-4 flex flex-wrap items-center justify-center gap-2"
             >
               <TourButton />
+              {canJoin && primaryEnvironmentId !== null && (
+                <button
+                  type="button"
+                  className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                  onClick={() => openJoinGame(primaryEnvironmentId)}
+                >
+                  <HandshakeIcon aria-hidden className="size-4" />
+                  <T>Join a friend’s game</T>
+                </button>
+              )}
               <Link
                 to="/settings/tools"
                 className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"

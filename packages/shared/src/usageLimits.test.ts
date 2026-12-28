@@ -11,6 +11,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   type LimitAccount,
   collectProviderUsageLimits,
+  instanceResetCredits,
   sameUsageLimitCommandCoverage,
   withUsageLimitsCommands,
   collectHttpQuotaSources,
@@ -1096,6 +1097,19 @@ describe("/usage-limits", () => {
       sourceId: "hub",
       accountId: "oss",
       creditId: "oss-credit",
+    });
+  });
+
+  it("offers a stopped thread only its own sign-in's banked resets", () => {
+    const work = provider({
+      instanceId: ProviderInstanceId.make("codex-work"),
+      usageLimits: { ...limits, resetCredits: { availableCount: 2 } },
+    });
+    const providers = [selected, work];
+    expect(instanceResetCredits(selected.instanceId, providers, [], now)).toBeNull();
+    expect(instanceResetCredits(work.instanceId, providers, [], now)).toEqual({
+      input: { instanceId: work.instanceId },
+      credits: { availableCount: 2 },
     });
   });
 

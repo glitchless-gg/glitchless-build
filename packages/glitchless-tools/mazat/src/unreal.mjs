@@ -1,3 +1,6 @@
+import { bakeGarment } from "./garment.mjs";
+import { appendDetails, shaders } from "./hybrid-bake.mjs";
+import { role } from "./hybrid.mjs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import { practiceSword } from "./practice-sword.mjs";
@@ -207,11 +210,13 @@ async function buildMesh(folder, settings, { source, rig }) {
         double: !ink && !!m.doubleSided,
         cutoff:
           m.alphaMode === "BLEND" ? 0.21 : m.alphaMode === "MASK" ? (m.alphaCutoff ?? 0.5) : 0,
+        hybrid: settings.hybrid && !ink ? role(m.name) : undefined,
         hair: /Hair/i.test(m.name),
         vertex: !!a.color,
         iris: !ink && !settings.imported && settings.style === "Anime" && /EyeIris/i.test(m.name),
       });
     }
+    bakeGarment(source, settings.hybrid, o, i, mt.outlineWidthFactor || 0, coords, ids, weights);
     section(false, coords, normals, indices);
     if (mt.outlineWidthFactor > 0 && settings.style !== "PS2") {
       const back = indices.slice();
@@ -223,6 +228,32 @@ async function buildMesh(folder, settings, { source, rig }) {
         back,
       );
     }
+  }
+  if (settings.hybrid) {
+    appendDetails({
+      source,
+      rig,
+      nodes,
+      skins,
+      materials,
+      primitives,
+      slots,
+      shapes,
+      add,
+      positions,
+      zero,
+    });
+    if (source.layers) {
+      source.cloth ??= { mode: settings.hybrid.cloth };
+      source.cloth.layers = source.layers;
+    }
+    if (source.cloth) source.cloth.selfCollision = settings.hybrid.selfCollision;
+    if (source.cloth)
+      await NodeFSP.writeFile(NodePath.join(folder, "cloth.json"), JSON.stringify(source.cloth));
+    if (source.brocade)
+      await NodeFSP.writeFile(NodePath.join(folder, "T_Brocade.png"), source.brocade);
+    for (const [name, code] of shaders(settings))
+      await NodeFSP.writeFile(NodePath.join(folder, name), code);
   }
   const mesh = { name: "Avatar", primitives };
   if (shapes.length)

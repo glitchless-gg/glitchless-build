@@ -724,44 +724,6 @@ export function GamePlayProvider({
   // A checkpoint may belong to an older take. Only label the revision Play
   // will actually open. A manual path or script bypasses the checked page.
   const primaryChecked = !native && !target && !primaryLast ? checked : undefined;
-  const studioStamp = version && pageRevision(version);
-  useStudioPlayback(
-    ref,
-    main &&
-      versionLookup === "ready" &&
-      isServerThread &&
-      !native &&
-      !target &&
-      copies.available &&
-      version &&
-      selected?.kind === "page" &&
-      selected.path === version &&
-      studioStamp
-      ? { projectId: main.id, workspaceRoot: main.workspaceRoot, path: version, stamp: studioStamp }
-      : undefined,
-    versionLookup === "pending",
-    primaryChecked?.saved
-      ? {
-          saved: primaryChecked.saved,
-          label: checkedLabel ?? gt`Build ${{ number: primaryChecked.saved.number }}`,
-        }
-      : undefined,
-    busy || view ? undefined : copies.launch,
-    main &&
-      versionLookup === "ready" &&
-      isServerThread &&
-      web &&
-      context?.starter &&
-      !target &&
-      copies.available
-      ? {
-          projectId: main.id,
-          workspaceRoot: main.workspaceRoot,
-          pending: copies.historyPending,
-          latest: last,
-        }
-      : undefined,
-  );
   const versionLabel = (value: string) => gt`Play ${{ version: versionName(value) }}`;
   const lastVersion = playVersion(context?.playVersions, last?.sourcePath, last?.version);
   const lastEdition = playEdition(context?.playVersions, last?.sourcePath);
@@ -800,6 +762,56 @@ export function GamePlayProvider({
     show({ kind: "page", path });
     if (context?.firstBuild && game) completeFirstBuild(game.environmentId, game.id);
   });
+  const play = () => {
+    if (!canPlay || !game) return;
+    if (!target && primary) return void runVersion(primary);
+    if (primaryLast) return playLast?.();
+    if (primaryChecked) return playChecked(primaryChecked.path, primaryChecked.revision);
+    if (!selected) return;
+    show(selected.kind === "script" ? { ...selected, remember: false } : selected);
+    if (context?.firstBuild && !checkable) completeFirstBuild(game.environmentId, game.id);
+  };
+  const studioStamp = version && pageRevision(version);
+  useStudioPlayback(
+    ref,
+    main &&
+      versionLookup === "ready" &&
+      isServerThread &&
+      !native &&
+      !target &&
+      copies.available &&
+      version &&
+      selected?.kind === "page" &&
+      selected.path === version &&
+      studioStamp
+      ? { projectId: main.id, workspaceRoot: main.workspaceRoot, path: version, stamp: studioStamp }
+      : undefined,
+    versionLookup === "pending",
+    primaryChecked?.saved
+      ? {
+          saved: primaryChecked.saved,
+          label: checkedLabel ?? gt`Build ${{ number: primaryChecked.saved.number }}`,
+        }
+      : undefined,
+    busy || view ? undefined : copies.launch,
+    main &&
+      versionLookup === "ready" &&
+      isServerThread &&
+      web &&
+      context?.starter &&
+      !target &&
+      copies.available
+      ? {
+          projectId: main.id,
+          workspaceRoot: main.workspaceRoot,
+          pending: copies.historyPending,
+          latest: last,
+        }
+      : undefined,
+    main && versionLookup === "ready" && isServerThread && native && canPlay && !view
+      ? { projectId: main.id, workspaceRoot: main.workspaceRoot, open: play }
+      : undefined,
+  );
   // Freeze the running label and baseline when Play opens. A chat-only
   // recheck or deliberately choosing an older version isn't a new delivery.
   const candidate = !native && !target && (checking ?? checked);
@@ -1011,17 +1023,7 @@ export function GamePlayProvider({
                 setVerified({ scope, path, revision, fileRevision, saved, version });
               },
               playChecked,
-              play: () => {
-                if (!canPlay) return;
-                if (!target && primary) return void runVersion(primary);
-                if (primaryLast) return playLast?.();
-                if (primaryChecked)
-                  return playChecked(primaryChecked.path, primaryChecked.revision);
-                if (!selected) return;
-                show(selected.kind === "script" ? { ...selected, remember: false } : selected);
-                if (context?.firstBuild && !checkable)
-                  completeFirstBuild(game.environmentId, game.id);
-              },
+              play,
               options,
               playPage,
             }

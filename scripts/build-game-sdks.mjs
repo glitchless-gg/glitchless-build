@@ -10,8 +10,8 @@ import {
   sdkFileEncoding,
 } from "../apps/server/src/project/gameSdkSources.ts";
 
-const revision = "65e5cc674cef854343f5ae3922114a36668cdc58";
-const digest = "41b86fb6c228367cca7aef9b17fb9c4212f159a788362d66cbef3806992d6f81";
+const revision = "607bdec224434f3cf08aa0e8cdbedef2db04f4b6";
+const digest = "ecad87ad9315b1758179526ab15d64d2f74b9079cb76bdb44173261a8c5b2cd1";
 const out = new URL("../apps/server/src/project/nativeKits.generated.json", import.meta.url);
 const checkout = process.argv[2];
 

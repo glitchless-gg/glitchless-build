@@ -48,7 +48,10 @@ type CheckedTarget = Destination &
     saved: PlayableCheckpoint;
     label: string;
   };
-export type StudioPlayTarget = CheckedTarget | (Destination & { commit: string });
+type SavedTarget = Destination & { commit: string };
+/** Runs the game's own Play, so an engine game starts at the version picked there. */
+type NativeTarget = Destination & { native: true };
+export type StudioPlayTarget = CheckedTarget | SavedTarget | NativeTarget;
 
 const remembered = Atom.make<ReadonlyMap<string, CheckedTarget>>(new Map()).pipe(
   Atom.keepAlive,
@@ -96,7 +99,7 @@ const readHeads = Atom.family((key: string) => {
   return Atom.make((get) =>
     projectEnvironment.playableHeads.run(get.registry, {
       environmentId,
-      input: { projectIds },
+      input: { projectIds, native: true },
     }),
   );
 });
@@ -106,7 +109,7 @@ const readHeads = Atom.family((key: string) => {
 const previouslySaved = Atom.family((keys: string) =>
   Atom.make((get) => {
     const batches = new Map<EnvironmentId, ProjectId[]>();
-    const result = new Map<string, Omit<Destination, "ref"> & { commit: string }>();
+    const result = new Map<string, Omit<SavedTarget, "ref"> | Omit<NativeTarget, "ref">>();
     for (const key of JSON.parse(keys) as string[]) {
       const ref = parseScopedProjectKey(key);
       if (!ref) continue;
@@ -117,20 +120,18 @@ const previouslySaved = Atom.family((keys: string) =>
     for (const [environmentId, ids] of batches) {
       const sessionId = activeSession(get, environmentId);
       if (sessionId === undefined) continue;
+      const canLaunch = get(projectEnvironment.launchGame.permissionAtom(environmentId));
       for (let i = 0; i < ids.length; i += 128) {
         const projectIds = ids.slice(i, i + 128);
         const heads = get(readHeads(JSON.stringify([environmentId, projectIds, sessionId])));
         if (heads._tag !== "Success") continue;
-        for (const { projectId, commit } of heads.value) {
+        for (const { projectId, commit, native } of heads.value) {
           const ref = scopeProjectRef(environmentId, projectId);
           const project = get(environmentProjects.projectAtom(ref));
-          if (project && !project.archivedAt && projectIds.includes(projectId))
-            result.set(scopedProjectKey(ref), {
-              projectId,
-              commit,
-              sessionId,
-              workspaceRoot: project.workspaceRoot,
-            });
+          if (!project || project.archivedAt || !projectIds.includes(projectId)) continue;
+          const at = { projectId, sessionId, workspaceRoot: project.workspaceRoot };
+          if (commit) result.set(scopedProjectKey(ref), { ...at, commit });
+          else if (native && canLaunch) result.set(scopedProjectKey(ref), { ...at, native });
         }
       }
     }
@@ -184,6 +185,7 @@ export function useStudioPlayback(
     pending: boolean;
     latest: PlayableCheckpoint | undefined;
   },
+  engine?: Pick<Page, "projectId" | "workspaceRoot"> & { open: () => void },
 ) {
   const token = useLocation({ select: (location) => location.state.studioPlay });
   const sessionId = useEnvironmentSessionId(page && ref ? ref.environmentId : null);
@@ -196,6 +198,19 @@ export function useStudioPlayback(
     queued.current = undefined;
     if (!request || request.token !== token || scopedThreadKey(request.target.ref) !== key) return;
     const target = request.target;
+    const stale =
+      request.expires < Date.now() || isCovered() || request.broadcast !== readBroadcastMode();
+    if ("native" in target) {
+      if (
+        !stale &&
+        engine?.projectId === target.projectId &&
+        engine.workspaceRoot === target.workspaceRoot &&
+        activeSession((atom) => registry.get(atom), target.ref.environmentId) === target.sessionId
+      )
+        engine.open();
+      else toastManager.add({ type: "info", title: gt`This version couldn’t start.` });
+      return;
+    }
     const saved =
       "commit" in target
         ? history?.projectId === target.projectId &&
@@ -207,13 +222,7 @@ export function useStudioPlayback(
         : registry.get(available).get(key) === target
           ? target.saved
           : undefined;
-    if (
-      !launch ||
-      request.expires < Date.now() ||
-      isCovered() ||
-      request.broadcast !== readBroadcastMode() ||
-      !saved
-    ) {
+    if (!launch || stale || !saved) {
       toastManager.add({
         type: "info",
         title:

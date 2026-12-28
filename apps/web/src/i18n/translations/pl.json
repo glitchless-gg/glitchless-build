@@ -16302,6 +16302,8 @@
   ],
   "acb524f6a50b3802": "Nowa gra",
   "45b56effefb25663": "Utwórz folder gry z lokalną historią wersji",
+  "e9cc600d0120484f": "Dołącz do gry znajomego",
+  "30794b12d28409c0": "Otwórz grę, którą ktoś Ci udostępnił",
   "51ad61d5f3c5a30e": [
     "Repozytorium ",
     [
@@ -17492,6 +17494,7 @@
   "f2f5aaaebbb89a55": "Utwórz nową grę lub otwórz tę, nad którą już pracujesz.",
   "dc560bead78ce66f": "Dodaj grę",
   "0b9292aba5f96c8d": "Zacznij od pomysłu",
+  "6b56a3c4bcebc3a5": "Dołącz do gry znajomego",
   "e43a6b0189c6f320": "Narzędzia do gier",
   "b765ab9291cc621e": "Agenci programistyczni",
   "3913972d88bf925b": "Odtwórz dźwięk",
@@ -28891,6 +28894,49 @@
   "2c9c4843393df775": "Grywalne punkty kontrolne",
   "e44ccb1c1fb7319e": "Przywrócenie otwiera osobną kopię. Twoja bieżąca gra pozostaje bez zmian.",
   "1df1937b7efc65ab": "Przywróć kopię",
+  "4cdbd7e464b7ab7b": "Clipboard API jest niedostępne podczas kopiowania kodu logowania.",
+  "8379d108a0f6c0ab": "Nie udało się skopiować kodu logowania do schowka.",
+  "2a132148e4dd7990": "Nie udało się. Spróbuj ponownie.",
+  "2a6317e2042ed0dd": "Sprawdzanie, co się zmieniło…",
+  "a2a3cd2c78f41a5a": "Przygotowywanie plików…",
+  "dfecba7e288def59": "Umieszczanie plików na miejscu…",
+  "82a89d7219dc9190": [
+    [
+      "label"
+    ],
+    " ",
+    [
+      "percent"
+    ],
+    "%"
+  ],
+  "2ff9e31c9bae2116": "Sprawdzanie tego komputera…",
+  "33486b6e759b69d0": "Pobieranie kodu z GitHub…",
+  "5d9f7658d6ece35d": "Brakuje jednego darmowego narzędzia",
+  "05f527c95f29e262": "Nazywa się Git i bezpiecznie przesyła Twoją grę. Build może je dla Ciebie zainstalować.",
+  "15f97cac436fa3f7": "Zainstaluj Git ze sklepu z aplikacjami swojego systemu, a potem wróć tutaj.",
+  "ce43238174d5a006": "Zainstaluj za mnie",
+  "9ec433045537acfc": "Sprawdź ponownie",
+  "0f72f766de226905": "Instalowanie Git…",
+  "7adfb80fe7b7edbb": "Jeśli pojawi się okno z pytaniem, wybierz Zainstaluj. Ta strona sama przejdzie dalej, gdy wszystko będzie gotowe, nawet jeśli potrwa to kilka minut.",
+  "fa516ae90413d38c": "Połącz GitHub raz i gotowe",
+  "5cb8ccf9ea845294": "GitHub to darmowa strona, która przekazuje grę między Tobą a znajomymi. Build tworzy tam prywatne miejsce na grę, więc nigdy nie musisz niczego ustawiać.",
+  "72ba9e9758802305": "Połącz GitHub",
+  "747c0c42c3cabbe9": "Naciśnij przycisk. Skopiuje kod i otworzy GitHub.",
+  "7a67d726c243e3d6": "Zaloguj się i wklej kod.",
+  "715e23f1f37864c9": "Naciśnij „Authorize”, a potem wróć tutaj.",
+  "a9d6996c73500a5c": "Skopiuj kod i otwórz GitHub",
+  "09b8579b7a135425": "Nie mam konta",
+  "0d38124be07ddf4a": "Nowe konto? Nazwa może być dowolna, a na GitHub nie trzeba niczego tworzyć ani zmieniać. Jeśli trafisz na inną stronę, naciśnij ponownie pierwszy przycisk.",
+  "0e0c1abb83669002": "Połączono z GitHub",
+  "4b810ffbff0c7296": [
+    "Połączono z GitHub jako ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1304807b462716db": "Możesz to zamknąć. Praca trwa dalej.",
   "3a7a75d316c6e712": "Jednolite",
   "9a159fce7966a156": "Gwiazdy",
   "1667ae45bc4c002c": "Deszcz",
@@ -29109,6 +29155,323 @@
   "0468e52ce5a87653": "Wcześniejsza propozycja",
   "8cdd3f4f82f74856": "Proponowana koncepcja gry",
   "6523cbe2ff363b25": "Pokaż bieżącą koncepcję",
+  "cb1660ea32c16e1b": "Działanie…",
+  "da40b3b52a1803dc": [
+    [
+      "percent"
+    ],
+    "%"
+  ],
+  "0c9a652698e900e5": "Wymaga uwagi",
+  "5ea076463d77ceef": "Nowe zmiany",
+  "0b0ac825b50b8cd8": "Czeka na Twoją zgodę",
+  "7c8cafba48e23a01": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          [
+            "count"
+          ],
+          " znajomych"
+        ],
+        "many": [
+          [
+            "count"
+          ],
+          " znajomych"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " znajomy"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " znajomego"
+        ]
+      }
+    ]
+  ],
+  "57da275d208e2c1e": "Zaproś znajomego, wyślij swoje zmiany i pobierz jego. Nic nie zostanie wysłane, dopóki nie naciśniesz przycisku.",
+  "62af1225a96e9dad": "Znajomi",
+  "e90f31485b632b62": "Twórz ze znajomym",
+  "51161555979e1185": "Nazwy na GitHub składają się tylko z liter, cyfr i myślników. To nie jest adres e-mail.",
+  "318b52355558838c": "Na przykład octocat",
+  "5eb8c8980296dbfb": "Dalej",
+  "19a7aa72c3c81dd0": [
+    "Stwórzmy razem ",
+    [
+      "game"
+    ],
+    "! Pobierz Glitchless Build z https://glitchless.gg/build, a potem wybierz „Dodaj grę” i „Dołącz do gry znajomego”. Wyślij mi nazwę GitHub, którą zobaczysz."
+  ],
+  "aff02c03a2f510fd": [
+    "Udostępnić użytkownikowi ",
+    [
+      "friend"
+    ],
+    "?"
+  ],
+  "cb59fcfabb188f04": [
+    "Udostępnić: ",
+    [
+      "name"
+    ],
+    " (",
+    [
+      "friend"
+    ],
+    ")?"
+  ],
+  "22d44032731a520e": [
+    "Ta gra ma ",
+    [
+      "size"
+    ],
+    ". Na razie można udostępniać gry do około 2 GB."
+  ],
+  "505556358e2d86e5": [
+    [
+      "files",
+      "plural",
+      {
+        "few": [
+          "Wyśle ",
+          [
+            "files"
+          ],
+          " pliki (",
+          [
+            "size"
+          ],
+          ") do GitHub."
+        ],
+        "many": [
+          "Wyśle ",
+          [
+            "files"
+          ],
+          " plików (",
+          [
+            "size"
+          ],
+          ") do GitHub."
+        ],
+        "one": [
+          "Wyśle ",
+          [
+            "files"
+          ],
+          " plik (",
+          [
+            "size"
+          ],
+          ") do GitHub."
+        ],
+        "other": [
+          "Wyśle ",
+          [
+            "files"
+          ],
+          " pliku (",
+          [
+            "size"
+          ],
+          ") do GitHub."
+        ]
+      }
+    ]
+  ],
+  "8f9b2a521cd82e7c": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          [
+            "count"
+          ],
+          " pliki przekraczają limit 100 MB na GitHub i nie zostaną wysłane:"
+        ],
+        "many": [
+          [
+            "count"
+          ],
+          " plików przekracza limit 100 MB na GitHub i nie zostanie wysłanych:"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " plik przekracza limit 100 MB na GitHub i nie zostanie wysłany:"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " pliku przekracza limit 100 MB na GitHub i nie zostanie wysłane:"
+        ]
+      }
+    ]
+  ],
+  "486ebe4631881f3d": [
+    [
+      "game"
+    ],
+    " czeka na Ciebie! W Glitchless Build wybierz „Dodaj grę”, a potem „Dołącz do gry znajomego”. Nie masz jeszcze Build? Jest na https://glitchless.gg/build"
+  ],
+  "f86a4937b2777591": "W grze",
+  "27a33518bba9be71": "Zaproszenie wysłane, jeszcze nie w grze",
+  "341bc04d080fe131": "Usuń znajomego",
+  "9ba492e028dacb3d": [
+    "Usuń: ",
+    [
+      "friend"
+    ]
+  ],
+  "50f0f4864a97ecf6": "Zaproś",
+  "b40bf5f4208e631c": "Udostępniono! Znajomy ma zaproszenie.",
+  "290f9f064ac3603c": "Masz już najnowszą wersję.",
+  "09083966e929c1d7": "Nie ma nic nowego do wysłania.",
+  "90d9d77e0763d093": [
+    [
+      "changed",
+      "plural",
+      {
+        "one": [
+          "Zmieniono tutaj ",
+          [
+            "changed"
+          ],
+          " plik."
+        ],
+        "few": [
+          "Zmieniono tutaj ",
+          [
+            "changed"
+          ],
+          " pliki."
+        ],
+        "many": [
+          "Zmieniono tutaj ",
+          [
+            "changed"
+          ],
+          " plików."
+        ],
+        "other": [
+          "Zmieniono tutaj ",
+          [
+            "changed"
+          ],
+          " plików."
+        ]
+      }
+    ]
+  ],
+  "657a1c5510382381": "Wysłano! Znajomy może już pobrać Twoje zmiany.",
+  "583387e5830e924f": [
+    [
+      "merged",
+      "plural",
+      {
+        "few": [
+          "Oboje zmieniliście ",
+          [
+            "merged"
+          ],
+          " pliki, a Build połączył zmiany."
+        ],
+        "many": [
+          "Oboje zmieniliście ",
+          [
+            "merged"
+          ],
+          " plików, a Build połączył zmiany."
+        ],
+        "one": [
+          "Oboje zmieniliście ",
+          [
+            "merged"
+          ],
+          " plik, a Build połączył zmiany."
+        ],
+        "other": [
+          "Oboje zmieniliście ",
+          [
+            "merged"
+          ],
+          " pliku, a Build połączył zmiany."
+        ]
+      }
+    ]
+  ],
+  "462fd0eb3625fcb9": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          "Jeszcze ",
+          [
+            "count"
+          ],
+          " pliki zmieniły się po obu stronach. Twoje zostały, a pozostałe są zapisane tutaj:"
+        ],
+        "many": [
+          "Jeszcze ",
+          [
+            "count"
+          ],
+          " plików zmieniło się po obu stronach. Twoje zostały, a pozostałe są zapisane tutaj:"
+        ],
+        "one": [
+          "Jeszcze ",
+          [
+            "count"
+          ],
+          " plik zmienił się po obu stronach. Twój został, a drugi jest zapisany tutaj:"
+        ],
+        "other": [
+          "Jeszcze ",
+          [
+            "count"
+          ],
+          " pliku zmieniło się po obu stronach. Twoje zostały, a pozostałe są zapisane tutaj:"
+        ]
+      }
+    ]
+  ],
+  "704c22a21983e5f9": "Nazwa znajomego na GitHub",
+  "f18b0b94a899b6c2": "Nie znasz jej? Wyślij znajomemu tę wiadomość. Wyjaśnia dokładnie, co zrobić.",
+  "62a8ab75002b8bd8": "Sprawdzanie plików gry…",
+  "bd0e06ecdf9f4c1b": "Udostępnij grę",
+  "e6e046cd52a65070": "Ta gra nie ma jeszcze plików do udostępnienia. Najpierw coś stwórz.",
+  "9972d45eb603ab6a": "Gra jest prywatna. Otworzysz ją tylko Ty i zaproszeni znajomi.",
+  "4590414c9de97895": "Znajomy może zmieniać udostępnioną kopię. Twoje własne pliki zmieniają się tylko wtedy, gdy pobierzesz jego zmiany.",
+  "9eb35e3a06447f2c": "Twoje czaty i pliki z kluczami, takie jak .env, zostają na tym komputerze. Klucz wpisany w kodzie zostanie wysłany.",
+  "a7bd672205225024": "Znajomy jeszcze nie dołączył. Wyślij mu tę wiadomość. Wyjaśnia, co zrobić.",
+  "3c90405fe693378a": "Znajomy wysłał zmiany. Najpierw je pobierz, a potem wyślij swoje.",
+  "4b5c2569b76bc100": "Pobierz zmiany",
+  "25d3bb209a3c6c0c": "Wyślij moje zmiany",
+  "ba66d4e83502ea12": "Usunąć tego znajomego? Zachowa swoją kopię, ale nie będzie już mógł wysyłać ani pobierać zmian.",
+  "9687057a6a069faf": "Wycofać to zaproszenie?",
+  "111a44209dc6e701": "Usuń",
+  "5b14f073de024efe": "Zaproś kolejnego znajomego",
+  "499c460a4e8971d3": "Zaproś znajomego",
+  "b46497a2f0b7550c": "Odłącz tę grę",
+  "b78ff18e23620608": "Twoja gra zostaje bez zmian. Udostępniona kopia zostaje na GitHub, gdzie znajomi nadal mogą ją otworzyć. Tej kopii nie da się później połączyć ponownie. Ponowne udostępnienie lub dołączenie utworzy nową.",
+  "9f93fc2427630e75": "Użyć ustawień agentów od znajomego?",
+  "182740b908d90e73": "Te pliki mówią agentom i przyciskowi uruchamiania gry, co robić, i mogą wykonywać polecenia na tym komputerze. Zgódź się tylko, jeśli ufasz znajomemu.",
+  "c2121ba7dc6dfd51": "Użyj ustawień znajomego",
+  "ce4f1e86c4008e66": "Nie używaj",
+  "276eec2ed549c40d": "Poproś Glitchy o połączenie",
+  "0b1de2cb5b8ec631": "Build najpierw zapisał punkt, więc możesz wrócić w Historii cofania.",
   "c900161c719cc3f2": "Tablica się zmieniła. Sprawdź najnowsze zmiany i spróbuj ponownie.",
   "11e019994db0f4fe": "Nie udało się zapisać tablicy",
   "b29e8a539f3e812e": [
@@ -29751,42 +30114,6 @@
       }
     ]
   ],
-  "90d9d77e0763d093": [
-    [
-      "changed",
-      "plural",
-      {
-        "one": [
-          "Zmieniono tutaj ",
-          [
-            "changed"
-          ],
-          " plik."
-        ],
-        "few": [
-          "Zmieniono tutaj ",
-          [
-            "changed"
-          ],
-          " pliki."
-        ],
-        "many": [
-          "Zmieniono tutaj ",
-          [
-            "changed"
-          ],
-          " plików."
-        ],
-        "other": [
-          "Zmieniono tutaj ",
-          [
-            "changed"
-          ],
-          " plików."
-        ]
-      }
-    ]
-  ],
   "a7d7ec95f61dcdb4": [
     [
       "both",
@@ -30047,7 +30374,6 @@
   "88e8f368907d7e39": "Jeden obraz koncepcyjny na czacie.",
   "c232b67c50ff2ebd": "Wykorzystuje do 3 generacji obrazów z konta na konfigurację i okładkę.",
   "456397c8e445261c": "Zacznij z Glitchy",
-  "5eb8c8980296dbfb": "Dalej",
   "01c1da183f94b9dc": "Glitchy osiągnął limit obrazów. Możesz wybierać dalej.",
   "182f0d564b18d375": "Glitchy już ilustruje zestaw kart.",
   "0784a835f6ecfd20": "Połącz ponownie narzędzie do obrazów, aby zilustrować karty.",
@@ -30140,6 +30466,29 @@
   ],
   "0f7f275acff60095": "Ścieżki ulepszeń",
   "9a1599c738758bcd": "Dodaj do szkicu",
+  "1f4f966f51607e9d": "Udostępnione przez Ciebie",
+  "4c235ba2f2e24f75": [
+    "Od: ",
+    [
+      "friend"
+    ]
+  ],
+  "d23611b9332d2a8d": [
+    "Dołącz do ",
+    [
+      "game"
+    ]
+  ],
+  "42c0af796e3ef133": "Gra jest jeszcze dodawana. Spróbuj ponownie za chwilę.",
+  "5aea825144b66949": "Każdy ma własną kopię i wysyła zmiany, kiedy chce.",
+  "c8a8ca9731495a25": "Dołącz",
+  "c77c71823a23d889": "Granie w grę znajomego uruchamia jego kod na tym komputerze, więc dołączaj tylko do osób, którym ufasz.",
+  "89e82f54ea192e67": "Szukanie zaproszeń…",
+  "f9942b200c914d33": "Nie ma jeszcze zaproszeń. Wyślij znajomemu swoją nazwę na GitHub:",
+  "2ffcae80f58529b3": "Czekasz na inną grę? Wyślij znajomemu swoją nazwę na GitHub:",
+  "e70c1601967b3311": "Udało się! Gra jest na tym komputerze.",
+  "94d514501fc3f7f7": "Naciśnij Znajomi w panelu gry, aby wysłać swoje zmiany lub pobrać zmiany znajomego. Do tego czasu nic nie zostanie wysłane.",
+  "e62ecf569891f369": "Otwórz grę",
   "aac28a6b36c19dec": "Glitchy pracuje",
   "d30c951fbdc85065": "Glitchy czeka",
   "781f2df683b1146d": "Zobacz, kto nad czym pracuje. Kliknij, aby pokazać lub ukryć zespół.",
@@ -30330,7 +30679,6 @@
   "568408f2707e5ea0": "Build pokazuje pierwsze 32 wersje z listy.",
   "7cbc6af19b3b33dd": "Wybranej wersji domyślnej nie ma na liście, więc Build wybrał inną.",
   "e47656cc6dc86ee8": "Folder tej gry prowadzi do miejsca, które jest niedostępne. Jeśli jest na innym dysku, podłącz go i sprawdź ponownie.",
-  "9ec433045537acfc": "Sprawdź ponownie",
   "49bc8b2d6d57b853": "W połączonej grze użyj przycisku „Feedback” lub widocznego na nim klawisza, aby dostosować ustawienia na żywo.",
   "e0806bcc8d0a4378": [
     "W połączonej grze naciśnij ",
@@ -39718,7 +40066,6 @@
   ],
   "6d08f0285e2bbf34": "Dodaj folder",
   "b7820a37d8ff1918": "Repozytoria w tym folderze są częścią projektu, gdy tylko się w nim znajdą. Dodaj folder, aby sprowadzić jeden z innego miejsca.",
-  "111a44209dc6e701": "Usuń",
   "daafb41c2b3c066f": "W pliku workspace",
   "2c5c798252f91fdc": "Dodaj",
   "7e4d1ce9725c2327": "Śledź repozytorium lub folder w dowolnym miejscu na komputerze tego projektu.",
@@ -43038,7 +43385,6 @@
   "4411516c61edff34": "Dokończ później",
   "9d6000103f37b142": "Zaktualizuj pomocnika",
   "acd359d081f9b33f": "Zainstaluj pomocnika",
-  "cb1660ea32c16e1b": "Działanie…",
   "ce52da61e7bb0e7f": "Zaktualizuj rozszerzenie",
   "1a0d358aa1047145": "Zainstaluj rozszerzenie",
   "0c1f60d765cfddd3": "Włącz rozszerzenie",
@@ -43272,8 +43618,6 @@
     },
     " jest ustawiona na serwerze, więc nadpisuje konto wybrane tutaj, dopóki nie zostanie usunięta."
   ],
-  "4cdbd7e464b7ab7b": "Clipboard API jest niedostępne podczas kopiowania kodu logowania.",
-  "8379d108a0f6c0ab": "Nie udało się skopiować kodu logowania do schowka.",
   "b6c819c0deae0663": "Zalogowane konto GitHub",
   "67896b614e2bb340": "Pokaż konto",
   "594fa01cbad3b4d8": "Ukryj konto",
@@ -43287,7 +43631,6 @@
       "i": 1
     }
   ],
-  "a9d6996c73500a5c": "Skopiuj kod i otwórz GitHub",
   "31afa371004d5c12": [
     "Oczekiwanie na zatwierdzenie · kod wygasa ",
     {

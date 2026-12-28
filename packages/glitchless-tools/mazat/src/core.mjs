@@ -1,3 +1,5 @@
+import { hybridOptions } from "./hybrid.mjs";
+import { prepareHybrid } from "./hybrid-bake.mjs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeCrypto from "node:crypto";
@@ -208,7 +210,8 @@ export async function compile(input, patch) {
     throw Error("Exported name does not match the project.");
   return { ...result, report, root };
 }
-export async function saveCharacter(input, directory, patch, motion) {
+export async function saveCharacter(input, directory, patch, motion, hybrid) {
+  const look = hybridOptions(hybrid);
   const out = NodePath.resolve(directory);
   const { recipe, bytes, report, root } = await compile(input, patch);
   const { shadingFor } = await at(root, "src/shading.js");
@@ -234,10 +237,7 @@ export async function saveCharacter(input, directory, patch, motion) {
     NodeFSP.readFile(new URL("player.html", import.meta.url), "utf8"),
     turntable(root).then(({ outputFiles }) => outputFiles[0].text),
   ]);
-  const html = template
-    .replace("__PLAYER__", () => js.replaceAll(/<\/script/gi, "<\\/script"))
-    .replace("__SETTINGS__", () => esc(settings))
-    .replace("__MODEL__", () => Buffer.from(bytes).toString("base64"));
+
   await NodeFSP.mkdir(NodePath.dirname(out), { recursive: true });
   try {
     await NodeFSP.mkdir(out);
@@ -248,12 +248,17 @@ export async function saveCharacter(input, directory, patch, motion) {
   }
   const file = (name) => NodePath.join(out, name);
   try {
+    const plan = await prepareMotions(root, motion);
+    const baked = await bake(root, bytes, settings, plan);
+    if (look) await prepareHybrid(root, baked.source, settings, look);
+    const html = template
+      .replace("__PLAYER__", () => js.replaceAll(/<\/script/gi, "<\\/script"))
+      .replace("__SETTINGS__", () => esc(settings))
+      .replace("__MODEL__", () => Buffer.from(bytes).toString("base64"));
     await NodeFSP.writeFile(file("character.avatar.json"), json(recipe));
     await NodeFSP.writeFile(file("character.vrm"), bytes);
     await NodeFSP.writeFile(file("character.json"), json(settings));
     await NodeFSP.writeFile(file("index.html"), html);
-    const plan = await prepareMotions(root, motion);
-    const baked = await bake(root, bytes, settings, plan);
     await writeUE(out, settings, baked);
     const { rig, runtime: timing, bank } = baked;
     const player = { ...settings, rig, motion: timing, sword: baked.swordSettings };

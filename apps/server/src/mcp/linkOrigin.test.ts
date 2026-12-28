@@ -45,6 +45,7 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as ProjectUndo from "../checkpointing/ProjectUndo.ts";
+import * as GameFriends from "../friends/GameFriends.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
@@ -188,8 +189,11 @@ const layerTools = Layer.mergeAll(
     }),
   ),
   Layer.provide(
-    Layer.merge(
+    Layer.mergeAll(
       Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
+      Layer.mock(GameFriends.GameFriends)({
+        status: () => Effect.succeed({ setup: { type: "checking" }, share: null, job: null }),
+      }),
       Layer.mock(ProjectUndo.ProjectUndo)({
         status: () => Effect.succeed({ outcome: "problem", problem: "no-repository" }),
       }),

@@ -1,4 +1,5 @@
 import * as ProjectUndo from "../checkpointing/ProjectUndo.ts";
+import * as GameFriends from "../friends/GameFriends.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -224,6 +225,7 @@ const layerRecordingTools = (calls: Array<unknown>) => {
         Layer.mock(ProjectService.ProjectService)({}),
         Layer.mock(PreviewManager.PreviewManager)({}),
         Layer.mock(ProjectUndo.ProjectUndo)({}),
+        Layer.mock(GameFriends.GameFriends)({}),
         Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)({}),
         Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({

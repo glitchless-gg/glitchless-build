@@ -15,6 +15,7 @@ import {
   describePlayProblem,
   discoverPlayVersions,
   nativeGameEntry,
+  playsNatively,
   webGameEntry,
 } from "./PlayVersions.ts";
 
@@ -84,6 +85,8 @@ it.effect(
       Effect.flatMap(({ cwd, write, configure }) =>
         Effect.promise(async () => {
           const folder = (n: number) => `playable-version-${n}-ABC123`;
+          await write("index.html", "<button>Play</button>");
+          expect(await playsNatively(cwd)).toBe(false);
           for (const number of [1, 2, 10]) {
             await write(folder(number) + "/project.godot", godot);
             await write(folder(number) + "/scenes/Main.tscn", "[gd_scene format=3]");
@@ -97,6 +100,10 @@ it.effect(
             ],
           });
           expect(await list()).toEqual(["Daylight", "Version 10", "Version 2"]);
+          expect(await playsNatively(cwd)).toBe(true);
+          await write(page.path, "<button>Play</button>");
+          await configure({ default: page.id, versions: [page] });
+          expect(await playsNatively(cwd)).toBe(false);
         }),
       ),
       Effect.provide(NodeServices.layer),

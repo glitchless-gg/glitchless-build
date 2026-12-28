@@ -214,7 +214,7 @@ Ask “What went wrong in my last playtest?” in any chat for that game, or cho
 
 In new browser games with **Include Glitchless**, a local runtime error can show **Fix with Glitchy**. Choose it to draft a message with the playable path, error, location and available stack. Review it before sending. **Dismiss** keeps the game open. **Restart game** clears the error. Older projects keep their original startup files.
 
-**Native games** open on the computer hosting your project. Godot starts the main scene. Unreal starts the game in its own window. Unity projects with the Play helper enter Play mode. Roblox Studio uses the packaged playtest helper with a local place file. If only the editor opens, Build tells you to press Play there. You need a compatible engine or a local game executable. If Build can’t find Godot on this computer, choose the folder it’s in when asked. Only launch projects you trust.
+**Native games** open on the computer hosting your project, from the game or its Studio card. Godot starts the main scene. Unreal starts the game in its own window. Unity projects with the Play helper enter Play mode. Roblox Studio uses the packaged playtest helper with a local place file. If only the editor opens, Build tells you to press Play there. You need a compatible engine or a local game executable. If Build can’t find Godot on this computer, choose the folder it’s in when asked. Only launch projects you trust.
 
 **Last playtest** also works in new Godot debug runs, Unity editor and desktop development runs, Unreal editor play and standalone editor games, and Roblox Studio solo Play. With **Include Glitchless** on, Build gives each version a separate SDK and local playtest kit. Keep the game open in Build as you play. The latest local report contains recent frame timing and up to 96 timed milestones. The game supplies its own choices and outcomes through the hooks in `GLITCHLESS-PLAYTEST.md`. A dash means the error count is unavailable. Older projects and custom engines need compatible hooks. This path needs no Cloud account.
 
@@ -307,6 +307,22 @@ The link lets this computer’s agents change files and run commands on the othe
 On plain Wi-Fi that connection is not encrypted, so someone already on the network could take control of the other computer. Use it only at home, on Wi-Fi you trust. With Tailscale on both computers the connection is encrypted.
 
 To check on work from your phone, choose **Studio → Open on phone** and scan the code. Watching, approving and playing browser games work over the same Wi-Fi. Voice and notifications need Tailscale.
+
+### Build with a friend
+
+Invite someone to work on one of your games with you. You both need Build and a free GitHub account. Build makes the private shared copy and does the rest.
+
+1. Open the game panel, choose **Friends** and connect GitHub. Build copies a short code and opens GitHub, where you paste it. You can make an account there too.
+2. Type your friend’s GitHub name or paste a link to their profile. Build shows how many files it will send, then asks before anything leaves your computer.
+3. Press **Copy message** and send it to your friend. In their Build they choose **Add a game → Join a friend’s game**. The game is waiting for them there.
+
+After that you each work on your own copy. **Send my changes** shares what you did. **Get their changes** brings in theirs, after a save point you can go back to. The game panel shows **New changes** when there is something to get. You can also ask Glitchy to do either one.
+
+When you both changed the same code file, Build combines the two if the changes are in different places. For art, maps and anything it can’t combine, yours stays and theirs goes in `.glitchless/from-friend` inside the game folder. Press **Ask Glitchy to combine them** to sort those out.
+
+Your friend gets the game’s files. They don’t get your chats, your undo history or any access to your computer. `.env`, key files and anything in `.gitignore` stay with you, but a key typed into your code is sent with that code. Files over 100 MB are left out and listed, and a game can be up to about 1.9 GB. Changes to agent instructions and Play settings can run commands, so they wait until you say yes.
+
+**Remove** a friend at any time. They keep the copy they already have. **Disconnect this game** stops sharing from your computer and leaves the shared copy on GitHub. You can’t reconnect that copy later, so sharing or joining again makes a new one.
 
 ## Skills and game art
 

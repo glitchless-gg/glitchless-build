@@ -12306,6 +12306,8 @@
   ],
   "acb524f6a50b3802": "New game",
   "45b56effefb25663": "Start a game folder with local version history",
+  "e9cc600d0120484f": "Join a friend’s game",
+  "30794b12d28409c0": "Open a game someone shared with you",
   "51ad61d5f3c5a30e": [
     [
       "source"
@@ -13418,6 +13420,7 @@
   "f2f5aaaebbb89a55": "Start a new game or open one you’re already working on.",
   "dc560bead78ce66f": "Add a game",
   "0b9292aba5f96c8d": "Start with an idea",
+  "6b56a3c4bcebc3a5": "Join a friend’s game",
   "e43a6b0189c6f320": "Game tools",
   "b765ab9291cc621e": "Coding agents",
   "3913972d88bf925b": "Test sound",
@@ -23692,6 +23695,49 @@
   "2c9c4843393df775": "Playable checkpoints",
   "e44ccb1c1fb7319e": "Restore opens a separate copy. Your current game stays intact.",
   "1df1937b7efc65ab": "Restore copy",
+  "4cdbd7e464b7ab7b": "Clipboard API is unavailable while copying sign-in code.",
+  "8379d108a0f6c0ab": "Failed to copy sign-in code to the clipboard.",
+  "2a132148e4dd7990": "That didn’t work. Try again.",
+  "2a6317e2042ed0dd": "Checking what changed…",
+  "a2a3cd2c78f41a5a": "Getting your files ready…",
+  "dfecba7e288def59": "Putting files in place…",
+  "82a89d7219dc9190": [
+    [
+      "label"
+    ],
+    " ",
+    [
+      "percent"
+    ],
+    "%"
+  ],
+  "2ff9e31c9bae2116": "Checking this computer…",
+  "33486b6e759b69d0": "Getting your code from GitHub…",
+  "5d9f7658d6ece35d": "One free tool is missing",
+  "05f527c95f29e262": "It’s called Git, and it sends your game safely. Build can set it up for you.",
+  "15f97cac436fa3f7": "Install Git from your system’s app store, then come back here.",
+  "ce43238174d5a006": "Set it up for me",
+  "9ec433045537acfc": "Check again",
+  "0f72f766de226905": "Setting up Git…",
+  "7adfb80fe7b7edbb": "If a window asks, choose Install. This page moves on by itself when it’s done, even if that takes a few minutes.",
+  "fa516ae90413d38c": "Connect GitHub once and you’re set",
+  "5cb8ccf9ea845294": "GitHub is a free website that passes your game between you and your friends. Build makes a private place for the game there, so you never have to set anything up.",
+  "72ba9e9758802305": "Connect GitHub",
+  "747c0c42c3cabbe9": "Press the button. It copies the code and opens GitHub.",
+  "7a67d726c243e3d6": "Sign in, then paste the code.",
+  "715e23f1f37864c9": "Press Authorize, then come back here.",
+  "a9d6996c73500a5c": "Copy code & open GitHub",
+  "09b8579b7a135425": "I don’t have an account",
+  "0d38124be07ddf4a": "New account? Any name works, and there’s nothing to make or change on GitHub. If you end up on another page, press the first button again.",
+  "0e0c1abb83669002": "Connected to GitHub",
+  "4b810ffbff0c7296": [
+    "Connected to GitHub as ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1304807b462716db": "You can close this. It keeps going.",
   "3a7a75d316c6e712": "Plain",
   "9a159fce7966a156": "Stars",
   "1667ae45bc4c002c": "Rain",
@@ -23911,6 +23957,231 @@
   "0468e52ce5a87653": "Earlier proposal",
   "8cdd3f4f82f74856": "Proposed game direction",
   "6523cbe2ff363b25": "View current direction",
+  "cb1660ea32c16e1b": "Working…",
+  "da40b3b52a1803dc": [
+    [
+      "percent"
+    ],
+    "%"
+  ],
+  "0c9a652698e900e5": "Needs a look",
+  "5ea076463d77ceef": "New changes",
+  "0b0ac825b50b8cd8": "Needs your OK",
+  "7c8cafba48e23a01": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " friend"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " friends"
+        ]
+      }
+    ]
+  ],
+  "57da275d208e2c1e": "Invite a friend, send your changes and get theirs. Nothing is sent until you press a button.",
+  "62af1225a96e9dad": "Friends",
+  "e90f31485b632b62": "Build with a friend",
+  "51161555979e1185": "GitHub names only use letters, numbers and dashes. It isn’t an email.",
+  "318b52355558838c": "For example, octocat",
+  "5eb8c8980296dbfb": "Next",
+  "19a7aa72c3c81dd0": [
+    "Let’s build ",
+    [
+      "game"
+    ],
+    " together! Get Glitchless Build at https://glitchless.gg/build, then choose “Add a game” and “Join a friend’s game”. Send me the GitHub name it shows you."
+  ],
+  "aff02c03a2f510fd": [
+    "Share with ",
+    [
+      "friend"
+    ],
+    "?"
+  ],
+  "cb59fcfabb188f04": [
+    "Share with ",
+    [
+      "name"
+    ],
+    " (",
+    [
+      "friend"
+    ],
+    ")?"
+  ],
+  "22d44032731a520e": [
+    "This game is ",
+    [
+      "size"
+    ],
+    ". Sharing works up to about 2 GB for now."
+  ],
+  "505556358e2d86e5": [
+    [
+      "files",
+      "plural",
+      {
+        "one": [
+          "Sends ",
+          [
+            "files"
+          ],
+          " file (",
+          [
+            "size"
+          ],
+          ") to GitHub."
+        ],
+        "other": [
+          "Sends ",
+          [
+            "files"
+          ],
+          " files (",
+          [
+            "size"
+          ],
+          ") to GitHub."
+        ]
+      }
+    ]
+  ],
+  "8f9b2a521cd82e7c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " file is over GitHub’s 100 MB limit and won’t be sent:"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " files are over GitHub’s 100 MB limit and won’t be sent:"
+        ]
+      }
+    ]
+  ],
+  "486ebe4631881f3d": [
+    [
+      "game"
+    ],
+    " is ready for you! In Glitchless Build choose “Add a game”, then “Join a friend’s game”. Don’t have Build yet? It’s at https://glitchless.gg/build"
+  ],
+  "f86a4937b2777591": "Joined",
+  "27a33518bba9be71": "Invited, hasn’t joined yet",
+  "341bc04d080fe131": "Remove friend",
+  "9ba492e028dacb3d": [
+    "Remove ",
+    [
+      "friend"
+    ]
+  ],
+  "50f0f4864a97ecf6": "Invite",
+  "b40bf5f4208e631c": "Shared! Your friend has an invite.",
+  "290f9f064ac3603c": "You already have their latest.",
+  "09083966e929c1d7": "Nothing new to send.",
+  "90d9d77e0763d093": [
+    [
+      "changed",
+      "plural",
+      {
+        "one": [
+          [
+            "changed"
+          ],
+          " file changed here."
+        ],
+        "other": [
+          [
+            "changed"
+          ],
+          " files changed here."
+        ]
+      }
+    ]
+  ],
+  "657a1c5510382381": "Sent! Your friend can get your changes now.",
+  "583387e5830e924f": [
+    [
+      "merged",
+      "plural",
+      {
+        "one": [
+          "You both changed ",
+          [
+            "merged"
+          ],
+          " file, and Build combined it."
+        ],
+        "other": [
+          "You both changed ",
+          [
+            "merged"
+          ],
+          " files, and Build combined them."
+        ]
+      }
+    ]
+  ],
+  "462fd0eb3625fcb9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " more file changed on both sides. Yours stayed, and theirs is saved here:"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " more files changed on both sides. Yours stayed, and theirs are saved here:"
+        ]
+      }
+    ]
+  ],
+  "704c22a21983e5f9": "Your friend’s GitHub name",
+  "f18b0b94a899b6c2": "Don’t know it? Send your friend this message. It tells them exactly what to do.",
+  "62a8ab75002b8bd8": "Checking your game’s files…",
+  "bd0e06ecdf9f4c1b": "Share game",
+  "e6e046cd52a65070": "This game has no files to share yet. Build something first.",
+  "9972d45eb603ab6a": "It’s private. Only you and friends you invite can open it.",
+  "4590414c9de97895": "Your friend can change the shared copy. Your own files only change when you get theirs.",
+  "9eb35e3a06447f2c": "Your chats and key files like .env stay on this computer. A key typed inside your code does get sent.",
+  "a7bd672205225024": "Your friend hasn’t joined yet. Send them this message. It tells them what to do.",
+  "3c90405fe693378a": "Your friend sent changes. Get those first, then send yours.",
+  "4b5c2569b76bc100": "Get their changes",
+  "25d3bb209a3c6c0c": "Send my changes",
+  "ba66d4e83502ea12": "Remove this friend? They keep the copy they have, but can’t send or get changes any more.",
+  "9687057a6a069faf": "Take back this invite?",
+  "111a44209dc6e701": "Remove",
+  "5b14f073de024efe": "Invite another friend",
+  "499c460a4e8971d3": "Invite a friend",
+  "b46497a2f0b7550c": "Disconnect this game",
+  "b78ff18e23620608": "Your game stays as it is. The shared copy stays on GitHub, where friends can still open it. You can’t reconnect this copy later. Sharing or joining again makes a new one.",
+  "9f93fc2427630e75": "Use your friend’s agent settings?",
+  "182740b908d90e73": "These files tell agents and Play what to do, and can run commands on this computer. Say yes only if you trust your friend.",
+  "c2121ba7dc6dfd51": "Use theirs",
+  "ce4f1e86c4008e66": "Don’t use",
+  "276eec2ed549c40d": "Ask Glitchy to combine them",
+  "0b1de2cb5b8ec631": "Build made a save point first, so you can go back in Undo history.",
   "c900161c719cc3f2": "The board changed. Review the latest update and try again.",
   "11e019994db0f4fe": "Couldn’t save the board",
   "b29e8a539f3e812e": [
@@ -24531,26 +24802,6 @@
       }
     ]
   ],
-  "90d9d77e0763d093": [
-    [
-      "changed",
-      "plural",
-      {
-        "one": [
-          [
-            "changed"
-          ],
-          " file changed here."
-        ],
-        "other": [
-          [
-            "changed"
-          ],
-          " files changed here."
-        ]
-      }
-    ]
-  ],
   "a7d7ec95f61dcdb4": [
     [
       "both",
@@ -24739,7 +24990,6 @@
   "88e8f368907d7e39": "Uses one concept image in chat.",
   "c232b67c50ff2ebd": "Uses up to 3 image generations from your account for setup and box art.",
   "456397c8e445261c": "Start with Glitchy",
-  "5eb8c8980296dbfb": "Next",
   "01c1da183f94b9dc": "Glitchy’s image limit reached. You can keep choosing.",
   "182f0d564b18d375": "Glitchy is already illustrating a set of cards.",
   "0784a835f6ecfd20": "Reconnect your image tool to illustrate cards.",
@@ -24833,6 +25083,29 @@
   ],
   "0f7f275acff60095": "Upgrade paths",
   "9a1599c738758bcd": "Draft this path",
+  "1f4f966f51607e9d": "Shared by you",
+  "4c235ba2f2e24f75": [
+    "From ",
+    [
+      "friend"
+    ]
+  ],
+  "d23611b9332d2a8d": [
+    "Join ",
+    [
+      "game"
+    ]
+  ],
+  "42c0af796e3ef133": "The game is still being added. Try again in a moment.",
+  "5aea825144b66949": "You each get your own copy, and send changes when you’re ready.",
+  "c8a8ca9731495a25": "Join",
+  "c77c71823a23d889": "Playing a friend’s game runs their code on this computer, so only join people you trust.",
+  "89e82f54ea192e67": "Looking for invites…",
+  "f9942b200c914d33": "No invites yet. Send your friend your GitHub name:",
+  "2ffcae80f58529b3": "Waiting for another game? Send your friend your GitHub name:",
+  "e70c1601967b3311": "You’re in! The game is on this computer.",
+  "94d514501fc3f7f7": "Press Friends in the game panel to send your changes or get theirs. Nothing is sent until you do.",
+  "e62ecf569891f369": "Open game",
   "aac28a6b36c19dec": "Glitchy working",
   "d30c951fbdc85065": "Glitchy idle",
   "781f2df683b1146d": "See who’s working on what. Click to show or hide the crew.",
@@ -25012,7 +25285,6 @@
   "568408f2707e5ea0": "Play shows the first 32 versions in the list.",
   "7cbc6af19b3b33dd": "The chosen default isn’t in the list, so Play picked another version.",
   "e47656cc6dc86ee8": "This game’s folder links to a place that isn’t available. If it’s on another drive, connect the drive and check again.",
-  "9ec433045537acfc": "Check again",
   "49bc8b2d6d57b853": "In a connected game, use the Feedback button or the key shown on it to adjust live controls.",
   "e0806bcc8d0a4378": [
     "In a connected game, press ",
@@ -33263,7 +33535,6 @@
   ],
   "6d08f0285e2bbf34": "Add folder",
   "b7820a37d8ff1918": "Repositories inside this folder are part of the project as soon as they are there. Add a folder to bring in one from somewhere else.",
-  "111a44209dc6e701": "Remove",
   "daafb41c2b3c066f": "In workspace file",
   "2c5c798252f91fdc": "Add",
   "7e4d1ce9725c2327": "Track a repository or folder anywhere on this project's machine.",
@@ -36375,7 +36646,6 @@
   "4411516c61edff34": "Finish later",
   "9d6000103f37b142": "Update helper",
   "acd359d081f9b33f": "Install helper",
-  "cb1660ea32c16e1b": "Working…",
   "ce52da61e7bb0e7f": "Update extension",
   "1a0d358aa1047145": "Install extension",
   "0c1f60d765cfddd3": "Enable extension",
@@ -36606,8 +36876,6 @@
     },
     " is set on the server, so it overrides the account chosen here until it is unset."
   ],
-  "4cdbd7e464b7ab7b": "Clipboard API is unavailable while copying sign-in code.",
-  "8379d108a0f6c0ab": "Failed to copy sign-in code to the clipboard.",
   "b6c819c0deae0663": "Signed-in GitHub account",
   "67896b614e2bb340": "Show account",
   "594fa01cbad3b4d8": "Hide account",
@@ -36621,7 +36889,6 @@
       "i": 1
     }
   ],
-  "a9d6996c73500a5c": "Copy code & open GitHub",
   "31afa371004d5c12": [
     "Waiting for approval · code expires at ",
     {

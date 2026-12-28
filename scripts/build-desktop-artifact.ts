@@ -3356,7 +3356,7 @@ const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(functio
   }
 
   // Bound the separate anime source kit to its reviewed size.
-  return { fileCount, toolAllowance: knownTools + Math.min(animeFiles, 48) };
+  return { fileCount, toolAllowance: knownTools + Math.min(animeFiles, 55) };
 });
 
 export const verifyWindowsPrimaryFffNativeLoad = Effect.fn(

@@ -29,7 +29,7 @@ async function mcp(session) {
 const help = [
   "glitchless-anime status | setup [--from PINNED_GIT] [--destination DIR] | check-updates [--offline]",
   "glitchless-anime options [--section templates] | pieces [--slot Top] [--body Female] [--query TEXT]",
-  "glitchless-anime make --template akane --name Kaede --out Hero [--patch JSON]",
+  "glitchless-anime make --template akane --name Kaede --out Hero [--patch JSON] [--hybrid true|JSON]",
   'glitchless-anime make --source Hero/character.avatar.json --patch \'{"build":"Chibi"}\' --out HeroSmall',
   "glitchless-anime retune --source Hero/motion/profile.json",
   "glitchless-anime motions [--query kick] [--offset 24]",
@@ -42,7 +42,7 @@ export async function main(argv) {
   if (!argv.length || argv.includes("--help") || argv.includes("-h")) return console.log(help);
   const [action, ...args] = argv;
   const options = Object.fromEntries(
-    "from destination source recipe template name out patch section slot body query offset reference motion"
+    "from destination source recipe template name out patch section slot body query offset reference motion hybrid"
       .split(" ")
       .map((k) => [k, { type: "string" }]),
   );
@@ -71,6 +71,7 @@ export async function main(argv) {
   }
   if (v.offset) v.offset = Number(v.offset);
   if (v.motion?.trimStart().startsWith("{")) v.motion = JSON.parse(v.motion);
+  if (v.hybrid !== undefined) v.hybrid = JSON.parse(v.hybrid);
   if (v.patch) v.patch = JSON.parse(v.patch);
   const { offline, ...input } = v;
   if (action === "editor") {

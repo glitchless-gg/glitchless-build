@@ -129,6 +129,8 @@ void APracticeMode::Configure(){
         if(!Map->TryGetNumberField(Key,K)||!P.Joint.IsValidIndex(K))return int32(INDEX_NONE);
         return P.Joint[K];
     };
+    Head=Bone(TEXT("head"));
+    Drop=Skeleton.FindBoneIndex(TEXT("TrimPivot"));
     P.Hips=Bone(TEXT("hips"));
     const int32 Spine=Bone(TEXT("spine"));
     Require(P.Hips>=0&&Spine>=0,TEXT("missing hips or spine"));
@@ -148,6 +150,29 @@ void APracticeMode::Configure(){
         Tips[I]=Bone(*(Prefix+TEXT("Toes")));
         for(int32 Id:{Ankles[I],Tips[I]})if(Id>=0)Feet.Add(Id);
         if(P.Arms[I]>=0)P.Bind[I]=P.World[P.Arms[I]].GetRotation();
+    }
+    if(FPaths::FileExists(File(TEXT("cloth.json"))) && !FParse::Param(FCommandLine::Get(),TEXT("NoPanelCloth"))){
+        const auto Spec=ReadJson(TEXT("cloth.json"));
+        const bool Structured=Spec->GetStringField(TEXT("mode"))==TEXT("structured");
+        PanelsOnly=FParse::Param(FCommandLine::Get(),TEXT("PanelsOnly"));
+        if(Spec->HasField(TEXT("columns"))){
+            Silk=Panels.Create(Actor->GetSkeletalMeshComponent(),P.World,P.Joint,Spec,P.Height,Structured);
+            if(!Silk) UE_LOG(LogTemp,Warning,TEXT("Panel cloth unavailable. Using original skin weights."));
+        }
+        if(!PanelsOnly && Spec->HasField(TEXT("layers"))){
+            for(const auto& Entry:Spec->GetArrayField(TEXT("layers"))){
+                FPanelCloth Layer;
+                if(auto* Mesh=Layer.Create(Actor->GetSkeletalMeshComponent(),P.World,P.Joint,Entry->AsObject(),P.Height,Structured)){
+                    Garments.Add(Mesh);
+                    Fabrics.Add(MoveTemp(Layer));
+                }else UE_LOG(LogTemp,Warning,TEXT("Garment layer unavailable. Keeping skin weights."));
+            }
+        }
+        bool Enabled=false;
+        Spec->TryGetBoolField(TEXT("selfCollision"),Enabled);
+        SelfCollision=Enabled && !PanelsOnly && !FParse::Param(FCommandLine::Get(),TEXT("NoSelfCollision"));
+        Separation.Bind(Silk?&Panels:nullptr,Fabrics);
+        UE_LOG(LogTemp,Display,TEXT("Cloth layers %d panels %d"),Fabrics.Num(),Silk?1:0);
     }
     TArray<uint8> Bytes;
     Require(FFileHelper::LoadFileToArray(Bytes,*File(TEXT("motion.bin"))) && Bytes.Num()%4==0,TEXT("invalid motion data"));
@@ -204,7 +229,8 @@ void APracticeMode::Tick(float DeltaSeconds){
             if(Frame%3==0||Frame==Check.Num()-1||FParse::Param(FCommandLine::Get(),TEXT("AllFrames"))){
                 FString Output=FPaths::ProjectSavedDir()/TEXT("MotionCheck")/FString::Printf(TEXT("Pose_%04d.png"),Frame);
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(Output),false,false);
-                UE_LOG(LogTemp,Display,TEXT("PoseCheck %d %.5f %.5f %.5f %.5f %s"),Frame,P.X,P.Z,P.Air,P.Strike,*P.Attack);
+                const FIntPoint Gaps=Separation.Visit(false);
+                UE_LOG(LogTemp,Display,TEXT("PoseCheck %d %.5f %.5f %.5f %.5f %s clothCm=%.4f garmentCm=%.4f contacts=%d overlaps=%d crossings=%d"),Frame,P.X,P.Z,P.Air,P.Strike,*P.Attack,Panels.Peak,GarmentPeak,ClothHits,Gaps.X,Gaps.Y);
             }
         }else if(Frame>=Check.Num()+4)FPlatformMisc::RequestExit(false);
         ++Frame;
@@ -294,6 +320,25 @@ void APracticeMode::Advance(double Dt,const float* Keys){
     const double Y=.019-.018*Walk*(1.-Leap)+(Sword && !Baseline?(PlantHeight-.019)*(1.-Walk)*(1.-Leap):0.);
     Actor->SetActorLocationAndRotation(FVector(P.X,P.Z,Y)*100,FRotator(0,-FMath::RadiansToDegrees(P.Yaw),0));
     Face(Dt,Leap,Hit);
+    if(Sword && !PanelsOnly && (Silk||Fabrics.Num())){
+        const auto Transform=Sword->GetRootComponent()->GetRelativeTransform()*P.World[P.Hands[1]];
+        Sweep.Update(Transform.TransformPosition(FVector(0,0,BladeBase)),Transform.TransformPosition(FVector(0,0,BladeTip)));
+    }else Sweep.Count=0;
+    GarmentHits=0;
+    GarmentPeak=0.;
+    for(int32 I=0;I<Fabrics.Num();I++){
+        Fabrics[I].Step(P.World,P.World[P.Hips].GetLocation(),0.,Sweep);
+        GarmentHits+=Fabrics[I].Contacts;
+
+    }
+    if(Silk)Panels.Step(P.World,P.World[P.Hips].GetLocation(),0.,Sweep);
+    if(SelfCollision)Separation.Visit(true);
+    for(int32 I=0;I<Fabrics.Num();I++){
+        Fabrics[I].Publish(Garments[I],Sweep,SelfCollision);
+        GarmentPeak=FMath::Max(GarmentPeak,Fabrics[I].Peak);
+    }
+    if(Silk)Panels.Publish(Silk,Sweep,SelfCollision);
+    ClothHits=GarmentHits+Panels.Contacts;
     if(Trail)TraceBlade(HitClip);
     if(Contacts){
         for(int32 I=0;I<2;++I){
@@ -327,12 +372,21 @@ void APracticeMode::Face(double Dt,double Leap,double Hit){
         Eye.SetRotation(FQuat(FVector::ForwardVector,-Tilt)*FQuat(FVector::UpVector,-Look)*Eye.GetRotation());
     }
     auto* Rig=Actor->GetSkeletalMeshComponent();
-    CastChecked<UMotionAnim>(Rig->GetAnimInstance())->SupplyPose(P.Local);
     const auto& Skel=Rig->GetSkeletalMeshAsset()->GetRefSkeleton();
     for(int32 Id=0;Id<P.Local.Num();++Id){
         const int32 Prev=Skel.GetParentIndex(Id);
         P.World[Id]=P.Local[Id]*(Prev>=0?P.World[Prev]:Actor->GetActorTransform());
     }
+    if(Head>=0 && Drop>=0){
+        const FVector Up=P.World[Head].GetRotation().UnrotateVector(FVector::UpVector);
+        const double Roll=FMath::Atan2(-Up.X,Up.Z);
+        SpeedDrop+=(122.*(Roll-TiltDrop)-10.*SpeedDrop)*Dt-3.*(Roll-PrevRoll);
+        PrevRoll=Roll;
+        TiltDrop=FMath::Clamp(TiltDrop+SpeedDrop*Dt,-.18,.50);
+        const double Lean=.14+.44*Smooth(P.WalkSpeed,P.RunSpeed,FMath::Sqrt(P.VX*P.VX+P.VZ*P.VZ));
+        P.Local[Drop].SetRotation(FQuat(FVector(1,0,0),-Lean)*FQuat(FVector(0,1,0),-TiltDrop));
+    }
+    CastChecked<UMotionAnim>(Rig->GetAnimInstance())->SupplyPose(P.Local);
     SetShape(TEXT("Fcl_MTH_A"),Hit*.53); SetShape(TEXT("Fcl_MTH_Up"),.29*(1.-Hit));
     SetShape(TEXT("Fcl_BRW_Surprised"),Leap*.32); SetShape(TEXT("Fcl_EYE_Close"),Blink);
     SetShape(TEXT("Fcl_EYE_Surprised"),.32*Leap*(1.-Blink)); SetShape(TEXT("Fcl_EYE_Angry"),.48*FMath::Min(.85,Hit)*(1.-Blink));
@@ -398,6 +452,10 @@ void APracticeMode::EquipSword(){
     Component->SetMobility(EComponentMobility::Movable);
     Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Component->SetStaticMesh(Blade);
+    const FBox Bounds=Blade->GetBoundingBox();
+    BladeBase=FMath::Max(0.,Bounds.Min.Z);
+    BladeTip=Bounds.Max.Z;
+    Sweep.Radius=FMath::Clamp(FMath::Max(Bounds.GetExtent().X,Bounds.GetExtent().Y)*.32,2.5,5.);
     for(int32 I=0;I<Component->GetNumMaterials();++I)Component->SetMaterial(I,Finish);
     auto* Body=Actor->GetSkeletalMeshComponent();
     Require(Sword->AttachToComponent(Body,FAttachmentTransformRules::KeepRelativeTransform,Body->GetBoneName(P.Hands[1])),

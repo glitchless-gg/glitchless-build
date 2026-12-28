@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "MotionAnim.h"
+#include "PanelCloth.h"
 #include "PracticeMode.generated.h"
 
 class ACameraActor;
@@ -53,6 +54,18 @@ private:
     int32 Ankles[2]={-1,-1}, Tips[2]={-1,-1};
     double Grip=0, Spacing=0, PlantHeight=.019;
     bool Baseline=false, SideView=false;
+    int32 Head=-1, Drop=-1;
+    double SpeedDrop=0.,TiltDrop=0.,PrevRoll=0.;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Silk;
+    FPanelCloth Panels;
+    FClothSeparation Separation;
+    bool SelfCollision=false;
+    TArray<FPanelCloth> Fabrics;
+    UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Garments;
+    FClothSweep Sweep;
+    double BladeBase=0.,BladeTip=0.,GarmentPeak=0.;
+    int32 ClothHits=0,GarmentHits=0;
+    bool PanelsOnly=false;
     FStagePilot P;
     TArray<TArray<float>> Check;
     int32 Frame=-64;

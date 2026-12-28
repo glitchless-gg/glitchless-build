@@ -12288,6 +12288,8 @@
   ],
   "acb524f6a50b3802": "Novo jogo",
   "45b56effefb25663": "Criar pasta do jogo com histórico de versões local",
+  "e9cc600d0120484f": "Entrar no jogo de um amigo",
+  "30794b12d28409c0": "Abra um jogo que alguém compartilhou com você",
   "51ad61d5f3c5a30e": [
     "Repositório do ",
     [
@@ -13391,6 +13393,7 @@
   "f2f5aaaebbb89a55": "Crie um jogo ou abra um que já esteja desenvolvendo.",
   "dc560bead78ce66f": "Adicionar um jogo",
   "0b9292aba5f96c8d": "Começar com uma ideia",
+  "6b56a3c4bcebc3a5": "Entrar no jogo de um amigo",
   "e43a6b0189c6f320": "Ferramentas de jogo",
   "b765ab9291cc621e": "Agentes de programação",
   "3913972d88bf925b": "Testar som",
@@ -23674,6 +23677,49 @@
   "2c9c4843393df775": "Pontos de controle jogáveis",
   "e44ccb1c1fb7319e": "A restauração abre uma cópia separada. Seu jogo atual fica intacto.",
   "1df1937b7efc65ab": "Restaurar cópia",
+  "4cdbd7e464b7ab7b": "A API da área de transferência não está disponível ao copiar o código de login.",
+  "8379d108a0f6c0ab": "Falha ao copiar o código de login para a área de transferência.",
+  "2a132148e4dd7990": "Não funcionou. Tente de novo.",
+  "2a6317e2042ed0dd": "Verificando o que mudou…",
+  "a2a3cd2c78f41a5a": "Preparando seus arquivos…",
+  "dfecba7e288def59": "Colocando os arquivos no lugar…",
+  "82a89d7219dc9190": [
+    [
+      "label"
+    ],
+    " ",
+    [
+      "percent"
+    ],
+    "%"
+  ],
+  "2ff9e31c9bae2116": "Verificando este computador…",
+  "33486b6e759b69d0": "Obtendo seu código do GitHub…",
+  "5d9f7658d6ece35d": "Falta uma ferramenta gratuita",
+  "05f527c95f29e262": "Ela se chama Git e envia seu jogo com segurança. O Build pode instalar para você.",
+  "15f97cac436fa3f7": "Instale o Git pela loja de aplicativos do seu sistema e volte aqui.",
+  "ce43238174d5a006": "Instalar para mim",
+  "9ec433045537acfc": "Verificar novamente",
+  "0f72f766de226905": "Instalando o Git…",
+  "7adfb80fe7b7edbb": "Se uma janela perguntar, escolha Instalar. Esta página avança sozinha quando terminar, mesmo que leve alguns minutos.",
+  "fa516ae90413d38c": "Conecte o GitHub uma vez e pronto",
+  "5cb8ccf9ea845294": "O GitHub é um site gratuito que passa seu jogo entre você e seus amigos. O Build cria um lugar privado para o jogo lá, então você nunca precisa configurar nada.",
+  "72ba9e9758802305": "Conectar GitHub",
+  "747c0c42c3cabbe9": "Aperte o botão. Ele copia o código e abre o GitHub.",
+  "7a67d726c243e3d6": "Entre na conta e cole o código.",
+  "715e23f1f37864c9": "Aperte “Authorize” e volte aqui.",
+  "a9d6996c73500a5c": "Copiar código e abrir o GitHub",
+  "09b8579b7a135425": "Não tenho uma conta",
+  "0d38124be07ddf4a": "Conta nova? Qualquer nome serve, e não há nada para criar ou mudar no GitHub. Se você cair em outra página, aperte o primeiro botão de novo.",
+  "0e0c1abb83669002": "Conectado ao GitHub",
+  "4b810ffbff0c7296": [
+    "Conectado ao GitHub como ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1304807b462716db": "Você pode fechar isto. Vai continuar.",
   "3a7a75d316c6e712": "Liso",
   "9a159fce7966a156": "Estrelas",
   "1667ae45bc4c002c": "Chuva",
@@ -23893,6 +23939,233 @@
   "0468e52ce5a87653": "Proposta anterior",
   "8cdd3f4f82f74856": "Visão proposta para o jogo",
   "6523cbe2ff363b25": "Ver visão atual",
+  "cb1660ea32c16e1b": "Trabalhando…",
+  "da40b3b52a1803dc": [
+    [
+      "percent"
+    ],
+    "%"
+  ],
+  "0c9a652698e900e5": "Precisa de atenção",
+  "5ea076463d77ceef": "Novas mudanças",
+  "0b0ac825b50b8cd8": "Precisa do seu OK",
+  "7c8cafba48e23a01": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " amigo"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " amigos"
+        ]
+      }
+    ]
+  ],
+  "57da275d208e2c1e": "Convide um amigo, envie suas mudanças e receba as dele. Nada é enviado até você apertar um botão.",
+  "62af1225a96e9dad": "Amigos",
+  "e90f31485b632b62": "Criar com um amigo",
+  "51161555979e1185": "Nomes do GitHub só usam letras, números e hífens. Não é um e-mail.",
+  "318b52355558838c": "Por exemplo, octocat",
+  "5eb8c8980296dbfb": "Próxima",
+  "19a7aa72c3c81dd0": [
+    "Vamos criar ",
+    [
+      "game"
+    ],
+    " juntos! Baixe o Glitchless Build em https://glitchless.gg/build e escolha “Adicionar um jogo” e “Entrar no jogo de um amigo”. Me envie o nome do GitHub que aparecer."
+  ],
+  "aff02c03a2f510fd": [
+    "Compartilhar com ",
+    [
+      "friend"
+    ],
+    "?"
+  ],
+  "cb59fcfabb188f04": [
+    "Compartilhar com ",
+    [
+      "name"
+    ],
+    " (",
+    [
+      "friend"
+    ],
+    ")?"
+  ],
+  "22d44032731a520e": [
+    "Este jogo tem ",
+    [
+      "size"
+    ],
+    ". Por enquanto, dá para compartilhar até cerca de 2 GB."
+  ],
+  "505556358e2d86e5": [
+    [
+      "files",
+      "plural",
+      {
+        "one": [
+          "Envia ",
+          [
+            "files"
+          ],
+          " arquivo (",
+          [
+            "size"
+          ],
+          ") para o GitHub."
+        ],
+        "other": [
+          "Envia ",
+          [
+            "files"
+          ],
+          " arquivos (",
+          [
+            "size"
+          ],
+          ") para o GitHub."
+        ]
+      }
+    ]
+  ],
+  "8f9b2a521cd82e7c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " arquivo passa do limite de 100 MB do GitHub e não será enviado:"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " arquivos passam do limite de 100 MB do GitHub e não serão enviados:"
+        ]
+      }
+    ]
+  ],
+  "486ebe4631881f3d": [
+    [
+      "game"
+    ],
+    " está pronto para você! No Glitchless Build, escolha “Adicionar um jogo” e depois “Entrar no jogo de um amigo”. Ainda não tem o Build? Está em https://glitchless.gg/build"
+  ],
+  "f86a4937b2777591": "Entrou",
+  "27a33518bba9be71": "Com convite, ainda não entrou",
+  "341bc04d080fe131": "Remover amigo",
+  "9ba492e028dacb3d": [
+    "Remover ",
+    [
+      "friend"
+    ]
+  ],
+  "50f0f4864a97ecf6": "Convidar",
+  "b40bf5f4208e631c": "Compartilhado! Seu amigo recebeu um convite.",
+  "290f9f064ac3603c": "Você já tem a versão mais recente.",
+  "09083966e929c1d7": "Nada novo para enviar.",
+  "90d9d77e0763d093": [
+    [
+      "changed",
+      "plural",
+      {
+        "one": [
+          [
+            "changed"
+          ],
+          " arquivo mudou aqui."
+        ],
+        "other": [
+          [
+            "changed"
+          ],
+          " arquivos mudaram aqui."
+        ]
+      }
+    ]
+  ],
+  "657a1c5510382381": "Enviado! Seu amigo já pode pegar suas mudanças.",
+  "583387e5830e924f": [
+    [
+      "merged",
+      "plural",
+      {
+        "one": [
+          "Vocês dois mudaram ",
+          [
+            "merged"
+          ],
+          " arquivo, e o Build combinou os dois lados."
+        ],
+        "other": [
+          "Vocês dois mudaram ",
+          [
+            "merged"
+          ],
+          " arquivos, e o Build combinou os dois lados."
+        ]
+      }
+    ]
+  ],
+  "462fd0eb3625fcb9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Mais ",
+          [
+            "count"
+          ],
+          " arquivo mudou nos dois lados. O seu ficou, e o outro está salvo aqui:"
+        ],
+        "other": [
+          "Mais ",
+          [
+            "count"
+          ],
+          " arquivos mudaram nos dois lados. Os seus ficaram, e os outros estão salvos aqui:"
+        ]
+      }
+    ]
+  ],
+  "704c22a21983e5f9": "Nome do seu amigo no GitHub",
+  "f18b0b94a899b6c2": "Não sabe? Envie esta mensagem ao seu amigo. Ela explica exatamente o que fazer.",
+  "62a8ab75002b8bd8": "Verificando os arquivos do seu jogo…",
+  "bd0e06ecdf9f4c1b": "Compartilhar jogo",
+  "e6e046cd52a65070": "Este jogo ainda não tem arquivos para compartilhar. Crie algo primeiro.",
+  "9972d45eb603ab6a": "É privado. Só você e os amigos que você convidar podem abrir.",
+  "4590414c9de97895": "Seu amigo pode mudar a cópia compartilhada. Seus próprios arquivos só mudam quando você pega os dele.",
+  "9eb35e3a06447f2c": "Suas conversas e arquivos de chaves como .env ficam neste computador. Uma chave escrita dentro do seu código é enviada.",
+  "a7bd672205225024": "Seu amigo ainda não entrou. Envie esta mensagem a ele. Ela explica o que fazer.",
+  "3c90405fe693378a": "Seu amigo enviou mudanças. Pegue essas primeiro e depois envie as suas.",
+  "4b5c2569b76bc100": "Pegar as mudanças dele",
+  "25d3bb209a3c6c0c": "Enviar minhas mudanças",
+  "ba66d4e83502ea12": "Remover este amigo? Ele fica com a cópia que tem, mas não pode mais enviar nem pegar mudanças.",
+  "9687057a6a069faf": "Cancelar este convite?",
+  "111a44209dc6e701": "Remover",
+  "5b14f073de024efe": "Convidar outro amigo",
+  "499c460a4e8971d3": "Convidar um amigo",
+  "b46497a2f0b7550c": "Desconectar este jogo",
+  "b78ff18e23620608": "Seu jogo fica como está. A cópia compartilhada continua no GitHub, onde seus amigos ainda podem abrir. Não dá para reconectar esta cópia depois. Compartilhar ou entrar de novo cria outra.",
+  "9f93fc2427630e75": "Usar as configurações de agente do seu amigo?",
+  "182740b908d90e73": "Estes arquivos dizem aos agentes e ao Jogar o que fazer, e podem executar comandos neste computador. Aceite só se você confia no seu amigo.",
+  "c2121ba7dc6dfd51": "Usar as dele",
+  "ce4f1e86c4008e66": "Não usar",
+  "276eec2ed549c40d": "Pedir ao Glitchy para combinar",
+  "0b1de2cb5b8ec631": "O Build salvou um ponto antes, então você pode voltar no Histórico para desfazer.",
   "c900161c719cc3f2": "O painel mudou. Confira a última atualização e tente de novo.",
   "11e019994db0f4fe": "Não foi possível salvar o painel",
   "b29e8a539f3e812e": [
@@ -24513,26 +24786,6 @@
       }
     ]
   ],
-  "90d9d77e0763d093": [
-    [
-      "changed",
-      "plural",
-      {
-        "one": [
-          [
-            "changed"
-          ],
-          " arquivo mudou aqui."
-        ],
-        "other": [
-          [
-            "changed"
-          ],
-          " arquivos mudaram aqui."
-        ]
-      }
-    ]
-  ],
   "a7d7ec95f61dcdb4": [
     [
       "both",
@@ -24715,7 +24968,6 @@
   "88e8f368907d7e39": "Usa uma imagem conceitual na conversa.",
   "c232b67c50ff2ebd": "Usa até 3 gerações de imagens da sua conta para configuração e capa.",
   "456397c8e445261c": "Começar com Glitchy",
-  "5eb8c8980296dbfb": "Próxima",
   "01c1da183f94b9dc": "Glitchy atingiu o limite de imagens. Você pode continuar escolhendo.",
   "182f0d564b18d375": "Glitchy já está ilustrando um conjunto de cartões.",
   "0784a835f6ecfd20": "Reconecte sua ferramenta de imagens para ilustrar os cartões.",
@@ -24809,6 +25061,29 @@
   ],
   "0f7f275acff60095": "Sequências de melhorias",
   "9a1599c738758bcd": "Rascunho da sequência",
+  "1f4f966f51607e9d": "Compartilhado por você",
+  "4c235ba2f2e24f75": [
+    "De ",
+    [
+      "friend"
+    ]
+  ],
+  "d23611b9332d2a8d": [
+    "Entrar em ",
+    [
+      "game"
+    ]
+  ],
+  "42c0af796e3ef133": "O jogo ainda está sendo adicionado. Tente de novo em instantes.",
+  "5aea825144b66949": "Cada um tem a própria cópia e envia as mudanças quando quiser.",
+  "c8a8ca9731495a25": "Entrar",
+  "c77c71823a23d889": "Jogar o jogo de um amigo executa o código dele neste computador, então só entre em jogos de pessoas em quem você confia.",
+  "89e82f54ea192e67": "Procurando convites…",
+  "f9942b200c914d33": "Nenhum convite ainda. Envie ao seu amigo seu nome do GitHub:",
+  "2ffcae80f58529b3": "Esperando outro jogo? Envie ao seu amigo seu nome do GitHub:",
+  "e70c1601967b3311": "Você entrou! O jogo está neste computador.",
+  "94d514501fc3f7f7": "Aperte Amigos no painel do jogo para enviar suas mudanças ou pegar as dele. Nada é enviado até você fazer isso.",
+  "e62ecf569891f369": "Abrir jogo",
   "aac28a6b36c19dec": "Glitchy está trabalhando",
   "d30c951fbdc85065": "Glitchy está em espera",
   "781f2df683b1146d": "Veja quem está fazendo o quê. Clique para mostrar ou ocultar a equipe.",
@@ -24988,7 +25263,6 @@
   "568408f2707e5ea0": "O Build mostra as primeiras 32 versões da lista.",
   "7cbc6af19b3b33dd": "A versão padrão escolhida não está na lista, por isso o Build escolheu outra.",
   "e47656cc6dc86ee8": "A pasta deste jogo aponta para um local que não está disponível. Se estiver em outra unidade, conecte-a e verifique novamente.",
-  "9ec433045537acfc": "Verificar novamente",
   "49bc8b2d6d57b853": "Em um jogo conectado, use o botão “Feedback” ou a tecla mostrada nele para ajustar os controles em tempo real.",
   "e0806bcc8d0a4378": [
     "Em um jogo conectado, pressione ",
@@ -33223,7 +33497,6 @@
   ],
   "6d08f0285e2bbf34": "Adicionar pasta",
   "b7820a37d8ff1918": "Os repositórios dentro desta pasta fazem parte do projeto assim que estão lá. Adicione uma pasta para trazer um de outro lugar.",
-  "111a44209dc6e701": "Remover",
   "daafb41c2b3c066f": "No arquivo de workspace",
   "2c5c798252f91fdc": "Adicionar",
   "7e4d1ce9725c2327": "Rastreie um repositório ou uma pasta em qualquer lugar da máquina deste projeto.",
@@ -36330,7 +36603,6 @@
   "4411516c61edff34": "Concluir depois",
   "9d6000103f37b142": "Atualizar assistente",
   "acd359d081f9b33f": "Instalar assistente",
-  "cb1660ea32c16e1b": "Trabalhando…",
   "ce52da61e7bb0e7f": "Atualizar extensão",
   "1a0d358aa1047145": "Instalar extensão",
   "0c1f60d765cfddd3": "Ativar extensão",
@@ -36560,8 +36832,6 @@
     },
     " está definido no servidor, então substitui a conta escolhida aqui até ser removido."
   ],
-  "4cdbd7e464b7ab7b": "A API da área de transferência não está disponível ao copiar o código de login.",
-  "8379d108a0f6c0ab": "Falha ao copiar o código de login para a área de transferência.",
   "b6c819c0deae0663": "Conta do GitHub conectada",
   "67896b614e2bb340": "Mostrar conta",
   "594fa01cbad3b4d8": "Ocultar conta",
@@ -36575,7 +36845,6 @@
       "i": 1
     }
   ],
-  "a9d6996c73500a5c": "Copiar código e abrir o GitHub",
   "31afa371004d5c12": [
     "Aguardando aprovação · o código expira às ",
     {

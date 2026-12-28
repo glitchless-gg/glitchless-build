@@ -30,6 +30,7 @@ import { RailTools } from "./GameRail";
 import { assetEnvironment } from "~/state/assets";
 import { environmentProjects, projectEnvironment } from "~/state/projects";
 import { environmentSession } from "~/state/session";
+import { environmentCatalog } from "~/connection/catalog";
 import { liveShellEnvironmentIdsAtom } from "~/state/shell";
 import type { PlayVersion } from "@t3tools/contracts";
 import { ToastProvider } from "../ui/toast";
@@ -346,7 +347,7 @@ it("replays an exact Studio checkpoint once, rejecting expired, revoked and stal
     await screen.getByRole("button", { name: "Play saved" }).click();
     expect(heads).toHaveBeenCalledWith(registry, {
       environmentId,
-      input: { projectIds: [projectId] },
+      input: { projectIds: [projectId], native: true },
     });
     expect(calls.mock.calls).toHaveLength(before);
     const state = studioPlayState(selected.mock.calls.at(-1)![0]);
@@ -369,6 +370,147 @@ it("replays an exact Studio checkpoint once, rejecting expired, revoked and stal
   await screen.rerender(studio);
   await screen.rerender(gameView("b"));
   expect(launches()).toHaveLength(2);
+});
+
+it("opens a native game from Studio once, in the version its own Play would pick", async () => {
+  const { environmentId, id: projectId } = game;
+  const ref = scopeThreadRef(environmentId, ThreadId.make("studio"));
+  const thread = {
+    environmentId,
+    projectId,
+    id: ref.threadId,
+    worktreePath: null,
+    archivedAt: null,
+    deletedAt: null,
+  };
+  const target = new PrimaryConnectionTarget({
+    environmentId,
+    label: "Preview",
+    httpBaseUrl: location.origin,
+    wsBaseUrl: "ws://localhost",
+  });
+  const fixed = { skipInitialRun: true };
+  const registry = AtomRegistry.make({
+    defaultIdleTTL: 60_000,
+    initialValues: [
+      Atom.initialValue(projectEnvironment.launchGame.permissionAtom(environmentId), true, fixed),
+      Atom.initialValue(liveShellEnvironmentIdsAtom, new Set([environmentId]), fixed),
+      Atom.initialValue(
+        environmentSession.preparedConnectionValueAtom(environmentId),
+        Option.some({
+          target,
+          environmentId,
+          label: target.label,
+          httpBaseUrl: target.httpBaseUrl,
+          socketUrl: target.wsBaseUrl,
+          httpAuthorization: null,
+        }),
+        fixed,
+      ),
+      Atom.initialValue(
+        environmentProjects.projectAtom(scopeProjectRef(environmentId, projectId)),
+        game,
+        fixed,
+      ),
+      Atom.initialValue(
+        environmentSession.sessionStateAtom(environmentId),
+        AsyncResult.success<AuthSessionState>({
+          authenticated: true,
+          scopes: AuthStandardClientScopes,
+          auth: {
+            policy: "remote-reachable",
+            bootstrapMethods: ["one-time-token"],
+            sessionMethods: ["bearer-access-token"],
+            sessionCookieName: "t3_session",
+          },
+        }),
+        fixed,
+      ),
+    ],
+  });
+  using _registry = { [Symbol.dispose]: () => registry.dispose() };
+  using _heads = vi
+    .spyOn(projectEnvironment.playableHeads, "run")
+    .mockImplementation(() => Effect.succeed([{ projectId, native: true as const }]));
+  using launch = vi
+    .spyOn(projectEnvironment.launchGame, "run")
+    .mockImplementation(() => Effect.succeed("opened" as const));
+  const selected = vi.fn<(target: StudioPlayTarget) => void>();
+  function Studio() {
+    const target = useStudioPlay([thread])(thread);
+    return target && <button onClick={() => selected(target)}>Play</button>;
+  }
+  const studio = () => (
+    <RegistryContext.Provider value={registry}>
+      <Studio />
+    </RegistryContext.Provider>
+  );
+  const level: PlayVersion = {
+    id: "main",
+    name: "Main game",
+    engine: "unreal",
+    path: "Orchard.uproject",
+    stamp: "a".repeat(16),
+    preferred: true,
+  };
+  const gameView = (pending: boolean) => (
+    <RegistryContext.Provider value={registry}>
+      <GameContext value={{ game, threadRef: ref, project: "unreal", playVersions: [level] }}>
+        <GamePlayProvider
+          enabled
+          isServerThread
+          cwd={game.workspaceRoot}
+          versionLookup={pending ? "pending" : "ready"}
+          routes={pending ? [] : [level]}
+          primary={pending ? undefined : level}
+          scripts={[]}
+          canOperateTerminal
+          canOperateThread
+          previewTabId={null}
+          onRun={vi.fn()}
+          saveProjectScript={vi.fn()}
+          updateProjectScript={vi.fn()}
+          deleteProjectScript={vi.fn()}
+        >
+          <span>Thread</span>
+        </GamePlayProvider>
+      </GameContext>
+    </RegistryContext.Provider>
+  );
+  await using screen = await render(gameView(false));
+  expect(launch).not.toHaveBeenCalled();
+  // Loading the real, empty catalog drops the seeded live connection if Studio already read it.
+  await vi.waitFor(() =>
+    expect(registry.get(environmentCatalog.catalogValueAtom).isReady).toBe(true),
+  );
+  const press = async () => {
+    await screen.getByRole("button", { name: "Play" }).click();
+    const state = studioPlayState(selected.mock.calls.at(-1)![0]);
+    await act(() => screen.router!.navigate({ to: "/", state }));
+  };
+  await screen.rerender(studio());
+  await press();
+  await screen.rerender(gameView(true));
+  expect(launch).not.toHaveBeenCalled();
+  await screen.rerender(gameView(false));
+  await vi.waitFor(() => expect(launch).toHaveBeenCalledOnce());
+  expect(launch.mock.calls[0]![1].input).toEqual({
+    projectId,
+    threadId: ref.threadId,
+    id: level.id,
+    stamp: level.stamp,
+  });
+  await screen.rerender(studio());
+  await screen.rerender(gameView(false));
+  expect(launch).toHaveBeenCalledOnce();
+
+  await screen.rerender(studio());
+  await press();
+  {
+    using _later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
+    await screen.rerender(gameView(false));
+  }
+  expect(launch).toHaveBeenCalledOnce();
 });
 
 it("keeps the game isolated and alive on resize or URL refresh, until restart", async () => {

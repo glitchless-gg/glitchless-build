@@ -46,6 +46,15 @@ import {
   PeerLinkThreadItemInput,
   PeerLinkThreadReadError,
 } from "./peerLink.ts";
+import {
+  GameFriendsAction,
+  GameFriendsError,
+  GameFriendsOffer,
+  GameFriendsPerson,
+  GameFriendsPreview,
+  GameFriendsView,
+  GameFriendsWatchInput,
+} from "./gameFriends.ts";
 import { GameComputers, GameSyncError, GameSyncInput } from "./gameSync.ts";
 import {
   ChatGptReconnectProfileInput,
@@ -560,6 +569,11 @@ export const WS_METHODS = {
   projectsGameLibrary: "projects.gameLibrary",
   projectsSyncGame: "projects.syncGame",
   projectsGameComputers: "projects.gameComputers",
+  projectsFriends: "projects.friends",
+  projectsFriendsAct: "projects.friendsAct",
+  projectsFriendsPreview: "projects.friendsPreview",
+  projectsFriendsFind: "projects.friendsFind",
+  projectsFriendsOffers: "projects.friendsOffers",
   projectsUndoHistoryUsage: "projects.undoHistoryUsage",
   projectsUndoStatus: "projects.undoStatus",
   projectsUndoChange: "projects.undoChange",
@@ -1937,9 +1951,19 @@ export const PlayableCheckpoint = Schema.Struct({
 });
 export type PlayableCheckpoint = typeof PlayableCheckpoint.Type;
 // Studio gets only the last saved ref. Play revalidates its history before opening a copy.
+// `native` asks for games that open in an engine too: older clients require a commit in every row.
 const WsProjectsPlayableHeadsRpc = Rpc.make(WS_METHODS.projectsPlayableHeads, {
-  payload: Schema.Struct({ projectIds: Schema.Array(ProjectId).check(Schema.isMaxLength(128)) }),
-  success: Schema.Array(Schema.Struct({ projectId: ProjectId, commit: PlayableCommit })),
+  payload: Schema.Struct({
+    projectIds: Schema.Array(ProjectId).check(Schema.isMaxLength(128)),
+    native: Schema.optionalKey(Schema.Boolean),
+  }),
+  success: Schema.Array(
+    Schema.Struct({
+      projectId: ProjectId,
+      commit: Schema.optionalKey(PlayableCommit),
+      native: Schema.optionalKey(Schema.Literal(true)),
+    }),
+  ),
   error: EnvironmentAuthorizationError,
 });
 const WsProjectsPlayableRpc = Rpc.make(WS_METHODS.projectsPlayable, {
@@ -1964,6 +1988,33 @@ const WsProjectsGameComputersRpc = Rpc.make(WS_METHODS.projectsGameComputers, {
   success: GameComputers,
   error: EnvironmentAuthorizationError,
   stream: true,
+});
+const friendsError = Schema.Union([GameFriendsError, EnvironmentAuthorizationError]);
+const WsProjectsFriendsRpc = Rpc.make(WS_METHODS.projectsFriends, {
+  payload: GameFriendsWatchInput,
+  success: GameFriendsView,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+// Long actions start and return. Their progress is on `projects.friends`.
+const WsProjectsFriendsActRpc = Rpc.make(WS_METHODS.projectsFriendsAct, {
+  payload: GameFriendsAction,
+  error: friendsError,
+});
+const WsProjectsFriendsPreviewRpc = Rpc.make(WS_METHODS.projectsFriendsPreview, {
+  payload: Schema.Struct({ projectId: ProjectId }),
+  success: GameFriendsPreview,
+  error: friendsError,
+});
+const WsProjectsFriendsFindRpc = Rpc.make(WS_METHODS.projectsFriendsFind, {
+  payload: Schema.Struct({ name: Schema.String.check(Schema.isMaxLength(39)) }),
+  success: GameFriendsPerson,
+  error: friendsError,
+});
+const WsProjectsFriendsOffersRpc = Rpc.make(WS_METHODS.projectsFriendsOffers, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(GameFriendsOffer),
+  error: friendsError,
 });
 // Reads the project's whole Git folder, for up to a minute: only when someone asks.
 const WsProjectsUndoHistoryUsageRpc = Rpc.make(WS_METHODS.projectsUndoHistoryUsage, {
@@ -3314,6 +3365,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsAssetBoardRpc,
   WsProjectsSyncGameRpc,
   WsProjectsGameComputersRpc,
+  WsProjectsFriendsRpc,
+  WsProjectsFriendsActRpc,
+  WsProjectsFriendsPreviewRpc,
+  WsProjectsFriendsFindRpc,
+  WsProjectsFriendsOffersRpc,
   WsProjectsUndoHistoryUsageRpc,
   WsProjectsUndoStatusRpc,
   WsProjectsUndoChangeRpc,

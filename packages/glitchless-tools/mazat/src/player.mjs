@@ -1,3 +1,4 @@
+import { applyHybrid } from "glitchless-hybrid";
 import * as T from "three";
 import { eyesAt, lightIrises } from "glitchless-performance";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -26,7 +27,9 @@ async function show() {
   if (!model?.humanoid) throw Error("The model is missing its VRM humanoid.");
   applyMazatStyle(model, gltf.parser.json);
   model.userData?.setPS2Light?.(settings.light);
-  if (settings.style === "Anime" && !settings.imported) lightIrises(model, settings.eyeColor);
+  const trim = settings.hybrid ? applyHybrid(T, model, settings) : undefined;
+  if (!settings.hybrid && settings.style === "Anime" && !settings.imported)
+    lightIrises(model, settings.eyeColor);
   const eyes = ["leftEye", "rightEye"]
     .map((n) => model.humanoid.getRawBoneNode(n))
     .filter(Boolean)
@@ -155,6 +158,7 @@ async function show() {
       if (expr.getExpression("blink")) expr.setValue("blink", gaze.blink);
     }
     model.update(playing ? dt : 0);
+    trim?.(playing ? dt : 0);
     q.setFromEuler(angles.set(gaze.pitch, gaze.yaw, 0));
     for (const [eye, base] of eyes) eye.quaternion.copy(base).premultiply(q);
     controls.update(dt);

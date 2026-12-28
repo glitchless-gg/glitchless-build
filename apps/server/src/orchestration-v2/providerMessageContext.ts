@@ -14,6 +14,7 @@ import {
   gameReplyContext,
   requestsCrewStatus,
 } from "@t3tools/shared/glitchlessCrew";
+import { attachedVideoGuide, videoMimeType } from "@t3tools/shared/video";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type { ProjectionStoreV2Shape } from "./ProjectionStore.ts";
@@ -133,7 +134,10 @@ export const providerMessageContext = Effect.fn("providerMessageContext")(functi
 ) {
   const creator =
     message.createdBy === "user" && !message.scheduledTaskId && !message.context?.guest;
-  const body = withMessageSenderNote(
+  const showsVideo =
+    !message.text.startsWith("/") &&
+    message.attachments.some((item) => item.type === "file" && videoMimeType(item) !== null);
+  const text = withMessageSenderNote(
     message,
     projectComposerContextForProvider({
       text: message.text,
@@ -141,6 +145,7 @@ export const providerMessageContext = Effect.fn("providerMessageContext")(functi
       localPlaytest: creator ? message.context?.localPlaytest : undefined,
     }),
   );
+  const body = showsVideo ? [text, attachedVideoGuide].filter(Boolean).join("\n\n") : text;
   if (
     !creator ||
     message.senderThreadId ||

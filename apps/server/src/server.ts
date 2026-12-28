@@ -221,6 +221,8 @@ import * as EnvironmentAuthPolicy from "./auth/EnvironmentAuthPolicy.ts";
 import * as CloudHttp from "./cloud/http.ts";
 import * as GuestHttp from "./guest/http.ts";
 import * as LinkThreadHttp from "./peer/linkThreadHttp.ts";
+import * as GameFriends from "./friends/GameFriends.ts";
+import * as GitHubAccess from "./friends/GitHubAccess.ts";
 import * as GameSync from "./gameSync/GameSync.ts";
 import * as GameSyncHttp from "./gameSync/http.ts";
 import * as CloudLink from "./cloud/CloudLink.ts";
@@ -1041,6 +1043,8 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provideMerge(GameSync.layer),
     ),
   ),
+  // Shares games with friends, from the game panel and /mcp.
+  Layer.provide(GameFriends.layer.pipe(Layer.provide(GitHubAccess.layer))),
   // Links agents ask for: shown in a thread from /mcp, answered over WebSocket.
   Layer.provide(PeerLinkRequests.layer),
   // Moving a thread to a linked environment, from Settings, menus and agents,

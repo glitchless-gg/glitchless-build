@@ -131,6 +131,7 @@ export async function turntable(root) {
   try {
     return await esbuild.build({
       alias: {
+        "glitchless-hybrid": NodeURL.fileURLToPath(new URL("hybrid.mjs", import.meta.url)),
         "glitchless-performance": NodeURL.fileURLToPath(
           new URL("performance.mjs", import.meta.url),
         ),

@@ -24,10 +24,10 @@ const allowed = {
   inspect: ["source"],
   motions: ["query", "offset"],
   retune: ["source"],
-  make: ["recipe", "source", "patch", "out", "motion"],
+  make: ["recipe", "source", "patch", "out", "motion", "hybrid"],
   reference: ["reference"],
   editor: ["source", "recipe", "patch", "reference"],
-  live: ["method", "revision", "frame", "patch", "out", "motion"],
+  live: ["method", "revision", "frame", "patch", "out", "motion", "hybrid"],
   close: [],
 };
 export const fields = (z) => ({
@@ -45,6 +45,12 @@ export const fields = (z) => ({
     ),
   patch: z.record(z.string(), z.unknown()).optional(),
   out: z.string().max(512).optional().describe("A new character folder."),
+  hybrid: z
+    .union([z.boolean(), z.record(z.string(), z.unknown())])
+    .optional()
+    .describe(
+      "True for featured Anime shading. Or pass {ornament,panels,cloth,selfCollision,coverage,trim,accent,fabric}. Use on make or live save.",
+    ),
   motion: z
     .union([z.string().max(512), z.record(z.string(), z.unknown())])
     .optional()
@@ -70,7 +76,7 @@ export const fields = (z) => ({
     .describe("Only after approval to install the pinned Mazat library and dependencies once."),
 });
 export const description =
-  "Make, inspect or revise anime, chibi or PS2 VRMs. Check status, options and pieces. Make with recipe or source and a fresh out. Find clips with motions. Pass motion as a profile or JSON path. Import preview.mjs for Build, open play.html offline or run node UE/launch.mjs for Unreal 5.9. Retune from Hero/motion/profile.json to update all players. For the private editor, wait for Allow agent edits, use live inspect and the current revision for one edit at a time. Close when done. No provider keys.";
+  "Make, inspect or revise anime, chibi or PS2 VRMs. Check status, options and pieces. Make with recipe or source and a fresh out. Use hybrid for featured native Anime looks in Three.js and UE. Find clips with motions. Pass motion as a profile or JSON path. Import preview.mjs for Build, open play.html offline or run node UE/launch.mjs for Unreal 5.9. Retune from Hero/motion/profile.json to update all players. For the private editor, wait for Allow agent edits, use live inspect and the current revision for one edit at a time. Close when done. No provider keys.";
 export function result(value) {
   const { image, ...data } = value;
   return {
@@ -124,7 +130,7 @@ export function createSession(game, { scoped = true } = {}) {
         throw Error("Choose a new folder name with letters, numbers, underscores or hyphens.");
       const motion =
         typeof a.motion === "string" ? await profileFile(await source(a.motion)) : a.motion;
-      const saved = await saveCharacter(obj, NodePath.resolve(game, out), edit, motion);
+      const saved = await saveCharacter(obj, NodePath.resolve(game, out), edit, motion, a.hybrid);
       return {
         ...saved,
         directory: scoped ? NodePath.relative(game, saved.directory) : saved.directory,
@@ -191,7 +197,8 @@ export function createSession(game, { scoped = true } = {}) {
         exact(a, [
           "method",
           ...(method === "inspect" ? [] : ["revision"]),
-          ...({ view: ["frame"], update: ["patch"], save: ["out", "motion"] }[method] ?? []),
+          ...({ view: ["frame"], update: ["patch"], save: ["out", "motion", "hybrid"] }[method] ??
+            []),
         ]);
         if (method !== "inspect" && !Number.isSafeInteger(revision))
           throw Error("Use the latest inspected revision.");

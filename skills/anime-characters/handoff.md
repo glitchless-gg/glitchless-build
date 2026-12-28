@@ -277,3 +277,40 @@ Use bindCuffs for compatible loose garment sections. Pin near the elbow, increas
 ## Maintenance
 
 Use check-updates for a read-only GitHub comparison. Review the upstream creator, editor hooks, project schema, library manifest, license and engine loaders before changing the commit and kit version. Rebuild in a separate directory. Test an old project, all builds, a current VRM import, browser undo and disconnect before changing the default. Keep earlier working files until verified.
+
+## Live garment physics
+
+For a featured native Anime hero start with `"hybrid":{"coverage":"garment","cloth":"flow"}`. Add `"panels":"auto"` only when the design calls for embroidered side panels. Choose structured for heavier fabric or off for skin weights. Use a fresh export and check hybrid.layers in character.json. Retune keeps the fit. The bare VRM retains the original look.
+
+The fitter reads the indexed triangles for each compatible section. It ties duplicate seam vertices, anchors fitted areas and varies freedom toward loose hems and sleeve ends. It recognizes named clothing parts such as skirts, linings, sashes, cuffs and coats. It skips unsupported sections including vertex-tinted materials, sections over 12,000 referenced vertices and pieces without a suitable loose region. Shoes and rigid accessories stay skinned. Inspect the actual result before claiming coverage.
+
+### Three.js
+
+Use one pose writer per 1/60 s step. actor.advance(input, dt) handles normal movement. For a planted strike use swordRig(actor, weapon) and its update method. Both update the cloth automatically. For a custom layer use `const state = actor.advance(input, dt, true)`, finish the layer, update the VRM and call `actor.trim?.(dt, state.dash)` once. Call `actor.cloth?.reset()` on cuts or respawn.
+
+The sword rig binds a capsule along local +Y using the weapon bounds. Fit custom geometry with its grip at zero. Measure the blade in weapon-local units. For example, `swordRig(actor, weapon, {cloth:{base:0.1,tip:0.94,radius:0.035}})`. For your own weapon driver call `actor.cloth?.bindWeapon(weapon, options)` once after equipping, update the transform before cloth and use bindWeapon(null) to detach. Hide unused weapons. One weapon is active at a time.
+
+Use actor.cloth?.setEnabled(false) for a skin-only comparison and true to resume. For the previous panel-only behavior export with coverage panels and detach the collider after binding. At 60 Hz, peak and garmentPeak are maximum offsets in metres. contacts counts particle contacts in the last update, garmentContacts counts those on underlying layers and their difference counts contacts on embroidered panels.
+
+### Unreal 5.9
+
+Run `node Hero/UE/launch.mjs --sword --test` and repeat with --panels-only for the previous panel simulation without blade contact. Use --no-cloth for skin weights. Save separate captures between runs. Omit --sword for locomotion. Native flags are -PanelsOnly and -NoPanelCloth. PoseCheck logs panel and garment displacement in centimetres plus contacts. Keep SourceArt/cloth.json beside motion.json, including when migrating runtime data. Without it the skinned sections remain visible.
+
+The practice pawn uses the real hand pose and the imported sword bounds along local +Z in centimetres. For a custom prop set BladeBase, BladeTip and Sweep.Radius in EquipSword. Keep the final pose, sword transform and simulation step in that order. The procedural layers reuse the garment paint and ink materials.
+
+### Review
+
+Compare the same camera, profile and pose. Run, jump, turn, stop, parry and perform a low slash. Inspect the forearms, cuffs, waist, underlayers and hem at normal speed and half speed. Check that contact stops after the blade clears. Use a narrower radius or move the capsule start beyond the guard for persistent sleeve contacts. Profile the final cast on target hardware.
+
+This is a 60 Hz particle solver with limb capsules, a flat floor and up to 12 blade samples per tick. Contact is one-way and cosmetic. Keep combat damage and parry timing separate. Fast motion, sparse triangles, alpha-cut fabric and overlapping layers can give false contacts or visible clipping. There is no arbitrary world collision or force feedback to the sword. Supply terrain height separately for slopes.
+
+### Checking cloth separation
+
+Make a fresh export to upgrade older players. Use `"hybrid":{"cloth":"flow","selfCollision":true}` for mobile fabric. The boolean defaults to true for new cloth exports. Plain hybrid shading alone adds no cloth. Retuning a motion profile keeps the exported cloth settings.
+
+1. Match the camera, character, gear, motion profile and inputs. Start each take at the same pose. Keep the sword and underlying garment active for both takes.
+2. In Three.js set `actor.cloth.selfCollision` to false for the baseline or true for the new pass, then call `actor.cloth.reset()` before replay. Check that actor.cloth exists first. After stepping, sample `actor.cloth.audit()` for diagnostics only.
+3. In Unreal run `node Hero/UE/launch.mjs --sword --test --no-self-collision`, save the captures, then repeat without the final switch. The native switch is `-NoSelfCollision`. Check PoseCheck in Saved/MotionCheck.log. A switch cannot restore layers omitted at export.
+4. Inspect the side view during a deep cut and recovery. Watch the embroidered edges, skirt lining, sleeves and leg clearance in motion. For timing use normal gameplay without captures or audit queries. Warm up both paths, alternate the order and compare frame times at the same resolution.
+
+The solver pushes apart mobile cloth points within and across layers, skips nearby rest neighbours and anchors, and checks a fitted skirt surface behind each compatible panel. Fitted sleeves have less travel near the elbow than at the cuff. The final pass restores blade and floor clearance. Prefer clean sleeve silhouettes over the lowest particle count when inner and outer surfaces are designed to sit close together. At reference scale, `overlaps` counts sampled pairs originally at least 25 mm apart that now lie within 9.36 mm. `crossings` counts backing constraints short by more than 12 mm. Counts can include hidden fabric and repeated contacts. Inspect the video even when the counts reach zero. Sparse triangles, fast swings and pinned sections can still intersect between samples. Check the underlying fit first, then try structured cloth or remove a redundant layer.

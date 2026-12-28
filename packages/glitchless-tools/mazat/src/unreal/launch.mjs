@@ -27,7 +27,7 @@ const sword = args.includes("--sword");
 const baseline = args.includes("--baseline");
 if (args.includes("--help")) {
   console.log(
-    "node launch.mjs [--sword [--side] [--trail] [--baseline]] [--prepare | --test [--all-frames] [--hd]] [--build] [--import]\nSet UE_ROOT to the UE 5.9 installation. Launch with no flags to play. --baseline requires --sword --test.",
+    "node launch.mjs [--no-cloth | --panels-only | --no-self-collision] [--sword [--side] [--trail] [--baseline]] [--prepare | --test [--all-frames] [--hd]] [--build] [--import]\nSet UE_ROOT to the UE 5.9 installation. Launch with no flags to play. --baseline requires --sword --test.",
   );
   process.exit(0);
 }
@@ -43,6 +43,9 @@ if (
         "--sword",
         "--side",
         "--baseline",
+        "--no-cloth",
+        "--panels-only",
+        "--no-self-collision",
         "--hd",
         "--trail",
       ].includes(a),
@@ -157,6 +160,9 @@ if (!args.includes("--prepare")) {
     args.includes("--hd") ? "-ResY=1440" : "-ResY=900",
     "-NoScreenMessages",
   ];
+  if (args.includes("--panels-only")) game.push("-PanelsOnly");
+  if (args.includes("--no-self-collision")) game.push("-NoSelfCollision");
+  if (args.includes("--no-cloth")) game.push("-NoPanelCloth");
   if (sword) game.push("-SwordMode");
   if (baseline) game.push("-SwordBaseline");
   if (args.includes("--trail")) game.push("-SwordTrail");

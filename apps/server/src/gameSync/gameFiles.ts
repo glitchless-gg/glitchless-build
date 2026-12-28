@@ -11,6 +11,8 @@ import * as Schema from "effect/Schema";
 const STAGE = ".glitchless/runs/sync";
 /** Versions a sync would otherwise have replaced or deleted. */
 export const SET_ASIDE = ".glitchless/other-computer";
+/** The same for a friend's versions. */
+export const FRIEND_ASIDE = ".glitchless/from-friend";
 
 const MAX_FILES = 250_000;
 const HASHERS = 4;
@@ -62,7 +64,7 @@ const skippedAnywhere = (name: string) => {
   );
 };
 const skippedPath = (path: string) =>
-  /(?:^|\/)\.glitchless\/(?:runs|other-computer)(?:\/|$)/i.test(path) ||
+  /(?:^|\/)\.glitchless\/(?:runs|other-computer|from-friend)(?:\/|$)/i.test(path) ||
   /(?:^|\/)\.next\/cache(?:\/|$)/i.test(path);
 
 /** Folders an engine rebuilds. Each computer keeps its own, so the next build there is warm. */
@@ -269,6 +271,11 @@ export async function missingContents(
   });
   let bytes = 0;
   for (const size of missing.values()) bytes += size;
+  await requireRoom(root, bytes);
+  return missing;
+}
+
+export async function requireRoom(root: string, bytes: number): Promise<void> {
   const disk = await NodeFSP.statfs(root).catch(() => undefined);
   // Leave a gigabyte: a full system disk stops far more than this copy.
   if (disk && bytes > 0 && disk.bavail * disk.bsize < bytes + 1024 ** 3)
@@ -276,7 +283,18 @@ export async function missingContents(
       reason: "disk_full",
       message: `This game needs ${Math.ceil(bytes / 1024 ** 3)} GB more free space.`,
     });
-  return missing;
+}
+
+/** Moves a file already on the game's disk to where `applyChanges` looks for contents. */
+export async function stageFile(
+  root: string,
+  from: string,
+): Promise<{ hash: string; size: number }> {
+  await NodeFSP.mkdir(NodePath.join(root, STAGE), { recursive: true });
+  const hash = await hashFile(from, Buffer.allocUnsafe(READ_BYTES));
+  const { size } = await NodeFSP.stat(from);
+  await NodeFSP.rename(from, stagePath(root, hash));
+  return { hash, size };
 }
 
 /** One body carries many files: small files one by one would spend the copy on round trips. */
@@ -580,6 +598,19 @@ export const isFolder = (path: string) =>
     (stat) => stat.isDirectory(),
     () => false,
   );
+
+export const isPresent = (path: string) =>
+  NodeFSP.lstat(path).then(
+    () => true,
+    () => false,
+  );
+
+export const ensureFolder = async (path: string) => {
+  await NodeFSP.mkdir(path, { recursive: true });
+};
+
+export const copyInside = (from: string, to: string) =>
+  NodeFSP.copyFile(from, to, NodeFS.constants.COPYFILE_FICLONE);
 
 export const sourceKey = (...parts: readonly string[]) =>
   NodeCrypto.createHash("sha256").update(parts.join("\0")).digest("hex").slice(0, 32);

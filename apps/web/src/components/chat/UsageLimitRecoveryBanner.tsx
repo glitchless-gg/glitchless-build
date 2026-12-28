@@ -2,6 +2,7 @@ import { T, msg, useGT } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m, type MessageResolver } from "~/i18n/messages";
 import {
+  type EnvironmentId,
   type OrchestrationV2LimitRecovery,
   type OrchestrationV2LimitRecoveryUpdate,
   type RunId,
@@ -12,6 +13,7 @@ import { limitRecoveryOwnsSnooze } from "@t3tools/client-runtime/state/thread-ex
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,
+  type instanceResetCredits,
 } from "@t3tools/shared/usageLimits";
 import { GaugeIcon } from "lucide-react";
 import { useState } from "react";
@@ -21,10 +23,15 @@ import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { Button, InlineButton } from "../ui/button";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { toastManager } from "../ui/toast";
+import { ResetCredits } from "../usage/UsageLimits";
+import { ComposerBanner } from "./ComposerBanner";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { copyAdminRequest } from "./ThreadErrorBanner";
 
 type RecoveryProps = {
+  environmentId: EnvironmentId;
+  resetCredits: ReturnType<typeof instanceResetCredits>;
+  onResume: (() => void) | undefined;
   runId: RunId;
   errorCode: string | null;
   resetAt: string | null;
@@ -120,6 +127,20 @@ function usageLimitRecoveryBannerItem(
       title: resolve(msg("Usage limit reached")),
       description: resetDescription,
       actions: recoveryActions,
+      ...(props.resetCredits && !resetPassed
+        ? {
+            children: (
+              <ComposerBanner.Body className="pb-1.5 empty:hidden">
+                <ResetCredits
+                  environmentId={props.environmentId}
+                  {...props.resetCredits}
+                  now={Date.now()}
+                  onResume={props.onResume}
+                />
+              </ComposerBanner.Body>
+            ),
+          }
+        : {}),
     };
   }
   // OpenAI's partner guidelines specify this ChatGPT notice and its actions.

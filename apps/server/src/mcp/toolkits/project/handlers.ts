@@ -67,6 +67,7 @@ import {
 } from "../../threadAccess.ts";
 import { ThreadToolkit } from "../thread/tools.ts";
 import { ProjectToolkit } from "./tools.ts";
+import { readFriends, syncFriends } from "./friends.ts";
 import { readUndo, updateUndo } from "./undo.ts";
 
 const isAboveCeilingError = Schema.is(OrchestratorRuntimeModeAboveCeilingError);
@@ -863,6 +864,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
       return {
         ...(yield* withSavedProjectSettings)(result.value),
         ...(yield* readUndo(projectId, input.scanUndo === true)),
+        ...(yield* readFriends(projectId)),
       };
     }),
   ),
@@ -934,7 +936,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
       const projects = yield* Project.ProjectService;
       const context = yield* readCaller();
       const projectId = yield* resolveProjectId(context, input.projectId);
-      const { undo, ...update } = input;
+      const { undo, friends, ...update } = input;
       const changedUndo =
         undo === undefined
           ? {}
@@ -943,7 +945,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         ([key, value]) => key !== "projectId" && key !== "environmentId" && value !== undefined,
       );
       const updated =
-        undo !== undefined && !changesProject
+        (undo !== undefined || friends !== undefined) && !changesProject
           ? yield* projects.getById(projectId).pipe(
               Effect.mapError(unavailable),
               Effect.flatMap(
@@ -956,10 +958,13 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           : yield* projects
               .update({ ...update, projectId, commandId: yield* newCommandId() })
               .pipe(Effect.mapError(projectFailure));
+      const synced = friends === undefined ? {} : yield* syncFriends(projectId, friends);
       return {
         ...(yield* withSavedProjectSettings)(updated),
         ...(yield* readUndo(projectId, false)),
         ...changedUndo,
+        ...(yield* readFriends(projectId)),
+        ...synced,
       };
     }),
   ),

@@ -1,3 +1,4 @@
+import { openJoinGame } from "./games/joinGameStore";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -67,6 +68,7 @@ import {
   FileSearchIcon,
   FolderGit2Icon,
   Gamepad2Icon,
+  HandshakeIcon,
   GiftIcon,
   LayoutGridIcon,
   FolderIcon,
@@ -1372,6 +1374,23 @@ function OpenCommandPaletteDialog(props: {
         keepOpen: true,
         run: async () => {
           startNewProject(environmentId, environmentId);
+        },
+      });
+    }
+
+    if (
+      environments.find((candidate) => candidate.environmentId === environmentId)?.serverConfig
+        ?.environment.capabilities.gameFriends
+    ) {
+      sourceItems.push({
+        kind: "action",
+        value: `action:add-project:${environmentId}:friend`,
+        searchTerms: ["join", "friend", "invite", "together", "shared", "github", "multiplayer"],
+        title: gt`Join a friend’s game`,
+        description: gt`Open a game someone shared with you`,
+        icon: <HandshakeIcon className={ITEM_ICON_CLASS} />,
+        run: async () => {
+          openJoinGame(environmentId);
         },
       });
     }

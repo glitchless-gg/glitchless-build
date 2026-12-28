@@ -509,6 +509,17 @@ export async function discoverPlayVersions(
   };
 }
 
+/** Whether the game's own Play opens an engine or app. A stray app beside a web game doesn't count. */
+export async function playsNatively(cwd: string, platform?: NodeJS.Platform) {
+  const { versions } = await discoverPlayVersions(cwd, platform);
+  const preferred = versions.find((version) => version.preferred);
+  if (preferred) return preferred.engine !== "web" || preferred.action !== undefined;
+  return (
+    versions.some(({ engine }) => engine !== "web" && engine !== "custom") &&
+    !versions.some(({ engine }) => engine === "web")
+  );
+}
+
 export const isPlayMap = (path: string) => path === mapPath;
 
 const problemText: Record<PlayVersionProblem["reason"], string> = {

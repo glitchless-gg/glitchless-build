@@ -149,9 +149,17 @@ col+=.035*rim*float3(1.,.81,.73)*saturate(light+.5);
 float band=smoothstep(.9,.965,strand)*(1.-smoothstep(.035,.078,abs(Nrm.z-.48)));
 col+=float3(.077,.049,.037)*band*smoothstep(.25,.48,light);
 """
+        kind = d.get("hybrid")
         if d["iris"]:
             params["uv"] = (node("TextureCoordinate", -850, 480), "")
-            code += (src / "Iris.ush").read_text()
+            code += (src / ("Hybrid_iris.ush" if kind == "iris" else "Iris.ush")).read_text()
+        elif kind in ("hair", "skin", "cloth"):
+            local = node("PreSkinnedPosition", -1350, 540)
+            vertex = node("VertexInterpolator", -980, 540)
+            if not api.connect_material_expressions(local, "", vertex, ""):
+                raise RuntimeError("Missing bind position")
+            params["RestPoint"] = (vertex, "")
+            code += "float3 bindPos=RestPoint.xzy*.01;\n" + (src / ("Hybrid_" + kind + ".ush")).read_text()
         shade("Toon shading", code + "\nreturn col*" + str(float(spec["light"]["intensity"])/100) + ";", **params)
     save(mat)
     slot.set_editor_property("material_interface",mat)

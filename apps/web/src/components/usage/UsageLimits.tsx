@@ -287,16 +287,19 @@ export function useResetCredit(environmentId: EnvironmentId) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [applied, setApplied] = useState(false);
 
   const redeem = async () => {
     setConfirming(false);
     if (!choice || !readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
     setBusy(true);
     setStatus(null);
+    setApplied(false);
     const result = await consume({ environmentId, input: choice.input });
     setBusy(false);
     if (result._tag === "Success") {
       setStatus(result.value.warning ?? m(OUTCOME_TEXT[result.value.outcome]));
+      setApplied(result.value.outcome === "reset");
       return;
     }
     setStatus(resetCreditFailureText(result, m));
@@ -308,7 +311,17 @@ export function useResetCredit(environmentId: EnvironmentId) {
     setConfirming(true);
   };
 
-  return { canManageProviders, choice, confirming, setConfirming, confirm, busy, status, redeem };
+  return {
+    canManageProviders,
+    choice,
+    confirming,
+    setConfirming,
+    confirm,
+    busy,
+    status,
+    applied,
+    redeem,
+  };
 }
 
 /** Require confirmation because redemption spends credits. Mount outside popovers, which stack above
@@ -353,14 +366,26 @@ export function ResetCredits({
   input,
   credits,
   now,
+  onResume,
 }: {
   readonly environmentId: EnvironmentId;
   readonly input: ProviderConsumeResetCreditInput;
   readonly credits: ServerProviderResetCredits;
   readonly now: number;
+  /** Continues the chat this limit stopped, offered once a reset applies. */
+  readonly onResume?: (() => void) | undefined;
 }) {
-  const { canManageProviders, choice, confirming, setConfirming, confirm, busy, status, redeem } =
-    useResetCredit(environmentId);
+  const {
+    canManageProviders,
+    choice,
+    confirming,
+    setConfirming,
+    confirm,
+    busy,
+    status,
+    applied,
+    redeem,
+  } = useResetCredit(environmentId);
   const gt = useGT();
   const m = useMessages();
   if (credits.availableCount === 0 && status === null) return null;
@@ -381,7 +406,16 @@ export function ResetCredits({
           ) : null}
         </div>
       ))}
-      {status ? <span className="text-foreground">{status}</span> : null}
+      {status ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-foreground">{status}</span>
+          {applied && onResume ? (
+            <Button size="xs" onClick={onResume}>
+              {gt`Resume now`}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <ResetCreditDialog
         open={confirming}
         onOpenChange={setConfirming}

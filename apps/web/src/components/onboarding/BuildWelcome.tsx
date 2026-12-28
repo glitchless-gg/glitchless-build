@@ -1,11 +1,12 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { ArrowRightIcon } from "lucide-react";
+import { ArrowRightIcon, HandshakeIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useBuildUsage } from "../../buildUsage";
 import { useUnsent } from "../../unsentDraft";
 import { BuildUsageDetails } from "../BuildUsageDetails";
 import { BuildWordmark } from "../game-tools/BuildBrand";
+import { openJoinGame, useCanJoinGame } from "../games/joinGameStore";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { toastManager } from "../ui/toast";
@@ -46,6 +47,7 @@ export function BuildWelcome({
   const share = !isPrivate;
   const [saving, setSaving] = useState(false);
   const gt = useGT();
+  const canJoin = useCanJoinGame(environmentId);
   const start = async () => {
     if (!askSharing) return onStart(false);
     setSaving(true);
@@ -107,6 +109,16 @@ export function BuildWelcome({
               </Button>
               <TourButton welcome disabled={busy || saving} />
             </div>
+            {canJoin && (
+              <button
+                type="button"
+                className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-md text-sm font-medium text-build-ice underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-build-mint"
+                onClick={() => openJoinGame(environmentId)}
+              >
+                <HandshakeIcon aria-hidden className="size-4" />
+                <T>Join a friend’s game</T>
+              </button>
+            )}
           </div>
         </div>
       </div>

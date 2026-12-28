@@ -67,7 +67,7 @@ export function swordAction(profile = "parry", overrides = {}) {
 
 // Solve in actor space. Preserve bone lengths and the end orientation instead
 // of translating joints. A pole on the bend side avoids elbow/knee flips.
-export function createSwordRig(T, { hero, vrm }, weapon, options = {}) {
+export function createSwordRig(T, { hero, vrm, trim }, weapon, options = {}) {
   const { grip = 0, spacing = 0.145, roll = 0, stance = 0.38, stagger = 0.22 } = options;
   if (![grip, spacing, roll, stance, stagger].every(Number.isFinite) || spacing <= 0)
     throw Error("Check sword handle offsets and stance.");
@@ -158,6 +158,7 @@ export function createSwordRig(T, { hero, vrm }, weapon, options = {}) {
   const axis = () => weapon.getWorldQuaternion(q());
   // A socket on the real hand also follows the character outside an attack.
   sides[0].rawHand.add(weapon);
+  trim?.cloth?.bindWeapon(weapon, options.cloth);
   let feet, lastBlade, report;
   function reset() {
     // Retain the last pre-input pose to catch a teleport on frame one.
@@ -215,6 +216,7 @@ export function createSwordRig(T, { hero, vrm }, weapon, options = {}) {
     weapon.position
       .copy(sides[0].socket)
       .sub(v(0, grip * weapon.scale.y, 0).applyQuaternion(weapon.quaternion));
+    trim?.(dt);
     if (!active || !feet) {
       feet = markers.map(world);
       lastBlade = up.clone().applyQuaternion(axis());

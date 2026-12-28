@@ -12183,6 +12183,8 @@
   ],
   "acb524f6a50b3802": "Nouveau jeu",
   "45b56effefb25663": "Créer un dossier de jeu avec historique local",
+  "e9cc600d0120484f": "Rejoindre le jeu d’un ami",
+  "30794b12d28409c0": "Ouvrez un jeu que quelqu’un a partagé avec vous",
   "51ad61d5f3c5a30e": [
     "Dépôt ",
     [
@@ -13287,6 +13289,7 @@
   "f2f5aaaebbb89a55": "Créez un jeu ou ouvrez un projet en cours.",
   "dc560bead78ce66f": "Ajouter un jeu",
   "0b9292aba5f96c8d": "Partir d’une idée",
+  "6b56a3c4bcebc3a5": "Rejoindre le jeu d’un ami",
   "e43a6b0189c6f320": "Outils de jeu",
   "b765ab9291cc621e": "Agents de programmation",
   "3913972d88bf925b": "Tester le son",
@@ -23535,6 +23538,49 @@
   "2c9c4843393df775": "Versions jouables sauvegardées",
   "e44ccb1c1fb7319e": "La restauration ouvre une copie distincte. Votre jeu actuel reste intact.",
   "1df1937b7efc65ab": "Restaurer une copie",
+  "4cdbd7e464b7ab7b": "L’API Presse-papiers n’est pas disponible pour copier le code de connexion.",
+  "8379d108a0f6c0ab": "Impossible de copier le code de connexion dans le presse-papiers.",
+  "2a132148e4dd7990": "Cela n’a pas marché. Réessayez.",
+  "2a6317e2042ed0dd": "Vérification des changements…",
+  "a2a3cd2c78f41a5a": "Préparation de vos fichiers…",
+  "dfecba7e288def59": "Mise en place des fichiers…",
+  "82a89d7219dc9190": [
+    [
+      "label"
+    ],
+    " ",
+    [
+      "percent"
+    ],
+    "%"
+  ],
+  "2ff9e31c9bae2116": "Vérification de cet ordinateur…",
+  "33486b6e759b69d0": "Récupération de votre code auprès de GitHub…",
+  "5d9f7658d6ece35d": "Il manque un outil gratuit",
+  "05f527c95f29e262": "Il s’appelle Git et envoie votre jeu en toute sécurité. Build peut l’installer pour vous.",
+  "15f97cac436fa3f7": "Installez Git depuis la boutique d’applications de votre système, puis revenez ici.",
+  "ce43238174d5a006": "L’installer pour moi",
+  "9ec433045537acfc": "Vérifier à nouveau",
+  "0f72f766de226905": "Installation de Git…",
+  "7adfb80fe7b7edbb": "Si une fenêtre s’affiche, choisissez Installer. Cette page avance toute seule une fois terminé, même si cela prend quelques minutes.",
+  "fa516ae90413d38c": "Connectez GitHub une fois et c’est prêt",
+  "5cb8ccf9ea845294": "GitHub est un site gratuit qui fait passer votre jeu entre vous et vos amis. Build y crée un espace privé pour le jeu, vous n’avez donc jamais rien à configurer.",
+  "72ba9e9758802305": "Connecter GitHub",
+  "747c0c42c3cabbe9": "Appuyez sur le bouton. Il copie le code et ouvre GitHub.",
+  "7a67d726c243e3d6": "Connectez-vous, puis collez le code.",
+  "715e23f1f37864c9": "Appuyez sur « Authorize », puis revenez ici.",
+  "a9d6996c73500a5c": "Copier le code et ouvrir GitHub",
+  "09b8579b7a135425": "Je n’ai pas de compte",
+  "0d38124be07ddf4a": "Nouveau compte ? N’importe quel nom convient, et il n’y a rien à créer ni à changer sur GitHub. Si vous arrivez sur une autre page, appuyez de nouveau sur le premier bouton.",
+  "0e0c1abb83669002": "Connecté à GitHub",
+  "4b810ffbff0c7296": [
+    "Connecté à GitHub en tant que ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1304807b462716db": "Vous pouvez fermer cette fenêtre. Cela continue.",
   "3a7a75d316c6e712": "Uni",
   "9a159fce7966a156": "Étoiles",
   "1667ae45bc4c002c": "Pluie",
@@ -23754,6 +23800,231 @@
   "0468e52ce5a87653": "Proposition précédente",
   "8cdd3f4f82f74856": "Vision proposée pour le jeu",
   "6523cbe2ff363b25": "Voir la vision actuelle",
+  "cb1660ea32c16e1b": "En cours…",
+  "da40b3b52a1803dc": [
+    [
+      "percent"
+    ],
+    "%"
+  ],
+  "0c9a652698e900e5": "À vérifier",
+  "5ea076463d77ceef": "Nouveaux changements",
+  "0b0ac825b50b8cd8": "Attend votre accord",
+  "7c8cafba48e23a01": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " ami"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " amis"
+        ]
+      }
+    ]
+  ],
+  "57da275d208e2c1e": "Invitez un ami, envoyez vos changements et récupérez les siens. Rien n’est envoyé tant que vous n’appuyez pas sur un bouton.",
+  "62af1225a96e9dad": "Amis",
+  "e90f31485b632b62": "Créer avec un ami",
+  "51161555979e1185": "Les noms GitHub ne contiennent que des lettres, des chiffres et des tirets. Ce n’est pas une adresse e-mail.",
+  "318b52355558838c": "Par exemple, octocat",
+  "5eb8c8980296dbfb": "Suivante",
+  "19a7aa72c3c81dd0": [
+    "Créons ",
+    [
+      "game"
+    ],
+    " ensemble ! Téléchargez Glitchless Build sur https://glitchless.gg/build, puis choisissez « Ajouter un jeu » et « Rejoindre le jeu d’un ami ». Envoyez-moi le nom GitHub affiché."
+  ],
+  "aff02c03a2f510fd": [
+    "Partager avec ",
+    [
+      "friend"
+    ],
+    " ?"
+  ],
+  "cb59fcfabb188f04": [
+    "Partager avec ",
+    [
+      "name"
+    ],
+    " (",
+    [
+      "friend"
+    ],
+    ") ?"
+  ],
+  "22d44032731a520e": [
+    "Ce jeu pèse ",
+    [
+      "size"
+    ],
+    ". Pour l’instant, le partage fonctionne jusqu’à environ 2 Go."
+  ],
+  "505556358e2d86e5": [
+    [
+      "files",
+      "plural",
+      {
+        "one": [
+          "Envoie ",
+          [
+            "files"
+          ],
+          " fichier (",
+          [
+            "size"
+          ],
+          ") à GitHub."
+        ],
+        "other": [
+          "Envoie ",
+          [
+            "files"
+          ],
+          " fichiers (",
+          [
+            "size"
+          ],
+          ") à GitHub."
+        ]
+      }
+    ]
+  ],
+  "8f9b2a521cd82e7c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " fichier dépasse la limite de 100 Mo de GitHub et ne sera pas envoyé :"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " fichiers dépassent la limite de 100 Mo de GitHub et ne seront pas envoyés :"
+        ]
+      }
+    ]
+  ],
+  "486ebe4631881f3d": [
+    [
+      "game"
+    ],
+    " est prêt pour vous ! Dans Glitchless Build, choisissez « Ajouter un jeu », puis « Rejoindre le jeu d’un ami ». Pas encore Build ? Il est sur https://glitchless.gg/build"
+  ],
+  "f86a4937b2777591": "A rejoint",
+  "27a33518bba9be71": "Invitation envoyée, pas encore acceptée",
+  "341bc04d080fe131": "Retirer cet ami",
+  "9ba492e028dacb3d": [
+    "Retirer ",
+    [
+      "friend"
+    ]
+  ],
+  "50f0f4864a97ecf6": "Inviter",
+  "b40bf5f4208e631c": "Partagé ! Votre ami a une invitation.",
+  "290f9f064ac3603c": "Vous avez déjà la dernière version.",
+  "09083966e929c1d7": "Rien de nouveau à envoyer.",
+  "90d9d77e0763d093": [
+    [
+      "changed",
+      "plural",
+      {
+        "one": [
+          [
+            "changed"
+          ],
+          " fichier modifié ici."
+        ],
+        "other": [
+          [
+            "changed"
+          ],
+          " fichiers modifiés ici."
+        ]
+      }
+    ]
+  ],
+  "657a1c5510382381": "Envoyé ! Votre ami peut maintenant récupérer vos changements.",
+  "583387e5830e924f": [
+    [
+      "merged",
+      "plural",
+      {
+        "one": [
+          "Vous avez tous les deux modifié ",
+          [
+            "merged"
+          ],
+          " fichier, et Build l’a combiné."
+        ],
+        "other": [
+          "Vous avez tous les deux modifié ",
+          [
+            "merged"
+          ],
+          " fichiers, et Build les a combinés."
+        ]
+      }
+    ]
+  ],
+  "462fd0eb3625fcb9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " autre fichier a changé des deux côtés. Le vôtre est resté et l’autre est enregistré ici :"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " autres fichiers ont changé des deux côtés. Les vôtres sont restés et les autres sont enregistrés ici :"
+        ]
+      }
+    ]
+  ],
+  "704c22a21983e5f9": "Nom GitHub de votre ami",
+  "f18b0b94a899b6c2": "Vous ne le connaissez pas ? Envoyez ce message à votre ami. Il explique exactement quoi faire.",
+  "62a8ab75002b8bd8": "Vérification des fichiers de votre jeu…",
+  "bd0e06ecdf9f4c1b": "Partager le jeu",
+  "e6e046cd52a65070": "Ce jeu n’a pas encore de fichiers à partager. Créez d’abord quelque chose.",
+  "9972d45eb603ab6a": "C’est privé. Seuls vous et les amis que vous invitez pouvez l’ouvrir.",
+  "4590414c9de97895": "Votre ami peut modifier la copie partagée. Vos propres fichiers ne changent que lorsque vous récupérez les siens.",
+  "9eb35e3a06447f2c": "Vos discussions et les fichiers de clés comme .env restent sur cet ordinateur. Une clé écrite dans votre code est envoyée avec lui.",
+  "a7bd672205225024": "Votre ami n’a pas encore rejoint le jeu. Envoyez-lui ce message. Il explique quoi faire.",
+  "3c90405fe693378a": "Votre ami a envoyé des changements. Récupérez-les d’abord, puis envoyez les vôtres.",
+  "4b5c2569b76bc100": "Récupérer ses changements",
+  "25d3bb209a3c6c0c": "Envoyer mes changements",
+  "ba66d4e83502ea12": "Retirer cet ami ? Il garde la copie qu’il a, mais ne peut plus envoyer ni récupérer de changements.",
+  "9687057a6a069faf": "Annuler cette invitation ?",
+  "111a44209dc6e701": "Supprimer",
+  "5b14f073de024efe": "Inviter un autre ami",
+  "499c460a4e8971d3": "Inviter un ami",
+  "b46497a2f0b7550c": "Déconnecter ce jeu",
+  "b78ff18e23620608": "Votre jeu reste tel quel. La copie partagée reste sur GitHub, où vos amis peuvent encore l’ouvrir. Vous ne pourrez pas reconnecter cette copie plus tard. Partager ou rejoindre à nouveau en crée une autre.",
+  "9f93fc2427630e75": "Utiliser les réglages d’agents de votre ami ?",
+  "182740b908d90e73": "Ces fichiers disent aux agents et au bouton Jouer quoi faire, et peuvent exécuter des commandes sur cet ordinateur. Acceptez seulement si vous faites confiance à votre ami.",
+  "c2121ba7dc6dfd51": "Utiliser les siens",
+  "ce4f1e86c4008e66": "Ne pas utiliser",
+  "276eec2ed549c40d": "Demander à Glitchy de les combiner",
+  "0b1de2cb5b8ec631": "Build a d’abord enregistré un point : vous pouvez revenir en arrière dans l’Historique d’annulation.",
   "c900161c719cc3f2": "Le tableau a changé. Vérifiez la dernière mise à jour et réessayez.",
   "11e019994db0f4fe": "Impossible d’enregistrer le tableau",
   "b29e8a539f3e812e": [
@@ -24374,26 +24645,6 @@
       }
     ]
   ],
-  "90d9d77e0763d093": [
-    [
-      "changed",
-      "plural",
-      {
-        "one": [
-          [
-            "changed"
-          ],
-          " fichier modifié ici."
-        ],
-        "other": [
-          [
-            "changed"
-          ],
-          " fichiers modifiés ici."
-        ]
-      }
-    ]
-  ],
   "a7d7ec95f61dcdb4": [
     [
       "both",
@@ -24576,7 +24827,6 @@
   "88e8f368907d7e39": "Utilise une image conceptuelle dans le chat.",
   "c232b67c50ff2ebd": "Utilise jusqu’à 3 générations d’images de votre compte pour la configuration et la jaquette.",
   "456397c8e445261c": "Démarrer avec Glitchy",
-  "5eb8c8980296dbfb": "Suivante",
   "01c1da183f94b9dc": "Glitchy a atteint la limite d’images. Vous pouvez continuer vos choix.",
   "182f0d564b18d375": "Glitchy illustre déjà une série de cartes.",
   "0784a835f6ecfd20": "Reconnectez votre outil d’image pour illustrer les cartes.",
@@ -24669,6 +24919,29 @@
   ],
   "0f7f275acff60095": "Parcours d’amélioration",
   "9a1599c738758bcd": "Brouillon du parcours",
+  "1f4f966f51607e9d": "Partagé par vous",
+  "4c235ba2f2e24f75": [
+    "De ",
+    [
+      "friend"
+    ]
+  ],
+  "d23611b9332d2a8d": [
+    "Rejoindre ",
+    [
+      "game"
+    ]
+  ],
+  "42c0af796e3ef133": "Le jeu est encore en cours d’ajout. Réessayez dans un instant.",
+  "5aea825144b66949": "Chacun a sa propre copie et envoie ses changements quand il le souhaite.",
+  "c8a8ca9731495a25": "Rejoindre",
+  "c77c71823a23d889": "Jouer au jeu d’un ami exécute son code sur cet ordinateur. Ne rejoignez que des personnes de confiance.",
+  "89e82f54ea192e67": "Recherche d’invitations…",
+  "f9942b200c914d33": "Pas encore d’invitation. Envoyez votre nom GitHub à votre ami :",
+  "2ffcae80f58529b3": "Vous attendez un autre jeu ? Envoyez votre nom GitHub à votre ami :",
+  "e70c1601967b3311": "C’est bon ! Le jeu est sur cet ordinateur.",
+  "94d514501fc3f7f7": "Appuyez sur Amis dans le panneau de jeu pour envoyer vos changements ou récupérer les siens. Rien n’est envoyé avant cela.",
+  "e62ecf569891f369": "Ouvrir le jeu",
   "aac28a6b36c19dec": "Glitchy travaille",
   "d30c951fbdc85065": "Glitchy est en attente",
   "781f2df683b1146d": "Voyez qui travaille sur quoi. Cliquez pour afficher ou masquer l’équipe.",
@@ -24848,7 +25121,6 @@
   "568408f2707e5ea0": "Build affiche les 32 premières versions de la liste.",
   "7cbc6af19b3b33dd": "La version par défaut choisie n’est pas dans la liste, Build en a donc sélectionné une autre.",
   "e47656cc6dc86ee8": "Le dossier de ce jeu est un lien vers un emplacement indisponible. S’il se trouve sur un autre disque, connectez-le et vérifiez à nouveau.",
-  "9ec433045537acfc": "Vérifier à nouveau",
   "49bc8b2d6d57b853": "Dans un jeu connecté, utilisez le bouton « Feedback » ou la touche qu’il affiche pour ajuster les réglages en direct.",
   "e0806bcc8d0a4378": [
     "Dans un jeu connecté, appuyez sur ",
@@ -33064,7 +33336,6 @@
   ],
   "6d08f0285e2bbf34": "Ajouter un dossier",
   "b7820a37d8ff1918": "Les dépôts situés dans ce dossier font partie du projet dès qu’ils s’y trouvent. Ajoutez un dossier pour en intégrer un situé ailleurs.",
-  "111a44209dc6e701": "Supprimer",
   "daafb41c2b3c066f": "Dans le fichier d’espace de travail",
   "2c5c798252f91fdc": "Ajouter",
   "7e4d1ce9725c2327": "Suivez un dépôt ou un dossier situé n’importe où sur la machine de ce projet.",
@@ -36170,7 +36441,6 @@
   "4411516c61edff34": "Terminer plus tard",
   "9d6000103f37b142": "Mettre à jour l’assistant",
   "acd359d081f9b33f": "Installer l’assistant",
-  "cb1660ea32c16e1b": "En cours…",
   "ce52da61e7bb0e7f": "Mettre à jour l’extension",
   "1a0d358aa1047145": "Installer l’extension",
   "0c1f60d765cfddd3": "Activer l’extension",
@@ -36400,8 +36670,6 @@
     },
     " est défini sur le serveur et remplace donc le compte choisi ici jusqu’à ce qu’il soit retiré."
   ],
-  "4cdbd7e464b7ab7b": "L’API Presse-papiers n’est pas disponible pour copier le code de connexion.",
-  "8379d108a0f6c0ab": "Impossible de copier le code de connexion dans le presse-papiers.",
   "b6c819c0deae0663": "Compte GitHub connecté",
   "67896b614e2bb340": "Afficher le compte",
   "594fa01cbad3b4d8": "Masquer le compte",
@@ -36415,7 +36683,6 @@
       "i": 1
     }
   ],
-  "a9d6996c73500a5c": "Copier le code et ouvrir GitHub",
   "31afa371004d5c12": [
     "En attente d’approbation · le code expire à ",
     {
