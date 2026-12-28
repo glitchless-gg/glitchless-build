@@ -4803,7 +4803,7 @@ const make = Effect.gen(function* () {
         if (!task || !canMessageCrewAssignment(parent.thread, crew, child, task))
           return yield* failure(
             "capability_denied",
-            "This worker is unavailable. Message a current active or retained helper with t3_thread_send in auto mode.",
+            "This worker is unavailable. It failed, was released or fired, or is still stopping. If you just stopped it, try again in a moment. Otherwise start a new one with delegate_task.",
           );
       }
       yield* assertSendableThread(target.thread, parent?.thread.id);

@@ -35,6 +35,7 @@ import * as ServerConfig from "../../../config.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as ProjectUndo from "../../../checkpointing/ProjectUndo.ts";
 import * as GameFriends from "../../../friends/GameFriends.ts";
+import * as ProjectPlaytests from "../../../project/ProjectPlaytests.ts";
 import * as Project from "../../../project/ProjectService.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
@@ -206,6 +207,7 @@ const clientLaunchHarness = (input: {
     Layer.mock(ProjectUndo.ProjectUndo)({
       status: () => Effect.succeed({ outcome: "problem", problem: "no-repository" }),
     }),
+    Layer.mock(ProjectPlaytests.ProjectPlaytests)({}),
     Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
       namedProjectsRoot: "/projects",
       isScratchProject: () => Effect.succeed(false),

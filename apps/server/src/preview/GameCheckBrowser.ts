@@ -31,8 +31,14 @@ export const Result = Schema.Struct({
   probeMs: Schema.optionalKey(Schema.Number),
   shared: Schema.optionalKey(Schema.Boolean),
   active: Schema.optionalKey(Schema.Boolean),
+  inactive: Schema.optionalKey(Schema.String),
   playMap: Schema.optionalKey(
-    Schema.Struct({ listed: Schema.Array(Schema.String), skipped: Schema.Array(Schema.String) }),
+    Schema.Struct({
+      listed: Schema.Array(Schema.String),
+      skipped: Schema.Array(Schema.String),
+      hidden: Schema.optionalKey(Schema.Array(Schema.String)),
+      unlisted: Schema.optionalKey(Schema.Array(Schema.String)),
+    }),
   ),
   actor: Schema.optionalKey(actorMotion),
   ready: Schema.Boolean,

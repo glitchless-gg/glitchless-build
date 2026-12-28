@@ -175,7 +175,10 @@ export function playableVersions(
   helpers: Parameters<typeof playHandoffs>[0],
   chosen: string | undefined,
   starter: boolean,
+  listed: readonly Pick<PlayVersion, "path" | "listedAt" | "hidden">[] = [],
 ) {
+  const listedAt = new Map(listed.map((version) => [version.path, version.listedAt]));
+  const hidden = new Set(listed.flatMap((version) => (version.hidden ? [version.path] : [])));
   const { available, completed } = playHandoffs(helpers);
   const root =
     !starter && entries.find((e) => e.kind === "file" && e.path === "index.html" && !e.ignored);
@@ -191,7 +194,8 @@ export function playableVersions(
     const delivered = completed.get(path) ?? 0;
     if (
       !path.startsWith("playable-") ||
-      !available(path, written) ||
+      hidden.has(path) ||
+      !available(path, written, listedAt.get(path)) ||
       (path !== chosen && /^playable-recovery-[a-zA-Z0-9]{6}\/index\.html$/.test(path))
     )
       return [];
@@ -199,7 +203,8 @@ export function playableVersions(
   });
   // Preserve root priority for imported games and older servers. On a tie
   // prefer the main page, then the highest numbered take.
-  if (root) pages.push({ path: root.path, name: "", time: root.playableModifiedAt ?? Infinity });
+  if (root && !hidden.has(root.path))
+    pages.push({ path: root.path, name: "", time: root.playableModifiedAt ?? Infinity });
   pages
     .reverse()
     .sort((a, b) => Number(b.path === chosen) - Number(a.path === chosen) || b.time - a.time);

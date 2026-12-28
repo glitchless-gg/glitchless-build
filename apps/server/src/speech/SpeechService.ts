@@ -30,6 +30,7 @@ import {
   normalizeSpeechCustomWords,
   speechRecognitionWords,
 } from "./customWords.ts";
+import { restoreServiceNames } from "./serviceNames.ts";
 import * as SpeechCleanupTagger from "./cleanup/CleanupTagger.ts";
 import { removeSpeechFillerWords } from "./fillerWords.ts";
 import {
@@ -612,12 +613,13 @@ const make = Effect.gen(function* () {
   // English final transcripts go through the cleanup tagger when it is installed and answers
   // in time; anything else keeps the word-list filler removal.
   const finalizeTranscript = Effect.fn("SpeechService.finalizeTranscript")(function* (
-    text: string,
+    heard: string,
     options: SpeechTranscriptionOptions,
     language: string | undefined,
     modelId: string,
     terms: ReadonlyArray<string>,
   ) {
+    const text = restoreServiceNames(heard, options.speechCustomWords);
     if (!options.speechRemoveFillerWords) return text.trim();
     const cue = options.speechCorrectionWord?.trim() ?? "";
     if (language?.split(/[-_]/, 1)[0]?.toLowerCase() === "en") {

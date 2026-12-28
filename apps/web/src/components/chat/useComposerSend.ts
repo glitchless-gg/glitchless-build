@@ -171,7 +171,7 @@ import { draftSendGroup } from "../../lib/draftThreadGroup";
 import { crewAtLaunch, gameCrewKey, readSavedCrew } from "../games/crewChoice";
 import { historianEnabled } from "../games/storyBrief";
 import { crewForMessage } from "../games/gameCoordinator";
-import { playtestForQuestion } from "../games/playtestContext";
+import { playtestForMessage } from "../games/playtestContext";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import type { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";
 import type { useDraftEnvironmentRouting } from "./useDraftEnvironmentRouting";
@@ -654,15 +654,16 @@ export function useComposerSend(input: ComposerSendInput) {
       return true;
     };
     // Bind the report to this request before asynchronous uploads or a thread switch.
-    const localPlaytest =
+    const playtest =
       activeProject &&
       activeProject.environmentId === environmentId &&
       !activeProjectIsScratch &&
       !directAnnotation &&
       !activeThread?.delegatedFrom &&
       activeThread?.lineage.relationshipToParent !== "subagent"
-        ? playtestForQuestion(activeProject, sideChatCommand?.prompt ?? promptAtSend)
+        ? playtestForMessage(activeProject, sideChatCommand?.prompt ?? promptAtSend)
         : undefined;
+    const localPlaytest = playtest?.report;
     if (onSideChat && sendCtx && sideChatCommand && sideChatDisabledReason === null) {
       const replyTo =
         useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
@@ -752,6 +753,7 @@ export function useComposerSend(input: ComposerSendInput) {
         sendInFlightRef.current = false;
       });
       const startedOk = started._tag === "Success" && started.value;
+      if (startedOk && hasSendableContent) playtest?.sent();
       if (started._tag === "Failure") {
         const error = squashAtomCommandFailure(started);
         setThreadError(
@@ -1768,6 +1770,7 @@ export function useComposerSend(input: ComposerSendInput) {
         failure = startResult;
       } else {
         turnStartSucceeded = true;
+        playtest?.sent();
         if (isSkillReloadCommand(trimmed)) {
           void refreshProviders({
             environmentId,

@@ -692,7 +692,11 @@ export function GamePlayProvider({
           : {}),
     });
   };
-  const last = copies.available ? copies.latest : undefined;
+  const removed = new Set(
+    context?.playVersions?.flatMap((version) => (version.hidden ? [version.path] : [])),
+  );
+  const saves = copies.history.filter((item) => !removed.has(item.sourcePath ?? "index.html"));
+  const last = copies.available ? saves[0] : undefined;
   const priorPage =
     !context?.building &&
     !context?.starter &&
@@ -790,7 +794,7 @@ export function GamePlayProvider({
     primaryChecked?.saved
       ? {
           saved: primaryChecked.saved,
-          label: checkedLabel ?? gt`Build ${{ number: primaryChecked.saved.number }}`,
+          label: checkedLabel ?? gt`Save ${{ number: primaryChecked.saved.number }}`,
         }
       : undefined,
     busy || view ? undefined : copies.launch,
@@ -897,7 +901,7 @@ export function GamePlayProvider({
   if (native) choices.unshift(...nativeChoices);
   else choices.push(...nativeChoices);
   if (!context?.firstBuild || checked || last) {
-    for (const item of copies.history) {
+    for (const item of saves) {
       if (
         item.commit === checked?.saved?.commit &&
         choices.some((choice) => choice.id === checked.path)
@@ -909,10 +913,10 @@ export function GamePlayProvider({
         name:
           playEdition(context?.playVersions, item.sourcePath) ??
           savedVersion ??
-          gt`Build ${{ number: item.number }}`,
+          gt`Save ${{ number: item.number }}`,
         detail:
           savedVersion || playEdition(context?.playVersions, item.sourcePath)
-            ? gt`Build ${{ number: item.number }}`
+            ? gt`Save ${{ number: item.number }}`
             : undefined,
         current: copy?.commit === item.commit,
         saved: true,

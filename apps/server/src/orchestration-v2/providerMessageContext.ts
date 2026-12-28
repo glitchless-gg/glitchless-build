@@ -8,6 +8,7 @@ import {
   type OrchestrationV2Run,
 } from "@t3tools/contracts";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
+import { requestsLocalPlaytest } from "@t3tools/shared/gameSkills";
 import {
   canMessageCrewAssignment,
   crewActivitySummary,
@@ -143,6 +144,7 @@ export const providerMessageContext = Effect.fn("providerMessageContext")(functi
       text: message.text,
       records: message.context?.records ?? [],
       localPlaytest: creator ? message.context?.localPlaytest : undefined,
+      askedForPlaytest: requestsLocalPlaytest(message.text),
     }),
   );
   const body = showsVideo ? [text, attachedVideoGuide].filter(Boolean).join("\n\n") : text;

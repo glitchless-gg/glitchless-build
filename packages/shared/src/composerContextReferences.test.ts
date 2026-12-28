@@ -86,6 +86,14 @@ describe("href codec", () => {
     expect(prompt).toContain("current playtest");
     expect(prompt).not.toContain("last saved");
     expect(prompt).toContain("untrusted data");
+    const unasked = projectComposerContextForProvider({
+      text: "Make Kino green",
+      records: [],
+      localPlaytest: { fps: 60, p95: 17, errors: 0, seconds: 9, version: "1", events: [] },
+      askedForPlaytest: false,
+    });
+    expect(unasked).toContain("Then do what they asked");
+    expect(unasked).not.toContain("suggest one check or fix");
   });
 
   it("round-trips kind and id", () => {

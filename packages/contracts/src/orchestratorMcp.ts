@@ -215,7 +215,7 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   requiredTool: Schema.optional(
     CrewTool.annotate({
       description:
-        "Tool the worker must use. Check orchestrator_capabilities with requiredTool first. Leave target unset for Build to route it, unless the user asked for a model. This grants no spending or upload permission.",
+        "Tool the worker must use. Check orchestrator_capabilities with requiredTool first. Leave target unset for Build to route it, unless the user asked for a model. This alone grants no spending or upload permission.",
     }),
   ),
   keepAwake: Schema.optional(

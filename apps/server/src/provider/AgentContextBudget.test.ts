@@ -28,6 +28,7 @@ import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { PreviewAutomationBroker } from "../mcp/PreviewAutomationBroker.ts";
 import { GameCheck } from "../project/GameCheck.ts";
+import { ProjectPlaytests } from "../project/ProjectPlaytests.ts";
 import {
   CLAUDE_PROVIDER,
   makeClaudeQueryOptions,
@@ -90,6 +91,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(PeerLinks)({}),
   Layer.mock(PreviewAutomationBroker)({}),
   Layer.mock(GameCheck)({}),
+  Layer.mock(ProjectPlaytests)({}),
   Layer.mock(PreviewBrowser)({}),
   Layer.mock(PreviewManager)({}),
   Layer.mock(Workflows)({}),

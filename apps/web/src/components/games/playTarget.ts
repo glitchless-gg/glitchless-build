@@ -1,4 +1,5 @@
 import type { OrchestrationV2Subagent, PlayVersion, ProjectScript } from "@t3tools/contracts";
+import { offeredAfterStop } from "@t3tools/shared/gamePlay";
 import type { GameProfile } from "@t3tools/shared/gameSkills";
 import { isLoopbackHost, normalizePreviewUrl } from "@t3tools/shared/preview";
 import * as DateTime from "effect/DateTime";
@@ -72,7 +73,8 @@ export function playLaunches(
     return version ? { ...route, version } : route;
   });
   const selected = mapped.find((route) => route.preferred);
-  const desired = selected?.path ?? requested;
+  const removed = mapped.some((route) => route.hidden && route.path === requested);
+  const desired = selected?.path ?? (removed ? undefined : requested);
   const owner = desired && ownerOf(desired);
   const pending =
     desired &&
@@ -85,9 +87,15 @@ export function playLaunches(
   const routes: PlayVersion[] = [];
   let preferred: PlayVersion | undefined;
   for (const route of mapped) {
+    if (route.hidden) continue;
     if (route.action && !scripts.some((action) => action.id === route.action)) continue;
     const owner = ownerOf(route.path);
-    if (owner && owner.status !== "completed" && !pages.some((page) => page.path === route.path))
+    if (
+      owner &&
+      owner.status !== "completed" &&
+      (active(owner) || !offeredAfterStop(owner, route.listedAt)) &&
+      !pages.some((page) => page.path === route.path)
+    )
       continue;
     if (route.engine === "web" && !route.action) {
       if (!gamePagePath(route.path) || (starter && route.path === "index.html")) continue;

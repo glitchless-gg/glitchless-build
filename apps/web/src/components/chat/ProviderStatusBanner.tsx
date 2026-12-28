@@ -44,6 +44,12 @@ export function getProviderStatusBannerKey(status: ServerProvider | null): strin
     ].join("\u0000");
   }
   if (status.status === "ready") return null;
+  const setup = welcomeSetupFor(status);
+  // Until its first check finishes, a provider reads as not installed. Say nothing yet.
+  if (setup === "install" && status.status === "warning" && status.auth.status === "unknown")
+    return null;
+  // The setup notice reads the same whatever the check reported, so one dismissal covers it.
+  if (setup !== null) return [status.instanceId, "setup", setup].join("\u0000");
   // Antigravity validates credentials at session start; unknown restart auth is not failure.
   if (
     status.driver === "antigravity" &&

@@ -1,3 +1,4 @@
+import { playLaunches } from "./playTarget";
 import { expect, it } from "vite-plus/test";
 import {
   playableVersions,
@@ -93,6 +94,70 @@ it("recognizes an interrupted version finished by another builder while the seco
   expect(ready({ ...finished, glitchlessSharedWriter: false, glitchlessFolder: folder })).toEqual([
     page,
   ]);
+});
+
+it("offers a stopped helper's version once the lead saves it in the version list", () => {
+  const folder = "playable-version-4-stage-cut-ABC123";
+  const path = folder + "/index.html";
+  const entries = [
+    { kind: "directory", path: folder, playable: true, playableModifiedAt: 900 },
+  ] as const;
+  const stopped = {
+    glitchlessFolder: folder,
+    status: "interrupted",
+    completedAt: DateTime.makeUnsafe(1000),
+  } as const;
+  const shown = (listedAt: number, ...later: Parameters<typeof playableVersions>[2]) => {
+    const route = { id: "v4", name: "V4", engine: "web", path, stamp: "0".repeat(32) } as const;
+    const listed = [{ ...route, preferred: true, listedAt }];
+    const jobs = [stopped, ...later];
+    const pages = playableVersions(
+      entries,
+      storyboardTakes(entries),
+      jobs,
+      undefined,
+      true,
+      listed,
+    );
+    return playLaunches(listed, pages, jobs, [], "web", true).versions.map((v) => v.path);
+  };
+  expect(shown(999)).toEqual([]);
+  expect(shown(1001)).toEqual([path]);
+  expect(shown(1001, { ...stopped, status: "running", completedAt: null })).toEqual([]);
+});
+
+it("leaves out a version the creator asked to remove, even as the saved design pick", () => {
+  const [v1, v2] = ["playable-version-1-reel-ABC123", "playable-version-2-opus-DEF123"] as const;
+  const entries = [v1, v2].map((path) => ({
+    kind: "directory" as const,
+    path,
+    playable: true,
+    playableModifiedAt: 1000,
+  }));
+  const jobs = [v1, v2].map((glitchlessFolder) => ({
+    glitchlessFolder,
+    status: "completed" as const,
+    completedAt: DateTime.makeUnsafe(1500),
+  }));
+  const shown = (hidden: boolean, listed = [v1, v2]) => {
+    const routes = listed.map((folder) => ({
+      id: folder,
+      name: folder,
+      engine: "web" as const,
+      path: folder + "/index.html",
+      stamp: "0".repeat(32),
+      listedAt: 2000,
+      ...(folder === v2 ? { preferred: true } : hidden ? { hidden } : {}),
+    }));
+    const pick = v1 + "/index.html";
+    const pages = playableVersions(entries, storyboardTakes(entries), jobs, pick, true, routes);
+    const play = playLaunches(routes, pages, jobs, [], "web", true, pick);
+    return [play.versions.map((v) => v.path.split("/")[0]), play.pending];
+  };
+  expect(shown(true)).toEqual([[v2], undefined]);
+  expect(shown(false)).toEqual([[v2, v1], undefined]);
+  // Leaving a finished version out of the list is an oversight, not a request to remove it.
+  expect(shown(true, [v2])).toEqual([[v2, v1], undefined]);
 });
 
 it("keeps the higher delivered version when an earlier worker finishes late", () => {

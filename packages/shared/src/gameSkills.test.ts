@@ -12,6 +12,7 @@ import {
   gameStarterContext,
   gameSkills,
   guidedGameIntent,
+  declinesLocalPlaytest,
   requestsLocalPlaytest,
   selectGameSkills,
   toggleGameSkill,
@@ -257,6 +258,23 @@ it("separates review of the creator’s run from bot work, UI and requests for p
   expect(requestsLocalPlaytest("Was this too hard?", true)).toBe(true);
   expect(requestsLocalPlaytest("Was this too hard? Do not use my data.", true)).toBe(false);
   expect(requestsLocalPlaytest("Was this too hard?")).toBe(false);
+  // A new run goes out by itself, so only an objection holds it back.
+  for (const objection of [
+    "Make Kino green. Don't share my run.",
+    "Is stage 2 too hard? Don't use my run.",
+    "Why did I die? No telemetry please.",
+    "Why did I die? No sharing, just a guess.",
+    "Why was my last race lost? Don't share my race.",
+    "Review the last playtest without sharing my data",
+    "What happened in my last playtest? Don't send it.",
+  ])
+    expect(declinesLocalPlaytest(objection), objection).toBe(true);
+  for (const note of [
+    "The enemies don't fight back and never run at me",
+    "Can you not see the data from the build?",
+    "Don't send enemies so early",
+  ])
+    expect(declinesLocalPlaytest(note), note).toBe(false);
   expect(gameGuide("glitchless-playtest").body).toContain("contrast retries");
   for (const text of [
     "Run a new playtest",

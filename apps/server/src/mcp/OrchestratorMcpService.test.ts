@@ -5169,6 +5169,7 @@ describe("OrchestratorMcpService thread lookup", () => {
       const sent = yield* Ref.make(0);
       let status = "running";
       let keepAwake: boolean | undefined;
+      let stop: Record<string, unknown> = {};
       const calls: string[] = [];
       const input = { threadId: child.id, message: "Make wave two harder" };
       const parent = () =>
@@ -5189,6 +5190,7 @@ describe("OrchestratorMcpService thread lookup", () => {
               status,
               glitchlessKeepAwake: keepAwake,
               glitchlessFolder: child.glitchlessPrototype,
+              ...stop,
             },
           ],
         }) as unknown as OrchestrationV2ThreadProjection;
@@ -5201,8 +5203,18 @@ describe("OrchestratorMcpService thread lookup", () => {
           const error = yield* mcp.sendToThread(scope, { ...input, ...extra }).pipe(Effect.flip);
           assert.equal(error.code, "capability_denied");
         }
-        status = "interrupted";
+        // A stop still landing refuses messages. Once it settles, the helper can continue.
+        stop = { cancelledRunId: "stopped", completionDelivery: { state: "disposed" } };
+        status = "running";
         yield* mcp.sendToThread(scope, input).pipe(Effect.flip);
+        status = "interrupted";
+        keepAwake = false;
+        yield* mcp.sendToThread(scope, input).pipe(Effect.flip);
+        stop.result = "Built two of five acts.";
+        yield* mcp.sendToThread(scope, input);
+        stop.firedAt = "2026-01-01T00:00:00Z";
+        yield* mcp.sendToThread(scope, input).pipe(Effect.flip);
+        stop = {};
         status = "completed";
         keepAwake = false;
         yield* mcp.sendToThread(scope, input).pipe(Effect.flip);
@@ -5210,7 +5222,7 @@ describe("OrchestratorMcpService thread lookup", () => {
         yield* mcp.sendToThread(scope, input);
         lead.glitchlessCrew.workers = [];
         yield* mcp.sendToThread(scope, input).pipe(Effect.flip);
-        assert.deepEqual(calls, ["steer", "auto", "auto"]);
+        assert.deepEqual(calls, ["steer", "auto", "auto", "auto"]);
       }).pipe(
         Effect.provide(
           service([lead, child], sent, {

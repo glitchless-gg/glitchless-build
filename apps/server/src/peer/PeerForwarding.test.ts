@@ -36,6 +36,7 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as ProjectUndo from "../checkpointing/ProjectUndo.ts";
 import * as GameFriends from "../friends/GameFriends.ts";
+import * as ProjectPlaytests from "../project/ProjectPlaytests.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
@@ -273,6 +274,7 @@ const serveBox = (seen: Ref.Ref<Seen>, linkSession: Ref.Ref<string>) =>
           Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
           Layer.mock(ProjectUndo.ProjectUndo)({}),
           Layer.mock(GameFriends.GameFriends)({}),
+          Layer.mock(ProjectPlaytests.ProjectPlaytests)({}),
         ),
       ),
       Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
@@ -366,6 +368,7 @@ const makeLaptop = Effect.gen(function* () {
         Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
         Layer.mock(ProjectUndo.ProjectUndo)({}),
         Layer.mock(GameFriends.GameFriends)({}),
+        Layer.mock(ProjectPlaytests.ProjectPlaytests)({}),
         Layer.mock(SecretRequests.SecretRequests)({}),
         ServerSettings.layerTest(),
         // No thread here delegated to the box, so a send there is no follow-up.

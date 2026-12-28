@@ -23651,8 +23651,8 @@
   "464cc871ac923150": "Dölj spelinstruktionerna",
   "bd7e6dbacf4ad276": "Kontrollerar versionen",
   "3c899909c06486b7": "Det gick inte att återställa versionen. Ditt nuvarande spel är oförändrat.",
-  "797679af59677993": [
-    "Bygge ",
+  "aee367c3bd2e7391": [
+    "Sparning ",
     [
       "number"
     ]
@@ -24597,10 +24597,12 @@
   "3d6de51c74d0c01e": "Kunde inte spara utgiftsgränserna",
   "46a3994080a6e65c": "t.ex. 200 krediter om dagen",
   "d885db108405ad7a": "Betalverktyg",
-  "b86f916c18a8b0c8": "Fråga mig varje gång",
-  "f4966dfc166844a1": "Glitchy frågar innan krediter används. Ange en gräns så får Glitchy använda ett verktyg för det här spelet utan att fråga och skicka spelets grafik till det. Lämna tomt för att få frågan varje gång.",
+  "1d0c2531ceb79950": "Fråga mig först",
+  "48d12c6bf3fb7432": "Glitchy frågar innan krediter används, om du inte redan har godkänt utgifter i den chatten. Ange en gräns så får Glitchy och dess hjälpare använda ett verktyg i alla chattar för det här spelet och skicka spelets grafik till det.",
+  "61f2a6a69a409b9a": "Visa alla betalverktyg",
   "348c283dc469c695": "Glitchy följer gränserna, men Build kan inte stoppa en debitering. Ange ett fast tak i själva verktyget.",
   "b1aee016f303d7db": "Spara gränser",
+  "000ad5309188dec5": "Sparat för alla chattar i det här spelet. Svara ovan för att fortsätta.",
   "5dab0c42dd3a2389": "Föregående version",
   "2002952404189044": "Nästa version",
   "b149fb469599d6d0": "Rensa val",
@@ -25186,8 +25188,8 @@
   "5e5709b19027f229": "Lokalt speltest",
   "2deff9d8d4174243": "Ingick i ditt meddelande.",
   "8665bb95ffd283e2": "Den här tidigare spelomgången finns kvar på enheten. Den senaste spelomgången saknade mätvärden.",
-  "fdffacfec89c684b": "Sparat på den här enheten. Bifoga rapporten i ett meddelande så att agenten kan läsa den.",
-  "18992d0f5feacafe": "Spelar in på den här enheten. Bifoga rapporten till din feedback så att agenten kan läsa den.",
+  "46c2fd50774339f0": "Sparat på den här enheten. En ny spelomgång skickas till agenten med ditt nästa meddelande.",
+  "9d07f126d0e2eb7c": "Spelar in på den här enheten. Feedback du skickar från spelet kan innehålla den här omgången.",
   "c1ff2af211c96d64": "Delning via Glitchless Cloud sker separat.",
   "de3d0b86123a1a87": "FPS",
   "6624c5ce73d2272c": "Sekunder",
@@ -25374,6 +25376,18 @@
   "cd98535a14e3beac": "Förhandsvisning av tider. Våg 1 slutar vid den registrerade tiden.",
   "6d49999f19231b80": "Återställ",
   "adba8db570e88470": "Endast det här speltestet ändras. Dina spelfiler förblir oförändrade.",
+  "7bea1d0b8f584da7": [
+    "Jag godkänner de här utgifterna för spelet, upp till de här gränserna. ",
+    [
+      "limits"
+    ],
+    ". Kör på."
+  ],
+  "55f65e51b0a3ec70": "Visa betalverktyg",
+  "416eeba49ecb17a2": "Visa spelverktyg",
+  "fcbf04e0fb730b08": "Sparat för alla chattar i det här spelet.",
+  "8417f56ce67761aa": "Säg åt Glitchy att köra",
+  "011832ade79687a6": "Öppna AI-agenter",
   "baea44b441572f9b": "Kunde inte slå på nätverksåtkomst. Försök igen.",
   "c8a6cbb02b71230b": [
     [

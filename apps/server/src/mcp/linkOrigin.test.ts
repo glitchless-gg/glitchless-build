@@ -46,6 +46,7 @@ import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as ProjectUndo from "../checkpointing/ProjectUndo.ts";
 import * as GameFriends from "../friends/GameFriends.ts";
+import * as ProjectPlaytests from "../project/ProjectPlaytests.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
@@ -191,6 +192,7 @@ const layerTools = Layer.mergeAll(
   Layer.provide(
     Layer.mergeAll(
       Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
+      Layer.mock(ProjectPlaytests.ProjectPlaytests)({}),
       Layer.mock(GameFriends.GameFriends)({
         status: () => Effect.succeed({ setup: { type: "checking" }, share: null, job: null }),
       }),

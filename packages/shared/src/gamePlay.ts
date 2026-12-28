@@ -9,6 +9,21 @@ type Assignment = Pick<
 > &
   Partial<Pick<OrchestrationV2Subagent, "startedAt">>;
 
+/**
+ * The lead saved its version list after this worker stopped, so it chose to offer what was built.
+ * A version listed before that may be half written.
+ */
+export function offeredAfterStop(
+  helper: { completedAt?: DateTime.Utc | null | undefined },
+  listedAt: number | undefined,
+) {
+  return (
+    listedAt !== undefined &&
+    helper.completedAt != null &&
+    listedAt > DateTime.toEpochMillis(helper.completedAt)
+  );
+}
+
 // A map can request a version before its worker has handed off. Play and
 // the lead's readiness check must agree on that boundary across turns.
 export function playHandoffs(helpers: readonly Assignment[]) {
@@ -36,9 +51,10 @@ export function playHandoffs(helpers: readonly Assignment[]) {
       unfinished.set(path, Math.max(unfinished.get(path) ?? 0, blockedUntil));
     }
   }
-  const available = (path: string, written: number) => {
+  const available = (path: string, written: number, listedAt?: number) => {
     const stopped = unfinished.get(path);
     if (stopped === undefined || (completed.get(path) ?? 0) > stopped) return true;
+    if (listedAt !== undefined && listedAt > stopped) return true;
     // A replacement in the shared checkout can finish an interrupted take.
     // Require a newer page inside the replacement's completed assignment.
     return (

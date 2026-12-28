@@ -1,5 +1,4 @@
 import { COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS, type EnvironmentId } from "@t3tools/contracts";
-import { requestsLocalPlaytest } from "@t3tools/shared/gameSkills";
 import { T, useGT } from "gt-react";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { playEdition, studyChanges, type StudySettings } from "./storyboard";
@@ -24,7 +23,7 @@ import { GameContext } from "./gameContext";
 import { beginFeedbackUsage, feedbackDispatched } from "./gameUsage";
 import { GameMessageProblem } from "./GameMessageProblem";
 import { LivePlaytestDisclosure, type PlaytestSession } from "./LocalPlaytest";
-import { playtestForQuestion } from "./playtestContext";
+import { playtestForMessage } from "./playtestContext";
 import { matchFeedback, photoAttachment, useMatchShot, type MatchProps } from "./MatchShot";
 import { useStudyControls } from "./useStudyControls";
 import { toastManager } from "../ui/toast";
@@ -225,14 +224,15 @@ export function FeedbackForm({
       const images = pair?.attachments ?? (screenshot ? [photoAttachment(screenshot)] : undefined);
       // Ask only about the creator's own words. File names and game-supplied
       // slider labels in the caption must never trigger sharing.
-      const report =
+      const run =
         playtest && context
-          ? playtestForQuestion(
+          ? playtestForMessage(
               context.game,
               playtest.question,
               playtest.session.current?.read() ?? null,
             )
           : undefined;
+      const report = run?.report;
       prepared = true;
       const delivery = id
         ? await deliver(caption, images, report, id)
@@ -241,6 +241,7 @@ export function FeedbackForm({
           : images
             ? await deliver(caption, images)
             : await deliver(caption);
+      run?.sent();
       if (context) {
         feedbackDispatched(context.game.id, id);
         recordWrapped(context.game.environmentId, {
@@ -336,10 +337,12 @@ export function FeedbackForm({
         </Button>
       </div>
       {actions}
-      {playtest && context && send && (
-        <div className="basis-full">
-          <LivePlaytestDisclosure game={context.game} session={playtest.session} />
-        </div>
+      {playtest && context && send && (note.trim() || image) && (
+        <LivePlaytestDisclosure
+          game={context.game}
+          session={playtest.session}
+          text={playtest.question}
+        />
       )}
       {result === "failed" && (
         <GameMessageProblem problem="send" dismiss={() => setResult(undefined)} />
@@ -587,11 +590,7 @@ export function useGameReview(
                   path={path}
                   note={annotated}
                   input={dictated ? "Voice" : note.trim() ? "Text" : "Other"}
-                  playtest={
-                    session && requestsLocalPlaytest(note, true)
-                      ? { question: note, session }
-                      : undefined
-                  }
+                  playtest={session ? { question: note, session } : undefined}
                   pin={pin}
                   placing={placing}
                   togglePin={() => {

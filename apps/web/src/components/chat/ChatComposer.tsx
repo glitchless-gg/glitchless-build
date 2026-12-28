@@ -5243,6 +5243,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         <GameToolsPrompt
           key={composerDraftTargetKey}
           simple={simple}
+          sharesPlaytest={
+            !activeThread?.delegatedFrom &&
+            activeThread?.lineage.relationshipToParent !== "subagent"
+          }
           environmentId={environmentId}
           projectId={activeProjectId}
           driver={selectedProvider}

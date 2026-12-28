@@ -11,6 +11,7 @@ import { designPaths } from "@t3tools/shared/gameDirection";
 import { verifiedReport, verifyDesignAssets } from "../project/GameDesignAssets.ts";
 import {
   canMessageCrewAssignment,
+  isStoppedCrewTask,
   crewRefusal,
   crewRole,
   crewRoleModel,
@@ -11834,7 +11835,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         });
       }
       if (
-        latest.status === "completed" &&
+        !isOrchestrationV2WorkActive(latest.status) &&
         (latest.glitchlessSharedWriter || crewRole(latest) === "writer")
       ) {
         const other = (yield* projectionStore
@@ -11864,7 +11865,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const taskId = idAllocator.derive.delegatedTaskNode({ commandId: command.commandId });
     const task: OrchestrationV2Subagent = {
       ...original,
-      glitchlessKeepAwake: latest?.glitchlessKeepAwake,
+      // Stopping a helper also released it. A job it picks up again starts with the default.
+      glitchlessKeepAwake:
+        latest && isStoppedCrewTask(latest) ? undefined : latest?.glitchlessKeepAwake,
       glitchlessTargeted: latest?.glitchlessTargeted,
       ...(original.glitchlessWriterBase !== undefined
         ? {
@@ -12737,6 +12740,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         !crew ||
         !task ||
         !child ||
+        isStoppedCrewTask(task) ||
         !canMessageCrewAssignment(thread, crew, child, task) ||
         (yield* stopReachedRun(command, thread.id, run.id)) ||
         (yield* loadProjectionForCommand(command, ["subagents"], {

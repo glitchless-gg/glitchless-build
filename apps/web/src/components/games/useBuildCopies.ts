@@ -195,7 +195,7 @@ export function useBuildCopies(
               ? gt`Snapshot · untested`
               : label
                 ? gt`${{ version: label }} · loaded`
-                : gt`Build ${{ number: target.number }}`,
+                : gt`Save ${{ number: target.number }}`,
         },
         trial,
       );

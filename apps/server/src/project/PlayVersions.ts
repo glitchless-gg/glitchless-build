@@ -106,7 +106,7 @@ async function read(entry: Entry, limit: number, prefix = false) {
   }
 }
 
-type MapEntry = Pick<PlayVersion, "id" | "name" | "engine" | "path" | "action">;
+type MapEntry = Pick<PlayVersion, "id" | "name" | "engine" | "path" | "action" | "hidden">;
 type PlayMap = {
   versions: MapEntry[];
   // Where each listed version is in the file, counting from one.
@@ -116,6 +116,7 @@ type PlayMap = {
   // The file names a default that is not in the list.
   lostDefault?: boolean;
   stamp?: string;
+  savedAt?: number;
 };
 
 // Keep what the creator can read. A name is only a label, so repair it instead of
@@ -135,7 +136,7 @@ function displayName(value: unknown) {
 function mapEntry(value: unknown, position: number, taken: ReadonlyMap<string, number>) {
   const raw: Record<string, unknown> =
     value && typeof value === "object" && !Array.isArray(value) ? { ...value } : {};
-  const { id, name, engine, path, action } = raw;
+  const { id, name, engine, path, action, hidden } = raw;
   const entry =
     displayName(name) ?? (isIdentifier(id) && !looksSecret(id) ? id.slice(0, 80) : undefined);
   const problem = (
@@ -156,7 +157,12 @@ function mapEntry(value: unknown, position: number, taken: ReadonlyMap<string, n
   if (taken.has(id)) return problem("duplicate");
   if (!isEngine(engine)) return problem("engine");
   if ((path === undefined) === (action === undefined)) return problem("target");
-  const label = { id, name: entry ?? id.slice(0, 80), engine };
+  const label = {
+    id,
+    name: entry ?? id.slice(0, 80),
+    engine,
+    ...(hidden === true ? { hidden } : {}),
+  };
   if (action !== undefined)
     return isAction(action) ? { ...label, path: "", action } : problem("action");
   return typeof path === "string" && safePath(path) ? { ...label, path } : problem("path");
@@ -197,7 +203,11 @@ async function playMap(root: string): Promise<PlayMap | undefined> {
       !Array.isArray(config.versions)
     )
       return broken("file-shape");
-    const map: PlayMap = { ...emptyMap(), stamp: digest([text, file.stamp]) };
+    const map: PlayMap = {
+      ...emptyMap(),
+      stamp: digest([text, file.stamp]),
+      savedAt: Math.floor(file.info.mtimeMs),
+    };
     for (const [index, value] of config.versions.entries()) {
       if (map.versions.length === mapLimit) {
         map.problems.push({ reason: "limit" });
@@ -473,10 +483,17 @@ async function* routes(
   }
   const preferred =
     config.lostDefault || (config.default && !ids.has(config.default))
-      ? newest(mapped.map(({ route }) => route))?.id
+      ? newest(mapped.flatMap(({ route }) => (route.hidden ? [] : [route])))?.id
       : config.default;
-  for (const { route, target } of mapped)
-    yield stamped({ ...route, ...(route.id === preferred ? { preferred: true } : {}) }, target);
+  for (const { route: entry, target } of mapped) {
+    // The version Play opens is never hidden.
+    const { hidden, ...shown } = entry;
+    const route = hidden && entry.id !== preferred ? entry : shown;
+    yield {
+      ...stamped({ ...route, ...(route.id === preferred ? { preferred: true } : {}) }, target),
+      ...(config.savedAt === undefined ? {} : { listedAt: config.savedAt }),
+    };
+  }
   let budget = 128;
   for await (const candidate of automatic(root)) {
     if (!ids.has(candidate.id) && !paths.has(candidate.path)) {
@@ -511,7 +528,8 @@ export async function discoverPlayVersions(
 
 /** Whether the game's own Play opens an engine or app. A stray app beside a web game doesn't count. */
 export async function playsNatively(cwd: string, platform?: NodeJS.Platform) {
-  const { versions } = await discoverPlayVersions(cwd, platform);
+  const found = await discoverPlayVersions(cwd, platform);
+  const versions = found.versions.filter((version) => !version.hidden);
   const preferred = versions.find((version) => version.preferred);
   if (preferred) return preferred.engine !== "web" || preferred.action !== undefined;
   return (
@@ -558,10 +576,37 @@ export function describePlayProblem({ entry, position, field, reason }: PlayVers
 }
 
 /** What Play lists and what it left out, or nothing when the game has no version list. */
-export async function checkPlayMap(cwd: string) {
+export async function checkPlayMap(
+  cwd: string,
+  assignments: Parameters<typeof playHandoffs>[0] = [],
+) {
   const { versions, problems, mapped } = await discoverPlayVersions(cwd);
-  if (mapped)
-    return { listed: versions.map(({ id }) => id), skipped: problems.map(describePlayProblem) };
+  const root = mapped && (await gameRoot(cwd));
+  if (!root) return;
+  const listed: string[] = [];
+  const hidden: string[] = [];
+  for (const { id, name, path, listedAt, hidden: removed } of versions) {
+    const reason = removed
+      ? "hidden on request."
+      : await hiddenInPlay(root, path, listedAt, assignments);
+    if (reason) hidden.push(name + ": " + reason);
+    else listed.push(id);
+  }
+  // Play adds every finished version folder, so leaving one out of the list does not remove it.
+  const paths = new Set(versions.map(({ path }) => path));
+  const unlisted: string[] = [];
+  for (const folder of new Set(assignments.map((item) => item.glitchlessFolder))) {
+    const path = folder + "/index.html";
+    if (!folder || !take.test(folder) || paths.has(path)) continue;
+    if (!(await checked(root, path).catch(() => undefined))) continue;
+    if (!(await hiddenInPlay(root, path, undefined, assignments))) unlisted.push(path);
+  }
+  return {
+    listed,
+    skipped: problems.map(describePlayProblem),
+    ...(hidden.length ? { hidden } : {}),
+    ...(unlisted.length ? { unlisted } : {}),
+  };
 }
 
 // The check must use exactly the file Play would open. A version helper
@@ -583,21 +628,44 @@ export async function webGameEntry(cwd: string, requested: string, assignment?: 
   if (config?.versions.some((v) => v.engine === "web" && v.path === entry)) return entry;
 }
 
+const helperWorking = "its helper is still working. Play shows this version when that finishes.";
+const helperStopped =
+  "its helper stopped before finishing, so Play hides this version. If the game works, save play.json again to show it.";
+
+/** Why Play hides a version that exists, or undefined when it can be opened. */
+async function hiddenInPlay(
+  root: string,
+  path: string,
+  listedAt: number | undefined,
+  assignments: Parameters<typeof playHandoffs>[0],
+) {
+  const folder = path.split("/")[0]!;
+  const helpers = assignments.filter((item) => item.glitchlessFolder === folder);
+  if (!helpers.length) return;
+  if (helpers.some((item) => isOrchestrationV2WorkActive(item.status))) return helperWorking;
+  const takePath = folder + "/index.html";
+  const entry = takePath === path ? await checked(root, path).catch(() => undefined) : undefined;
+  const written = entry ? Math.floor(entry.info.mtimeMs) : 0;
+  if (!playHandoffs(assignments).available(takePath, written, listedAt)) return helperStopped;
+}
+
 // Re-read the map after the probe. Never treat file creation, a requested
 // default, or a probe of a worker's scratch version alone as a handoff.
-export async function activeWebDefault(
+export async function webPlayStatus(
   cwd: string,
   path: string,
   assignments: Parameters<typeof playHandoffs>[0],
-) {
+): Promise<{ active: boolean; inactive?: string }> {
+  const because = (inactive: string) => ({ active: false, inactive });
   const root = await gameRoot(cwd).catch(() => undefined);
-  if (!root) return false;
+  if (!root || !(await checked(root, path).catch(() => undefined)))
+    return because("the file could not be read.");
   const config = await playMap(root);
-  if (!config?.default) return false;
-  const selected = config.versions.find((v) => v.path === path && v.engine === "web");
-  if (selected?.id !== config.default) return false;
-  const entry = await checked(root, path).catch(() => undefined);
-  if (!entry) return false;
+  const hidden = await hiddenInPlay(root, path, config?.savedAt, assignments);
+  if (hidden) return because(hidden);
+  const selected = config?.versions.find((v) => v.path === path && v.engine === "web");
+  if (!selected) return because("play.json does not list this version.");
+  if (selected.id !== config?.default) return because("play.json has another default.");
   if (
     assignments.some(
       (job) =>
@@ -606,14 +674,8 @@ export async function activeWebDefault(
         !job.glitchlessRole,
     )
   )
-    return false;
-  const folder = path.split("/")[0];
-  const assigned = assignments.some((item) => item.glitchlessFolder === folder);
-  const takePath = assigned ? folder + "/index.html" : path;
-  return playHandoffs(assignments).available(
-    takePath,
-    takePath === path ? Math.floor(entry.info.mtimeMs) : 0,
-  );
+    return because("a helper is still working in the main game.");
+  return { active: true };
 }
 
 export async function nativeGameEntry(

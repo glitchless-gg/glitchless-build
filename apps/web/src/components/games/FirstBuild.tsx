@@ -667,7 +667,7 @@ export function PlayableHistoryList({
               className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-sm"
             >
               <span className="min-w-0 wrap-anywhere">
-                {gt`Build ${{ number: item.number }}`}
+                {gt`Save ${{ number: item.number }}`}
                 {version && " · " + version}
               </span>
               <Button

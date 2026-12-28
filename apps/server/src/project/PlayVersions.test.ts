@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { PlayVersion } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
@@ -10,13 +11,13 @@ import * as NodeFSP from "node:fs/promises";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Compare the launcher's canonical absolute paths with the host paths used to create fixtures.
 import * as NodePath from "node:path";
 import {
-  activeWebDefault,
   checkPlayMap,
   describePlayProblem,
   discoverPlayVersions,
   nativeGameEntry,
   playsNatively,
   webGameEntry,
+  webPlayStatus,
 } from "./PlayVersions.ts";
 
 const discover = (cwd: string, platform?: NodeJS.Platform) =>
@@ -56,11 +57,39 @@ it.effect("checks only the selected web entry and confines version helpers to th
         const worker = { glitchlessFolder: folder, completedAt: null };
         const opus = { ...page, id: "opus", name: "Opus · Round 2", path: entry };
         await configure({ default: opus.id, versions: [page, opus] });
-        expect(await activeWebDefault(cwd, entry, [{ ...worker, status: "running" }])).toBe(false);
-        expect(await activeWebDefault(cwd, entry, [{ ...worker, status: "completed" }])).toBe(true);
-        expect(await activeWebDefault(cwd, page.path, [])).toBe(false);
+        expect(await webPlayStatus(cwd, entry, [{ ...worker, status: "running" }])).toEqual({
+          active: false,
+          inactive: expect.stringContaining("still working"),
+        });
+        expect(await webPlayStatus(cwd, entry, [{ ...worker, status: "completed" }])).toEqual({
+          active: true,
+        });
+        expect((await webPlayStatus(cwd, page.path, [])).inactive).toMatch(/another default/);
+        const saved = Math.floor((await NodeFSP.stat(path(".glitchless/play.json"))).mtimeMs);
+        const stopped = (completedAt: number) => [
+          {
+            ...worker,
+            status: "cancelled" as const,
+            completedAt: DateTime.makeUnsafe(completedAt),
+          },
+        ];
+        // Listed before the helper was stopped: maybe half written. Saved again after: offered.
+        expect(await webPlayStatus(cwd, entry, stopped(saved + 1000))).toEqual({
+          active: false,
+          inactive: expect.stringContaining("save play.json again"),
+        });
+        expect(await checkPlayMap(cwd, stopped(saved + 1000))).toEqual({
+          listed: ["arcade"],
+          skipped: [],
+          hidden: [expect.stringMatching(/^Opus · Round 2: its helper stopped/)],
+        });
+        expect(await webPlayStatus(cwd, entry, stopped(saved - 1000))).toEqual({ active: true });
+        expect(await checkPlayMap(cwd, stopped(saved - 1000))).toEqual({
+          listed: ["arcade", "opus"],
+          skipped: [],
+        });
         await configure({ default: page.id, versions: [page, opus] });
-        expect(await activeWebDefault(cwd, entry, [{ ...worker, status: "completed" }])).toBe(
+        expect((await webPlayStatus(cwd, entry, [{ ...worker, status: "completed" }])).active).toBe(
           false,
         );
         expect(await webGameEntry(cwd, "playable-version-1-ABC123/index.html")).toBeUndefined();
@@ -434,7 +463,7 @@ it.effect("plays a game whose own folder is a link, and still refuses links insi
         });
         expect(await webGameEntry(linked, page.path)).toBe(page.path);
         expect(await webGameEntry(linked, "out/index.html")).toBeUndefined();
-        expect(await activeWebDefault(linked, page.path, [])).toBe(true);
+        expect(await webPlayStatus(linked, page.path, [])).toEqual({ active: true });
         await NodeFSP.rename(path("drive"), path("unplugged"));
         expect(await discoverPlayVersions(linked)).toEqual({ versions: [], problems: [] });
       }),
@@ -462,6 +491,34 @@ it.effect("tells agents which entries Play lists and which it skipped", () =>
         });
         await configure({ versions: [page] });
         expect(await checkPlayMap(cwd)).toEqual({ listed: ["arcade"], skipped: [] });
+        const folder = "playable-version-1-ABC123";
+        await write(folder + "/index.html", "game");
+        const done = {
+          glitchlessFolder: folder,
+          status: "completed" as const,
+          completedAt: DateTime.makeUnsafe(1000),
+        };
+        expect(await checkPlayMap(cwd, [done])).toEqual({
+          listed: ["arcade"],
+          skipped: [],
+          unlisted: [folder + "/index.html"],
+        });
+        expect(await checkPlayMap(cwd, [{ ...done, status: "running" }])).toEqual({
+          listed: ["arcade"],
+          skipped: [],
+        });
+        const v1 = { ...page, id: "v1", name: "V1", path: folder + "/index.html", hidden: true };
+        await configure({ default: page.id, versions: [v1, page] });
+        expect(await checkPlayMap(cwd, [done])).toEqual({
+          listed: ["arcade"],
+          skipped: [],
+          hidden: ["V1: hidden on request."],
+        });
+        // The version Play opens cannot be hidden, and a hidden one never becomes the fallback.
+        await configure({ default: "v1", versions: [v1, page] });
+        expect((await checkPlayMap(cwd, [done]))?.listed).toEqual(["v1", "arcade"]);
+        await configure({ default: "gone", versions: [{ ...v1, name: "V9" }, page] });
+        expect((await discover(cwd)).find((v) => v.preferred)?.id).toBe("arcade");
       }),
     ),
     Effect.provide(NodeServices.layer),

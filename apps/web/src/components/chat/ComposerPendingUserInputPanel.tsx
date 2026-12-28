@@ -26,6 +26,7 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 import { ComposerBanner } from "./ComposerBanner";
 import ChatMarkdown from "../ChatMarkdown";
+import { SpendingQuestion } from "../games/GameSpending";
 
 interface PendingUserInputPanelProps {
   pendingUserInputs: PendingUserInput[];
@@ -402,6 +403,13 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 );
               })}
             </div>
+            <SpendingQuestion
+              key={`spending:${activeQuestion.id}`}
+              text={[
+                activeQuestion.question,
+                ...activeQuestion.options.map((option) => option.label),
+              ].join("\n")}
+            />
           </ComposerBanner.Body>
         </ComposerBanner.Scroll>
       </CollapsiblePanel>

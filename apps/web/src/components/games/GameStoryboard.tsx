@@ -1,5 +1,4 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { requestsLocalPlaytest } from "@t3tools/shared/gameSkills";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { use, useRef, useState } from "react";
@@ -267,11 +266,7 @@ export function GameStoryboard({
                     else place(!placing);
                   }}
                   note={note}
-                  playtest={
-                    sampleFrames && requestsLocalPlaytest(note, true)
-                      ? { question: note, session }
-                      : undefined
-                  }
+                  playtest={sampleFrames ? { question: note, session } : undefined}
                   pin={pin}
                   settings={tuning.sliders ? tuning.settings[take.path] : undefined}
                   pending={pending}

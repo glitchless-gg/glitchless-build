@@ -23520,8 +23520,8 @@
   "464cc871ac923150": "Masquer les instructions de jeu",
   "bd7e6dbacf4ad276": "Vérification de la version",
   "3c899909c06486b7": "Impossible de restaurer cette version. Le jeu actuel reste intact.",
-  "797679af59677993": [
-    "Build ",
+  "aee367c3bd2e7391": [
+    "Sauvegarde ",
     [
       "number"
     ]
@@ -24466,10 +24466,12 @@
   "3d6de51c74d0c01e": "Impossible d’enregistrer les limites de dépenses",
   "46a3994080a6e65c": "p. ex. 200 crédits par jour",
   "d885db108405ad7a": "Outils payants",
-  "b86f916c18a8b0c8": "Me demander à chaque fois",
-  "f4966dfc166844a1": "Glitchy demande avant d’utiliser des crédits. Fixez une limite pour lui permettre d’utiliser un outil pour ce jeu sans demander et de lui envoyer les visuels de ce jeu. Laissez vide pour qu’il demande à chaque fois.",
+  "1d0c2531ceb79950": "Me demander d’abord",
+  "48d12c6bf3fb7432": "Glitchy demande avant d’utiliser des crédits, sauf si vous avez déjà approuvé la dépense dans ce chat. Fixez une limite pour permettre à Glitchy et à ses assistants d’utiliser un outil dans tous les chats de ce jeu et de lui envoyer les visuels de ce jeu.",
+  "61f2a6a69a409b9a": "Afficher tous les outils payants",
   "348c283dc469c695": "Glitchy respecte ces limites, mais Build ne peut pas bloquer un débit. Fixez un plafond strict dans l’outil lui-même.",
   "b1aee016f303d7db": "Enregistrer les limites",
+  "000ad5309188dec5": "Enregistré pour toutes les discussions de ce jeu. Répondez ci-dessus pour continuer.",
   "5dab0c42dd3a2389": "Version précédente",
   "2002952404189044": "Version suivante",
   "b149fb469599d6d0": "Désélectionner",
@@ -25053,8 +25055,8 @@
   "5e5709b19027f229": "Test local",
   "2deff9d8d4174243": "Inclus dans votre message.",
   "8665bb95ffd283e2": "Cette partie précédente reste sur cet appareil. La dernière partie n’a fourni aucune mesure.",
-  "fdffacfec89c684b": "Enregistré sur cet appareil. Joignez le rapport à un message pour que l’agent puisse le lire.",
-  "18992d0f5feacafe": "Enregistrement local en cours. Joignez le rapport à vos retours pour que l’agent puisse le lire.",
+  "46c2fd50774339f0": "Enregistré sur cet appareil. Une nouvelle partie est transmise à l’agent avec votre prochain message.",
+  "9d07f126d0e2eb7c": "Enregistrement local en cours. Les retours envoyés depuis le jeu peuvent inclure cette partie.",
   "c1ff2af211c96d64": "Le partage sur Glitchless Cloud se fait séparément.",
   "de3d0b86123a1a87": "IPS",
   "6624c5ce73d2272c": "Secondes",
@@ -25241,6 +25243,18 @@
   "cd98535a14e3beac": "Aperçu du rythme. La vague 1 se termine au moment enregistré.",
   "6d49999f19231b80": "Réinitialiser",
   "adba8db570e88470": "Seul ce test change. Les fichiers du jeu restent intacts.",
+  "7bea1d0b8f584da7": [
+    "J’approuve ces dépenses pour ce jeu, dans ces limites. ",
+    [
+      "limits"
+    ],
+    ". Vas-y."
+  ],
+  "55f65e51b0a3ec70": "Voir les outils payants",
+  "416eeba49ecb17a2": "Voir les outils de jeu",
+  "fcbf04e0fb730b08": "Enregistré pour toutes les discussions de ce jeu.",
+  "8417f56ce67761aa": "Dire à Glitchy de continuer",
+  "011832ade79687a6": "Ouvrir les agents IA",
   "baea44b441572f9b": "Impossible d’activer l’accès réseau. Réessayez.",
   "c8a6cbb02b71230b": [
     [

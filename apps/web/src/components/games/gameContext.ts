@@ -52,7 +52,8 @@ export const GameContext = createContext<{
   readonly project?: GameProfile | undefined;
   readonly nativeReview?: PlaytestReview | undefined;
   readonly playVersions?:
-    | readonly (Pick<PlayVersion, "id" | "name" | "path"> & Partial<Pick<PlayVersion, "stamp">>)[]
+    | readonly (Pick<PlayVersion, "id" | "name" | "path"> &
+        Partial<Pick<PlayVersion, "stamp" | "hidden">>)[]
     | undefined;
   readonly playableBuilds?: readonly Pick<PlayVersion, "name" | "path">[] | undefined;
   readonly preferredEngine?: string | undefined;

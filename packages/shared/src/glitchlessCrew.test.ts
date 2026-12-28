@@ -91,6 +91,9 @@ describe("Build crew", () => {
         "glitchy:versions",
         "glitchy:assets",
         "glitchy:crew",
+        "glitchy:spending",
+        "glitchy:tools",
+        "glitchy:agents",
         "glitchy:devin",
         "glitchy:devin-follow-up",
         "glitchy:explain/ambient-occlusion",
@@ -443,6 +446,19 @@ it("uses a paid tool without asking only when the creator allowed it and it is o
   expect(
     productionBrief("artist", "concept-tree-abc123", undefined, undefined, approved),
   ).toContain(approved);
+  // A builder that never sees the approval stops and sends the lead a wish list.
+  expect(
+    crewInstructions(
+      { mode: "auto" },
+      true,
+      provider,
+      undefined,
+      undefined,
+      true,
+      ["Tripo"],
+      approved,
+    ).text,
+  ).toContain(approved);
 });
 
 it("starts research with game production, respecting solo, opt-outs and scope", () => {
@@ -484,7 +500,7 @@ it("starts research with game production, respecting solo, opt-outs and scope", 
   expect(lead).toContain("target Neon even when another reviewer is saved");
   expect(lead).not.toContain("Selected builder accounts are for production");
   expect(lead).toContain("Suno, Tripo, Uthana");
-  expect(lead).toContain("Confirm uploads and charges first");
+  expect(lead).toContain("Uploads and charges need approval first");
   expect(lead).not.toContain("myTripo");
   expect(lead).toContain("artist.targets");
   expect(lead).toContain("switch services only when they agree");

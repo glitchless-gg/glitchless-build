@@ -13,7 +13,7 @@ import { ServerSettingsService } from "../serverSettings.ts";
 import { loopbackUrlHostForAddress } from "../startupAccess.ts";
 import { ManagedProjectFolders } from "./ManagedProjectFolders.ts";
 import { inspectStarter } from "./NewGame.ts";
-import { activeWebDefault, checkPlayMap, isPlayMap, webGameEntry } from "./PlayVersions.ts";
+import { checkPlayMap, isPlayMap, webGameEntry, webPlayStatus } from "./PlayVersions.ts";
 import { ProjectService } from "./ProjectService.ts";
 
 export class GameCheck extends Context.Service<
@@ -42,9 +42,12 @@ const run = Effect.fn("GameCheck.run")(function* (
   const workspaceRoot = thread.worktreePath ?? root;
   const helper = isDelegatedAppThread(thread) || !!thread.glitchlessPrototype;
   // Only the lead edits the version list, so a helper's check never mentions it.
+  const subagents = helper
+    ? []
+    : (yield* projections.getThreadRecords(id, ["subagents"])).subagents;
   const playMap = helper
     ? undefined
-    : yield* Effect.promise(() => checkPlayMap(workspaceRoot).catch(() => undefined));
+    : yield* Effect.promise(() => checkPlayMap(workspaceRoot, subagents).catch(() => undefined));
   if (isPlayMap(path)) {
     if (!playMap) return failed("entry");
     return playMap.skipped.length
@@ -91,9 +94,10 @@ const run = Effect.fn("GameCheck.run")(function* (
   if (helper) return result;
   if (starter?.status === "starter" && entry === "index.html")
     return report({ ...result, active: false });
-  const { subagents } = yield* projections.getThreadRecords(id, ["subagents"]);
-  const active = yield* Effect.promise(() => activeWebDefault(workspaceRoot, entry, subagents));
-  return report({ ...result, active });
+  // The probe takes seconds, so a helper may have stopped or started since.
+  const latest = yield* projections.getThreadRecords(id, ["subagents"]);
+  const status = yield* Effect.promise(() => webPlayStatus(workspaceRoot, entry, latest.subagents));
+  return report({ ...result, ...status });
 });
 
 export const layer = Layer.effect(

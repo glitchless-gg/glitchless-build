@@ -28876,8 +28876,8 @@
   "464cc871ac923150": "Ukryj instrukcje gry",
   "bd7e6dbacf4ad276": "Sprawdzanie wersji gry",
   "3c899909c06486b7": "Nie udało się przywrócić tej wersji. Obecna gra pozostała bez zmian.",
-  "797679af59677993": [
-    "Wersja ",
+  "aee367c3bd2e7391": [
+    "Zapis ",
     [
       "number"
     ]
@@ -29913,10 +29913,12 @@
   "3d6de51c74d0c01e": "Nie udało się zapisać limitów wydatków",
   "46a3994080a6e65c": "np. 200 kredytów dziennie",
   "d885db108405ad7a": "Płatne narzędzia",
-  "b86f916c18a8b0c8": "Pytaj za każdym razem",
-  "f4966dfc166844a1": "Glitchy pyta, zanim użyje kredytów. Ustaw limit, aby w tej grze Glitchy mógł używać narzędzia bez pytania i wysyłać do niego grafiki z tej gry. Zostaw puste pole, aby pytał za każdym razem.",
+  "1d0c2531ceb79950": "Najpierw zapytaj",
+  "48d12c6bf3fb7432": "Glitchy pyta, zanim użyje kredytów, chyba że wydatki zostały już zatwierdzone na tym czacie. Ustaw limit, aby Glitchy i jego pomocnicy mogli używać narzędzia na każdym czacie tej gry i wysyłać do niego grafiki z tej gry.",
+  "61f2a6a69a409b9a": "Pokaż wszystkie płatne narzędzia",
   "348c283dc469c695": "Glitchy przestrzega tych limitów, ale Build nie może zablokować opłaty. Sztywny limit ustaw w samym narzędziu.",
   "b1aee016f303d7db": "Zapisz limity",
+  "000ad5309188dec5": "Zapisano dla wszystkich czatów w tej grze. Odpowiedz powyżej, aby kontynuować.",
   "5dab0c42dd3a2389": "Poprzednia wersja",
   "2002952404189044": "Następna wersja",
   "b149fb469599d6d0": "Wyczyść wybór",
@@ -30611,8 +30613,8 @@
   "5e5709b19027f229": "Test lokalny",
   "2deff9d8d4174243": "Dołączono do Twojej wiadomości.",
   "8665bb95ffd283e2": "Zapis tej wcześniejszej rozgrywki pozostaje na tym urządzeniu. W ostatniej rozgrywce nie było próbek.",
-  "fdffacfec89c684b": "Zapisano na tym urządzeniu. Dołącz raport do wiadomości, aby agent mógł go przeczytać.",
-  "18992d0f5feacafe": "Trwa zapis na tym urządzeniu. Dołącz raport do uwag, aby agent mógł go przeczytać.",
+  "46c2fd50774339f0": "Zapisano na tym urządzeniu. Nowa rozgrywka trafi do agenta z następną wiadomością.",
+  "9d07f126d0e2eb7c": "Trwa zapis na tym urządzeniu. Uwagi wysłane z gry mogą zawierać tę rozgrywkę.",
   "c1ff2af211c96d64": "Udostępnianie w Glitchless Cloud odbywa się osobno.",
   "de3d0b86123a1a87": "FPS",
   "6624c5ce73d2272c": "Sekundy",
@@ -30798,6 +30800,18 @@
   "cd98535a14e3beac": "Podgląd czasu. Fala 1 kończy się w zarejestrowanym momencie.",
   "6d49999f19231b80": "Resetuj",
   "adba8db570e88470": "Zmiana obejmie tylko ten test. Pliki gry pozostaną bez zmian.",
+  "7bea1d0b8f584da7": [
+    "Zatwierdzam te wydatki dla tej gry, do tych limitów. ",
+    [
+      "limits"
+    ],
+    ". Działaj."
+  ],
+  "55f65e51b0a3ec70": "Zobacz płatne narzędzia",
+  "416eeba49ecb17a2": "Zobacz narzędzia do gier",
+  "fcbf04e0fb730b08": "Zapisano dla wszystkich czatów w tej grze.",
+  "8417f56ce67761aa": "Powiedz Glitchy, żeby działać dalej",
+  "011832ade79687a6": "Otwórz agentów AI",
   "baea44b441572f9b": "Nie udało się włączyć dostępu do sieci. Spróbuj ponownie.",
   "c8a6cbb02b71230b": [
     [

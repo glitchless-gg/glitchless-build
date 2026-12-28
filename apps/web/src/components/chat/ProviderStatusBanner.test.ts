@@ -88,6 +88,34 @@ describe("banner dismissal", () => {
   });
 });
 
+describe("setup notice", () => {
+  const { compatibilityAdvisory: _advisory, ...healthy } = provider;
+  const unchecked: ServerProvider = {
+    ...healthy,
+    instanceId: ProviderInstanceId.make("codex-startup"),
+    installed: false,
+    status: "warning",
+    auth: { status: "unknown" },
+    setup: { canInstall: true, canAuthenticate: true },
+    message: "Codex provider status has not been checked in this session yet.",
+  };
+
+  it("waits for the first check, then stays closed once dismissed", () => {
+    expect(getProviderStatusBannerKey(unchecked)).toBeNull();
+    const missing: ServerProvider = {
+      ...unchecked,
+      auth: { status: "unauthenticated" },
+      message: "Set up Codex to get started.",
+    };
+    const key = getProviderStatusBannerKey(missing);
+    expect(key).not.toBeNull();
+    expect(getProviderStatusBannerKey({ ...missing, status: "error", message: "Retry." })).toBe(
+      key,
+    );
+    expect(getProviderStatusBannerKey({ ...missing, installed: true })).not.toBe(key);
+  });
+});
+
 describe("welcomeSetupFor", () => {
   it("sends a CLI that was never installed, or a signed-out one, to Welcome when the server can set it up", () => {
     const canSetUp = { canInstall: true, canAuthenticate: true };

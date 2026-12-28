@@ -18,7 +18,7 @@ it("keeps tool-specific live variations on a matched crew without dispatching in
   for (const term of ["2–5 minutes", "requiredTool", "nano-banana", "Antigravity", "codex-image"])
     assert.include(prompt, term);
   assert.include(prompt, "Uthana motion or rigging, estimate costs first");
-  assert.include(prompt, "Get consent for uploads, provider changes and charges");
+  assert.include(prompt, "Approval already given in this conversation counts");
   assert.notInclude(buildCrewPolicy("solo", true), "requiredTool");
   assert.notInclude(buildCrewPolicy("auto", false), "requiredTool");
 });

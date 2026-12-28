@@ -8,7 +8,14 @@ import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { GameContext } from "./gameContext";
 import { prefersPlainGameReply } from "@t3tools/shared/glitchlessCrew";
-import { declinesDevin, inferGameReply, parseGameReply, type ReplyPanel } from "./gameReply";
+import {
+  declinesDevin,
+  inferGameReply,
+  parseGameReply,
+  spendingRequest,
+  type ReplyPanel,
+  type SetupPanel,
+} from "./gameReply";
 import { waveTiming } from "./waveTiming";
 
 const GameChoicesReply = lazy(async () => ({
@@ -23,6 +30,7 @@ const DevinCloudButton = lazy(async () => ({
 const PlaytestReply = lazy(async () => ({
   default: (await import("./PlaytestReply")).PlaytestReply,
 }));
+const SetupReply = lazy(async () => ({ default: (await import("./SetupReply")).SetupReply }));
 const LiveCrew = lazy(async () => ({ default: (await import("./LiveCrew")).LiveCrew }));
 
 // Only associate evidence with the creator turn that supplied it. A bare reply
@@ -79,18 +87,25 @@ export function useGameReply(
   }
 
   const question = message ? questionFor(history, message, thread) : undefined;
-  if (question && prefersPlainGameReply(question.text))
-    return parsed ? { text: parsed.plain } : undefined;
+  // “No playtest” asks for a plain reply, but a request to spend still needs its
+  // limits. It counts even without the footer or when a finished helper prompted it.
+  const plain = !!question && prefersPlainGameReply(question.text);
+  const setup =
+    parsed?.panels.find((panel) => isSetup(panel.kind)) ??
+    (latest && spendingRequest(parsed?.plain ?? raw).length > 0
+      ? ({ kind: "spending" } as const)
+      : undefined);
+  if (plain && !setup) return parsed ? { text: parsed.plain } : undefined;
   const report = question?.context?.localPlaytest;
   // A screenshot or a long controls list can push F8 feedback over the
   // short-question limit. Its report already matched the creator's own note.
   const hint =
-    latest && question
+    latest && question && !plain
       ? report
         ? ({ kind: "playtest" } as const)
         : inferGameReply(question.text, parsed?.plain ?? raw)
       : undefined;
-  let panels = parsed?.panels ?? [];
+  let panels = plain ? [] : (parsed?.panels ?? []);
   const fallback = !panels.length ? hint : undefined;
   if (fallback) panels = [fallback];
   // Keep the requested live view available if a model suggests a different
@@ -104,6 +119,13 @@ export function useGameReply(
     // visible even if the provider suggested two other controls.
     panels = [hint, panels.find((panel) => panel.kind === "progression") ?? panels[0]!];
   }
+  if (setup && !panels.some((panel) => panel.kind === setup.kind))
+    panels = [
+      ...(panels.length > 1
+        ? [panels.find((panel) => panel.kind === "progression") ?? panels[0]!]
+        : panels),
+      setup,
+    ];
   // Never turn a forwarded, stale or automated message into a cloud draft.
   if (
     panels.some((panel) => panel.kind === "devin") &&
@@ -126,7 +148,10 @@ export function useGameReply(
       .map((panel) => (panel.kind === "tune" ? { kind: "playtest" } : panel));
   }
   return {
-    text: fallback && fallback.kind === "progression" ? fallback.text : (parsed?.text ?? raw),
+    text:
+      fallback && fallback.kind === "progression"
+        ? fallback.text
+        : ((plain ? parsed?.plain : parsed?.text) ?? raw),
     controls: (
       <div className="my-2 grid min-w-0 max-w-xl grid-cols-1 gap-2 empty:hidden">
         <Suspense fallback={null}>
@@ -139,6 +164,16 @@ export function useGameReply(
               panel,
             ]);
             if (panel.kind === "progression") return <UpgradePaths key={key} paths={panel.paths} />;
+            if (isSetup(panel.kind))
+              return (
+                <SetupReply
+                  key={key}
+                  kind={panel.kind}
+                  text={parsed?.plain ?? raw}
+                  latest={latest}
+                  connecting={panels.some((entry) => entry.kind === "tools")}
+                />
+              );
             if (panel.kind === "explain")
               return <GameConceptReply key={key} concept={panel.concept} />;
             if (panel.kind === "devin")
@@ -171,12 +206,15 @@ export function useGameReply(
   };
 }
 
+const isSetup = (kind: ReplyPanel["kind"]): kind is SetupPanel =>
+  kind === "spending" || kind === "tools" || kind === "agents";
+
 function LiveReply({
   kind,
   latest,
   question,
 }: {
-  kind: Exclude<ReplyPanel["kind"], "explain" | "progression" | "devin">;
+  kind: Exclude<ReplyPanel["kind"], SetupPanel | "explain" | "progression" | "devin">;
   latest: boolean;
   question: OrchestrationV2ConversationMessage | undefined;
 }) {

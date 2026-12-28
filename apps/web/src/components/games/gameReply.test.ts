@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { inferGameReply, parseGameReply } from "./gameReply";
+import { inferGameReply, parseGameReply, spendingRequest } from "./gameReply";
 
 describe("Glitchy reply protocol", () => {
   it("accepts localized captions, separate lines and deduplicated capabilities", () => {
@@ -75,6 +75,23 @@ describe("Glitchy reply protocol", () => {
       "x".repeat(65536) + "\n" + real,
     ])
       expect(parseGameReply(text)?.panels ?? []).toEqual([]);
+  });
+
+  it("spots a request to spend, but not a report, an offer or a free question", () => {
+    for (const ask of [
+      "Can I spend up to 150 Tripo credits on the captain?",
+      "**OK to spend about 52 cents on Tripo for two pictures?** Nothing is made until you say go.",
+      "Tripo needs 40 credits. Do you approve this batch?",
+      "One Tripo model, about 40 credits.\n\nReply **yes** and I’ll make it.",
+      "**Are these credit limits OK?** Up to 1,500 Tripo credits for the cast.",
+    ])
+      expect(spendingRequest(ask).map(({ id }) => id)).toEqual(["tripo"]);
+    for (const other of [
+      "It cost 20 Tripo credits. Give it a look: is he villain enough?",
+      "The Tripo crate is in. Can you play the first level?",
+      "Can I spend another hour on the jump?",
+    ])
+      expect(spendingRequest(other)).toEqual([]);
   });
 
   it("drafts only visible independent tasks and never cuts a multi-machine request short", () => {

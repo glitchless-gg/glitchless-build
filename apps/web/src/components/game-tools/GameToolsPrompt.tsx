@@ -1,11 +1,7 @@
 import { parseSideChatCommand } from "@t3tools/shared/composerTrigger";
 import { PlaytestDisclosure } from "../games/LocalPlaytest";
-import {
-  enabledGameSkill,
-  requestsLocalPlaytest,
-  isGameSkill,
-  selectGameSkills,
-} from "@t3tools/shared/gameSkills";
+import { usePlaytestNotice } from "../games/playtestContext";
+import { enabledGameSkill, isGameSkill, selectGameSkills } from "@t3tools/shared/gameSkills";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { projectEnvironment } from "../../state/projects";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
@@ -69,6 +65,8 @@ type Props = {
   readonly prompt: string;
   readonly fresh: boolean;
   readonly simple?: boolean;
+  /** Off in a helper's thread, which never receives the creator's recordings. */
+  readonly sharesPlaytest?: boolean;
   readonly crew?: ReactNode;
   readonly team?: GlitchlessCrew | undefined;
   readonly overrides?: ThreadToolOverrides | undefined;
@@ -87,6 +85,7 @@ export function GameToolsPrompt({
   prompt,
   fresh,
   simple = false,
+  sharesPlaytest = true,
   crew,
   team,
   overrides,
@@ -112,6 +111,10 @@ export function GameToolsPrompt({
   };
   const labels = useSkillLabels();
   const game = use(GameContext);
+  const review = usePlaytestNotice(
+    sharesPlaytest ? game?.game : undefined,
+    parseSideChatCommand(prompt)?.prompt ?? prompt,
+  );
   const included = game?.starter?.status === "starter" || game?.starter?.status === "linked";
   const activeHelpers = game?.helpers?.filter((job) =>
     isOrchestrationV2WorkActive(job.status),
@@ -237,7 +240,6 @@ export function GameToolsPrompt({
     ((game && isNewGame(game.game.environmentId, game.game.id)) ||
       (!simple && (!game || game.project === "new" || game.project === "unknown")));
   const receivesReports = requestsPlayerReports(prompt);
-  const review = game && requestsLocalPlaytest(parseSideChatCommand(prompt)?.prompt ?? prompt);
   if (
     simple &&
     !open &&
@@ -402,7 +404,7 @@ export function GameToolsPrompt({
           </button>
         )}
       </div>
-      {review && <PlaytestDisclosure game={game.game} />}
+      {review && game && <PlaytestDisclosure game={game.game} />}
       {receivesReports && (
         <p role="status" className="px-2 pt-1 text-xs text-muted-foreground">
           <T>

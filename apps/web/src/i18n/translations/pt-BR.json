@@ -23659,8 +23659,8 @@
   "464cc871ac923150": "Ocultar instruções do jogo",
   "bd7e6dbacf4ad276": "Verificando a versão",
   "3c899909c06486b7": "Não foi possível restaurar esta versão. O jogo atual continua intacto.",
-  "797679af59677993": [
-    "Versão ",
+  "aee367c3bd2e7391": [
+    "Salvamento ",
     [
       "number"
     ]
@@ -24607,10 +24607,12 @@
   "3d6de51c74d0c01e": "Não foi possível salvar os limites de gastos",
   "46a3994080a6e65c": "ex.: 200 créditos por dia",
   "d885db108405ad7a": "Ferramentas pagas",
-  "b86f916c18a8b0c8": "Perguntar sempre",
-  "f4966dfc166844a1": "O Glitchy pergunta antes de usar créditos. Defina um limite para que ele use uma ferramenta neste jogo sem perguntar e envie a arte deste jogo para ela. Deixe em branco para que ele pergunte sempre.",
+  "1d0c2531ceb79950": "Perguntar antes",
+  "48d12c6bf3fb7432": "O Glitchy pergunta antes de usar créditos, a menos que você já tenha aprovado os gastos nesse chat. Defina um limite para que o Glitchy e seus ajudantes usem uma ferramenta em todos os chats deste jogo e enviem a arte deste jogo para ela.",
+  "61f2a6a69a409b9a": "Mostrar todas as ferramentas pagas",
   "348c283dc469c695": "O Glitchy segue esses limites, mas o Build não consegue bloquear uma cobrança. Defina um teto fixo na própria ferramenta.",
   "b1aee016f303d7db": "Salvar limites",
+  "000ad5309188dec5": "Salvo para todos os chats deste jogo. Responda acima para continuar.",
   "5dab0c42dd3a2389": "Versão anterior",
   "2002952404189044": "Próxima versão",
   "b149fb469599d6d0": "Limpar seleção",
@@ -25195,8 +25197,8 @@
   "5e5709b19027f229": "Teste local",
   "2deff9d8d4174243": "Incluído na sua mensagem.",
   "8665bb95ffd283e2": "Esta partida anterior fica neste dispositivo. A última partida não teve amostras.",
-  "fdffacfec89c684b": "Salvo neste dispositivo. Inclua o relatório em uma mensagem para que o agente possa lê-lo.",
-  "18992d0f5feacafe": "Registrando neste dispositivo. Inclua o relatório no feedback para que o agente possa lê-lo.",
+  "46c2fd50774339f0": "Salvo neste dispositivo. Uma nova partida vai para o agente com sua próxima mensagem.",
+  "9d07f126d0e2eb7c": "Registrando neste dispositivo. O feedback enviado pelo jogo pode incluir esta partida.",
   "c1ff2af211c96d64": "O compartilhamento no Glitchless Cloud é feito separadamente.",
   "de3d0b86123a1a87": "FPS",
   "6624c5ce73d2272c": "Segundos",
@@ -25383,6 +25385,18 @@
   "cd98535a14e3beac": "Prévia do ritmo. A onda 1 termina no momento registrado.",
   "6d49999f19231b80": "Redefinir",
   "adba8db570e88470": "Só este teste muda. Os arquivos do jogo continuam iguais.",
+  "7bea1d0b8f584da7": [
+    "Aprovo este gasto para este jogo, até estes limites. ",
+    [
+      "limits"
+    ],
+    ". Pode seguir."
+  ],
+  "55f65e51b0a3ec70": "Ver ferramentas pagas",
+  "416eeba49ecb17a2": "Ver ferramentas do jogo",
+  "fcbf04e0fb730b08": "Salvo para todos os chats deste jogo.",
+  "8417f56ce67761aa": "Dizer ao Glitchy para seguir",
+  "011832ade79687a6": "Abrir agentes de IA",
   "baea44b441572f9b": "Não foi possível ativar o acesso à rede. Tente novamente.",
   "c8a6cbb02b71230b": [
     [

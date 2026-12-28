@@ -40,7 +40,13 @@ import { GamePlayButton, GamePlayProvider, useGamePlay } from "./GamePlay";
 import { studioPlayState, useStudioPlay, type StudioPlayTarget } from "./studioPlay";
 import { HistorianBanner } from "./GameHistorian";
 import { FirstBuildCheck, FirstBuildGuide, PlayableHistoryList } from "./FirstBuild";
-import { playtestKey, playtestForQuestion, sharePlaytestKey } from "./playtestContext";
+import {
+  playtestForMessage,
+  playtestForQuestion,
+  playtestKey,
+  savePlaytest,
+  sharePlaytestKey,
+} from "./playtestContext";
 import { LastPlaytest, PlaytestDisclosure } from "./LocalPlaytest";
 import { gameRequests } from "./gameRequests";
 import { NativePlaytestPanel } from "./NativePlaytest";
@@ -1378,10 +1384,18 @@ it.each([
     expect(send).toHaveBeenLastCalledWith(expect.stringContaining("Why did I die?"));
     await note.fill(harder);
     await consent.click();
-    await note.fill("Make the boss stronger");
+    await note.fill("Make the boss stronger. Don't share my run.");
     await expect.element(consent).not.toBeInTheDocument();
     await submit.click();
-    expect(send).toHaveBeenLastCalledWith(expect.stringContaining("Make the boss stronger"));
+    expect(send).toHaveBeenLastCalledWith(expect.stringContaining("Don't share my run."));
+    await note.fill("Make the boss stronger");
+    await expect.element(consent).toBeChecked();
+    await submit.click();
+    expect(send).toHaveBeenLastCalledWith(
+      expect.stringContaining("Make the boss stronger"),
+      undefined,
+      expect.objectContaining({ versionId: "opus-r2" }),
+    );
     await page.getByRole("button", { name: "Back to chat" }).click();
     await vi.waitFor(() => expect(leave).toHaveBeenCalledOnce());
     using test = setup();
@@ -1410,6 +1424,25 @@ it.each([
     expect(playtestForQuestion({ ...game, id: "other" }, question)).toBeNull();
     expect(playtestForQuestion({ ...game, environmentId: "other" }, question)).toBeNull();
     expect(playtestForQuestion(game, gameRequests.playtest)).toBeUndefined();
+    // Any message carries a run Glitchy hasn't seen, once. This one went out as feedback.
+    const request = "Make the bridge longer";
+    expect(playtestForMessage(game, request).report).toBeUndefined();
+    const sessionId = "7e57ab1e-0000-4000-8000-000000000001";
+    const next = { ...report!, sessionId };
+    savePlaytest(key, { sessionId }, next);
+    expect(playtestForMessage(game, "/compact").report).toBeUndefined();
+    playtestForMessage(game, "/compact").sent();
+    const carried = playtestForMessage(game, request);
+    expect(carried.report).toEqual(next);
+    expect(playtestForMessage(game, request).report).toEqual(next);
+    carried.sent();
+    expect(playtestForMessage(game, request).report).toBeUndefined();
+    savePlaytest(key, { sessionId }, { ...next, seconds: next.seconds + 60 });
+    const longer = playtestForMessage(game, request + ". Don't share my run.");
+    expect(longer.report).toBeUndefined();
+    longer.sent();
+    expect(playtestForMessage(game, request).report).toBeUndefined();
+    savePlaytest(key, { sessionId: report!.sessionId! }, report!);
     const ask = page.getByRole("button", { name: "Ask Glitchy", exact: true });
     await expect.element(ask).toBeVisible();
     await vi.waitFor(() => {
@@ -1448,7 +1481,7 @@ it.each([
     );
     await screen.rerender(posted({ ...report!, seconds: 60 }));
     await page.getByRole("button", { name: "Last local playtest" }).click();
-    await expect.element(page.getByText(/Include the report in a message/)).toBeVisible();
+    await expect.element(page.getByText(/A new run goes to the agent/)).toBeVisible();
     await screen.rerender(posted(report!));
     await expect.element(page.getByText(/Included with your message/)).toBeVisible();
     await userEvent.keyboard("{Escape}");

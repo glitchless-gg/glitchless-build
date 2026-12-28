@@ -31,6 +31,7 @@ import * as ThreadLaunch from "../../../orchestration-v2/ThreadLaunchService.ts"
 import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";
+import * as ProjectPlaytests from "../../../project/ProjectPlaytests.ts";
 import * as Project from "../../../project/ProjectService.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import { mutateProjectWithClone } from "../../../project/ProjectMutation.ts";
@@ -865,6 +866,9 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         ...(yield* withSavedProjectSettings)(result.value),
         ...(yield* readUndo(projectId, input.scanUndo === true)),
         ...(yield* readFriends(projectId)),
+        ...(input.playtests
+          ? { playtests: yield* (yield* ProjectPlaytests.ProjectPlaytests).recent(projectId) }
+          : {}),
       };
     }),
   ),

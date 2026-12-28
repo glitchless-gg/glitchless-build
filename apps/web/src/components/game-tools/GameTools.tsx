@@ -97,6 +97,8 @@ type PanelProps = {
   readonly focusEditor?: LocalEditorTool["id"] | undefined;
   readonly engine?: string | undefined;
   readonly editorProjectId?: ProjectId | undefined;
+  /** In chat, connect just these services. */
+  readonly only?: readonly GameProvider[] | undefined;
 };
 
 export function GameTools({ environmentId, readOnly, showEditors = false, ...rest }: PanelProps) {
@@ -130,6 +132,7 @@ function ToolList({
   focusEditor,
   engine,
   editorProjectId,
+  only,
 }: PanelProps) {
   const gt = useGT();
   const messages = useMessages();
@@ -254,80 +257,91 @@ function ToolList({
           </Button>
         </div>
       ) : null}
-      <div className="overflow-hidden rounded-xl border border-build-mint/35 bg-build-mint/5">
-        {row(gameProviders[0])}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-build-mint/15 px-4 py-2.5 text-xs leading-relaxed text-muted-foreground">
-          {local ? (
-            <span>
-              <span className="font-semibold text-build-green dark:text-build-mint">
-                <T>Included locally</T>
-              </span>{" "}
-              · <T>Playbots, References, Assets and Steam Deck tools</T>
-            </span>
-          ) : (
-            <>
-              <span>
-                <T>Local tools are missing or customized. Check MCP servers in Settings.</T>
-              </span>
-              {missing.length > 0 ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={
-                    !!readOnly ||
-                    active !== null ||
-                    missing.some((name) => isManagedSettingPath(policy, "mcpServers." + name))
-                  }
-                  onClick={() => void enable("local")}
-                >
-                  <T>Restore missing tools</T>
-                </Button>
-              ) : null}
-            </>
-          )}
+      {only ? (
+        <div className="divide-y divide-border/70 overflow-hidden rounded-xl border bg-card/40">
+          {only.map(row)}
         </div>
-      </div>
-      {!readOnly && <DevinCloudButton placement="settings" />}
-      {(showEditors || showSkills) && (
-        <GameSkills
-          environmentId={environmentId}
-          disabled={settings.disabledSkills}
-          readOnly={!!readOnly}
-          expanded={showSkills}
-        />
-      )}
-      <div className="flex items-center justify-between gap-2 pt-1">
-        <h3 className="text-sm font-semibold">
-          <T>Creative tools</T>
-        </h3>
-        <span className="text-xs text-muted-foreground">
-          <T>Optional</T>
-        </span>
-      </div>
-      <div className="divide-y divide-border/70 overflow-hidden rounded-xl border bg-card/40">
-        {gameProviders.slice(1).map(row)}
-      </div>
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        <T>
-          Connected tools work across projects on this computer. Generating assets can use credits.
-        </T>
-      </p>
-      {showEditors && (
-        <EditorTools
-          environmentId={environmentId}
-          configs={resolveProjectSettings(settings, projectId).settings.mcpServers}
-          projectServers={
-            projectId ? settings.projectSettingsOverrides[projectId]?.mcpServers : undefined
-          }
-          os={os}
-          engine={
-            engine ??
-            (context?.game.environmentId === environmentId ? gameEditorEngine(context) : undefined)
-          }
-          readOnly={!!readOnly}
-          focusEditor={focusEditor}
-        />
+      ) : (
+        <>
+          <div className="overflow-hidden rounded-xl border border-build-mint/35 bg-build-mint/5">
+            {row(gameProviders[0])}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-build-mint/15 px-4 py-2.5 text-xs leading-relaxed text-muted-foreground">
+              {local ? (
+                <span>
+                  <span className="font-semibold text-build-green dark:text-build-mint">
+                    <T>Included locally</T>
+                  </span>{" "}
+                  · <T>Playbots, References, Assets and Steam Deck tools</T>
+                </span>
+              ) : (
+                <>
+                  <span>
+                    <T>Local tools are missing or customized. Check MCP servers in Settings.</T>
+                  </span>
+                  {missing.length > 0 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={
+                        !!readOnly ||
+                        active !== null ||
+                        missing.some((name) => isManagedSettingPath(policy, "mcpServers." + name))
+                      }
+                      onClick={() => void enable("local")}
+                    >
+                      <T>Restore missing tools</T>
+                    </Button>
+                  ) : null}
+                </>
+              )}
+            </div>
+          </div>
+          {!readOnly && <DevinCloudButton placement="settings" />}
+          {(showEditors || showSkills) && (
+            <GameSkills
+              environmentId={environmentId}
+              disabled={settings.disabledSkills}
+              readOnly={!!readOnly}
+              expanded={showSkills}
+            />
+          )}
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <h3 className="text-sm font-semibold">
+              <T>Creative tools</T>
+            </h3>
+            <span className="text-xs text-muted-foreground">
+              <T>Optional</T>
+            </span>
+          </div>
+          <div className="divide-y divide-border/70 overflow-hidden rounded-xl border bg-card/40">
+            {gameProviders.slice(1).map(row)}
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            <T>
+              Connected tools work across projects on this computer. Generating assets can use
+              credits.
+            </T>
+          </p>
+          {showEditors && (
+            <EditorTools
+              environmentId={environmentId}
+              configs={resolveProjectSettings(settings, projectId).settings.mcpServers}
+              projectServers={
+                projectId ? settings.projectSettingsOverrides[projectId]?.mcpServers : undefined
+              }
+              os={os}
+              engine={
+                engine ??
+                (context?.game.environmentId === environmentId
+                  ? gameEditorEngine(context)
+                  : undefined)
+              }
+              readOnly={!!readOnly}
+              focusEditor={focusEditor}
+            />
+          )}
+        </>
       )}
     </div>
   );

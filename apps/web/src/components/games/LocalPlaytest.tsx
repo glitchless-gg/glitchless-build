@@ -4,6 +4,7 @@ import {
   LocalPlaytestReport as Report,
 } from "@t3tools/contracts";
 import {
+  feedbackPlaytestNotice,
   playtestKey,
   playtestRun,
   savePlaytest,
@@ -271,9 +272,9 @@ function ReportButton({
             ) : previous ? (
               <T>This earlier run stays on this device. The latest run had no sample.</T>
             ) : clear ? (
-              <T>Saved on this device. Include the report in a message so the agent can read it.</T>
+              <T>Saved on this device. A new run goes to the agent with your next message.</T>
             ) : (
-              <T>Recording locally. Include the report in feedback so the agent can read it.</T>
+              <T>Recording locally. Feedback you send from the game can include this run.</T>
             )}{" "}
             <T>Glitchless Cloud sharing is separate.</T>
           </p>
@@ -386,16 +387,23 @@ export type PlaytestSession = {
 
 export function LivePlaytestDisclosure({
   session,
+  text,
   game,
 }: {
   session: RefObject<PlaytestSession | null>;
+  text: string;
   game: { environmentId: string; id: string };
 }) {
   const report = useSyncExternalStore(
     (notify) => session.current?.subscribe(notify) ?? (() => {}),
     () => session.current?.read() ?? null,
   );
-  return <PlaytestDisclosure game={game} live={report} />;
+  if (!feedbackPlaytestNotice(text, report)) return null;
+  return (
+    <div className="basis-full">
+      <PlaytestDisclosure game={game} live={report} />
+    </div>
+  );
 }
 
 export function FrameReadout({

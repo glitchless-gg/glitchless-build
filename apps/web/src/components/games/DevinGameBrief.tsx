@@ -33,7 +33,14 @@ function StudioBrief({ checkout, ...props }: Local) {
   const entries = data?.entries ?? [];
   const starter = data?.gameStarter?.status === "starter";
   const requested = direction?.design?.version;
-  const pages = playableVersions(entries, storyboardTakes(entries), [], requested, starter);
+  const pages = playableVersions(
+    entries,
+    storyboardTakes(entries),
+    [],
+    requested,
+    starter,
+    data?.playVersions,
+  );
   const { versions, routes, primary } = playLaunches(
     data?.playVersions ?? [],
     pages,

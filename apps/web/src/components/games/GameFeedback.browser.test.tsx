@@ -242,7 +242,8 @@ it.each([
       prompt: "Build a version",
       result: null,
       updatedAt: DateTime.makeUnsafe(5000 - i * 1000),
-      status: "completed" as const,
+      // The lead listed the mapped version after its builder was stopped.
+      status: mapped && i === 1 ? ("interrupted" as const) : ("completed" as const),
       glitchlessFolder,
       startedAt: DateTime.makeUnsafe(1000 + i * 1000),
       completedAt: DateTime.makeUnsafe(5000 - i * 1000),
@@ -265,6 +266,11 @@ it.each([
       path: "index.html",
       sourcePath: "index.html",
     } as const;
+    const removed = {
+      commit: "e".repeat(40),
+      number: 1,
+      sourcePath: "playable-version-1-ABC123/index.html",
+    };
     const liveCopy = {
       ...snapshot,
       id: "8326933b-1931-40c0-88f4-4dee5c257237",
@@ -277,8 +283,8 @@ it.each([
         const history = fresh
           ? []
           : awaitingDelivery || broken || (handoff && input.request.action === "history")
-            ? [saved]
-            : [latest, saved];
+            ? [saved, removed]
+            : [latest, saved, removed];
         return Effect.succeed(
           input.request.action === "play"
             ? { history, snapshot: input.request.commit === latest.commit ? liveCopy : snapshot }
@@ -326,6 +332,7 @@ it.each([
                   engine: "web",
                   path: "playable-version-1-ABC123/index.html",
                   preferred: false,
+                  hidden: true,
                   stamp: "a".repeat(16),
                 },
                 {
@@ -350,6 +357,7 @@ it.each([
                   {
                     id: "v7",
                     name: "Sunset",
+                    listedAt: 6000,
                     engine: "web" as const,
                     path: source,
                     preferred: true,
@@ -472,7 +480,7 @@ it.each([
       await button("Versions").click();
       const requested = page.getByRole("menuitem", { name: /Full Anime HD.*Still building/i });
       await expect.element(requested).toHaveAttribute("aria-disabled", "true");
-      await expect.element(page.getByRole("menuitem", { name: /v3 Build 2/i })).toBeVisible();
+      await expect.element(page.getByRole("menuitem", { name: /v3 Save 2/i })).toBeVisible();
       await expect.element(button("Play v4").first()).not.toBeInTheDocument();
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       await userEvent.keyboard("{Escape}");
@@ -544,6 +552,10 @@ it.each([
       await expect
         .element(page.getByRole("menuitem", { name: /Version 4: Full Anime HD.*Chosen/i }))
         .toBeVisible();
+      // The creator took version 1 out of Play, so its old saves leave with it.
+      await expect
+        .element(page.getByRole("menuitem", { name: /Midnight Express|v1\b|Save 1/i }))
+        .not.toBeInTheDocument();
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       await userEvent.keyboard("{Escape}");
       for (const launch of [button("Play v4").first(), button("Play v4").last(), card]) {

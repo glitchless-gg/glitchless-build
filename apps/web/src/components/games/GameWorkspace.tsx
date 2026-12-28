@@ -206,6 +206,7 @@ function GameBindings({
     jobs,
     requested,
     data?.gameStarter?.status === "starter",
+    data?.playVersions,
   );
   const {
     versions,

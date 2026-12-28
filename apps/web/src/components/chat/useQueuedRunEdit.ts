@@ -1,4 +1,5 @@
 import { msg } from "gt-react";
+import { declinesLocalPlaytest } from "@t3tools/shared/gameSkills";
 import { trimMessageText } from "@t3tools/shared/model";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
@@ -189,6 +190,11 @@ async function submitQueuedRunEdit(input: {
           attachmentId: uploads[editing.existingAttachments.length + index]?.id ?? attachment.id,
         })),
       })?.records ?? [];
+    // The run this message already carried counts as sent, so only the edit can keep it.
+    const localPlaytest =
+      content.localPlaytest === undefined && !declinesLocalPlaytest(content.prompt)
+        ? (editing.context?.localPlaytest ?? undefined)
+        : content.localPlaytest;
     const result = await input.editQueuedRun({
       environmentId,
       input: {
@@ -201,9 +207,7 @@ async function submitQueuedRunEdit(input: {
           attachments: uploads,
           context: {
             version: 1,
-            ...(content.localPlaytest === undefined
-              ? {}
-              : { localPlaytest: content.localPlaytest }),
+            ...(localPlaytest === undefined ? {} : { localPlaytest }),
             records: [
               ...new Map(
                 [...keptRecords, ...newRecords].map(

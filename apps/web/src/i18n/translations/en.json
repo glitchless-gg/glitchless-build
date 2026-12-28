@@ -23677,8 +23677,8 @@
   "464cc871ac923150": "Dismiss play instructions",
   "bd7e6dbacf4ad276": "Checking build",
   "3c899909c06486b7": "Couldn’t restore this build. The current game is unchanged.",
-  "797679af59677993": [
-    "Build ",
+  "aee367c3bd2e7391": [
+    "Save ",
     [
       "number"
     ]
@@ -24624,10 +24624,12 @@
   "3d6de51c74d0c01e": "Couldn't save the spending limits",
   "46a3994080a6e65c": "e.g. 200 credits a day",
   "d885db108405ad7a": "Paid tools",
-  "b86f916c18a8b0c8": "Ask me every time",
-  "f4966dfc166844a1": "Glitchy asks before it uses credits. Set a limit to let it use a tool for this game without asking, and send this game’s art to it. Leave blank to be asked every time.",
+  "1d0c2531ceb79950": "Ask me first",
+  "48d12c6bf3fb7432": "Glitchy asks before it uses credits, unless you’ve approved spending in that chat. Set a limit to let Glitchy and its helpers use a tool in every chat for this game, and send this game’s art to it.",
+  "61f2a6a69a409b9a": "Show all paid tools",
   "348c283dc469c695": "Glitchy follows these limits, but Build can’t block a charge. Set a hard cap with the tool itself.",
   "b1aee016f303d7db": "Save limits",
+  "000ad5309188dec5": "Saved for every chat in this game. Answer above to continue.",
   "5dab0c42dd3a2389": "Previous version",
   "2002952404189044": "Next version",
   "b149fb469599d6d0": "Clear selection",
@@ -25217,8 +25219,8 @@
   "5e5709b19027f229": "Local playtest",
   "2deff9d8d4174243": "Included with your message.",
   "8665bb95ffd283e2": "This earlier run stays on this device. The latest run had no sample.",
-  "fdffacfec89c684b": "Saved on this device. Include the report in a message so the agent can read it.",
-  "18992d0f5feacafe": "Recording locally. Include the report in feedback so the agent can read it.",
+  "46c2fd50774339f0": "Saved on this device. A new run goes to the agent with your next message.",
+  "9d07f126d0e2eb7c": "Recording locally. Feedback you send from the game can include this run.",
   "c1ff2af211c96d64": "Glitchless Cloud sharing is separate.",
   "de3d0b86123a1a87": "FPS",
   "6624c5ce73d2272c": "Seconds",
@@ -25405,6 +25407,18 @@
   "cd98535a14e3beac": "Timing preview only. Wave 1 uses the recorded clear time.",
   "6d49999f19231b80": "Reset",
   "adba8db570e88470": "Only this playtest changes. Your game files stay the same.",
+  "7bea1d0b8f584da7": [
+    "I approve this spending for this game, up to these limits. ",
+    [
+      "limits"
+    ],
+    ". Go ahead."
+  ],
+  "55f65e51b0a3ec70": "View paid tools",
+  "416eeba49ecb17a2": "View game tools",
+  "fcbf04e0fb730b08": "Saved for every chat in this game.",
+  "8417f56ce67761aa": "Tell Glitchy to go ahead",
+  "011832ade79687a6": "Open AI agents",
   "baea44b441572f9b": "Could not turn on network access. Try again.",
   "c8a6cbb02b71230b": [
     [

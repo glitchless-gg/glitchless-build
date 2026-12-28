@@ -58,7 +58,10 @@ const discover = Effect.fn("GameToolProbe.discover")(
     ]) {
       const result = yield* listCatalog(url, token, protocol).pipe(
         Effect.catchIf(
-          ({ reason }) => reason._tag === "UnsupportedError",
+          ({ reason }) =>
+            reason._tag === "UnsupportedError" ||
+            // Tripo answers a revision it does not speak with a bare 400 instead of its own revision.
+            (reason._tag === "HttpError" && reason.status === 400),
           () => Effect.succeed("incompatible" as const),
         ),
       );

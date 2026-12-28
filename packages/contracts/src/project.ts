@@ -446,6 +446,10 @@ export const PlayVersion = Schema.Struct({
   stamp: Schema.String.check(Schema.isPattern(/^[0-9a-f]{16,64}$/)),
   preferred: Schema.optionalKey(Schema.Boolean),
   action: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
+  /** The creator asked to take this version out of Play. Its files stay. */
+  hidden: Schema.optionalKey(Schema.Boolean),
+  /** When the lead last saved the list this version is in, in epoch milliseconds. */
+  listedAt: Schema.optionalKey(Schema.Number),
 });
 export type PlayVersion = typeof PlayVersion.Type;
 

@@ -1,12 +1,16 @@
 import { requestsLocalPlaytest } from "@t3tools/shared/gameSkills";
 import { prefersPlainGameReply, requestsCrewStatus } from "@t3tools/shared/glitchlessCrew";
+import { requestedProviders } from "../game-tools/connections";
 import { privateSpans } from "../../broadcast/broadcastText";
 
 const concepts = ["ambient-occlusion", "bloom", "hitstop", "screen-shake", "coyote-time"] as const;
 export type GameConcept = (typeof concepts)[number];
 type LivePanel = "playtest" | "tune" | "versions" | "assets" | "crew";
+/** Settings a reply can bring into chat. */
+export type SetupPanel = "spending" | "tools" | "agents";
 export type ReplyPanel =
   | { kind: LivePanel }
+  | { kind: SetupPanel }
   | { kind: "devin"; tasks: string[]; followUp: boolean }
   | { kind: "explain"; concept: GameConcept }
   | { kind: "progression"; paths: string[][] };
@@ -18,6 +22,9 @@ function topic(target: string): ReplyPanel | undefined {
     case "versions":
     case "assets":
     case "crew":
+    case "spending":
+    case "tools":
+    case "agents":
       return { kind: target };
   }
   const concept = concepts.find((name) => target === "explain/" + name);
@@ -153,6 +160,25 @@ export function parseGameReply(message: string, streaming = false) {
     }
   }
   return { text, panels, plain: prose };
+}
+
+/** The paid services named in a message that asks the creator to spend. */
+export function spendingRequest(text: string) {
+  if (text.length > 65536) return [];
+  const money = /\b(?:spend(?:ing)?|credits?|cents|cost|paid|budget)\b/i;
+  const asks =
+    money.test(text) &&
+    text
+      .split(/\n+/)
+      .some(
+        (line) =>
+          /\bapprove\b[^?]*\?|\b(?:reply|say)\b.{0,12}\b(?:yes|approve)\b/i.test(line) ||
+          (/\b(?:can|may|could|should|shall|want|ok(?:ay)?|are)\b[^?]*\?/i
+            .exec(line)
+            ?.some((part) => money.test(part)) ??
+            false),
+      );
+  return asks ? requestedProviders(text).filter(({ id }) => id !== "glitchless") : [];
 }
 
 // Even models that skip the footer can answer direct creator requests. Hints

@@ -31,7 +31,7 @@ const authenticatedProbe = gameToolProbeWithAuth(({ name }) =>
   Effect.succeed(name === "tripo" ? undefined : "test-only"),
 );
 
-function remote(protocolVersion = "2025-06-18") {
+function remote(protocolVersion = "2025-06-18", refuseOthers = false) {
   const calls: { method: string; url: string }[] = [];
   const http: typeof globalThis.fetch = async (input, init) => {
     const request = new Request(input, init);
@@ -41,6 +41,8 @@ function remote(protocolVersion = "2025-06-18") {
     assert.equal(request.credentials, "omit");
     assert.equal(request.headers.get("authorization"), "Bearer test-only");
     if (request.url === elevenlabs.url) return new Response("Forbidden", { status: 403 });
+    if (refuseOthers && request.headers.get("mcp-protocol-version") !== protocolVersion)
+      return new Response("Bad Request", { status: 400 });
     if (method === "notifications/initialized") return new Response(null, { status: 202 });
     const result =
       method === "initialize"
@@ -127,10 +129,10 @@ it.effect("only lists Uthana tools, honors aliases and never spends credits or u
   }).pipe(Effect.provide(layer));
 });
 
-it.effect(
-  "accepts a compatible Tripo catalog despite a different handshake revision, without starting generation",
-  () => {
-    const { layer, calls } = remote("2025-11-25");
+it.effect.each([{ refuseOthers: false }, { refuseOthers: true }])(
+  "accepts a compatible Tripo catalog despite a different handshake revision, without starting generation (%o)",
+  ({ refuseOthers }) => {
+    const { layer, calls } = remote("2025-11-25", refuseOthers);
     return Effect.gen(function* () {
       const check = yield* gameToolProbeWithAuth(() => Effect.succeed("test-only"));
       assert.equal((yield* check(settings, projectId, "tripo")).state, "available");

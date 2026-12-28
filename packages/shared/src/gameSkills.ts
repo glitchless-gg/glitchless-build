@@ -297,6 +297,14 @@ function asksForRunData(request: string) {
   );
 }
 
+// A new run goes out with the next message unless the creator objects. “Enemies
+// don't fight back” is feedback, so words for a run also need a sharing verb.
+export function declinesLocalPlaytest(text: string) {
+  return /\b(?:never|don['’]?t|do not|without|skip|ignore|avoid|no) (?:[\w-]+ ){0,5}(?:play[ -]?tests?|telemetry|reports?|data|timeline|recordings?|stats|logs?|sharing)\b|\b(?:never|don['’]?t|do not|without) (?:[\w-]+ )?(?:send(?:ing)?|attach(?:ing)?|includ(?:e|ing)|us(?:e|ing)|read(?:ing)?) (?:[\w-]+ ){0,3}(?:run|session|round|race|match|battle|fight)\b|\b(?:don['’]?t|do not|never|without) shar(?:e|ing)\b|\b(?:don['’]?t|do not|never) (?:send|attach|include)(?: it| them| this| that| anything)?(?: (?:to|with) (?:the )?(?:model|agent|ai|glitchy)\b|[.!?,;]|$)/.test(
+    text.trim().toLowerCase().replace(/\s+/g, " "),
+  );
+}
+
 // Gate disclosure at Send. Only a request about the creator's own recorded run
 // can attach it. Asking for a new bot run or working on playtest UI is unrelated.
 export function requestsLocalPlaytest(text: string, inGame = false) {
@@ -1130,7 +1138,7 @@ export function gameStarterContext(
           : starter.status === "deferred"
             ? "Glitchless setup was requested but no SDK was preinstalled. Once the runtime is chosen, verify whether a matching SDK is already present. When setup is enabled, integrate it locally with the first playable or explain an unsupported runtime. Keep Cloud off."
             : skills.includes("glitchless-setup")
-              ? "The creator selected Include Glitchless. Use the bundled local SDK from the first playable. On native engines follow GLITCHLESS-PLAYTEST.md for local event hooks. Verify frames and named events in Last playtest for each take. Do not propose Cloud registration after routine work. Keep Cloud off unless explicitly authorized."
+              ? "The creator selected Include Glitchless. Use the bundled local SDK from the first playable. On native engines follow GLITCHLESS-PLAYTEST.md for local event hooks. Verify frames and named events in Last playtest for each take. Build attaches each new run to the creator’s next message, so never ask them to export or paste one. For earlier runs call t3_project_read with playtests. Do not propose Cloud registration after routine work. Keep Cloud off unless explicitly authorized."
               : "Preserve existing SDK files. Leave Cloud settings alone.",
       ].join("\n"),
     },

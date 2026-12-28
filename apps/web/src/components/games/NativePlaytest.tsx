@@ -8,7 +8,6 @@ import type {
   EnvironmentId,
   UploadChatAttachment,
 } from "@t3tools/contracts";
-import { requestsLocalPlaytest } from "@t3tools/shared/gameSkills";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, SlidersHorizontalIcon } from "lucide-react";
@@ -35,7 +34,8 @@ import { useGamePlay } from "./GamePlay";
 import { GameFeedbackField, screenshotNote } from "./GameReview";
 import { PlaytestDisclosure } from "./LocalPlaytest";
 import {
-  playtestForQuestion,
+  feedbackPlaytestNotice,
+  playtestForMessage,
   playtestKey,
   playtestRun,
   savePlaytest,
@@ -549,7 +549,6 @@ function Review({
     (!note || !draftRun || draftRun === review.sample.report.sessionId)
       ? review.sample.report
       : null;
-  const question = requestsLocalPlaytest(note, true);
   const finish = () => {
     if (pending) review?.dismiss(pending.id);
     setLocal(emptyNote);
@@ -587,7 +586,8 @@ function Review({
     const input = dictated ? "Voice" : summary ? "Text" : "Other";
     const id = beginFeedbackUsage(game.id, context.threadRef?.threadId, origin, input);
     try {
-      const report = question ? playtestForQuestion(game, note, currentReport) : undefined;
+      const run = playtestForMessage(game, note, currentReport);
+      const { report } = run;
       const status = id
         ? await send(message, attachment ? [attachment] : undefined, report, id)
         : report !== undefined
@@ -595,6 +595,7 @@ function Review({
           : attachment
             ? await send(message, [attachment])
             : await send(message);
+      run.sent();
       feedbackDispatched(game.id, id);
       recordWrapped(game.environmentId, { type: "feedback", game: game.id, input });
       toastManager.add({
@@ -749,7 +750,9 @@ function Review({
         {(mic, busy, dictated) => (
           <>
             <div className="flex min-w-0 shrink-0 items-center gap-1">{mic}</div>
-            {send && question && <PlaytestDisclosure game={game} live={currentReport} />}
+            {send && ready && feedbackPlaytestNotice(note, currentReport) && (
+              <PlaytestDisclosure game={game} live={currentReport} />
+            )}
             <div className="flex shrink-0 flex-wrap justify-end gap-1">
               {pending && (
                 <Button size="sm" variant="ghost" disabled={sending || busy} onClick={finish}>
