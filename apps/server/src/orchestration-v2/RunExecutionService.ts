@@ -14,6 +14,7 @@ import {
   directionHandoff,
   writerContext,
   settledMilestone,
+  writingStyle,
 } from "@t3tools/shared/gameDirection";
 import { savedBoardContext } from "../project/WriterPage.ts";
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
@@ -2437,7 +2438,8 @@ export const layer: Layer.Layer<
                   key: "glitchless_writer",
                   text:
                     input.appThread.glitchlessRole === "story"
-                      ? "You are the game's narrative Writer. Deliver original, playable story beats, names and final dialogue in the creator's language. Tie beats to a player action or consequence. Fit the screen and the given line budget. Return the requested game copy and short integration cues to the Builder as plain text. No files, tools or design-page markup."
+                      ? "You are the game's narrative Writer. Deliver original, playable story beats, names and final dialogue in the creator's language. Tie beats to a player action or consequence. Fit the screen and the given line budget. Return the requested game copy and short integration cues to the Builder as plain text. No files, tools or design-page markup.\n" +
+                        writingStyle
                       : writerContext(preparation.gameDirection),
                 }
               : role

@@ -1,6 +1,17 @@
 # Check Humanoit updates
 
-Use this when someone asks about new Humanoit features or versions, before an upgrade, or when a specific editor or export limitation might already have a fix. Skip the network check for routine character work. Respect offline requests.
+Run once at the start of a Humanoit integration or quality pass, when investigating a limitation, and again before handing off each Build release candidate. For long-running integration work, reuse today's result for the same pins. Check again after changing a pin. Skip routine generation and respect offline requests.
+
+## Release review
+
+Save the date, kit version, pinned hash, main and dev hashes, latest stable tag, review state and decision in the private handoff. A tag can lag main for several editor versions. Keep checks out of the character creation path. This command is read-only and runs on demand.
+
+- `review.state=aligned` means no drift detected in the checked pins. This cannot validate local file edits, asset licenses or engine behavior.
+- `dev-only` means experimental work is available. Read `dev.fromMain` and `review.dev`. For diverged branches compare the actual patches before proposing a port.
+- `review` means read `review.reasons` and run the relevant `review.checks`. Follow the changed guide links at the checked commit. Identify which changes affect the editor, the offline rig, automation and the engine adapters. Keep an explicit record of deferred features.
+- `unknown` means no reliable all-clear. Retry later for a partial or rate-limited check. Record offline mode if requested.
+
+Keep the working pin for routine builds. Never fetch new code, replace a working kit or block a release just because this advisory check found changes. For an authorized upgrade follow the isolated verification steps below.
 
 ## Inspect
 
@@ -9,6 +20,8 @@ Use this when someone asks about new Humanoit features or versions, before an up
 - For local pins only add `--offline` to the CLI. The normal check reads public GitHub metadata for azakhary/humanoit. It never pulls, installs or uploads game files. Keep credentials, editor access codes, photos, voice clips and private commits local.
 
 ## Interpret the JSON
+
+The 1.5.0 snapshot is pinned by commit c4ebe8837b07 and archive digest. A null runtime tag and `commit-only` mean the version had no matching tag at the check. Compare the installed and pinned hashes. If a later tag with that version points elsewhere, inspect the difference before adopting it.
 
 1. Read `status`, `warnings` and `failures` first. Offline, unavailable or partial results leave some answers unknown. Keep using the working kit and retry later if needed.
 2. Read `facePorts` for dev changes already adapted to the offline fitter. They leave the runtime and tested editor pins unchanged. Check `runtime.installed` against `runtime.pinned`. The comparison always starts at the kit pin. A different installed revision needs separate inspection. `kitVersion` is Glitchless Human's own version.

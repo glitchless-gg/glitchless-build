@@ -10,7 +10,7 @@ import {
 
 // Unify all lens and frame pieces per material. Everything follows c_head,
 // independently of the eyes, expressive skin and animated jaw.
-export function glasses(body, p, unit, doc, primitive, offset) {
+export function glasses(body, p, unit, doc, primitive, offset, height) {
   const bone = body.jointNames.indexOf('c_head')
   const eye = body.landmarks.left
   const y0 = (p[3 * eye.eyeUpper + 1] + p[3 * eye.eyeLower + 1]) * 0.5
@@ -129,8 +129,8 @@ export function glasses(body, p, unit, doc, primitive, offset) {
       for (let i = 0; i < a.count; i++) {
         const front = Math.max(0, Math.min(1, 1 + a.getZ(i) / 118))
         const shift = offset == null ? 0 : front * offset
-        const inset = offset == null ? 0 : front * 4.3
-        vertices.push(unit * a.getX(i), y0 + unit * (a.getY(i) - 2 + shift), z0 + unit * (a.getZ(i) - inset))
+        const inset = offset == null ? 0 : front * (4.3 + (height != null ? 1.3 : 0))
+        vertices.push(unit * a.getX(i), y0 + unit * (a.getY(i) * (1 + ((height ?? 1) - 1) * front) - 2 + shift), z0 + unit * (a.getZ(i) - inset))
       }
       normals.push(...geom.attributes.normal.array)
     }

@@ -259,20 +259,43 @@ test(
       assert.deepEqual(weights.slice(r, r + 4), weights.slice(i, i + 4))
       assert.deepEqual(joints.slice(r, r + 4), joints.slice(i, i + 4))
     }
-    for (const target of rim.targets) {
+    for (const [index, target] of rim.targets.entries()) {
       const change = values(target.POSITION)
-      assert.ok(change.every(Number.isFinite) && change.some((v) => Math.abs(v) > 0.0001))
-      for (let i = 0; i < change.length; i++) assert.equal(change[i], change[i - (i % 18) + (i % 3)])
+      assert.ok(change.every(Number.isFinite))
+      // Lip and brow motion can leave the lids nearly at rest. Check actual
+      // face displacement for every control and rim travel for lid actions.
+      const name = json.meshes[0].extras.targetNames[index]
+      const skin = json.accessors[json.meshes[0].primitives[0].targets[index].POSITION]
+      const view = json.bufferViews[skin.bufferView]
+      const delta = new Float32Array(bin.buffer,bin.byteOffset+(view.byteOffset??0)+(skin.byteOffset??0),skin.count*3)
+      assert.ok(delta.every(Number.isFinite) && delta.some(v => Math.abs(v) > .0001), name)
+      if (['Blink','Smile','Squint','EyesWide'].includes(name))
+        assert.ok(change.some(v => Math.abs(v) > .0001), name)
+      for (let i = 0; i < change.length; i++) {
+        const root = change[i - (i % 18) + (i % 3)]
+        // Only the interior wet edge rolls inward during a blink.
+        if (name === 'Blink' && i%3 === 2 && i%18 >= 5 && i%18 < 17)
+          assert.ok(change[i] < root && change[i] >= root - .0007)
+        else assert.equal(change[i], root)
+      }
     }
     assert.ok(json.materials.some((m) => m.name === 'Lenses'))
-    assert.deepEqual(json.meshes[0].extras.targetNames, ['Blink', 'Smile'])
+    assert.deepEqual(json.meshes[0].extras.targetNames, ['Blink', 'Smile', 'BrowLift', 'BrowKnit', 'Squint', 'Concern', 'Downturn', 'EyesWide'])
     for (const p of json.meshes[0].primitives) {
       assert.ok(p.attributes.JOINTS_0 != null && p.attributes.WEIGHTS_0 != null)
-      assert.equal(p.targets.length, 2)
+      assert.equal(p.targets.length, 8)
     }
     assert.ok(
       json.animations.find((a) => a.name === 'Smile').channels.some((c) => c.target.path === 'weights'),
     )
+    const clip = json.animations.find(a => a.name === 'Smile')
+    const stream = clip.samplers[clip.channels.find(c=>c.target.path==='weights').sampler]
+    const a = json.accessors[stream.output]
+    const w = new Float32Array(bin.buffer,bin.byteOffset+(json.bufferViews[a.bufferView].byteOffset??0)+(a.byteOffset??0),a.count)
+    assert.equal(w[45*8+1], 1)
+    assert.equal(w[45*8+4], .5)
+    assert.equal(w[54*8+4], 0)
+    assert.equal(w[45*8+7], 0)
     assert.ok(json.images.every((i) => i.bufferView != null && i.uri === undefined))
     for (const f of [result.model, 'recipe.json', 'fit.json'])
       assert.ok(!readFileSync(join(out, f)).includes(dir))
@@ -305,7 +328,7 @@ test(
     assert.equal(model.skins[0].joints.length, 127)
     const cards = model.meshes[0].primitives.find((p) => model.materials[p.material].name === 'Layered hair')
     assert.ok(cards.attributes.JOINTS_0 != null && cards.attributes.WEIGHTS_0 != null)
-    assert.equal(cards.targets.length, 2)
+    assert.equal(cards.targets.length, 8)
     await assert.rejects(
       run(['make', '--recipe', join(out, 'recipe.json'), '--out', join(dir, 'Other')]),
       /Resupply/,
@@ -374,3 +397,38 @@ test(
     assert.deepEqual(model.joints, joints)
   },
 )
+
+test('a speaking portrait exports the fitted smile and sheds it on a closed M',
+  { skip: !ready }, async (t) => {
+    const dir = temp(t)
+    const { default: png } = await import('../runtime/pngjs/png-sync.js')
+    const { chunks } = await import('../runtime/sparse.js')
+    const first = kit('looks/ren/face.png'), second = join(dir, 'alternate.png')
+    const face = png.read(readFileSync(first))
+    for (let i=0;i<face.data.length;i+=4) face.data[i]=Math.floor(face.data[i]*.91)
+    writeFileSync(second,png.write(face))
+    const track = join(dir, 'dialogue.json')
+    writeFileSync(track, JSON.stringify({
+      duration:1, mouth:[[0,'rest'],[.5,'M'],[1,'rest']],
+      head:[[0,0,0,0,0,1,0]], eyes:[], blinks:[.8]
+    }))
+    const out=join(dir,'Actor')
+    const result=await run(['make','--photo',first,'--photo',second,'--dialogue',track,'--out',out])
+    const { gain, steps }=result.photos.face.lidClosure
+    assert.equal(steps,101)
+    assert.equal(result.photos.face.lidClosure.smileLevels,3)
+    assert.ok(gain>0 && gain<=1)
+    const { json, bin }=chunks(readFileSync(join(out,result.model)))
+    const names=json.meshes[0].extras.targetNames
+    const anim=json.animations.find(clip=>clip.name==='Dialogue')
+    const sampler=anim.samplers[anim.channels.find(c=>c.target.path==='weights').sampler]
+    const a=json.accessors[sampler.output]
+    const offset=bin.byteOffset+(json.bufferViews[a.bufferView].byteOffset??0)+(a.byteOffset??0)
+    const w=new Float32Array(bin.buffer,offset,a.count)
+    assert.equal(w.length,names.length*31)
+    assert.equal(w[names.indexOf('PhotoSmile')],1)
+    assert.equal(w[15*names.length+names.indexOf('PhotoSmile')],0)
+    assert.equal(w[15*names.length+names.indexOf('Smile')],0)
+    assert.ok(w[15*names.length+names.indexOf('Seal')]>.9)
+    assert.equal(w[24*names.length+names.indexOf('Blink')],1)
+  })

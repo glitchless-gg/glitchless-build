@@ -29,6 +29,8 @@ import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
+import * as TestClock from "effect/testing/TestClock";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
@@ -93,6 +95,9 @@ const outdatedManagedRuntime: ProviderInstallState = {
   canRemove: true,
 };
 
+// Agents are real processes, so waiting for one needs real time beside the test clock.
+const liveTick = Effect.sleep("20 millis").pipe(TestClock.withLive);
+
 const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
   options: {
     readonly config?: Partial<AntigravitySettings>;
@@ -112,6 +117,12 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
     readonly usageAccess?: Effect.Effect<boolean>;
     /** Write a Google token so `agy usage` would run if the driver probed. */
     readonly signedIn?: boolean;
+    /** The session details an earlier server run saved in the profile. */
+    readonly rememberedSession?: { readonly signedIn?: boolean };
+    /** Whether Google answers. Tests change `controls.online` later. */
+    readonly online?: boolean;
+    /** Start with an agy that refuses every sign-in check. */
+    readonly refuseAuth?: boolean;
     /** Version reported by the acquired executable for usage-probe tests. */
     readonly usageVersion?: string;
     /** stdout for `agy usage --json`; omitted, the stub rejects the subcommand. */
@@ -145,6 +156,8 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
     name: string,
     options: {
       readonly loginRequired?: boolean;
+      /** Answer `authenticate` with agy's error for a sign-in it cannot renew. */
+      readonly refuseAuth?: boolean;
       /** `data` of the agent's "Internal error" response to `session/new`. */
       readonly newSessionErrorData?: unknown;
       readonly initialMode?: string;
@@ -166,6 +179,7 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
         ...(options.loginRequired
           ? [`printf '%s\\n' ${shellQuote(ANTIGRAVITY_AUTH_STDOUT_PREFIX + authorizationUrl)}`]
           : []),
+        ...(options.refuseAuth ? ["export T3_ACP_REFUSE_AUTH=1"] : []),
         ...(options.newSessionErrorData === undefined
           ? []
           : [
@@ -192,12 +206,19 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
   const first = yield* makeExecutable("runtime 'one");
   const second = yield* makeExecutable("runtime two");
   const signedOut = yield* makeExecutable("runtime signed-out", { loginRequired: true });
+  const refused = yield* makeExecutable("runtime refused", { refuseAuth: true });
   const controls: {
     selected: AntigravityInstallation.AntigravityExecutable;
     failResolution: boolean;
     beforeAcquire: Effect.Effect<void>;
+    online: boolean;
   } = {
-    selected: options.pathRuntime ? { ...first, source: "path", version: null } : first,
+    online: options.online ?? true,
+    selected: options.refuseAuth
+      ? refused
+      : options.pathRuntime
+        ? { ...first, source: "path", version: null }
+        : first,
     failResolution: false,
     beforeAcquire: Effect.void,
   };
@@ -340,6 +361,27 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
       }),
     );
   }
+  const sessionPath = path.join(profileDirectory, "t3-runtime-modes.json");
+  if (options.rememberedSession) {
+    yield* fs.makeDirectory(profileDirectory, { recursive: true });
+    yield* fs.writeFileString(
+      sessionPath,
+      JSON.stringify({
+        authMethod: "oauth-personal",
+        modes: ["approval-required", "full-access"],
+        ...options.rememberedSession,
+      }),
+    );
+  }
+  const httpClient = HttpClient.make((request) =>
+    controls.online
+      ? Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 404 })))
+      : Effect.fail(
+          new HttpClientError.HttpClientError({
+            reason: new HttpClientError.TransportError({ request }),
+          }),
+        ),
+  );
   const instance = yield* AntigravityDriver.create({
     instanceId,
     displayName: "Google test account",
@@ -362,6 +404,7 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
   }).pipe(
     Effect.provide(layerInstallation),
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, observedSpawner),
+    Effect.provideService(HttpClient.HttpClient, httpClient),
     Effect.provideService(
       ModelCatalog.ModelCatalog,
       options.defaultChatModel === undefined
@@ -403,6 +446,8 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
     first,
     second,
     signedOut,
+    refused,
+    sessionPath,
     controls,
     installState,
     updateChecked,
@@ -1041,6 +1086,112 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
     );
   }
 
+  it.effect.skipIf(windowsHost)(
+    "keeps models while Google is out of reach and signs back in once it answers",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* makeHarness();
+        yield* h.instance.snapshot.refresh;
+        yield* h.refresh();
+        const ready = yield* h.instance.snapshot.getSnapshot;
+
+        h.controls.online = false;
+        h.controls.selected = h.refused;
+        const threadId = ThreadId.make("thread-antigravity-offline");
+        const modelSelection = { instanceId: h.instance.instanceId, model: "gemini-test-low" };
+        const chatError = yield* Effect.scoped(
+          Effect.gen(function* () {
+            const workspace = yield* h.fs.makeTempDirectoryScoped({ prefix: "t3-ag-offline-" });
+            const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+              runtimeMode: "approval-required",
+              interactionMode: "default",
+              cwd: workspace,
+            });
+            const session = yield* h.instance.orchestrationAdapter.openSession({
+              threadId,
+              providerSessionId: ProviderSessionId.make("provider-session-antigravity-offline"),
+              modelSelection,
+              runtimePolicy,
+            });
+            yield* session.ensureThread({ threadId, modelSelection, runtimePolicy });
+          }),
+        ).pipe(Effect.flip);
+        expect(knownProviderFailureMessage(chatError)).toContain("Could not reach Google");
+        const error = yield* h.refresh().pipe(Effect.flip);
+        expect(error.detail).toContain("Could not reach Google");
+        // A health check reads only the installation, so it must not clear the state.
+        const offline = yield* h.instance.snapshot.refresh;
+        expect(offline).toMatchObject({
+          status: "warning",
+          signInCheck: "unreachable",
+          auth: ready.auth,
+          models: ready.models,
+        });
+
+        const launches = h.launches.length;
+        yield* TestClock.adjust("1 minute");
+        expect(h.launches.length).toBe(launches);
+
+        h.controls.online = true;
+        h.controls.selected = h.first;
+        while (h.launches.length === launches) {
+          yield* TestClock.adjust("15 seconds");
+          yield* liveTick;
+        }
+        // The clock stays put from here, so the check's own time limit cannot pass.
+        let recovered = yield* h.instance.snapshot.getSnapshot;
+        while (recovered.status !== "ready") {
+          yield* liveTick;
+          recovered = yield* h.instance.snapshot.getSnapshot;
+        }
+        expect(recovered.models).toEqual(ready.models);
+        expect(recovered).not.toHaveProperty("signInCheck");
+      }),
+  );
+
+  it.effect.skipIf(windowsHost)("signs out when Google answers and agy still refuses", () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness();
+      yield* h.instance.snapshot.refresh;
+      yield* h.refresh();
+      h.controls.selected = h.refused;
+      const error = yield* h.refresh().pipe(Effect.flip);
+      expect(error.detail).toContain("Sign in to Antigravity");
+      expect(yield* h.instance.snapshot.getSnapshot).toMatchObject({
+        auth: { status: "unauthenticated" },
+        models: [],
+      });
+      const launches = h.launches.length;
+      yield* TestClock.adjust("10 minutes");
+      expect(h.launches.length).toBe(launches);
+    }),
+  );
+
+  it.effect.skipIf(windowsHost)(
+    "loads models at startup for an account whose saved list was lost",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* makeHarness({ rememberedSession: {} });
+        while (!(yield* h.fs.readFileString(h.sessionPath)).includes('"signedIn":true')) {
+          yield* liveTick;
+        }
+        const snapshot = yield* h.instance.snapshot.getSnapshot;
+        expect(snapshot.auth.status).toBe("authenticated");
+        expect(snapshot.models.length).toBeGreaterThan(0);
+      }),
+  );
+
+  it.effect.skipIf(windowsHost)("does not check a signed-out or new account at startup", () =>
+    Effect.gen(function* () {
+      for (const options of [{ rememberedSession: { signedIn: false } }, {}]) {
+        const h = yield* makeHarness(options);
+        yield* h.instance.snapshot.refresh;
+        yield* Effect.sleep("150 millis").pipe(TestClock.withLive);
+        expect(h.launches.filter((launch) => launch.agent)).toEqual([]);
+      }
+    }),
+  );
+
   it.effect.skipIf(windowsHost)("keeps the previous catalog when executable resolution fails", () =>
     Effect.gen(function* () {
       const h = yield* makeHarness();
@@ -1152,6 +1303,10 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
               resolve: () => Effect.die("unused"),
               acquire: () => Effect.die("unused"),
             }),
+          ),
+          Effect.provideService(
+            HttpClient.HttpClient,
+            HttpClient.make(() => Effect.die("unused")),
           ),
         );
         expect(yield* fs.exists(directories.runtimeTemp)).toBe(false);

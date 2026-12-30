@@ -5,14 +5,15 @@ import { writeGlb } from '../runtime/sparse.js'
 import { texture, fitSurface, eyeTexture } from './surface.mjs'
 import { sculpt, expression } from './photo/sculpt.mjs'
 import { refineHead } from './photo/head-detail.mjs'
-import { margins, irisMap } from './photo/eyes.mjs'
+import { portraitSpeech } from './speech-layer.mjs'
+import { softenClosure, margins, irisMap, eyeFront, lidContact } from './photo/eyes.mjs'
 import { glasses } from './photo/glasses.mjs'
 import { layers } from './layers.mjs'
 import { fitCap } from './photo/groom.mjs'
 import { isSportswear } from './wardrobe/presets.mjs'
 import { crop } from './hair.mjs'
 
-import { facialShapes, performance } from './dialogue.mjs'
+import { facialShapes, performance, photoControls } from './dialogue.mjs'
 import { mouth, openMouth } from './mouth.mjs'
 
 const vec = (a, i) => new Vector3().fromArray(a, i * 3)
@@ -149,6 +150,7 @@ function eyes(body, model, detailed, portrait) {
     joints = [],
     weights = [],
     indices = []
+  const sockets = []
   const rings = portrait ? 60 : detailed ? 36 : 24,
     sides = portrait ? 80 : detailed ? 56 : 40
   for (const side of ['left', 'right']) {
@@ -159,6 +161,7 @@ function eyes(body, model, detailed, portrait) {
     const center = upper.lerp(lower, 0.5)
     center.z -= radius * (portrait ? 1.029 : detailed ? 1.036 : 0.987)
     center.y -= detailed ? 0.00022 : 0.00075
+    sockets[Number(center.x > 0)] = { center, radius, sizeOnly: portrait?.sizeOnly }
     const bone = body.jointNames.indexOf(side[0] + '_eye')
     const start = position.length / 3
     // The limbus lies at r = 0.172 in the eye texture. Convert a measured
@@ -177,8 +180,9 @@ function eyes(body, model, detailed, portrait) {
         position.push(
           center.x + radius * x,
           center.y + radius * y,
-          center.z +
-            radius * (z + 0.051 * dome * dome - (detailed ? 0.139 : 0.065) * x * Math.sign(center.x)),
+          center.z + radius * (portrait && z > 0
+            ? eyeFront(x * Math.sign(center.x), y, portrait.sizeOnly)
+            : z - (detailed ? .139 : .065) * x * Math.sign(center.x)),
         )
         if (dome) {
           const convex = 1 + 1.11 * dome,
@@ -188,7 +192,7 @@ function eyes(body, model, detailed, portrait) {
         if (portrait)
           uv.push(
             0.5 + x * irisUV + 0.005 * Math.sign(center.x),
-            (portrait.iris ? 0.541 : 0.522) - y * irisUV,
+            (portrait.iris && !portrait.sizeOnly ? 0.541 : 0.522) - y * irisUV,
           )
         else uv.push(0.5 + x * 0.5 - (detailed ? 0.044 - 0.012 * Math.sign(center.x) : 0), 0.5 - y * 0.5)
         joints.push(bone, 0, 0, 0)
@@ -201,6 +205,7 @@ function eyes(body, model, detailed, portrait) {
     }
   }
   return {
+    sockets,
     position: new Float32Array(position),
     normal: new Float32Array(normal),
     uv: new Float32Array(uv),
@@ -232,7 +237,7 @@ function motion(name, body, spec, bind, accessor, shapeCount, capture) {
     }
   }
   if (name === 'Dialogue')
-    return dialogueClip(spec.dialogue, bind, sample('relaxed', ease), accessor, shapeCount)
+    return dialogueClip(spec.dialogue, bind, sample('relaxed', ease), accessor, shapeCount, spec.look === 'photo')
   const smiling = spec.look === 'photo' && name === 'Smile'
   if (!smiling && !['Idle', 'Reach'].includes(name)) {
     const { frames, times, report } = capture(name, sample('relaxed', ease))
@@ -289,7 +294,14 @@ function skeletalClip(name, bind, accessor, frames, times, shapeCount, smiling =
   const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
   for (let i = 0; i < clock.length; i++) {
     weights[i * shapeCount] = smiling ? ease((i - 50) / 3) * ease((58 - i) / 4) : Number(i === 2 || i === 3)
-    if (smiling) weights[(i + 1) * shapeCount - 1] = ease((i - 11) / 30) * ease((119 - i) / 32)
+    if (smiling) {
+      const peak = ease((i - 11) / 30) * ease((119 - i) / 32)
+      // Dialogue keeps PhotoSmile last. In a portrait it remains second.
+      const portrait = shapeCount === 2 + photoControls.length
+      weights[i * shapeCount + (portrait ? 1 : shapeCount - 1)] = peak
+      if (portrait) weights[i * shapeCount + 2 + photoControls.indexOf('Squint')] =
+        0.5 * peak * (1 - weights[i * shapeCount])
+    }
   }
   const sampler =
     samplers.push({
@@ -298,6 +310,27 @@ function skeletalClip(name, bind, accessor, frames, times, shapeCount, smiling =
     }) - 1
   channels.push({ sampler, target: { node: bind.length, path: 'weights' } })
   return { name, channels, samplers }
+}
+
+// Shade the compressed eyelid with the surrounding curved skin. Tiny
+// triangles along the rolled border can otherwise draw a second hard line.
+// Use only the closed normal target so the relaxed eye stays unchanged.
+function softenLidNormals(body, positions, normals, sockets) {
+  for (let k=0;k<positions.length;k+=3) {
+    const r=Math.abs(body.anchor[k]), y=body.anchor[k+1]
+    if (r<.015 || r>.05 || y<1.607 || y>1.64 || body.anchor[k+2]<.106) continue
+    const {center,radius}=sockets[Number(positions[k]>0)]
+    const x=(positions[k]-center.x)/radius, v=(positions[k+1]-center.y)/radius
+    const z=(positions[k+2]-center.z)/radius
+    if (z<.48 || Math.abs(x)>1.05) continue
+    const falloff=Math.exp(-((v+.235)**2)/.055 - (x**6)/.65)
+    const w=.59*falloff
+    const nx=normals[k]*(1-w)+w*(x*.68+Math.sign(center.x)*.10)
+    const ny=normals[k+1]*(1-w)+w*v*.65
+    const nz=normals[k+2]*(1-w)+w*z
+    const mag=Math.hypot(nx,ny,nz)
+    if (mag>1e-6) normals.set([nx/mag,ny/mag,nz/mag],k)
+  }
 }
 
 function shellNormals(body, positions) {
@@ -397,13 +430,15 @@ export function generate(body, spec, refine, identity, custom = new Map(), trave
   const ocular = eyes(body, model, !!refine || !!spec.dialogue || !!portrait, portrait)
   const rest = model.positions.slice()
   const baseExpression = expressions.slice()
-  const extra = spec.dialogue ? facialShapes(body, spec, expressions, rest) : []
+  const extra = spec.dialogue || portrait ? facialShapes(body, spec, expressions, rest) : []
   expressions[12] = expressions[13] = 0.99
   const closed = body.evaluate(spec.body, 'a', { expressions })
   const delta = closed.positions.map((v, i) => (body.anchor[i - (i % 3) + 1] > 1.55 ? v - rest[i] : 0))
   if (portrait) for (let i = 0; i < delta.length; i++) delta[i] -= portrait.lidDelta[i]
   if (portrait) {
+    identity.report.face.lidContact = lidContact(body.anchor, position, delta, ocular.sockets, portrait.scale)
     const smile = expression(body, spec, baseExpression, rest, identity, portrait.scale).delta
+    identity.report.face.lidClosure = softenClosure(body, shell.indices, position, delta, portrait.scale, smile)
     refineHead(body, position, identity, spec.features, { indices: shell.indices, blink: delta, smile, pivot, extra })
   }
   const outer = {
@@ -451,8 +486,8 @@ export function generate(body, spec, refine, identity, custom = new Map(), trave
     doc.materials[id].doubleSided = true
     primitives.push(primitive(hair, id))
   }
-  const shapes = [{ name: 'Blink', delta }, ...extra]
-  const oral = spec.dialogue || portrait ? mouth(body, outer, !!portrait) : null
+  const shapes = [{ name: 'Blink', delta }, ...(spec.dialogue ? extra : [])]
+  const oral = spec.dialogue || portrait ? mouth(body, outer, !!portrait, identity?.report?.face?.likeness?.teeth) : null
   let mouthPrimitive
   if (oral) {
     mouthPrimitive = primitive(oral, material('Mouth', oral.texture, 0.49))
@@ -461,8 +496,9 @@ export function generate(body, spec, refine, identity, custom = new Map(), trave
   }
   if (portrait) {
     shapes.push(expression(body, spec, baseExpression, rest, identity, portrait.scale, oral))
+    if (!spec.dialogue) shapes.push(...extra)
     if (identity.frames)
-      primitives.push(...glasses(body, position, portrait.scale, doc, primitive, identity.frameOffset))
+      primitives.push(...glasses(body, position, portrait.scale, doc, primitive, identity.frameOffset, identity.frameHeight))
   }
   let margin, rim
   if (portrait) {
@@ -492,7 +528,7 @@ export function generate(body, spec, refine, identity, custom = new Map(), trave
     p.targets = shapes.map((shape) => {
       let change = zero
       if (index === 0 && shape.delta) change = shape.delta
-      else if (p === rim && shape.delta) change = margin.follow(shape.delta)
+      else if (p === rim && shape.delta) change = margin.follow(shape.delta, shape.name === 'Blink')
       else if (p === mouthPrimitive && shape.teeth) change = shape.teeth
       else if (p === mouthPrimitive && shape.name === 'Tongue') change = oral.tongue
       else if (index === 2 && hair?.roots && shape.delta) {
@@ -506,13 +542,13 @@ export function generate(body, spec, refine, identity, custom = new Map(), trave
       }
       const target = { POSITION: accessor(change, 3, 34962, true) }
       if (portrait && index === 0) {
-        const normals =
-          change === zero
-            ? zero
-            : shellNormals(
-                shell,
-                position.map((v, i) => v + change[i]),
-              ).map((n, i) => n - outer.normal[i])
+        let normals = zero
+        if (change !== zero) {
+          const posed = position.map((v, i) => v + change[i])
+          const surface = shellNormals(shell, posed)
+          if (shape.name === 'Blink') softenLidNormals(body, posed, surface, ocular.sockets)
+          normals = surface.map((n, i) => n - outer.normal[i])
+        }
         target.NORMAL = accessor(normals, 3, 34962, true)
       }
       return target
@@ -547,7 +583,7 @@ export function generate(body, spec, refine, identity, custom = new Map(), trave
 
 // Animate the actual eye and jaw joints. The MHR neck and head use local X
 // for yaw and Z for forward tilt. Eye and jaw bind axes are close to world.
-function dialogueClip(data, bind, relaxed, accessor, shapeCount) {
+function dialogueClip(data, bind, relaxed, accessor, shapeCount, portrait) {
   const frames = performance(data)
   const input = accessor(
     Float32Array.from(frames, (f) => f.t),
@@ -603,7 +639,13 @@ function dialogueClip(data, bind, relaxed, accessor, shapeCount) {
   write(
     bind.length,
     'weights',
-    frames.flatMap((f) => [...f.weights, f.tongue, ...Array(shapeCount - f.weights.length - 1).fill(0)]),
+    frames.flatMap((f) => {
+      const row = portrait ? portraitSpeech(f.jaw, f.weights) : f
+      const values = [...row.weights, f.tongue]
+      if (portrait) values.push(row.fitted)
+      if (values.length !== shapeCount) throw Error('Unexpected dialogue morph layout')
+      return values
+    }),
     1,
   )
   return { name: 'Dialogue', channels, samplers }

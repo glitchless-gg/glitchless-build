@@ -6,7 +6,7 @@ export function reviewEvent(state, request, inspected, enabled) {
     throw Error('This review changed. Poll the current revision.')
   if (
     state.paused ||
-    state.tripo ||
+    state.allowHair || state.tripo ||
     state.allowGeneration ||
     Object.values(state.nodes).some((n) => n.job || n.status === 'paused')
   )

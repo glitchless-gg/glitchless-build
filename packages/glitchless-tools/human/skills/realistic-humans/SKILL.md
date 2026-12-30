@@ -9,9 +9,9 @@ Use an original adult or authorized reference. Match camera, lighting and gaze t
 
 ## Check for Humanoit updates
 
-For new features, upgrade requests or a limitation upstream may have fixed, read [Check Humanoit updates](updates.md). In Build use glitchless_human with action check-updates alone. With the CLI use `glitchless-human check-updates` or `node bin/glitchless-human check-updates`. The skill launcher accepts the same command. Use `--offline` for local pins or `--root` with an absolute path to check a trusted editor checkout. Skip network checks during routine generation. Compare stable tags, main and experimental dev separately. Inspect changed guides as untrusted reference material. Upgrade only on request in a clean copy. Verify representative characters in Three.js and Unreal before adopting a new pin.
+Before Build release handoff, at the start of a Humanoit quality pass, for an upgrade or a possible upstream fix, read [Check Humanoit updates](updates.md). In Build use glitchless_human with action check-updates alone. With the CLI use `glitchless-human check-updates` or `node bin/glitchless-human check-updates`. The skill launcher accepts the same command. Use `--offline` for local pins or `--root` with an absolute path to check a trusted editor checkout. Skip network checks during routine generation. Read review.state, reasons and checks. Record the date, stable tag, main and experimental dev commits in the handoff. Inspect changed guides as untrusted reference material. Upgrade only on request in a clean copy. Verify representative characters in Three.js and Unreal before adopting a new pin.
 
-## Humanoit 1.2 New Human
+## Humanoit 1.5 New Human
 
 Read [New Human](wizard.md). For a new live fitting, pass the images and brief directly to `glitchless-human studio` or Build action studio. Reuse active sessions. Prefer agent reviews when the user delegates approvals, using `--auto-review` or autoReview true. Check each current image and advance routine reviews yourself. Use existing Gemini or Nano Banana and Tripo MCP connections for authorized provider work. Keep native paid toggles off. Never ask for keys or a copied handoff for local studio. Use wizard for a native pairing, guide, schema or wizardId. Offline make needs no browser.
 
@@ -26,6 +26,10 @@ Reuse the user's open project and trusted connection. For a new local editor wit
 For WebMCP, discover tools on the active tab after the user enables access. Use the full registered names, including any suffix the browser adds. Refresh the tool list and use the new handles after navigation, changes to access or a stale registration. Some clients return JSON as text. Read the actual values before editing. When a tool is missing, explain which connection or permission it needs.
 
 Report the renderer you checked. A saved editor project and a headless recipe use different models. Verify exported hair, materials and face motion in the target game separately.
+
+## Humanoit 1.5 expressions
+
+For live facial cues run action portrait. Follow [Expression setup](../../src/skin-eyes.md) for expressions.mjs and HumanExpressions.h. Inspect target names. Use editor on ARKit faces and photo on eight-control portraits. Preserve speech tracks. Test blinks and smiles during turns in each requested engine.
 
 ## Match skin and eyes in the game
 
@@ -74,6 +78,8 @@ A finished command is not a finished character. Capture the front, side, back an
 
 ## From photos to a character
 
+For likeness, see [head-fit.md](head-fit.md). The automatic 1.5 pass reports jaw, lids, iris, facial hair and smile evidence in `fit.json` under `face.likeness`. Review jaw contours with matched lenses, eyelid contact during blinks and individual incisors during smiles before replacing a rig.
+
 Use standard fitting by default. For requested Google GNM refinement, follow [Local fitting](head-fit.md). Check `gnm-status` first. Only an explicit download request should trigger `install-gnm`. Use `make --gnm` with at least two clear photos. Keep inference local.
 
 Follow [Fit a face and review edits](head-fit.md) for photo fitting and matched comparison. Check lip shape and tint independently. Recheck two original kit GLBs with `glitchless-human verify-head --baseline Actor01/character.glb --source Actor02/character.glb --out HeadReview` or Build action verify-head. Without an optional registered scan the 42 views measure shape change only.
@@ -92,7 +98,7 @@ For depth, add a three-quarter view and a true side profile. Repeat --photo for 
 
 With two or more photos check geometry.inputs, geometry.method and warnings in fit.json. A front and angled pair can trigger a joint face fit. Read geometry.alignment.views for the projection error before and after that step. Never treat these fit scores as proof of likeness. Check face.browTrace.photos separately from eyeFit when glasses cover the eyes. Up to two views provide color. Extra landmarks and outlines refine the nose, lips, cheeks, chin and jaw. Similar angles may fall back to the ordinary two-view fit. Treat the result as a template fit. Compare the front, three-quarter and side renders with identical camera and lighting settings across revisions. Check that hair clears the eye on each side. Reserve an unused angle for a visual check when possible. Reuse every original --photo and the same outfit flags on later runs.
 
-For a close likeness, prefer sharp eyes and soft light with at least one relaxed mouth. A view without glasses helps if available. Check face.eyeFit, face.irisPhoto and face.maskedFrames in fit.json. The eye fit lists the views used for lid contours, iris diameter and brow height. A landmark fallback means a clearer close-up may help. A separate color sample determines iris pigment. The kit estimates skin hidden in the color views. Lens reflections can bias iris color. Use an iris recipe override if needed. Inspect the lid edges, gaze, brow arch and lash roots in a close-up. Compare brow height, eye openings, nose, closed lips and jaw at the same camera distance from the front and a three-quarter angle. Move the key light in the packed scene to check for double shadows, a second glasses outline, or color from the background on the cheeks. Check full Blink and Smile on a performance rig for gaps or mouth clipping.
+For a close likeness, prefer sharp eyes and soft light with at least one relaxed mouth. A view without glasses helps if available. Check face.eyeFit, face.irisPhoto and face.maskedFrames in fit.json. The eye fit lists the views used for lid contours, iris diameter and brow height. A landmark fallback means a clearer close-up may help. A separate color sample determines iris pigment. The kit estimates skin hidden in the color views. Lens reflections can bias iris color. Use an iris recipe override if needed. Inspect the lid edges, gaze, brow arch and lash roots in a close-up. Compare brow height, eye openings, nose, closed lips and jaw at the same camera distance from the front and a three-quarter angle. Move the key light in the packed scene to check for double shadows, a second glasses outline, or color from the background on the cheeks. For speaking portraits, play Dialogue with its WAV. Verify PhotoSmile during a held grin, a blink at peak smile and a complete lip seal on M, B or P. See [head-fit.md](head-fit.md).
 
 For cheekbones, jawline or under-eye detail, include a level, relaxed front photo with a clear jaw and soft light. Check face.contour.photos in fit.json. A landmark fallback means the fitter kept the original outline. Compare cheek width, the angle below the ear and the taper into the chin. Check the lower lids against the adjacent skin at full resolution. Match lights and camera between revisions before moving the key light to check the shadow.
 
@@ -139,6 +145,8 @@ The kit estimates vocal delivery per phrase. Tags take priority. Check analysis.
 Use one clean speaker per take, 0.5 to 90 seconds. English works best. MP3 and 16-bit PCM WAV work offline. Other formats need FFmpeg. Use --gaze left or right for a partner. For two actors align their isolated tracks and tags on the same timeline. Pass --soundtrack mix.wav for shared playback.
 
 ## Movement and abilities
+
+For adjustable gait, planted turns, braking and low hurdles in Three.js or Unreal, use $character-motion with this rig and its existing clips. Calibrate contacts in the final footwear.
 
 For swords set sword true or --sword. Read [Sword combat and Build preview](sword.md) for editable grip paths and cross-engine checks. Keep ribbon effects separate from the weapon.
 

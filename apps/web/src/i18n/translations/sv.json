@@ -18657,6 +18657,7 @@
     ],
     " är inte autentiserad"
   ],
+  "38b74bfb5eea49a5": "Kan inte nå Google",
   "cb0e108b39b89905": [
     [
       "provider"
@@ -38647,6 +38648,7 @@
     ],
     " inaktiva min"
   ],
+  "64adb188da52b936": "Din inloggning är sparad. Kontrollera internetanslutningen och försök igen.",
   "d0e96f3fe761fab8": "Anpassad API-slutpunkt",
   "8666717172688da8": "Kontrollerar leverantörsstatus",
   "e855a298a345f695": "Väntar på att servern rapporterar detaljer om installation och autentisering.",

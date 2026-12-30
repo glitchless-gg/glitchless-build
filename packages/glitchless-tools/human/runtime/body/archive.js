@@ -1,4 +1,4 @@
-import {packFetch} from '../platform/pack-reader.js'
+function packFetch(){throw Error('Local model required')}
 // Humanoit v1. An aligned, compressed set of typed arrays. See scripts/body/pack.py.
 const classes = { u8: Uint8Array, i16: Int16Array, u16: Uint16Array, u32: Uint32Array, f32: Float32Array }
 

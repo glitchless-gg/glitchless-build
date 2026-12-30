@@ -145,7 +145,7 @@ export function fitCap(body, model, groom, report) {
   const sides = shape(groom.rows, 0, 'envelope')
   const depth = groom.profile && shape(groom.profile.rows, 2, 'profileEnvelope')
   const rise = clamp(groom.crown - top, 2, 22)
-  return { sides, depth, rise, stations: groom.stations, curl: groom.curl }
+  return { sides, depth, rise, stations: groom.stations, curl: (groom.curl ?? 0) }
 }
 
 export function capEdge(groom, x, y, z, fallback) {
@@ -155,13 +155,17 @@ export function capEdge(groom, x, y, z, fallback) {
   const t = smooth(4.6, 9.4, z) * smooth(7.2, 5.2, Math.abs(x))
   // The mask recedes a few pixels from a real hairline. Soften, then merge
   // into the existing sideburn and behind-ear masks.
-  const target = y - 162.3 - clamp(line - 5, 40, 83) * 0.1 + 0.057 * Math.sin(3 * x)
+  const target = y - 162.3 - clamp(line - 5 - 3*(groom.curl ?? 0), 40, 83) * 0.1 + 0.057 * Math.sin(3 * x)
   // Blend the sideburn into a soft taper above the ear. Preserve the
   // original behind-ear mask and avoid a triangular patch at the hinge.
   const side = smooth(5.6, 6.85, Math.abs(x)) * smooth(1.9, 5.2, z) * smooth(10.2, 7.6, z)
-  const temple = y - 164.1 - 1.15 * smooth(6.3, 9.1, z)
+  const temple = y - 164.1 - 1.35*(groom.curl ?? 0) - 1.15 * smooth(6.3, 9.1, z)
   const edge = fallback + (target - fallback) * t
-  return edge + (temple - edge) * side
+  const blend = edge + (temple - edge) * side
+  // The front and temple masks intersect at the hinge. Blend their
+  // heights over the transition so short textured crops taper into skin.
+  const turn = smooth(4.4,6.6,Math.abs(x))*smooth(2.5,6,z)*smooth(11.5,8,z)
+  return blend + turn*(groom.curl ?? 0)*(y-167.85-blend)
 }
 
 export function capLift(groom, x, y, z) {
@@ -172,7 +176,7 @@ export function capLift(groom, x, y, z) {
     side += (end - side) * smooth(6.5, 2, Math.abs(x))
   }
   const crown = smooth(47, 98, h)
-  return 0.001 * (side * (1 - crown) + crown * groom.rise * 0.61)
+  return 0.001 * (side * (1 - crown) + crown * (groom.rise * .61 + 2.7*(groom.curl ?? 0)))
 }
 
 // Locks are in scalp-relative mm, [lateral, up, forward]. Run the upstream

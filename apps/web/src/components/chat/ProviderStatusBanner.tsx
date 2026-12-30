@@ -15,6 +15,7 @@ import { Button, InlineButton } from "../ui/button";
 import { m, type MessageResolver } from "../../i18n/messages";
 import { welcomeGuidesInstance } from "../../onboarding/welcomePage.logic";
 import { formatProviderDriverKindLabel } from "../../providerModels";
+import { GOOGLE_UNREACHABLE_DETAIL } from "../settings/providerStatus";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useEnvironments } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
@@ -53,6 +54,7 @@ export function getProviderStatusBannerKey(status: ServerProvider | null): strin
   // Antigravity validates credentials at session start; unknown restart auth is not failure.
   if (
     status.driver === "antigravity" &&
+    status.signInCheck === undefined &&
     status.installed &&
     status.status === "warning" &&
     status.auth.status === "unknown"
@@ -136,6 +138,7 @@ export function getProviderStatusMessage(
   ) {
     return status.compatibilityAdvisory.message;
   }
+  if (status.signInCheck === "unreachable") return resolve(GOOGLE_UNREACHABLE_DETAIL);
   if (status.message) return status.message;
   const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
   if (!status.installed && hasProviderSetup(status)) {
@@ -260,13 +263,16 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
   }
   const isUnauthenticated = status.status === "error" && status.auth.status === "unauthenticated";
   const incompatible = getIncompatibleVersion(status);
+  const unreachable = !incompatible && status.signInCheck === "unreachable";
   const title = isUnauthenticated
     ? gt`${{ provider: providerName }} is unauthenticated`
-    : incompatible
-      ? incompatible.status === "broken"
-        ? gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is known to be broken`
-        : gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is unsupported`
-      : gt`${{ provider: providerName }} provider status`;
+    : unreachable
+      ? gt`Can't reach Google`
+      : incompatible
+        ? incompatible.status === "broken"
+          ? gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is known to be broken`
+          : gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is unsupported`
+        : gt`${{ provider: providerName }} provider status`;
   const message = incompatible?.message ?? getProviderStatusMessage(status, messages);
   const isWarning =
     incompatible?.status !== "broken" && (status.status === "warning" || incompatible !== null);
@@ -304,7 +310,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
                 variant="outline"
               >
                 <RefreshIcon />
-                {isRefreshing ? gt`Refreshing...` : gt`Refresh`}
+                {isRefreshing ? gt`Refreshing...` : unreachable ? gt`Retry` : gt`Refresh`}
               </Button>
             </div>
           </div>

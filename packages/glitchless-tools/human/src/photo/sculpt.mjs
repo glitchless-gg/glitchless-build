@@ -25,7 +25,9 @@ export function sculpt(body, position, fit, features = fit.defaults.features) {
     4,
   )
   const taper = clamp((face.chinWidth * 0.67 + second.chinWidth * 0.33 - 1.85) * 24, -6, 4)
-  const width = clamp((face.lips - 0.85) * 25, -4.4, 5)
+  const width = clamp((face.lips - 0.85) * 25, -4.4, 5) -
+    (fit.report.face.likeness?.smile && features.lips === fit.defaults.features.lips ?
+      clamp((1-face.lips)*30,0,2.6) : 0)
   const fullness = clamp(((fit.shape.lipHeight ?? face.lipHeight) - 0.239) * 22, -1.36, 4)
   const lift = fit.shape.corners.map((t) => clamp((t - 2.6) * 0.34, -1.48, 2.72))
   const taperJaw = clamp((face.chinWidth / face.breadth - 0.85) * 27 - 3.55, -6.25, 0.35)
@@ -35,6 +37,9 @@ export function sculpt(body, position, fit, features = fit.defaults.features) {
   const alar = clamp((0.74 * face.nose + 0.26 * second.nose - 0.558) * 24, -1.54, 2.97)
   const chinDepth = clamp((face.chin[2] - 0.16) * 16, -2, 5.4)
   const bridge = clamp((second.base[1] - 0.77) * 12, -1.6, 2.6)
+  const measured = fit.report.face.likeness
+  const taperFit = features.jaw === fit.defaults.features.jaw ? measured?.taper ?? 0 : 0
+  const wingFit = features.noseWidth === fit.defaults.features.noseWidth ? measured?.wing ?? 0 : 0
   const jaw = body.jointNames.indexOf('c_jaw')
   const lidDelta = new Float32Array(position.length)
   for (let k = 0; k < position.length; k += 3) {
@@ -67,6 +72,12 @@ export function sculpt(body, position, fit, features = fit.defaults.features) {
         bell((y - 1623) / 9.4) *
         f
     }
+    // Use neutral lid evidence only when a full orbit fit is unavailable.
+    // Keep this displacement in lidDelta so closure remains exact.
+    if (!contour && measured?.lids) {
+      const target = clamp((measured.lids.rest - 8.55) * .57, -.4, .92)
+      lidY += target * area(32,1626,10,5) * smooth(1621,1625,y) * f
+    }
     const browHeight = fit.shape.brow[sideId][1]
     const browLift = clamp((browHeight - 18) * 0.37, -2.25, 2.3) * area(30, 1642, 25, 9) * f
     lidDelta[k + 1] = scale * lidY
@@ -91,6 +102,8 @@ export function sculpt(body, position, fit, features = fit.defaults.features) {
           0.58 * area(17, 1586, 11, 10) +
           (mouthY - 0.73) * lips +
           lift[sideId] * area(24, 1557, 8.6, 10) +
+          (measured?.smile != null && features.lips === fit.defaults.features.lips
+            ? 1.95 * area(25,1557,11,13) - 1.15 * area(0,1557,17,16) : 0) +
           seal +
           fullness * (area(6, 1564, 18, 4.6) - area(6, 1549, 19, 5))) +
       lidY
@@ -120,7 +133,11 @@ export function sculpt(body, position, fit, features = fit.defaults.features) {
           0.65 * fullness * lips -
           1.09 * area(0, 1544, 24, 5) -
           1.26 * area(26, 1557, 5, 6))
-    position[k] += deltaX * scale
+    // Change only the flank below the cheek. Keep the lips and all oral
+    // vertices outside the field. The usual alignment and fold checks follow.
+    const flank = smooth(26,51,r)*smooth(-5,47,z)*area(53,1545,34,42)
+    const wing = smooth(4,14,r)*f*area(17,1587,12,10)
+    position[k] += (deltaX + s*(wingFit*wing - taperFit*flank)) * scale
     position[k + 1] += deltaY * scale
     position[k + 2] += deltaZ * scale
     if (fit.depth && z > 40) {
@@ -148,6 +165,9 @@ export function sculpt(body, position, fit, features = fit.defaults.features) {
     const width = (features.jaw - defaults.features.jaw) * 4
     const correction = refineContour(body, position, scale, {
       ...contour,
+      // The template allowance for partial outlines can undo a narrow
+      // measured jaw. Reduce it only with a consistent second view.
+      taperEvidence: taperFit,
       arch: contour.arch + (features.cheeks - defaults.features.cheeks) * 3,
       angle: contour.angle + width,
       chin: contour.chin + 0.55 * width,
@@ -158,7 +178,7 @@ export function sculpt(body, position, fit, features = fit.defaults.features) {
       )
   }
   alignPortrait(body, position, scale, fit, features)
-  return { lidDelta, scale, iris: fit.shape.iris }
+  return { lidDelta, scale, iris: fit.shape.iris, sizeOnly:fit.sizeOnly }
 }
 
 // The smile uses the kit's blendshapes, adjusted by the measured aperture
@@ -198,18 +218,53 @@ export function expression(body, spec, base, rest, fit, unit, oral) {
     const lift = f * wide
     for (let d = 0; d < 3; d++) delta[k + d] = (smile.positions[k + d] - rest[k + d]) * f
     delta[k] += unit * lift * Math.sign(x) * (1.47 * region(23, 1557, 8, 16) + 1.5 * region(16, 1587, 10, 9))
+    const evidence = fit.report.face?.likeness
+    const spread = evidence?.smile
+    if (spread != null) {
+      const corner = f * smooth(5,22,r) * region(24,1557,22,16)
+      delta[k] *= 1 + corner*(spread-1)
+      delta[k] -= unit * Math.sign(x) * corner * (1-spread) * 3.4
+      // Resting corners and the raised corners come from separate poses.
+      if (spec.features?.lips === fit.defaults?.features?.lips)
+        delta[k+1] -= unit * f * (3.4 * region(25,1557,12,14) - 1.15 * region(0,1557,17,16))
+    }
     // The upper and lower lip share nearly the same Y coordinate at
     // the seal. Separate them by jaw weights so neither rolls over the teeth.
     let lower = 0
     for (let j = (k / 3) * 4; j < (k / 3) * 4 + 4; j++)
       if (body.skinIndices[j] === jaw) lower += body.skinWeights[j]
     const bottom = smooth(0.28, 0.73, lower)
+    const opening = spread == null ? 1 : clamp(gap/.29,.95,1.14)
     const aperture =
-      amount * (1 - bottom) * region(0, 1557, 23, 8) * 2.6 - amount * bottom * region(0, 1555, 25, 12) * 11.8
+      opening * amount * (1 - bottom) * region(0, 1557, 23, 8) * 2.6 - opening * amount * bottom * region(0, 1555, 25, 12) * 11.8
     delta[k + 1] +=
       unit *
       (lift * (2.14 * region(0, 1589, 30, 18) + (1.45 * arc - 1.68) * region(25, 1558, 15, 12)) +
         f * (aperture + wide * (1 - bottom) * region(2, 1561, 20, 6) * 2.8))
+    if (evidence?.lids?.squeeze) {
+      const lowerLid = region(32,1619,11,7) * smooth(1624,1620,y) * 1.46
+      delta[k + 1] += unit * f * evidence.lids.squeeze * lowerLid
+    }
+    if (evidence?.chinDrop) {
+      const hinge = region(0,1518,57,30) * smooth(1558,1536,y)
+      const arc = spec.features?.jaw === fit.defaults?.features?.jaw ? evidence.jawArc ?? 0 : 0
+      delta[k + 1] -= unit * smooth(35,98,z) * (evidence.chinDrop + arc) * hinge
+      // Keep the hinge away from the dental arch, seam and ears.
+      const angle = region(53,1542,25,32) * smooth(32,49,r) * smooth(22,60,z)
+      delta[k] -= unit * Math.sign(x) * arc * .48 * angle
+    }
+    if (evidence?.teeth) {
+      delta[k + 1] += unit * f * evidence.teeth.display *
+        (1.55 * (1-bottom) * region(0,1559,22,9) - 1.8 * bottom * region(0,1551,20,10))
+    }
+    if (spread != null && spec.features?.lips === fit.defaults?.features?.lips) {
+      // Lift the cheek and corners together. Keep the centre of the upper
+      // lip over the gumline and leave the incisal edges visible.
+      const cheek = region(43,1593,21,19)*smooth(1613,1602,y)
+      delta[k+1] += unit * lift * (4.45*region(26,1558,13,15) + 1.9*bottom*region(0,1551,20,14) + 2.25*cheek
+        - 1.95*(1-bottom)*region(0,1559,19,10))
+      delta[k+2] += unit * lift * (.86*cheek - .7*region(29,1559,9,13))
+    }
     const crease = 24 + 0.46 * (1586 - y)
     delta[k + 2] +=
       unit *
@@ -228,9 +283,13 @@ export function expression(body, spec, base, rest, fit, unit, oral) {
     const tooth = Math.floor(oral.uv[(k / 3) * 2] * 8)
     if (tooth === 0 || tooth === 3) continue
     const lower = oral.joints[(k / 3) * 4] === jaw
-    const drop = lower ? -0.87 : 1.33
-    teeth[k + 1] = -unit * drop * amount
-    const reach = lower ? 5.92 : 5.3
+    const display = fit.report.face?.likeness?.teeth?.display ?? 0
+    const segmented = fit.report.face?.likeness?.teeth?.incisors
+    const drop = lower ? -.87 : 1.33 - (segmented ? .52 : .14) * display
+    // Seat both arches together when the reference resolves the front teeth.
+    const seat = segmented && spec.features?.lips === fit.defaults?.features?.lips ? 1.35*display : 0
+    teeth[k + 1] = unit * (seat - drop) * amount
+    const reach = lower ? (segmented ? 5.36 : 5.92) : 5.3
     // Seat the incisal edges close to the lips and keep the gumline back.
     teeth[k + 2] = unit * (tooth === 4 ? 3.7 : reach) * clamp(0.63 + amount * 0.5)
   }

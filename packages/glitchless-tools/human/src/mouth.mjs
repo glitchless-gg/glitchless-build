@@ -1,3 +1,4 @@
+import { incisorLayout } from './photo/dentition.mjs'
 import { png } from './surface.mjs'
 
 // The pinned MHR head closes the mouth with an internal strip. Open only
@@ -27,7 +28,7 @@ export function openMouth(body, indices) {
 }
 
 const pow = (v, k) => Math.sign(v) * Math.pow(Math.abs(v), k)
-export function mouth(body, outer, portrait = false) {
+export function mouth(body, outer, portrait = false, teeth) {
   const jaw = body.jointNames.indexOf('c_jaw')
   const skull = body.jointNames.indexOf('c_head')
   // Inner midline of the lower and upper lip on the fitted character.
@@ -43,6 +44,7 @@ export function mouth(body, outer, portrait = false) {
     tongue = []
   // Each column holds one dental or soft tissue material. Use local
   // coordinates on each individual crown, with +V towards the gingiva.
+  const resolved = portrait && teeth?.incisors
   const res = 512
   const colors = [
     [32, 7, 11], // pharynx
@@ -62,6 +64,15 @@ export function mouth(body, outer, portrait = false) {
     colors[6] = [169, 154, 137]
     colors[7] = [159, 142, 125]
   }
+  // Preserve shading at the gingiva and a darker lower arch. Constrain
+  // the enamel lift so specular highlights still come from the renderer.
+  if (portrait && teeth) {
+    if (resolved) colors[4] = [157,73,76]
+    for (const id of [1,2,5,6,7]) {
+      const lift = teeth.strength * (id === 5 ? 16 : 39)
+      colors[id] = colors[id].map((c,k) => c + lift * [1,1.04,1.06][k])
+    }
+  }
   const rgb = new Uint8ClampedArray(res * res * 3)
   for (let col = 0; col < res; col++) {
     const id = col >> 6
@@ -78,6 +89,12 @@ export function mouth(body, outer, portrait = false) {
         shade = 1.05 - 0.43 * v ** 1.5 - 0.26 * Math.min(1, x ** 6) - 0.14 * edge
         shade += 0.014 * Math.sin(18 * x + 2 * y) + 0.006 * grain
         warmth = 13 * v - 9 * edge
+        if (resolved) {
+          // Slightly cooler incisal edges, warm roots and contact shadows.
+          const groove = Math.exp(-((Math.abs(x)-.45)**2) * 61)
+          shade += .044 - .035 * groove - .048 * v * v - .062 * x * x
+          warmth += 5 * v - 6 * edge
+        }
       }
       const off = (row * res + col) * 3
       for (let k = 0; k < 3; k++) rgb[off + k] = colors[id][k] * shade + warmth * (1 - k)
@@ -106,16 +123,34 @@ export function mouth(body, outer, portrait = false) {
           // Narrow the neck and gently curve the cutting edge. Transform
           // normals with the inverse transpose of each local deformation.
           const neck = (1 + dir * v) * 0.5
-          const taper = 1 - 0.17 * neck * neck
+          const neckTaper = resolved ? .216 : .17
+          const taper = 1 - neckTaper * neck * neck
           nx /= taper
-          ny += (nx * x * 0.17 * neck * dir) / radii[1]
+          ny += (nx * x * neckTaper * neck * dir) / radii[1]
           x *= taper
-          const bow = color === 7 ? 0.83 : portrait ? 0.31 : 0.19
+          const bow = color === 7 ? .83 : resolved && color === 6 ? .44 : resolved && color === 1 ? .18 : portrait ? .31 : .19
           const slope = inclination + (2 * dir * bow * x) / (radii[0] * radii[0])
           y += dir * bow * (x / radii[0]) ** 2 + inclination * x
           nx -= ny * slope
+          if (resolved && (color === 1 || color === 6)) {
+            // Two shallow longitudinal grooves divide the facial surface
+            // into three lobes. Preserve specular continuity with the slope.
+            const q = x / radii[0]
+            for (const side of [-1,1]) {
+              const t = q - side * .39
+              const groove = .095 * Math.exp(-t*t*38)
+              z -= groove
+              nx -= nz * 76 * t * groove / radii[0]
+            }
+          }
           z -= 0.46 * v * v + 0.27 * v * dir
           ny += (nz * (0.92 * v + 0.27 * dir)) / radii[1]
+        } else if (resolved && color === 4) {
+          // The gingiva hugs each neck and dips between adjacent crowns.
+          const sign = bone === skull ? 1 : -1
+          const arch = Math.min(1, Math.abs(u) * 1.3)
+          y -= sign * 1.14 * arch * arch
+          if (arch < 1) nx += ny * sign * 2.28 * 1.69 * u / radii[0]
         } else if (moving) {
           const groove = 0.62 * Math.exp(-u * u * 39)
           y -= groove + 0.62 * w * w
@@ -144,28 +179,33 @@ export function mouth(body, outer, portrait = false) {
   for (const sign of [-1, 1]) {
     for (const top of [true, false]) {
       const bone = top ? skull : jaw
-      let offset = 0
-      for (const [i, w] of (top ? [8.15, 6.6, 7, 6.7, 6.3] : [5.35, 5.8, 6.1, 6.6, 6.6]).entries()) {
+      const arch = incisorLayout(resolved, sign)
+      let offset = top ? sign * arch.shift : 0
+      for (const [i, w] of (top ? arch.widths : [5.35, 5.8, 6.1, 6.6, 6.6]).entries()) {
         const a = (sign * (offset + w / 2)) / (top ? 24 : 22.5)
         const x = (top ? 24 : 22.5) * Math.sin(a)
-        const z = (top ? -9.3 : -11.8) - 23 * (1 - Math.cos(a)) + 0.12 * Math.sin(i * 2.7 + sign)
+        const z = (top ? -9.3 : resolved ? -12.45 : -11.8) - 23 * (1 - Math.cos(a)) + 0.12 * Math.sin(i * 2.7 + sign)
         const base =
           (top ? -2.32 + [0, 0.82, 0.31, 0.68, 0.94][i] : -3.73 + i * 0.17) + sign * 0.115 * Math.cos(4 * i)
-        const size = top ? (portrait ? 4.79 : 5.1) : 4.35
+        const display = teeth?.display ?? 0
+        const front = resolved && top && i < 2
+        const size = top ? (portrait ? 4.79 + .46 * display : 5.1) : 4.35
+        const height = size + (front ? (i === 0 ? .38 : .09) : 0)
+        const end = base + (front ? arch.rise[i] : 0)
         const stagger = portrait ? 0.17 * Math.sin(3.7 * i + sign) : 0
         const dir = top ? 1 : -1
         surface(
           bone,
-          [x, base + dir * size + stagger, z],
-          [w * (portrait ? 0.566 : 0.533), size, i >= 2 ? 3.04 : 2.39],
+          [x, end + dir * height + stagger, z],
+          [w * (front ? .548 : portrait ? .566 : .533), height, i >= 2 ? 3.04 : 2.39],
           a + 0.021 * Math.sin(i * 2 + sign),
-          i === 2 ? 0.57 : i === 0 ? 0.365 : 0.43,
+          front ? (i === 0 ? .453 : .55) : i === 2 ? 0.57 : i === 0 ? .365 + .105 * display : .43 + .073 * display,
           i > 2 ? 2 : top ? [1, 6, 7][i] : 5,
           false,
           dir,
-          0.046 * Math.sin(i * 3.71 + sign * 1.3),
+          (.046 + .026 * display) * Math.sin(i * 3.71 + sign * 1.3),
         )
-        surface(bone, [x, base + dir * size * 2.1, z - 0.5], [w * 0.7, 3.4, 2.5], a, 0.69, 4)
+        surface(bone, [x, end + dir * height * 2.1, z - (resolved ? .12 : .5)], [w * 0.7, 3.4, 2.5], a, 0.69, 4)
         offset += w
       }
     }

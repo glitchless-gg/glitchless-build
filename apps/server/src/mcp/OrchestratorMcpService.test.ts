@@ -5222,7 +5222,14 @@ describe("OrchestratorMcpService thread lookup", () => {
         yield* mcp.sendToThread(scope, input);
         lead.glitchlessCrew.workers = [];
         yield* mcp.sendToThread(scope, input).pipe(Effect.flip);
-        assert.deepEqual(calls, ["steer", "auto", "auto", "auto"]);
+        // The creator raised the effort in the helper's own chat after it was named for the job.
+        stop = { glitchlessTargeted: true, modelSelection: child.modelSelection };
+        child.modelSelection = {
+          ...child.modelSelection,
+          options: [{ id: "effort", value: "high" }],
+        };
+        yield* mcp.sendToThread(scope, input);
+        assert.deepEqual(calls, ["steer", "auto", "auto", "auto", "auto"]);
       }).pipe(
         Effect.provide(
           service([lead, child], sent, {

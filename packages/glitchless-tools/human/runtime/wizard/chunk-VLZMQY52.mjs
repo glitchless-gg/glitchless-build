@@ -3613,8 +3613,8 @@ var require_websocket_server = __commonJS({
        */
       shouldHandle(req) {
         if (this.options.path) {
-          const index = req.url.indexOf("?");
-          const pathname = index !== -1 ? req.url.slice(0, index) : req.url;
+          const index2 = req.url.indexOf("?");
+          const pathname = index2 !== -1 ? req.url.slice(0, index2) : req.url;
           if (pathname !== this.options.path) return false;
         }
         return true;
@@ -7209,11 +7209,11 @@ function capSize(inst, size2) {
 var arraySize = (input2) => Array.isArray(input2) ? input2.length : -1;
 var mapSize = (input2) => input2 instanceof Map ? input2.size : -1;
 var setSize = (input2) => input2 instanceof Set ? input2.size : -1;
-function handleArrayResult(result, final, index) {
+function handleArrayResult(result, final, index2) {
   if (result.issues.length) {
-    final.issues.push(...prefixIssues(index, result.issues));
+    final.issues.push(...prefixIssues(index2, result.issues));
   }
-  final.value[index] = result.value;
+  final.value[index2] = result.value;
 }
 var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
   $ZodType.init(inst, def);
@@ -7825,14 +7825,14 @@ function mergeValues(a, b) {
       return { valid: false, mergeErrorPath: [] };
     }
     const newArray = [];
-    for (let index = 0; index < a.length; index++) {
-      const itemA = a[index];
-      const itemB = b[index];
+    for (let index2 = 0; index2 < a.length; index2++) {
+      const itemA = a[index2];
+      const itemB = b[index2];
       const sharedValue = mergeValues(itemA, itemB);
       if (!sharedValue.valid) {
         return {
           valid: false,
-          mergeErrorPath: [index, ...sharedValue.mergeErrorPath]
+          mergeErrorPath: [index2, ...sharedValue.mergeErrorPath]
         };
       }
       newArray.push(sharedValue.data);
@@ -7983,11 +7983,11 @@ function getTupleOptStart(items, key2) {
   }
   return 0;
 }
-function handleTupleResult(result, final, index) {
+function handleTupleResult(result, final, index2) {
   if (result.issues.length) {
-    final.issues.push(...prefixIssues(index, result.issues));
+    final.issues.push(...prefixIssues(index2, result.issues));
   }
-  final.value[index] = result.value;
+  final.value[index2] = result.value;
 }
 function handleTupleResults(itemResults, final, items, input2, optoutStart) {
   for (let i = 0; i < items.length; i++) {
@@ -19998,9 +19998,9 @@ var setFormat = (agg, format) => {
 };
 var minContributor = (agg, def) => narrowMin(agg, "minimum", def.minimum);
 var maxContributor = (agg, def) => narrowMax(agg, "maximum", def.maximum);
-var formatContributor = (ranges) => (agg, def) => {
+var formatContributor = (ranges2) => (agg, def) => {
   setFormat(agg, def.format);
-  const [minimum, maximum] = ranges[def.format];
+  const [minimum, maximum] = ranges2[def.format];
   narrowMin(agg, "minimum", minimum);
   narrowMax(agg, "maximum", maximum);
 };
@@ -22678,7 +22678,7 @@ function detectVersion(schema2, defaultTarget) {
   return defaultTarget ?? "draft-2020-12";
 }
 function applyMinItems(items, minItems) {
-  return items.map((item, index) => index < minItems ? item : item.optional());
+  return items.map((item, index2) => index2 < minItems ? item : item.optional());
 }
 function decodeJSONPointerSegment(segment) {
   return segment.replace(/~1/g, "/").replace(/~0/g, "~");
@@ -23542,6 +23542,14 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
+// src/platform/project-file.js
+var extensions = /\.(humanoit|ultrahuman|forma)$/i;
+function filename(file2, suffix) {
+  return typeof file2 === "string" && suffix.test(file2) && file2.trim() === file2 && !file2.startsWith(".") && !/[\x00-\x1f\x7f<>:"/\\|?*]/.test(file2) && new TextEncoder().encode(file2).length <= 255 && !/^(con|prn|aux|nul|com\d|lpt\d)\./i.test(file2);
+}
+var valid = (file2) => filename(file2, extensions);
+var validAsset = (file2) => filename(file2, /\.(glb|obj)$/i);
+
 // src/studio/preview-fields.js
 var percent = (id9, label, initial = 50, max = 100, min = 0) => ({ id: id9, label, type: "number", min, max, step: 1, unit: "%", default: initial });
 var toggle = (id9, label, value2) => ({ id: id9, label, type: "boolean", default: value2 });
@@ -23672,7 +23680,7 @@ var commands = {
     outputSchema: preview
   },
   humanoit_list_controls: {
-    description: "Search sliders and color channels by ID, label or group. Query posture for local neck and head pitch. Query iris for the active eye material on each side, baseColor for skin, lipColor or browColor for face pigments. Returns values, ranges and units. For exact reads pass ids. Requires control.",
+    description: "Search sliders and color channels by ID, label or group. Query pose. for local pelvis, spine, arm, finger and leg rotations in degrees. Query posture for local neck and head pitch. Query iris for the active eye material on each side, baseColor for skin, lipColor or browColor for face pigments. Returns values, ranges and units. Query eyebrow for individual hairs, browFill for the skin tint under them, lidShade and lipDepth for shading, lashes for shape, grooms and dye, beard for fitted-head facial hair. Raise beardDensity for stubble. Use beardChin for chin coverage and beardMustacheDensity for independent mustache density (-1 links to beard). beardChin scales chin coverage. beardSoulPatchDensity sets local density directly below the lower lip, 0–100 or −1 to follow the chin. beardMustacheDensity 0–100 overrides beard density and beardMustache coverage, −1 restores linked behavior. Use appearance.faceFidelity 1 to enable fitted-face strands and expression detail. Set length in mm (0 for shaved) independently from density (0 for bare). Use fiberOutput for GLB export options. Legacy mesh exports omit facial hair. For exact reads pass ids. Requires control.",
     inputSchema: external_exports.strictObject({
       query: external_exports.string().max(100).optional(),
       ids: external_exports.array(id).min(1).max(128).optional(),
@@ -23683,9 +23691,23 @@ var commands = {
     readOnly: true
   },
   humanoit_set_controls: {
-    description: "Apply character sliders together as one undoable edit. Use IDs and units from humanoit_list_controls. Pass expected from the latest read to reject stale batches. Body measurements set pins. Sculpt edits enable sculpt. Hand and foot surface edits enable detail on that side. Color channels use whole sRGB bytes (0–255). Color edits select Studio shading and preserve the active eye material. Use innerMix, lipTint and lipLowerMix for pigment strength. Requires control.",
+    description: "Apply character sliders together as one undoable edit. Use IDs and units from humanoit_list_controls. Pass expected from the latest read to reject stale batches. Body measurements set pins. For one arm use proportion.left.arm or contour.right.forearmLength and similar side IDs. Shared arm sliders read the mean and set both sides. When sides differ, use left and right IDs with individual expected values for guarded edits. Sculpt edits enable sculpt. Hand and foot surface edits enable detail on that side. Color channels use whole sRGB bytes (0–255). Color edits select Studio shading and preserve the active eye material. Use innerMix, lipTint and lipLowerMix for pigment strength. Requires control.",
     inputSchema: external_exports.strictObject({ changes: external_exports.array(change.extend({ expected: external_exports.number().optional() })).min(1).max(128) }),
     outputSchema: external_exports.strictObject({ applied: external_exports.array(change).max(128) })
+  },
+  humanoit_set_pose: {
+    description: "Pose an editable Creator body in one undoable edit. Supply rotations to set named local offsets over the current stance, preserving other joints, or source to replace the body pose with a Projects GLB frame like Keep this frame. Stop motion first. Requires control, plus project files for source. Bake clothing after posing and export with preset rigged to keep the pose.",
+    inputSchema: external_exports.strictObject({
+      rotations: external_exports.record(external_exports.string().regex(/^[a-z][a-z0-9_]{0,63}$/), external_exports.array(external_exports.number().min(-180).max(180)).length(3)).optional().describe('Joint names from pose.<name>.x mapped to [x,y,z] local degrees. Example: {"spine_03":[0,0,-10]}.'),
+      space: external_exports.literal("local").optional(),
+      source: external_exports.string().max(255).refine((file2) => validAsset(file2) && /\.glb$/i.test(file2)).optional().describe("Self-contained animated GLB filename in Projects. Uses the first skeletal clip."),
+      frame: int2.optional().describe("Zero-based frame at 30 fps. Defaults to 0. Only with source."),
+      rootOffsetMm: external_exports.array(external_exports.number().min(-4e3).max(4e3)).length(3).optional().describe("Set root translation [x,y,z] in mm, Y up, after grounding or imported motion.")
+    }).refine(
+      (a) => a.source ? a.rotations === void 0 : a.frame === void 0 && (a.rotations ? Object.keys(a.rotations).length > 0 : !!a.rootOffsetMm),
+      "Use source and optional frame, or local rotations. Either accepts rootOffsetMm."
+    ),
+    outputSchema: external_exports.strictObject({ applied: external_exports.literal(true), joints: int2, frame: int2.optional(), seconds: external_exports.number().nonnegative().optional() })
   },
   humanoit_smooth_face: {
     description: "Smooth a local patch of facial skin or restore earlier brush work. One undoable edit. Requires control. Supply either a welded vertex or a point on exposed skin in a humanoit_capture image (also requires capture permission). Match the head, mouth or eyes focus, side and image dimensions. For a triptych use one tile and its angle. Preview first to check the location and displacement without editing.",
@@ -23735,7 +23757,7 @@ var commands = {
     readOnly: true
   },
   humanoit_check_garment_motion: {
-    description: "Check the visible sewn outfit in the current Body Dynamic routine. Open Body or Clothing and stop playback first. Returns three decoded poses, solver and pin counts. With wizard, publish front then left as review evidence and read the resulting images using wizard_image. Requires control and viewport capture.",
+    description: "Check the visible sewn and surface-bound project garments in the current Body Dynamic routine. Open Body or Clothing and stop playback first. Returns three decoded poses, solver and pin counts. With wizard, publish front then left as review evidence and read the resulting images using wizard_image. Requires control and viewport capture.",
     inputSchema: external_exports.strictObject({
       version: external_exports.uuidv4(),
       angle: external_exports.enum(["front", "left", "right", "back", "threeQuarter"]).default("front"),
@@ -23746,16 +23768,16 @@ var commands = {
       revision: external_exports.int().nonnegative().optional(),
       version: external_exports.uuidv4(),
       routine: external_exports.string(),
-      backend: external_exports.enum(["metal", "cpu", "cuda"]),
+      backend: external_exports.enum(["metal", "cpu", "cuda", "surface"]),
       cached: external_exports.boolean(),
       times: external_exports.array(external_exports.number()).length(3),
       angle: external_exports.string(),
-      layers: external_exports.array(external_exports.strictObject({ id, edges: int2, pinnedEdges: int2, pointPins: int2 })),
+      layers: external_exports.array(external_exports.strictObject({ id, binding: external_exports.literal("surface").optional(), edges: int2, pinnedEdges: int2, pointPins: int2 })),
       image: external_exports.strictObject({ mimeType: external_exports.literal("image/png"), data: external_exports.string().max(24 * 1024 * 1024) }).optional()
     })
   },
   humanoit_capture: {
-    description: "Render a PNG at the requested angle, focus and size, then restore the editor view. Use angle triptych for front, threeQuarter and left across one image (try 1536x512). Use handPair for both hands. Angle current skips auto-framing, ignores focus and side and uses the requested aspect. Pause playback and spin. Compare cameraKey across captures to detect camera drift. Requires control and viewport capture permission.",
+    description: "Render a PNG at the requested angle, focus and size, then restore the editor view. Use angle triptych for front, threeQuarter and left across one image (try 1536x512). Use handPair for both hands. Angle current skips auto-framing, ignores focus and side and uses the requested aspect. Pause playback and spin. Compare cameraKey across captures to detect camera drift. With Face fidelity enabled, current and single head, eyes or mouth captures return faceBrush for humanoit_paint_face_hair. Requires control and viewport capture permission.",
     inputSchema: external_exports.strictObject({
       angle: capture.angle.default("front"),
       focus: capture.focus.default("full"),
@@ -23763,8 +23785,36 @@ var commands = {
       width: size.default(1024),
       height: size.default(1024)
     }),
-    outputSchema: external_exports.strictObject({ ...capture, cameraKey: external_exports.string().max(1024).optional(), image: external_exports.strictObject({ mimeType: external_exports.literal("image/png"), data: external_exports.string().max(24 * 1024 * 1024) }) }),
+    outputSchema: external_exports.strictObject({ ...capture, faceBrush: external_exports.uuidv4().optional(), cameraKey: external_exports.string().max(1024).optional(), image: external_exports.strictObject({ mimeType: external_exports.literal("image/png"), data: external_exports.string().max(24 * 1024 * 1024) }) }),
     readOnly: true
+  }
+};
+var variationId = external_exports.string().max(80).regex(/^(body\.\d+|face\.[A-Za-z0-9_]+)$/);
+var seed = external_exports.int().min(0).max(4294967295);
+var proposed = external_exports.array(change.extend({ expected: external_exports.number() })).max(128);
+var variations = {
+  humanoit_vary: {
+    description: "Preview a reproducible body and face variation of an editable Creator character. Returns a body and head PNG, changes and any new pins for kept measurements. Existing body pins stay fixed unless ranged. Use body.* and face.* IDs and limits from humanoit_list_controls. No project edits. Requires control and capture.",
+    inputSchema: external_exports.strictObject({
+      seed,
+      strength: external_exports.number().positive().max(1).default(0.65),
+      scope: external_exports.enum(["both", "body", "face"]).default("both"),
+      keep: external_exports.array(variationId).max(128).default([]),
+      ranges: external_exports.record(variationId, external_exports.tuple([external_exports.number(), external_exports.number()])).default({})
+    }),
+    outputSchema: external_exports.strictObject({
+      proposal: external_exports.uuidv4(),
+      seed,
+      changes: proposed,
+      anchors: proposed,
+      image: external_exports.strictObject({ mimeType: external_exports.literal("image/png"), data: external_exports.string().max(24 * 1024 * 1024) })
+    }),
+    readOnly: true
+  },
+  humanoit_apply_variation: {
+    description: "Apply the latest humanoit_vary proposal and its measurement pins in one undoable edit. Single use, on the unchanged character only. Requires control.",
+    inputSchema: external_exports.strictObject({ proposal: external_exports.uuidv4() }),
+    outputSchema: external_exports.strictObject({ applied: external_exports.array(change).max(128) })
   }
 };
 
@@ -23848,7 +23898,7 @@ var limit = (min, max) => external_exports.number().min(min).max(max);
 var xyz = external_exports.tuple([external_exports.number(), external_exports.number(), external_exports.number()]);
 var commands2 = {
   humanoit_measure_hair_guides: {
-    description: "Inspect named settled lock centers in scalp-relative XYZ mm, root to tip. Peak and tip displacement include binding, edits and contact against source guides. Check both rendered views. Requires project access.",
+    description: "Inspect named settled lock centers in scalp-relative XYZ mm, root to tip. Peak and tip displacement include binding, edits and contact against source guides. Check both rendered views. Requires editor control and Allow project files. Check humanoit_inspect for files=true first.",
     inputSchema: external_exports.strictObject({ groups: groups.min(1).optional() }),
     outputSchema: external_exports.strictObject({ locks: external_exports.array(external_exports.strictObject({
       name: external_exports.string(),
@@ -23860,18 +23910,18 @@ var commands2 = {
     readOnly: true
   },
   humanoit_design_hair: {
-    description: "Propose a new editable cut from a design, no project edit. Read humanoit://hair first. Use scalp-relative mm from approved portraits. For photo paths from reference-hair.py use family reference with explicit locks. Returns a single-use proposal, lock names and estimated signed edge errors before settling. No row means unmeasured. After settling check both edges on each side for extra bends. Use cheek for face clearance. Requires project access.",
+    description: "Propose a new editable cut from a design, no project edit. Read humanoit://hair first. Use scalp-relative mm from approved portraits. For photo paths from reference-hair.py use family reference with explicit locks. Returns a single-use proposal, lock names and estimated signed edge errors before settling. No row means unmeasured. After settling check both edges on each side for extra bends. Use cheek for face clearance. Requires editor control and Allow project files. Check humanoit_inspect for files=true first.",
     inputSchema: external_exports.strictObject({ design: designSchema }),
-    outputSchema: external_exports.strictObject({ proposal: token, groups, front: fit, profile: fit, warnings: external_exports.array(external_exports.string()), curls: external_exports.strictObject({ changed: external_exports.int(), limited: external_exports.int() }), researchOnly: external_exports.literal(true) }),
+    outputSchema: external_exports.strictObject({ proposal: token, groups, front: fit, profile: fit, warnings: external_exports.array(external_exports.string()), curls: external_exports.strictObject({ changed: external_exports.int(), limited: external_exports.int() }), researchOnly: external_exports.boolean() }),
     readOnly: true
   },
   humanoit_apply_hair_design: {
-    description: "Replace active hair using the last proposal, preserving headwear. Checkpoint first. Research-only strand terms. Undoable. Capture both views after settling. Requires project access.",
+    description: "Replace active hair using the last proposal, preserving headwear. Checkpoint first. The cut carries no research-only terms. Undoable. Capture both views after settling. Requires editor control and Allow project files. Check humanoit_inspect for files=true first.",
     inputSchema: external_exports.strictObject({ proposal: token }),
     outputSchema: applied
   },
   humanoit_fit_hair_groups: {
-    description: "Reshape applied strands in one edit using revision from apply or fit. Exact group names or omit groups for all. Width, lower, depth and crests are percentages. Other adjustments are mm. Positive drop extends ends. Requires project access.",
+    description: "Reshape applied strands in one edit using revision from apply or fit. Exact group names or omit groups for all. Width, lower, depth and crests are percentages. Other adjustments are mm. Positive drop extends ends. Requires editor control and Allow project files. Check humanoit_inspect for files=true first.",
     inputSchema: external_exports.strictObject({ revision: token, groups: groups.optional(), adjust: external_exports.strictObject({
       width: limit(-35, 55),
       lower: limit(-45, 65),
@@ -23887,21 +23937,45 @@ var commands2 = {
   }
 };
 
-// src/platform/project-file.js
-var extensions = /\.(humanoit|ultrahuman|forma)$/i;
-function filename(file2, suffix) {
-  return typeof file2 === "string" && suffix.test(file2) && file2.trim() === file2 && !file2.startsWith(".") && !/[\x00-\x1f\x7f<>:"/\\|?*]/.test(file2) && new TextEncoder().encode(file2).length <= 255 && !/^(con|prn|aux|nul|com\d|lpt\d)\./i.test(file2);
-}
-var valid = (file2) => filename(file2, extensions);
-var validAsset = (file2) => filename(file2, /\.(glb|obj)$/i);
+// src/rig/bone-names.js
+var boneNames = {
+  plain: { label: "Mixamo · mixamorigHips", profile: "mixamo" },
+  mixamo: { label: "Mixamo · mixamorig:Hips", profile: "mixamoColon" },
+  godot: { label: "Godot Humanoid · Hips", profile: "godot" },
+  ue5: { label: 'UE5 Mannequin · "pelvis"', profile: "ue5" }
+};
+var boneNameIds = Object.keys(boneNames);
 
 // src/automation/files-protocol.js
 var project = external_exports.string().max(255).refine(valid);
 var basename = external_exports.string().min(1).max(80).refine((name2) => name2.trim() === name2 && !extensions.test(name2) && !name2.toLowerCase().endsWith(".glb") && valid(name2 + ".humanoit"));
 var fileResult = external_exports.strictObject({ file: project });
 var preset = external_exports.enum(["rigged", "animation", "game"]);
+var hair = external_exports.enum(["strands", "shell", "none"]).optional();
+var cards = external_exports.enum(["omit", "solid"]).optional();
 var textureSize = external_exports.literal([512, 1024, 2048, 4096]);
 var commands3 = {
+  humanoit_import_beard_fit: {
+    description: "Preview a local photo fit from an authorized Projects .humanoit copy of this character. Read humanoit://beard. Check perRootDensity for fitted beard and mustache sites. Supply expected from list_face_groom. Repeat with the returned confirm token to replace beard and mustache in one undo step. Groom only. Face occlusion stays on its original project. To keep a baked shadow open the reviewed trial with humanoit_open_project. No save. Requires control and project files.",
+    inputSchema: external_exports.strictObject({
+      source: external_exports.string().max(255).refine((file2) => valid(file2) && file2.endsWith(".humanoit")),
+      expected: external_exports.uuidv4(),
+      confirm: external_exports.uuidv4().optional()
+    }),
+    outputSchema: external_exports.strictObject({
+      applied: external_exports.boolean(),
+      revision: external_exports.uuidv4(),
+      confirm: external_exports.uuidv4().optional(),
+      centerFill: external_exports.number().min(0).max(100),
+      perRootDensity: external_exports.boolean(),
+      sourceHasFaceOcclusion: external_exports.boolean(),
+      targetHasFaceOcclusion: external_exports.boolean(),
+      replaced: external_exports.int().nonnegative(),
+      incoming: external_exports.int().nonnegative(),
+      retained: external_exports.int().nonnegative(),
+      enablesFidelity: external_exports.boolean()
+    })
+  },
   humanoit_list_projects: {
     description: "List project filenames in the authorized Projects folder, 100 at a time. Requires project access.",
     inputSchema: external_exports.strictObject({ offset: external_exports.int().nonnegative().optional() }),
@@ -23914,14 +23988,43 @@ var commands3 = {
     outputSchema: fileResult
   },
   humanoit_save_project: {
-    description: "Save the active .humanoit project in place, or supply a new name without extension for Save As. Set expectedFile to the exact current filename to guard against a project switch. Requires project access. Existing copies are never replaced by Save As.",
-    inputSchema: external_exports.strictObject({ name: basename.optional(), expectedFile: project.optional() }),
-    outputSchema: fileResult
+    description: "Save the active .humanoit project in place, or supply a new name without extension for Save As. Set expectedFile to the exact current filename to guard against a project switch. Requires project access. Existing copies are never replaced by Save As. Optional modes require expectedFile. autosave queues an in-place write after browser recovery, flush saves in place immediately before review, waiting or reload. Neither accepts name. checkpoint requires a new name and writes a copy without switching or saving the active project.",
+    inputSchema: external_exports.strictObject({
+      name: basename.optional(),
+      expectedFile: project.optional(),
+      mode: external_exports.enum(["autosave", "flush", "checkpoint"]).optional()
+    }).refine(({ mode: mode2, name: name2, expectedFile }) => !mode2 || !!expectedFile?.endsWith(".humanoit") && mode2 === "checkpoint" === !!name2),
+    outputSchema: fileResult.extend({ status: external_exports.enum(["queued", "saved"]).optional() })
   },
   humanoit_export: {
-    description: "Export a new GLB to the authorized Projects folder. Supply a name without extension. Animation requires a built rig. Review any terms in the editor. Uses current editor texture size unless specified.",
-    inputSchema: external_exports.strictObject({ preset, name: basename.optional(), textureSize: textureSize.optional() }),
-    outputSchema: external_exports.strictObject({ file: external_exports.string().refine(validAsset), bytes: external_exports.int().positive(), preset, textureSize })
+    description: "Export a new GLB to the authorized Projects folder. Supply a name without extension. Animation requires a built rig. Review any terms in the editor. Uses current editor texture size and game bone names unless specified. boneNames applies to the game preset: mixamo writes mixamorig:Hips, plain writes mixamorigHips, godot and ue5 use those engines' humanoid names. textures none writes the mesh, rig and shape keys with plain materials and no images. For game only, cards controls brow and lash geometry (omit or solid) and hair controls head hair (strands, shell or none). Leave both unset for the standard export. The shell follows the head joint.",
+    inputSchema: external_exports.strictObject({
+      preset,
+      name: basename.optional(),
+      textureSize: textureSize.optional(),
+      textures: external_exports.enum(["embedded", "none"]).optional(),
+      hair,
+      cards,
+      boneNames: external_exports.enum(boneNameIds).optional()
+    }).refine(
+      ({ preset: preset3, boneNames: boneNames2 }) => !boneNames2 || preset3 === "game",
+      "boneNames requires the game preset."
+    ).refine(
+      ({ textures: textures2, textureSize: textureSize2 }) => textures2 !== "none" || !textureSize2,
+      "textureSize requires embedded textures."
+    ).refine(
+      ({ preset: preset3, hair: hair2, cards: cards2 }) => preset3 === "game" || !hair2 && !cards2,
+      "hair and cards require the game preset."
+    ),
+    outputSchema: external_exports.strictObject({
+      file: external_exports.string().refine(validAsset),
+      bytes: external_exports.int().positive(),
+      preset,
+      textureSize: textureSize.optional(),
+      textures: external_exports.literal("none").optional(),
+      hair,
+      cards
+    })
   }
 };
 
@@ -24014,7 +24117,7 @@ var orbitSummary = external_exports.strictObject({
 });
 var orbit = orbitSummary.extend({ angles: external_exports.array(angle2).length(42) });
 var image = external_exports.strictObject({ mimeType: external_exports.literal("image/png"), data: external_exports.string().min(1).max(8 * 1024 * 1024) });
-var marks = external_exports.array(external_exports.tuple([pixel, pixel])).length(7);
+var marks = external_exports.array(external_exports.tuple([pixel, pixel])).refine((a) => a.length === 7 || a.length === 13, "Use seven marks, or thirteen with the mouth and nose");
 var fitId = external_exports.uuidv4();
 var overviewId = external_exports.uuidv4();
 var commands4 = {
@@ -24029,7 +24132,7 @@ var commands4 = {
     })
   },
   humanoit_fit_head: {
-    description: "Preview editable head changes. guardMotion attempts a bounded eye rollback, refine adds up to 64 safe precision points. Both default off. On a verified bald scan use intensive:true for guarded multi-scale refinement up to 256 total, held-out triangle centres and masked 1 mm volume overlap. Intensive also returns a 42-view depth map, visible surface distances both ways, contour gaps, normal and curvature errors and section deltas. Requires captures for intensive. Inspect open rays, validity, skull and lips separately. Every candidate is checked across 101 blink steps and 16 other poses. A null fitId means no safe change. Supply seven [x,y] pixel pairs from the latest head overview, origin top left. Mark four eye corners from screen left to right, nose tip, nose base and front of chin. Compare reserved surface distances in mm by region, including regressions. Keep fitBite off unless jaw and dental changes are intended. Requires control and project files.",
+    description: "Preview editable head changes. guardMotion attempts a bounded eye rollback, refine adds up to 64 safe precision points. Both default off. On a verified bald scan use intensive:true for guarded multi-scale refinement up to 256 total, held-out triangle centres and masked 1 mm volume overlap. Intensive also returns a 42-view depth map, visible surface distances both ways, contour gaps, normal and curvature errors and section deltas. Requires captures for intensive. Inspect open rays, validity, skull and lips separately. Every candidate is checked across 101 blink steps and 16 other poses. A null fitId means no safe change. Supply seven [x,y] pixel pairs from the latest head overview, origin top left. Mark four eye corners from screen left to right, nose tip, nose base and front of chin. For a bald scan append six more pairs: left and right mouth corners, left and right nose edges, centers of the upper and lower lip borders. Compare reserved surface distances in mm by region, including regressions. Keep fitBite off unless jaw and dental changes are intended. Requires control and project files.",
     inputSchema: external_exports.strictObject({
       overviewId,
       marks,
@@ -24079,6 +24182,7 @@ var session = { wizardId: external_exports.uuid() };
 var revision = external_exports.int().nonnegative();
 var edit = { ...session, revision };
 var receipt = external_exports.strictObject({ id: external_exports.uuid(), revision });
+var copyFile = external_exports.string().max(255).refine((file2) => valid(file2) && file2.endsWith(".humanoit"));
 var nodeId = external_exports.string().regex(/^(ideation|previews|head|body|hair|clothing|assembly|result|apparel-\d+)$/);
 var slot = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,80}$/).refine((key2) => !key2.startsWith("apparel-proof-") && !["template", "review-sheet", "__proto__", "prototype", "constructor"].includes(key2));
 var title2 = external_exports.string().trim().min(1).max(100);
@@ -24157,12 +24261,14 @@ var headVerdict = {
   portrait: findings.optional(),
   motion: findings.optional()
 };
+var wait = external_exports.strictObject({ for: external_exports.enum(["body", "head", "pieces", "user", "coordinator"]), action: external_exports.string().trim().min(1).max(500) });
 var event = external_exports.discriminatedUnion("type", [
   external_exports.strictObject({
     type: external_exports.literal("progress"),
     nodeId,
     summary: summary2.optional(),
     agents: external_exports.array(agent).max(32).optional(),
+    wait: wait.optional(),
     status: external_exports.enum(["working", "review", "error", "done"]).optional()
   }),
   external_exports.strictObject({ type: external_exports.literal("reply"), nodeId, text: text2, images: external_exports.array(imageId).max(100).optional() }),
@@ -24180,7 +24286,16 @@ var event = external_exports.discriminatedUnion("type", [
     imageIds: external_exports.array(imageId).max(14).optional()
   }),
   external_exports.strictObject({ type: external_exports.literal("scan"), nodeId: external_exports.enum(["body", "head"]) }),
-  external_exports.strictObject({ type: external_exports.literal("fitPhotos"), nodeId: external_exports.enum(["body", "head"]) }),
+  external_exports.strictObject({
+    type: external_exports.literal("fitPhotos"),
+    nodeId: external_exports.enum(["body", "head"]),
+    editToken: external_exports.uuid().optional(),
+    expectedFile: copyFile.optional(),
+    refitOnCopy: external_exports.literal(true).optional().describe("Body only. Requires project files and editToken plus expectedFile from the latest body.fitInputs poll. Confirm this saved file is an authorized copy. Release artist pins and reset body pose offsets to T.")
+  }).refine(
+    (e) => e.refitOnCopy ? e.nodeId === "body" && !!e.editToken && !!e.expectedFile : !e.editToken && !e.expectedFile,
+    "Body refit requires the saved working copy expectedFile and current editToken from fitInputs"
+  ),
   external_exports.strictObject({
     type: external_exports.literal("fitPortrait"),
     nodeId: external_exports.literal("head"),
@@ -24198,6 +24313,13 @@ var node2 = external_exports.object({
   summary: summary2,
   agents: external_exports.array(agent),
   outputs: external_exports.record(external_exports.string(), imageId),
+  wait: wait.optional(),
+  schedule: external_exports.object({
+    group: external_exports.enum(["blocked", "ready", "working", "review", "paused", "inactive", "complete", "error"]),
+    blockers: external_exports.array(external_exports.string()),
+    action: external_exports.string(),
+    bindingReady: external_exports.boolean()
+  }).optional(),
   activity: external_exports.enum(["working", "queued", "inactive"]).optional(),
   reportedAt: external_exports.number().optional(),
   messages: external_exports.array(external_exports.object({
@@ -24211,9 +24333,13 @@ var node2 = external_exports.object({
   legacyReview: external_exports.boolean().optional(),
   referenceViews: external_exports.strictObject({ front: imageId, side: imageId }).optional(),
   apparel: apparel.optional(),
+  bodySolve: external_exports.object({ views: external_exports.array(imageId).length(3), revision, summary: summary2, applied: external_exports.boolean() }).optional(),
+  bodyPreviewRevision: revision.optional(),
+  fitInputs: external_exports.object({ editToken: external_exports.uuid().optional(), expectedFile: copyFile.optional(), pins: external_exports.array(external_exports.string()), offsets: external_exports.array(external_exports.string()), pose: external_exports.string(), amount: external_exports.number(), keepPose: external_exports.boolean() }).optional(),
   nextStep: external_exports.object({ label: external_exports.string(), action: external_exports.string() }).optional(),
   headFrame,
   headReviews: external_exports.array(external_exports.object(headVerdict)).optional(),
+  accepted: external_exports.object({ revision, preview: imageId, exceptions: external_exports.array(external_exports.string()) }).optional(),
   portraitStages: external_exports.array(external_exports.string()).optional(),
   surface: external_exports.object({
     orbit: orbitSummary.optional(),
@@ -24253,7 +24379,7 @@ var chunk = external_exports.strictObject({
 });
 var commands5 = {
   humanoit_wizard_poll: {
-    description: "Read New Human workflow, feedback and image IDs. During review keep polling with since (last revision) and waitMs:25000. After approval read head.nextStep. Start or recover the enabled Tripo Head scan first, in parallel with Body, Hair and Clothing. Requires the wizard ID from Copy LLM instructions, control and capture. Read humanoit://wizard.",
+    description: "Read New Human workflow, feedback and image IDs. During review keep polling with since (last revision) and waitMs:25000. After approval read head.nextStep. Start or recover the enabled Tripo Head scan first. Read Body nextStep, fitInputs and bodySolve before resuming. A fit-preview captures the visible body without fitting it. Check each schedule before assigning work. Design together and wait for bindingReady before binding. Requires the wizard ID from Copy LLM instructions, control and capture. Read humanoit://wizard.",
     inputSchema: external_exports.strictObject({ ...session, since: revision.optional(), waitMs: external_exports.int().min(0).max(3e4).optional() }),
     outputSchema: receipt.extend({ state: snapshot.optional() }),
     readOnly: true
@@ -24265,12 +24391,12 @@ var commands5 = {
     readOnly: true
   },
   humanoit_wizard_update: {
-    description: "Write progress, chat, output slots or apparel changes, restart a branch, fitPhotos for body or a photo-only head, fitPortrait for a frontal skin, complexion, brows, eyes, lighting, lips (surface) or lip-shape (geometry only) pass, retainHead to decline a measured mesh fit with a reason, fitHair for opted-in local SAFE-Hair research, or request an authorized paid generation or scan. The tenth preview triggers user review. Submit fitted parts with status review and agents:[] while visible. For Head publish triptych, eyes, lips and fit-preview. Require headVerdict critic then lead PASS with preview ID and geometry, portrait and motion findings. Rework visible misses. For garments and Clothing read humanoit://clothing. Name layers and features with apparelBrief, show fit-preview drafts immediately, capture detail for every garment layer and every feature including the weakest, test light and sewn motion. Use apparelVerdict to record REWORK for visible misses and UNVERIFIED for missing proof. Require independent critic first, maker and lead PASS for the same version. Lead rechecks defects with correction and closes listing their revisions. Submit Clothing after every piece passes and the artist approves. Only the artist can accept a draft with exceptions. Use done only for Assembly. Remove returned workers. For a dependency send progress with agents:[] and a waiting summary. The editor captures the front and left beside their references. Only the artist approves. A rejected decision means revise from the latest feedback and request review again. Use the latest revision. Poll on conflict. Requires control and capture. Scan also requires project files.",
+    description: "Write progress, chat, output slots or apparel changes, restart a branch, fitPhotos for body or a photo-only head, fitPortrait for a frontal skin, complexion, brows, eyes, lighting, lips (surface) or lip-shape (geometry from front contours only) pass, retainHead to decline a measured mesh fit with a reason, fitHair for opted-in local SAFE-Hair research, or request an authorized paid generation or scan. Only on an authorized working copy may Body release artist constraints with refitOnCopy:true and the latest fitInputs.editToken and expectedFile. The tenth preview triggers user review. Submit fitted parts with status review and agents:[] while visible. For Head publish triptych, eyes, lips and fit-preview. Require headVerdict critic then lead PASS with preview ID and geometry, portrait and motion findings. Rework visible misses. For garments and Clothing read humanoit://clothing. Name layers and features with apparelBrief, show fit-preview drafts immediately, capture detail for every garment layer and every feature including the weakest, test light and motion on sewn and surface-bound garments. Use apparelVerdict to record REWORK for visible misses and UNVERIFIED for missing proof. Require independent critic first, maker and lead PASS for the same version. Lead rechecks defects with correction and closes listing their revisions. Submit Clothing after every piece passes and the artist approves. Only the artist can accept a draft with exceptions. Use done only for Assembly. Remove returned workers. For a dependency send progress with agents:[] and wait:{for,action}. Read schedule.group and blockers before assigning workers. Draft independently until schedule.bindingReady. The editor captures the front and left beside their references. Only the artist approves. A rejected decision means revise from the latest feedback and request review again. Use the latest revision. Poll on conflict. Requires control and capture. Scan also requires project files.",
     inputSchema: external_exports.strictObject({ ...edit, event }),
     outputSchema: receipt
   },
   humanoit_wizard_publish: {
-    description: 'For a fitting comparison use slot "fit-preview" and capture:{} on Body, Head, Hair, Clothing or an apparel child with referenceViews. The editor pairs the approved Preview assets with fresh front and left captures, keeping the node in progress. Identify each garment with apparelBrief before its first preview. For Head use face-front and face-side, never an original photo. For matched scale supply headFrame as taught in humanoit://wizard. Publish the separate three-angle Head render as "triptych". Other slots accept capture (humanoit_capture settings) or an external image chunk (max 49152 base64 characters, offset starts at 0, continue at nextOffset until final). Requires control and capture.',
+    description: 'For a fitting comparison use slot "fit-preview" and capture:{} on Body, Head, Hair, Clothing or an apparel child with referenceViews. The editor pairs the approved Preview assets with fresh front and left captures, keeping the node in progress. Identify each garment with apparelBrief before its first preview. For Head use face-front and face-side, never an original photo. Registration is automatic. Use measured headFrame only to correct portrait alignment. Unaligned drafts cannot establish a match. Publish the separate three-angle Head render as "triptych". Other slots accept capture (humanoit_capture settings) or an external image chunk (max 49152 base64 characters, offset starts at 0, continue at nextOffset until final). Requires control and capture.',
     inputSchema: external_exports.strictObject({ ...edit, nodeId, slot, headFrame, capture: commands.humanoit_capture.inputSchema.optional(), chunk: chunk.optional() }).refine((args) => !args.headFrame || args.nodeId === "head" && args.slot === "fit-preview", "Use headFrame on Head fit-preview only.").refine((args) => !!args.capture !== !!args.chunk, "Choose one capture or chunk."),
     outputSchema: receipt.extend({ nextOffset: external_exports.int().positive().optional() })
   }
@@ -24399,6 +24525,7 @@ function sections(id9) {
     tex("normalMap", "Surface normal"),
     tex("roughnessMap", "Roughness"),
     tex("opacityMap", "Opacity"),
+    bool("opacityCutout", "Opaque cutout mask", false),
     tex("occlusionMap", "Ambient occlusion")
   );
   const result = [body, weave, strain];
@@ -24490,7 +24617,7 @@ var panel = external_exports.strictObject({
   id: region2,
   spacing,
   name: external_exports.string().max(96).optional(),
-  placement: external_exports.enum(["front", "back"]).optional(),
+  placement: external_exports.enum(["front", "back", "leftArm", "rightArm"]).optional().describe("Sleeves use wearer side. X wraps once with the center on the outer arm. Y runs from shoulder to wrist. Use rotation to turn around the arm."),
   points: external_exports.array(corner).min(3).max(256),
   grain: external_exports.number().min(-360).max(360).optional(),
   offsetX: offset,
@@ -24580,7 +24707,7 @@ var commands6 = {
     outputSchema: external_exports.strictObject({ version: version2, id: id2.optional(), applied: external_exports.boolean(), vertices: external_exports.number().int(), triangles: external_exports.number().int(), meshBudget })
   },
   humanoit_list_outfit: {
-    description: "List included Clothing Library presets and current layers, outermost first. studioBase shows which halves of the painted Studio one-piece remain active. Sewn layers report baseCoverage. Pass a worn id and region for fit and material controls. Sewn patterns also expose physical settings per panel. NeDO averages warp, weft and shear into one isotropic stiffness. Each welded seam particle uses the earliest joined panel in pattern order. Returns the version required by outfit edits. Requires control.",
+    description: "List included Clothing Library presets and current layers, outermost first. studioBase shows which halves of the painted Studio one-piece remain active. Sewn layers and projectGarment report baseCoverage. Pass a worn id and region for fit and material controls. Sewn patterns also expose physical settings per panel. NeDO averages warp, weft and shear into one isotropic stiffness. Each welded seam particle uses the earliest joined panel in pattern order. Returns the version required by outfit edits. Requires control.",
     inputSchema: external_exports.strictObject({ id: id2.optional(), region: region2.optional() }),
     outputSchema: outfit.extend({ presets: external_exports.array(preset2).max(256), details: details.optional() }),
     readOnly: true
@@ -24590,8 +24717,13 @@ var commands6 = {
     inputSchema: external_exports.strictObject({ version: version2, preset: id2 }),
     outputSchema: outfit.extend({ added: id2 })
   },
+  humanoit_set_outfit_visibility: {
+    description: "Switch visible layers in one undoable edit. Pass version and unique instance IDs from humanoit_list_outfit. Omitted layers keep their visibility. Showing a layer enables Studio clothing. Requires control.",
+    inputSchema: external_exports.strictObject({ version: version2, layers: external_exports.array(external_exports.strictObject({ id: id2, visible: external_exports.boolean() })).min(1).max(32) }),
+    outputSchema: outfit
+  },
   humanoit_adjust_garment: {
-    description: "Adjust a worn layer in one undoable edit. Use controls from humanoit_list_outfit. Optional shader resets the optical finish before changes. Inspect overrides with humanoit_inspect_garment_material first. Whole material and physical changes apply across regions. For sewn patterns, set fabric before physical overrides, then bake again and inspect the drape. On a whole sewn layer, baseCoverage replaces parts of the Studio one-piece while visible. Check openings from every angle. Set visible to hide or show, or index to reorder (0 outermost). Requires control.",
+    description: "Adjust a worn layer in one undoable edit. Use controls from humanoit_list_outfit. Optional shader resets the optical finish before changes. Inspect overrides with humanoit_inspect_garment_material first. Whole material and physical changes apply across regions. For sewn patterns, set fabric before physical overrides, then bake again and inspect the drape. On a whole sewn layer or projectGarment, baseCoverage replaces parts of the Studio one-piece while visible. Check openings from every angle. Set visible to hide or show, or index to reorder (0 outermost). Requires control.",
     inputSchema: external_exports.strictObject({
       version: version2,
       id: id2,
@@ -24611,15 +24743,88 @@ var commands6 = {
   }
 };
 
-// src/automation/groom-protocol.js
-var revision2 = external_exports.uuidv4();
-var id3 = external_exports.string().min(1).max(96);
-var color4 = external_exports.string().regex(/^#[\da-f]{6}$/i);
+// src/automation/face-groom-protocol.js
+var region3 = external_exports.enum(["brows", "beard", "mustache", "fuzz"]);
+var tool = external_exports.enum(["erase", "restore", "density", "length", "diameter", "elevation", "gray", "clump", "dye", "comb", "part", "guide"]);
+var color4 = external_exports.string().regex(/^#[0-9a-fA-F]{6}$/);
 var percent2 = external_exports.number().min(0).max(100);
+var coordinate2 = external_exports.number().min(0).max(1);
+var index = external_exports.int().min(0).max(255);
+var revision2 = external_exports.uuidv4();
+var summary3 = external_exports.strictObject({
+  revision: revision2,
+  enabled: external_exports.boolean(),
+  strokes: external_exports.array(external_exports.strictObject({
+    index,
+    region: region3,
+    tool,
+    radiusMm: external_exports.number(),
+    strength: percent2,
+    softness: percent2,
+    target: external_exports.number().optional(),
+    dyeColor: color4.optional(),
+    tipColor: color4.optional(),
+    points: external_exports.int().positive()
+  })).max(256)
+});
+var ranges = { density: [0, 200], length: [0, 200], diameter: [10, 200], elevation: [-60, 60], gray: [-100, 100], clump: [0, 100] };
+var commands7 = {
+  humanoit_list_face_groom: {
+    description: "List editable facial hair strokes in drawing order. Indices are global. Mirrored strokes have their own indices. Requires control.",
+    inputSchema: external_exports.strictObject({}),
+    outputSchema: summary3,
+    readOnly: true
+  },
+  humanoit_clear_face_groom: {
+    description: "Remove one listed stroke by index or omit index to clear the selected region. Supply the latest revision as expected. Undoable. Requires control.",
+    inputSchema: external_exports.strictObject({ region: region3, expected: revision2, index: index.optional() }),
+    outputSchema: summary3
+  },
+  humanoit_paint_face_hair: {
+    description: "Paint on the fitted face. Enable appearance.faceFidelity and use the faceBrush from the latest humanoit_capture (current or single head, eyes or mouth view). Auto picks intersected hair layers, using fuzz as a fallback. Erase removes roots, restore recovers original density. Clump groups nearby strands. Dye paints local root and tip colors. Comb, part and guide require a drag. Preview checks surface hits without committing. One undo step, including mirror. Requires control and viewport capture.",
+    inputSchema: external_exports.strictObject({
+      faceBrush: revision2,
+      region: external_exports.enum(["auto", ...region3.options]).default("auto"),
+      tool,
+      path: external_exports.array(external_exports.strictObject({ x: coordinate2, y: coordinate2 })).min(1).max(256).describe("Points on the captured PNG between 0 and 1 from top left, x right, y down. One point for a dab."),
+      radiusMm: external_exports.number().min(0.2).max(25).default(4),
+      strength: percent2.min(1).default(100),
+      softness: percent2.default(65).describe("Feather from 0 (hard) to 100 (soft)."),
+      mirror: external_exports.boolean().default(false),
+      reverse: external_exports.boolean().default(false).describe("Comb only."),
+      target: external_exports.number().optional().describe("Required for density and length (0–200%), diameter (10–200%), elevation (−60 to 60 degrees), gray (−100 to 100%) and clump (0–100%). Omit for other tools."),
+      dyeColor: color4.optional().describe("Required for dye only. Root color as #RRGGBB."),
+      tipColor: color4.optional().describe("Dye only. Tip color as #RRGGBB. Omit for solid dyeColor."),
+      preview: external_exports.boolean().default(false)
+    }).refine(({ tool: tool3, path: path2, target: target2, reverse, dyeColor, tipColor }) => {
+      if (reverse && tool3 !== "comb" || path2.length < 2 && ["comb", "part", "guide"].includes(tool3)) return false;
+      if (tool3 === "dye") return dyeColor !== void 0 && target2 === void 0;
+      if (dyeColor !== void 0 || tipColor !== void 0) return false;
+      const range = ranges[tool3];
+      return range ? target2 >= range[0] && target2 <= range[1] : target2 === void 0;
+    }),
+    outputSchema: external_exports.strictObject({
+      applied: external_exports.boolean(),
+      revision: revision2,
+      hits: external_exports.int().positive(),
+      misses: external_exports.int().nonnegative(),
+      regions: external_exports.array(region3).min(1).max(4),
+      rootDelta: external_exports.int().nullable().describe("Signed root count change across targeted regions. Null for preview."),
+      strokesAdded: external_exports.int().positive(),
+      totalStrokes: external_exports.int().positive()
+    })
+  }
+};
+
+// src/automation/groom-protocol.js
+var revision3 = external_exports.uuidv4();
+var id3 = external_exports.string().min(1).max(96);
+var color5 = external_exports.string().regex(/^#[\da-f]{6}$/i);
+var percent3 = external_exports.number().min(0).max(100);
 var shape = external_exports.strictObject({
   length: external_exports.number().min(35).max(160),
   volume: external_exports.number().min(-30).max(100),
-  curl: percent2,
+  curl: percent3,
   part: external_exports.number().min(-100).max(100),
   hold: external_exports.number().min(0).max(98)
 }).partial();
@@ -24627,35 +24832,35 @@ var finish = shape.extend({
   width: external_exports.number().min(30).max(210),
   coverage: external_exports.number().min(0).max(150),
   density: external_exports.int().min(1).max(2e4),
-  clump: percent2,
-  frizz: percent2,
-  gloss: percent2,
-  roots: percent2,
-  tips: percent2,
+  clump: percent3,
+  frizz: percent3,
+  gloss: percent3,
+  roots: percent3,
+  tips: percent3,
   strandDetail: external_exports.boolean(),
-  strandDepth: percent2,
-  strandChroma: percent2,
-  tipFullness: percent2,
+  strandDepth: percent3,
+  strandChroma: percent3,
+  tipFullness: percent3,
   rootFade: external_exports.number().min(0).max(24),
   rootLength: external_exports.number().min(0).max(120),
   rootFeather: external_exports.number().min(1).max(80),
-  rootColor: color4
+  rootColor: color5
 }).partial();
 var current = external_exports.strictObject({
-  revision: revision2,
+  revision: revision3,
   groups: external_exports.array(external_exports.string()).max(128),
   cut: external_exports.string().max(64),
   visible: external_exports.boolean(),
-  color: color4.nullable(),
+  color: color5.nullable(),
   researchOnly: external_exports.boolean(),
   trim: external_exports.strictObject({ mm: external_exports.number(), maxMm: external_exports.int().nonnegative() }).nullable(),
   settings: finish.nullable(),
   zones: external_exports.strictObject({ fringe: shape, sides: shape, back: shape })
 });
 var mm5 = external_exports.number().min(-60).max(60);
-var commands7 = {
+var commands8 = {
   humanoit_list_hairstyles: {
-    description: "Read current hair and list editable cuts, installed package styles and authorized Projects/Hairstyles .hair files. Requires project access. Use current.revision as expected for edits.",
+    description: "Read current hair and list editable cuts, installed package styles and authorized Projects/Hairstyles .hair files. Requires editor control and Allow project files. Check humanoit_inspect for files=true first. Use current.revision as expected for edits.",
     inputSchema: external_exports.strictObject({ offset: external_exports.int().nonnegative().optional() }),
     outputSchema: external_exports.strictObject({
       current,
@@ -24667,19 +24872,19 @@ var commands7 = {
     readOnly: true
   },
   humanoit_apply_hairstyle: {
-    description: "Replace the active hairstyle with a listed style, binding it to the head. Undoable. The none choice removes hair. Check researchOnly before using or exporting. Requires project access.",
-    inputSchema: external_exports.strictObject({ id: id3, expected: revision2 }),
+    description: "Replace the active hairstyle with a listed style, binding it to the head. Undoable. The none choice removes hair. Check researchOnly before using or exporting. Requires editor control and Allow project files. Check humanoit_inspect for files=true first.",
+    inputSchema: external_exports.strictObject({ id: id3, expected: revision3 }),
     outputSchema: current
   },
   humanoit_curl_hair: {
-    description: "Add coherent curls to existing visible hair, including custom paths, in one undoable edit. List hairstyles for current.revision and groups. Scope by name or zone. Omit groups to protect short locks. Pitch and radius in mm, start and flatness 0–1. Repeated calls stack. Capture both settled views. Requires project access.",
-    inputSchema: external_exports.strictObject({ expected: revision2, zone: external_exports.enum(["all", "fringe", "sides", "back"]).default("all"), curl: curlSchema }),
+    description: "Add coherent curls to existing visible hair, including custom paths, in one undoable edit. List hairstyles for current.revision and groups. Scope by name or zone. Omit groups to protect short locks. Pitch and radius in mm, start and flatness 0–1. Repeated calls stack. Capture both settled views. Requires editor control and Allow project files. Check humanoit_inspect for files=true first.",
+    inputSchema: external_exports.strictObject({ expected: revision3, zone: external_exports.enum(["all", "fringe", "sides", "back"]).default("all"), curl: curlSchema }),
     outputSchema: external_exports.strictObject({ current, changed: external_exports.int(), limited: external_exports.int() })
   },
   humanoit_groom_hair: {
-    description: "Change applied Hair Studio sliders or comb guides in one undo step. Zones accept length, volume, curl, part (sweep) and hold. Other settings are global. Root lengths use mm. Enable strandDetail for dye and strand detail. Requires project access.",
+    description: "Change applied Hair Studio sliders or comb guides in one undo step. Zones accept length, volume, curl, part (sweep) and hold. Other settings are global. Root lengths use mm. Enable strandDetail for dye and strand detail. Requires editor control and Allow project files. Check humanoit_inspect for files=true first.",
     inputSchema: external_exports.strictObject({
-      expected: revision2,
+      expected: revision3,
       zone: external_exports.enum(["all", "fringe", "sides", "back"]).default("all"),
       changes: finish.optional(),
       trimMm: external_exports.int().nonnegative().optional().describe("Global trim from the original ends up to current.trim.maxMm. Use 0 to restore. Only available on finished strand-only styles."),
@@ -24698,29 +24903,29 @@ var settingNames = Object.keys(finish.shape);
 var maxBytes = 32e6;
 var version3 = external_exports.uuidv4();
 var id4 = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
-var region3 = external_exports.string().min(1).max(80);
+var region4 = external_exports.string().min(1).max(80);
 var offset2 = external_exports.int().min(0).max(Math.ceil(maxBytes / 3) * 4);
 var chunk2 = external_exports.strictObject({
   offset: offset2,
   data: external_exports.string().min(1).max(49152).regex(/^[A-Za-z0-9+/]+={0,2}$/),
   final: external_exports.boolean()
 });
-var commands8 = {
+var commands9 = {
   humanoit_import_garment: {
-    description: "Import one authorized .garment.json or .zmod as an editable project layer, or apply .zfab physical properties to a sewn layer by id and optional region (default whole). No paths. Use the version from humanoit_list_outfit. Send base64 file bytes in consecutive chunks up to 49152 characters, starting at offset 0 and continuing at nextOffset until final. Limit 32 MB. Only final commits. Requires control. Undoable.",
+    description: "Import one authorized .garment.json or .zmod as an editable project layer, or apply .zfab physical properties to a sewn layer by id and optional region (default whole). Use projectGarment for flexible geometry (absolute mm in the spread-arm fitting pose, geometry version 1 parts without anchor). Reserve projectProp for rigid objects. No paths. Use the version from humanoit_list_outfit. Send base64 file bytes in consecutive chunks up to 49152 characters, starting at offset 0 and continuing at nextOffset until final. Limit 32 MB. Only final commits. Requires control. Undoable.",
     inputSchema: external_exports.strictObject({
       version: version3,
       format: external_exports.enum(["garment.json", "zmod", "zfab"]),
       chunk: chunk2,
       id: id4.optional(),
-      region: region3.optional()
+      region: region4.optional()
     }).refine((a) => a.format === "zfab" ? !!a.id : !a.id && !a.region, "Specify a worn id and optional panel only for zfab."),
     outputSchema: external_exports.strictObject({
       version: version3,
       nextOffset: offset2.optional(),
       added: id4.optional(),
       id: id4.optional(),
-      region: region3.optional(),
+      region: region4.optional(),
       omittedJoins: external_exports.int().nonnegative().optional(),
       skippedParts: external_exports.int().nonnegative().optional()
     })
@@ -24730,8 +24935,8 @@ var commands8 = {
 // src/automation/garment-maps-protocol.js
 var version4 = external_exports.uuidv4();
 var id5 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,80}$/);
-var region4 = external_exports.string().min(1).max(80);
-var target = { version: version4, id: id5, region: region4.default("whole") };
+var region5 = external_exports.string().min(1).max(80);
+var target = { version: version4, id: id5, region: region5.default("whole") };
 var textures = shaderOptions.flatMap(([name2]) => materialFields(name2, 2)).filter((f) => f.type === "texture");
 var key = external_exports.enum([...new Set(textures.map((f) => f.key))]);
 var tile = external_exports.enum(["colorMap", "normalMap", "roughnessMap", "occlusionMap"]);
@@ -24750,7 +24955,7 @@ var map2 = external_exports.strictObject({
   height: external_exports.int().positive().optional()
 });
 var details2 = external_exports.strictObject({
-  region: region4,
+  region: region5,
   fabric: id5,
   shader,
   liveShader: shader.optional(),
@@ -24762,11 +24967,11 @@ var details2 = external_exports.strictObject({
   panelGrain: external_exports.number().optional(),
   maps: external_exports.array(map2).max(32)
 });
-var receipt2 = external_exports.strictObject({ version: version4, id: id5, region: region4, keys: external_exports.array(key).max(4), repeatMm: repeat });
-var commands9 = {
+var receipt2 = external_exports.strictObject({ version: version4, id: id5, region: region5, keys: external_exports.array(key).max(4), repeatMm: repeat });
+var commands10 = {
   humanoit_inspect_garment_material: {
     description: "Inspect a worn layer by id, optionally one region. Reports physical fabric, optical shader, panel grain and UV rotation in degrees, mapScale in repeats per metre, tile sizes and real shader bindings. Active means loaded on a visible material. Unobserved includes whole-layer defaults without their own mesh. No image data. Requires control.",
-    inputSchema: external_exports.strictObject({ id: id5, region: region4.optional() }),
+    inputSchema: external_exports.strictObject({ id: id5, region: region5.optional() }),
     outputSchema: external_exports.strictObject({ version: version4, id: id5, shaders: external_exports.array(shader).max(64), regions: external_exports.array(details2).max(256) }),
     readOnly: true
   },
@@ -24802,7 +25007,7 @@ var panel2 = external_exports.strictObject({
   strainPercent: external_exports.strictObject({ min: external_exports.number(), mean: external_exports.number(), max: external_exports.number() }),
   contact: external_exports.strictObject({ mean: unit2, max: unit2, nearFraction: unit2 })
 });
-var commands10 = {
+var commands11 = {
   humanoit_garment_fit_map: {
     description: "Capture strain or body proximity on one visible sewn pattern. Use id and version from humanoit_list_outfit. Pause motion and leave Pattern first. Returns the chosen PNG and both signed strain (%) and relative contact (0–1) per panel. Contact cannot measure pressure or identify crossings. Requires control and viewport capture.",
     inputSchema: capture2.inputSchema.extend(layer2),
@@ -24825,16 +25030,16 @@ var angle3 = external_exports.enum(["front", "left", "right", "back", "threeQuar
 var lighting = external_exports.enum(["current", "grazing", "sweep"]);
 var id6 = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
 var version5 = external_exports.uuidv4();
-var revision3 = external_exports.int().nonnegative();
+var revision4 = external_exports.int().nonnegative();
 var cameraKey = external_exports.string().min(1).max(1024);
 var wizard = external_exports.strictObject({
   wizardId: external_exports.uuid(),
-  revision: revision3,
+  revision: revision4,
   nodeId: external_exports.string().regex(/^(clothing|apparel-\d+)$/),
   feature: external_exports.string().trim().min(1).max(80),
   referenceRoi: roi.optional().describe("Optional independent crop of the approved dressed view. Defaults to the fitted crop.")
 });
-var commands11 = {
+var commands12 = {
   humanoit_capture_garment_detail: {
     description: "Render a worn layer in the assembled editor at native detail resolution. Use id and version from humanoit_list_outfit. Pause motion and spin. Choose area (wearer side) OR roi (x,y,width,height fractions from top left of a full 1024×1152 humanoit_capture at the same angle). Size is the long edge per tile. Sweep shows current light and two opposing grazing keys on one camera. Reuse roi and expectedCameraKey to detect drift. With wizard, supply the declared feature and front or left, current or sweep. This publishes a matched approved-reference detail and returns the wizard id and revision. Otherwise returns PNG and camera metadata. Requires control and viewport capture.",
     inputSchema: external_exports.strictObject({
@@ -24852,7 +25057,7 @@ var commands11 = {
     // The MCP server separates the optional image from structured metadata.
     outputSchema: external_exports.strictObject({
       id: id6,
-      revision: revision3.optional(),
+      revision: revision4.optional(),
       version: version5,
       angle: angle3,
       lighting,
@@ -24869,7 +25074,7 @@ var commands11 = {
 var id7 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,80}$/);
 var panel3 = external_exports.string().min(1).max(80);
 var count3 = external_exports.int().nonnegative();
-var commands12 = {
+var commands13 = {
   humanoit_inspect_sewing: {
     description: "Inspect construction of an existing project pattern. Returns directed seam lengths in mm, A/B ratios, supported components, authored pins, welded pin counts and unattached panels. Connections include active tacks. Review isolated trim and fully pinned panels before baking. Requires control and project files access.",
     inputSchema: external_exports.strictObject({ id: id7 }),
@@ -24923,7 +25128,7 @@ var report2 = external_exports.strictObject({
   movementMm: external_exports.number().nonnegative().optional(),
   message: external_exports.string().max(180).optional()
 });
-var commands13 = {
+var commands14 = {
   humanoit_bake_garment: {
     description: "Start one local NeDO drape bake for a visible sewn pattern on the current pose. Use the outfit version. One undoable commit, no file save. Poll humanoit_garment_bake_status with the returned id and job. Requires control.",
     inputSchema: external_exports.strictObject({ id: id8, version: version6 }),
@@ -24953,7 +25158,7 @@ var keypoint = external_exports.union([
   external_exports.strictObject({ name: external_exports.string().regex(/^[a-zA-Z0-9_-]{1,64}$/), position })
 ]);
 var gaps = external_exports.strictObject({ rmsMm: distance, p95Mm: distance, maxMm: distance, over5mm: count4, samples: count4 });
-var commands14 = {
+var commands15 = {
   humanoit_fit_mesh: {
     description: "Fit an OBJ or GLB in the Projects folder without changing the character. Requires control and file access. Use combined for a whole character, body for a headless scan. Axis and OBJ units default to auto. Turn is in degrees. Review RMS and unsigned gaps in mm. The gaps field measures fit to scan. For combined meshes, reverseGaps samples up to 8192 working scan vertices against the fit to flag missed surfaces. Check alignment and limbs before humanoit_apply_fit with the latest fitId.",
     inputSchema: external_exports.strictObject({
@@ -24996,30 +25201,32 @@ var port = mcpPorts[0];
 var endpoint2 = "/humanoit/v1";
 var editorSuspend = 4001;
 var pairInput = external_exports.strictObject({ code: external_exports.uuidv4(), port: external_exports.literal(mcpPorts).optional() });
-var color5 = external_exports.string().regex(/^#[0-9a-fA-F]{6}$/);
+var color6 = external_exports.string().regex(/^#[0-9a-fA-F]{6}$/);
 var garment = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
 var maxInput = 64 * 1024;
 var maxOutput = 24 * 1024 * 1024;
 function group2(handler, entries) {
-  return Object.fromEntries(Object.entries(entries).map(([name2, tool2]) => [name2, { ...tool2, handler }]));
+  return Object.fromEntries(Object.entries(entries).map(([name2, tool3]) => [name2, { ...tool3, handler }]));
 }
-var commands15 = {
+var commands16 = {
+  ...group2("variation", variations),
   ...group2("controls", commands),
   ...group2("files", commands3),
-  ...group2("fit", commands14),
+  ...group2("fit", commands15),
   ...group2("headfit", commands4),
-  ...group2("garmentMaps", commands9),
-  ...group2("garmentFit", commands10),
-  ...group2("garmentCapture", commands11),
-  ...group2("outfit", commands12),
-  ...group2("garmentImport", commands8),
-  ...group2("garmentBake", commands13),
+  ...group2("garmentMaps", commands10),
+  ...group2("garmentFit", commands11),
+  ...group2("garmentCapture", commands12),
+  ...group2("outfit", commands13),
+  ...group2("garmentImport", commands9),
+  ...group2("garmentBake", commands14),
   ...group2("wizard", commands5),
   ...group2("outfit", commands6),
-  ...group2("groom", commands7),
+  ...group2("groom", commands8),
   ...group2("design", commands2),
+  ...group2("faceGroom", commands7),
   humanoit_inspect: {
-    description: "Check access, active panel, hair and garment IDs and colors. No filenames or images.",
+    description: "Check access, busy state, active panel, hair and garment colors. With editor control, files and capture report separate permissions. Check projects.writable before saving. No filenames or images.",
     inputSchema: external_exports.strictObject({}),
     readOnly: true
   },
@@ -25029,27 +25236,28 @@ var commands15 = {
   },
   humanoit_set_hair_color: {
     description: "Tint the applied hairstyle with a #RRGGBB color. Undoable. Requires control.",
-    inputSchema: external_exports.strictObject({ color: color5 })
+    inputSchema: external_exports.strictObject({ color: color6 })
   },
   humanoit_set_garment_color: {
     description: "Dye the whole garment, including all regions. Use the ID from inspect. Undoable. Requires control.",
-    inputSchema: external_exports.strictObject({ garment, color: color5 })
+    inputSchema: external_exports.strictObject({ garment, color: color6 })
   }
 };
 var hello = external_exports.strictObject({ nonce: external_exports.uuidv4() });
 var proof = external_exports.strictObject({ signature: external_exports.string().regex(/^[0-9a-f]{64}$/) });
 var requestEnvelope = external_exports.strictObject({ id: external_exports.uuidv4(), name: external_exports.string().regex(/^humanoit_[a-z0-9_]{1,80}$/), args: external_exports.unknown(), api: external_exports.int().positive().optional() });
-var request = requestEnvelope.extend({ name: external_exports.enum(Object.keys(commands15)), api: external_exports.literal(2).optional() });
+var request = requestEnvelope.extend({ name: external_exports.enum(Object.keys(commands16)), api: external_exports.literal(2).optional() });
 var state = external_exports.strictObject({
   access: external_exports.enum(["inspect", "control"]),
   panel: external_exports.string().max(40),
   engine: external_exports.enum(["epic", "momentum"]),
   busy: external_exports.boolean(),
   busyReason: external_exports.string().max(180).optional(),
+  projects: external_exports.strictObject({ source: external_exports.enum(["browser", "companion", "local"]).nullable(), writable: external_exports.boolean() }).optional(),
   files: external_exports.boolean().optional(),
   capture: external_exports.boolean().optional(),
-  hairColor: color5.nullable(),
-  garments: external_exports.array(external_exports.strictObject({ id: garment, color: color5 })).max(32)
+  hairColor: color6.nullable(),
+  garments: external_exports.array(external_exports.strictObject({ id: garment, color: color6 })).max(32)
 });
 var reply = external_exports.union([
   external_exports.strictObject({ id: external_exports.uuidv4(), result: external_exports.unknown() }),
@@ -25228,9 +25436,9 @@ function createBridge(origin, defaultPort = port, discovery2) {
     if (waiting && !read) throw Error("Editor is disconnected. Reopen it and poll current saved state before continuing.");
     if (!peer && !suspended) throw Error(unavailable || (pairing ? "Pairing is still in progress." : "Enable MCP in Humanoit and call humanoit_pair first."));
     if (pending) throw Error("Wait for the previous editor command.");
-    if (liveTools ? !liveTools.has(name2) : !Object.hasOwn(commands15, name2)) throw Error("Unknown editor command.");
-    const tool2 = liveTools?.get(name2) ?? commands15[name2], id9 = crypto.randomUUID();
-    const packet = JSON.stringify({ id: id9, name: name2, args: tool2.inputSchema.parse(args), api: 2 });
+    if (liveTools ? !liveTools.has(name2) : !Object.hasOwn(commands16, name2)) throw Error("Unknown editor command.");
+    const tool3 = liveTools?.get(name2) ?? commands16[name2], id9 = crypto.randomUUID();
+    const packet = JSON.stringify({ id: id9, name: name2, args: tool3.inputSchema.parse(args), api: 2 });
     if (Buffer.byteLength(packet) > maxInput) throw Error("Too many arguments. Request a smaller batch.");
     return new Promise((resolve, reject) => {
       const interrupt = (reason) => {
@@ -25247,10 +25455,10 @@ function createBridge(origin, defaultPort = port, discovery2) {
       const timeout = () => interrupt("Command timed out. Inspect the editor before retrying.");
       let timer;
       const limit2 = setTimeout(timeout, 15 * 6e4);
-      pending = { id: id9, schema: tool2.outputSchema ?? state, send() {
+      pending = { id: id9, schema: tool3.outputSchema ?? state, send() {
         this.sent = true;
         clearTimeout(timer);
-        timer = setTimeout(timeout, tool2.handler ? 12e4 : 12e3);
+        timer = setTimeout(timeout, tool3.handler ? 12e4 : 12e3);
         const socket = peer;
         socket.send(packet, (error62) => {
           if (error62 && pending?.id === id9) socket.terminate();
@@ -25283,7 +25491,7 @@ function createBridge(origin, defaultPort = port, discovery2) {
 // src/automation/tool-catalog.js
 var describe3 = (schema2, io) => external_exports.toJSONSchema(schema2, { target: "draft-7", io });
 function toolCatalog() {
-  return Object.entries(commands15).map(([name2, { description, inputSchema, outputSchema = state, readOnly = false }]) => {
+  return Object.entries(commands16).map(([name2, { description, inputSchema, outputSchema = state, readOnly = false }]) => {
     const output2 = outputSchema.shape?.image ? outputSchema.omit({ image: true }) : outputSchema;
     return {
       name: name2,
@@ -25300,12 +25508,16 @@ function toolCatalog() {
 }
 var guidePaths = {
   guide: "mcp/SKILL.md",
+  beard: "skills/humanoit-hair/references/beard.md",
   hair: "skills/humanoit-hair/references/photo.md",
   clothing: "skills/humanoit-clothing/SKILL.md",
   "clothing-materials": "skills/humanoit-clothing/references/materials.md",
   wizard: "skills/humanoit-wizard/SKILL.md",
   fitting: "skills/humanoit-fitting/SKILL.md",
   face: "skills/humanoit-face/SKILL.md",
+  body: "skills/humanoit-body/SKILL.md",
+  hands: "skills/humanoit-hands/SKILL.md",
+  feet: "skills/humanoit-feet/SKILL.md",
   stylization: "skills/humanoit-stylization/SKILL.md",
   anime: "skills/humanoit-anime/SKILL.md",
   tripo: "skills/humanoit-tripo/SKILL.md",
@@ -25317,7 +25529,7 @@ var guidePaths = {
 // mcp/discovery.mjs
 import { isDeepStrictEqual } from "node:util";
 var object2 = external_exports.looseObject({ type: external_exports.literal("object") });
-var tool = external_exports.object({
+var tool2 = external_exports.object({
   name: external_exports.string().regex(/^humanoit_[a-z0-9_]{1,80}$/).refine((name2) => !["humanoit_pair", "humanoit_editor_catalog"].includes(name2)),
   description: external_exports.string().max(16e3),
   inputSchema: object2,
@@ -25327,7 +25539,7 @@ var tool = external_exports.object({
 var text3 = external_exports.string().min(1).max(512 * 1024);
 var catalog = external_exports.object({
   version: external_exports.literal(1),
-  tools: external_exports.array(tool).min(1).max(512),
+  tools: external_exports.array(tool2).min(1).max(512),
   guides: external_exports.record(external_exports.string().regex(/^[a-z][a-z0-9-]{0,63}$/), text3),
   hairBrief: text3
 });
@@ -25381,7 +25593,7 @@ function discovery(notify) {
       for (const item of next.tools) {
         if (tools.has(item.name)) return;
         const same = isDeepStrictEqual(schemas.get(item.name), [item.inputSchema, item.outputSchema]);
-        tools.set(item.name, same ? commands15[item.name] : forwarded);
+        tools.set(item.name, same ? commands16[item.name] : forwarded);
       }
       live = next;
       notify();

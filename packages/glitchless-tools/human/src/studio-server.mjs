@@ -69,8 +69,8 @@ async function launch(offer) {
       if (id.endsWith('/src/wizard/controller.js'))
         return replace(
           code,
-          'async function apply(event,signal){',
-          'async function apply(event,signal){\nif(event.type==="approve" && event.studioRevision!==undefined && (event.studioRevision!==state.revision||state.tripo||state.allowGeneration||state.paused))throw Error("Wizard changed during review.")',
+          'async function apply(event,signal,ctx){',
+          'async function apply(event,signal,ctx){\nif(event.type==="approve" && event.studioRevision!==undefined && (event.studioRevision!==state.revision||state.allowHair||state.tripo||state.allowGeneration||state.paused))throw Error("Wizard changed during review.")',
         )
       if (id.endsWith('/src/wizard/Wizard.jsx')) {
         const from = code.indexOf('<Setup key='),

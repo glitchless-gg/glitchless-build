@@ -25,9 +25,9 @@ def bundle(destination):
     for name in ("face_detection_short_range.onnx", "face_landmarker_Nx3x256x256.onnx", "selfie.onnx", "SEGMENTATION.txt", "jpeg.js", "package.json", "JPEG-LICENSE.txt", "NOTICE.txt"):
         if not (BASE / "runtime/photo" / name).is_file():
             raise FileNotFoundError("Run prepare_photo.py before bundling")
-    for name in ("runtime/platform/host.js", "runtime/platform/pack-reader.js", "src/photo/upstream/LICENSE.txt"):
+    for name in ("runtime/character/body-tree.js", "runtime/character/age.js", "src/photo/upstream/LICENSE.txt"):
         if not (BASE / name).is_file():
-            raise FileNotFoundError(f"Missing Humanoit v1.1 dependency {name}")
+            raise FileNotFoundError(f"Missing Humanoit 1.5 dependency {name}")
     wizard = BASE / "runtime/wizard"
     for name in ("bridge.mjs", "package.json", "NOTICES.txt", "mcp/server.mjs", "mcp/SKILL.md",
                  "skills/humanoit-wizard/SKILL.md"):

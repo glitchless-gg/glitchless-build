@@ -324,6 +324,8 @@ export const ServerProvider = Schema.Struct({
   subProviders: Schema.optional(Schema.Array(ServerProviderSubProvider)),
   // Set for the one failed check that follows a ready one: pickers keep offering `models`.
   modelsRetained: Schema.optionalKey(Schema.Boolean),
+  // The account service was out of reach, so `auth` and `models` are the last known ones.
+  signInCheck: Schema.optionalKey(Schema.Literal("unreachable")),
   // Set by a ready check whose `models` may lack some the provider still offers, so they are kept.
   modelsIncomplete: Schema.optionalKey(Schema.Boolean),
   // Kept apart from `models` so clients that predate it never offer them.

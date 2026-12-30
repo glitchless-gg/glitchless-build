@@ -58,8 +58,9 @@ export function refineContour(body, position, scale, target) {
   // Landmark pairs sit just inside the actual outline. Compensate for
   // this on the template and limit the influence of inconsistent views.
   const gain = target.confidence
-  const cheek = gain * clamp(target.arch * 1.043 - arch, -5, 6.4)
-  const jaw = gain * clamp(target.angle * 1.041 - angle, -4.6, 5)
+  const taper = smooth(.15, 3.2, target.taperEvidence ?? 0)
+  const cheek = gain * clamp(target.arch * (1.043 - .031 * taper) - arch, -5, 6.4)
+  const jaw = gain * clamp(target.angle * (1.041 - .067 * taper) - angle, -4.6, 5)
   const tip = gain * clamp(target.chin * 1.016 - chin, -2.4, 2.4)
   const relief = gain * clamp((target.arch - target.angle - 9) * 0.34, 0.25, 2.15)
   // Preserve soft contours on a wider jaw. Increase definition when
@@ -93,13 +94,18 @@ export function refineContour(body, position, scale, target) {
     const lips = smooth(39, 29, r) * smooth(19, 11, Math.abs(y - 1557))
     const guard =
       (1 - socket) * (1 - lips) * smooth(1478, 1497, y) * smooth(1664, 1647, y) * smooth(15, 27, z)
+    // Blend the mandibular angle into the neck. Include the back of
+    // the jaw that falls outside the frontal silhouette measurement.
+    const rounding = taper * smooth(32,56,r) * bell((y - 1544) / 42) *
+      smooth(15,44,z) * smooth(124,92,z)
     position[i] +=
       scale *
       guard *
       Math.sign(x) *
-      (side * (cheek * high + jaw * low - 0.42 * relief * hollow) + tip * lower + 1.14 * definition * edge)
+      (-2.8 * rounding + side * (cheek * high + jaw * low - 0.42 * relief * hollow) + tip * lower + 1.14 * definition * edge)
     position[i + 1] -=
-      scale * guard * definition * (2.1 * low * side + 1.8 * under + 2.36 * edge - 4.3 * throat)
+      scale * guard * (definition * (2.1 * low * side + 1.8 * under + 2.36 * edge - 4.3 * throat) +
+        2.6 * taper * bell((y-1516)/22) * smooth(77,110,z) * bell(r/36))
     position[i + 2] +=
       scale *
       guard *

@@ -10,7 +10,7 @@ export async function connect(ctx) {
   if (!token) return
   history.replaceState(history.state, '', location.pathname)
   const initial = await openWizard()
-  if (initial.started || initial.tripo || initial.allowGeneration || initial.revision > 0)
+  if (initial.started || initial.allowHair || initial.tripo || initial.allowGeneration || initial.revision > 0)
     throw Error('An existing wizard is open. Start a separate local session to keep it intact.')
   const socket = new WebSocket('ws://' + location.host + '/glitchless-studio', 'studio-' + token)
   const control = new AbortController()
@@ -134,7 +134,7 @@ export async function connect(ctx) {
   async function command(method, input) {
     const current = snapshot()
     if (!authorized || signal.aborted || current.id !== initial.id) throw Error('Disconnected.')
-    if (current.tripo || current.allowGeneration) throw Error('Paid providers must stay off.')
+    if (current.allowHair || current.tripo || current.allowGeneration) throw Error('Paid providers must stay off.')
     if (method === 'attach') {
       if (!['head.glb', 'body.glb'].includes(input.name) || scans.has(input.name))
         throw Error('Choose a fresh head or body slot.')

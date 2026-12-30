@@ -129,3 +129,17 @@ describe("welcomeSetupFor", () => {
     expect(welcomeSetupFor({ ...provider, setup: canSetUp })).toBe(null);
   });
 });
+
+describe("Antigravity sign-in that could not be checked", () => {
+  it("shows a banner while Google is out of reach, but not for a restart's unchecked sign-in", () => {
+    const { compatibilityAdvisory: _advisory, ...base } = provider;
+    const unchecked: ServerProvider = {
+      ...base,
+      driver: ProviderDriverKind.make("antigravity"),
+      status: "warning",
+      auth: { status: "unknown" },
+    };
+    expect(getProviderStatusBannerKey(unchecked)).toBeNull();
+    expect(getProviderStatusBannerKey({ ...unchecked, signInCheck: "unreachable" })).not.toBeNull();
+  });
+});

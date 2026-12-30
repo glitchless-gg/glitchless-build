@@ -18,6 +18,8 @@ import {
 import { removeAntigravitySessionFiles } from "../provider/acp/AntigravitySessionFiles.ts";
 import {
   ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE,
+  ANTIGRAVITY_GOOGLE_UNREACHABLE_MESSAGE,
+  isAntigravityGoogleUnreachableError,
   isAntigravitySignInRequiredError,
 } from "../provider/antigravityAuthSupport.ts";
 import { acpPerTurnPromptUsage } from "@t3tools/provider-acp/server/adapter";
@@ -378,7 +380,9 @@ export const makeAntigravityTextGeneration = Effect.fn("makeAntigravityTextGener
                   ? cause.detail
                   : isAntigravitySignInRequiredError(cause)
                     ? ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE
-                    : "Antigravity text generation failed.",
+                    : isAntigravityGoogleUnreachableError(cause)
+                      ? ANTIGRAVITY_GOOGLE_UNREACHABLE_MESSAGE
+                      : "Antigravity text generation failed.",
                 cause,
               }),
         ),

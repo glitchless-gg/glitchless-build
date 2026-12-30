@@ -1,3 +1,4 @@
+import { expressionHeader } from './expression-header.mjs'
 import { copyFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -27,10 +28,11 @@ export function exportPortrait(args) {
     left:'Iris_L_D', right:'Iris_R_D' })) config[key] = '/Game/Hero/character/Textures/' + map
   const dir = resolve(values.out)
   mkdirSync(dir)
+  writeFileSync(join(dir, 'HumanExpressions.h'), expressionHeader(), { flag: 'wx' })
   writeFileSync(join(dir, 'portrait.json'), JSON.stringify(config, null, 2) + '\n', { flag: 'wx' })
   writeFileSync(join(dir, 'portrait-data.mjs'), 'export default ' + JSON.stringify(config) + '\n', { flag: 'wx' })
-  for (const path of ['portrait.mjs', 'pose-layer.mjs', 'Portrait-NOTICE.txt', '../unreal/portrait_materials.py', 'skin-eyes.md'])
+  for (const path of ['expressions.mjs', 'portrait.mjs', 'pose-layer.mjs', 'Portrait-NOTICE.txt', '../unreal/portrait_materials.py', 'skin-eyes.md'])
     copyFileSync(new URL(path, import.meta.url), join(dir, path.split('/').at(-1)))
-  return { dir, settings: 'portrait.json', module: 'portrait-data.mjs', pose: 'pose-layer.mjs', renderer: 'portrait.mjs', unreal: 'portrait_materials.py',
+  return { dir, expressions: 'expressions.mjs', expressionHeader: 'HumanExpressions.h', settings: 'portrait.json', module: 'portrait-data.mjs', pose: 'pose-layer.mjs', renderer: 'portrait.mjs', unreal: 'portrait_materials.py',
     instructions: 'skin-eyes.md', source: values.source ? 'saved controls' : 'defaults', bind: false }
 }

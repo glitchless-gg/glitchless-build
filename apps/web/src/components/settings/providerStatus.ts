@@ -25,6 +25,11 @@ export const PROVIDER_STATUS_STYLES = {
   },
 } as const;
 
+/** Shown in place of the server's English message for the same state. */
+export const GOOGLE_UNREACHABLE_DETAIL = msg(
+  "Your sign-in is saved. Check your internet connection, then try again.",
+);
+
 export type ProviderStatusKey = keyof typeof PROVIDER_STATUS_STYLES;
 
 /** The server names a custom endpoint in English; other auth labels are product or plan names. */
@@ -42,6 +47,7 @@ function isAntigravitySignInUnchecked(provider: ServerProvider): boolean {
   return (
     provider.driver === "antigravity" &&
     provider.installed &&
+    provider.signInCheck === undefined &&
     provider.status === "warning" &&
     provider.auth.status === "unknown" &&
     (provider.auth.type === undefined ||
@@ -91,6 +97,12 @@ export function getProviderSummary(
         ? resolve(msg`Not authenticated · ${{ method: authLabel }}`)
         : resolve(msg("Not authenticated")),
       detail: provider.message ?? null,
+    };
+  }
+  if (provider.signInCheck === "unreachable") {
+    return {
+      headline: resolve(msg("Can't reach Google")),
+      detail: resolve(GOOGLE_UNREACHABLE_DETAIL),
     };
   }
   if (isAntigravitySignInUnchecked(provider)) {

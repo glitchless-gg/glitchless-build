@@ -157,7 +157,18 @@ function crop(view) {
   return rgb
 }
 
-export function refineGnm(glb, fit, body) {
+// A corroborated narrow lower face can otherwise broaden again when
+// fitting profile depth. Preserve the landmark span unless manually edited.
+export function jawGuide(fit, features) {
+  const taper = fit.report.face?.likeness?.taper
+  if (!(taper > 0) || !fit.contour || features?.jaw !== fit.defaults.features.jaw) return
+  const { pts } = fit.neutral
+  const height = 32 * (pts[172][1] + pts[397][1])
+  if (!(height > 60 && height < 97)) return
+  return { half: fit.contour.angle, height, confidence: Math.min(1, taper / 3.2) }
+}
+
+export function refineGnm(glb, fit, body, features) {
   const views = fit.gnmViews
   if (views.length < 2)
     throw Error('GNM needs two clear views with both eyes visible. Add a three-quarter photo.')
@@ -170,7 +181,7 @@ export function refineGnm(glb, fit, body) {
       body.landmarks[side].eyeUpper,
       body.landmarks[side].eyeLower,
     ])
-    writeFileSync(join(dir, 'request.json'), JSON.stringify({ eyes, count: views.length }))
+    writeFileSync(join(dir, 'request.json'), JSON.stringify({ eyes, count: views.length, jaw: jawGuide(fit, features) }))
     writeFileSync(join(dir, 'base.glb'), glb)
     worker(dir, 'fit', root)
     fit.report.gnm = {

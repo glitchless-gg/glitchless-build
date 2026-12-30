@@ -26,7 +26,7 @@ const fixtures = {
   'tags?per_page=100': [
     tag('v9.0-beta', dev),
     tag('v1.9', main),
-    tag(pins.tag, pins.runtime),
+    tag("v"+pins.version, pins.runtime),
     tag('v1.10.0', main),
   ],
   'releases/latest': new Response(null, { status: 404 }),
@@ -140,7 +140,7 @@ test('a moved tag is flagged independently of a matching branch and missing dev'
     [],
     fake(
       {
-        'tags?per_page=100': [tag(pins.tag, dev)],
+        'tags?per_page=100': [tag("v"+pins.version, dev)],
         'git/ref/heads/main': branch('main', pins.runtime),
         'git/ref/heads/dev': new Response(null, { status: 404 }),
         'releases/latest': { tag_name: 'v1.2.0' },
@@ -163,7 +163,7 @@ test('partial checks preserve successes and never substitute unknowns with zero'
   const r = await checkUpdates(
     [],
     fake({
-      'tags?per_page=100': Response.json([tag(pins.tag, pins.runtime)], {
+      'tags?per_page=100': Response.json([tag("v"+pins.version, pins.runtime)], {
         headers: { link: '<https://invalid/>; rel="next"' },
       }),
       'git/ref/heads/dev': branch('dev', '../untrusted'),
@@ -184,4 +184,41 @@ test('partial checks preserve successes and never substitute unknowns with zero'
   assert.equal(unavailable.tags, null)
   assert.equal(unavailable.editor.testedMatchesMain, null)
   assert.ok(!JSON.stringify(unavailable).includes('private diagnostic'))
+})
+
+test('a verified main snapshot is valid before a release tag is published', async () => {
+  const r = await checkUpdates([], fake({'tags?per_page=100':[tag('v1.1',dev)]}))
+  assert.equal(r.tags.pinnedTag, 'commit-only')
+  assert.equal(r.tags.newerStable,false)
+  assert.equal(r.runtime.pinned,pins.runtime)
+})
+
+test('release guidance distinguishes untagged main changes, experiments and incomplete checks', async () => {
+  const path = 'contents/package.json?ref=' + pins.runtime
+  const common = {
+    'tags?per_page=100': [tag('v1.1', main)],
+    'git/ref/heads/main': branch('main', pins.runtime),
+    'git/ref/heads/dev': branch('dev', pins.runtime),
+    [path]: fixtures['contents/package.json?ref=' + main],
+  }
+  const current = await checkUpdates([], fake(common))
+  assert.equal(current.review.state, 'aligned')
+  assert.equal(current.tags.pinnedTag, 'commit-only')
+  const experiments = await checkUpdates([], fake({
+    ...common,
+    'git/ref/heads/dev': branch('dev',dev),
+    ['compare/' + pins.runtime + '...' + dev]: comparison(dev,['src/eyes/pupil.js'],2),
+  }))
+  assert.equal(experiments.review.state, 'dev-only')
+  assert.equal(experiments.review.dev, 'diverged')
+  const candidate = await checkUpdates([], fake({
+    'tags?per_page=100': common['tags?per_page=100'],
+    ['compare/' + pins.runtime + '...' + main]: comparison(main, ['src/eyes/pupil.js','src/teeth.js']),
+  }))
+  assert.equal(candidate.review.state, 'review')
+  assert.ok(candidate.review.reasons.includes('main-changed'))
+  assert.ok(candidate.review.checks.some(line => line.includes('smile')))
+  assert.equal((await checkUpdates(['--offline'])).review.state,'unknown')
+  const partial = await checkUpdates([], fake({...common, [path]: new Response(null, {status:429})}))
+  assert.equal(partial.review.state, 'unknown')
 })

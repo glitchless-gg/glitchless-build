@@ -421,7 +421,7 @@ export async function run(args) {
     values.travel,
   )
   if (values.gnm) {
-    glb = refineGnm(glb, fit, body)
+    glb = refineGnm(glb, fit, body, spec.features)
     fit.report.geometry.headReviewStage = 'before GNM'
   }
   let swordCuts

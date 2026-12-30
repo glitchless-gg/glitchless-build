@@ -10,6 +10,7 @@ export function crop(body, shell, portrait, color = portrait?.hair) {
     joints = [],
     weights = [],
     indices = []
+  const curlDensity = portrait?.look === 'photo' ? portrait?.cap?.curl ?? 0 : 0
   let state = 317
   const rand = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296
   const head = body.jointNames.indexOf('c_head')
@@ -22,7 +23,7 @@ export function crop(body, shell, portrait, color = portrait?.hair) {
       B = point(shell.position, b),
       C = point(shell.position, c)
     const area = B.clone().sub(A).cross(C.clone().sub(A)).length() * 0.5
-    const count = Math.floor(area * 148000 + rand())
+    const count = Math.floor(area * 148000 * (1+1.4*curlDensity) + rand())
     for (let i = 0; i < count; i++) {
       const q = Math.sqrt(rand()),
         p = rand() * q
@@ -33,7 +34,7 @@ export function crop(body, shell, portrait, color = portrait?.hair) {
           .addScaledVector(point(arr, c), q - p)
       const { x, y, z } = interp(body.anchor).multiplyScalar(100)
       const edge = hairline(x, y, z, portrait?.hairlineOffset, portrait?.cap)
-      if (edge < 0.85 || Math.abs(x) > 7.42 || (y < 164 && z > 3.7)) continue
+      if (edge < 0.85 - .65*curlDensity || Math.abs(x) > 7.42 || (y < 164 && z > 3.7)) continue
       const n = interp(shell.normal).normalize()
       const root = interp(shell.position).addScaledVector(n, -0.001)
       const top = Math.max(0, Math.min(1, (y - 163) / 6))
@@ -45,20 +46,21 @@ export function crop(body, shell, portrait, color = portrait?.hair) {
             : 1) *
         (0.004 + 0.015 * top) *
         (0.55 + 0.85 * rand()) *
-        Math.min(1, edge / 3.6)
+        Math.min(1, edge / (3.6 - 2.05*curlDensity)) * (1 + curlDensity*(.16 - .73*(1-top)))
       const coil = portrait?.cap?.curl ?? 0
       const curl = Math.sin(x * 1.2 + z * 0.8) * 0.34 + coil * 0.38 * Math.sin(7 * x + z * 6)
-      const flow = new Vector3(-0.42 + curl, 0.45 + curl, -1).projectOnPlane(n).normalize()
+      const swirl=coil*2.5*Math.sin(x*6+y*4+z*3)
+      const flow = new Vector3(-0.42 + curl + swirl, 0.45 + curl, -1 + coil*Math.cos(8*x-3*z)).projectOnPlane(n).normalize()
       const tangent = flow.clone().cross(n).normalize()
       const shade = rand()
-      const width = (0.00043 + rand() * 0.00057) * (0.4 + 0.6 * top)
+      const width = (1-.23*curlDensity)*(0.00043 + rand() * 0.00057) * (0.4 + 0.6 * top)
       const start = position.length / 3
       for (let j = 0; j < 4; j++) {
         const u = j / 3
         const center = root
           .clone()
           .addScaledVector(flow, length * u)
-          .addScaledVector(n, length * (0.44 * Math.sin(u * 2.9) + 0.13 * u))
+          .addScaledVector(n, length * ((.44+.23*curlDensity) * Math.sin(u * 2.9) + (.13+.27*curlDensity) * u))
           .addScaledVector(tangent, (0.24 + 0.26 * coil) * length * Math.sin(u * (4 + 3.2 * coil) + curl) * u)
         const shadeNormal = n
           .clone()

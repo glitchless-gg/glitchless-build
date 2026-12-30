@@ -67,11 +67,15 @@ def build(tmp, local):
         for name in ('archive', 'creases', 'forefoot', 'index', 'parameters', 'pose-data',
                      'regions', 'rig-controls', 'rig', 'shape'):
             (body / f'{name}.js').write_bytes(get(f'src/body/{name}.js'))
-        # v1.1 imports these even when loadBody receives local bytes from Node.
-        platform = result / 'platform'
-        platform.mkdir()
-        for name in ('host', 'pack-reader'):
-            (platform / f'{name}.js').write_bytes(get(f'src/platform/{name}.js'))
+        # Strip the browser-only library loader. The offline CLI supplies verified bytes.
+        entry = body / 'archive.js'
+        hook = b"import {packFetch} from '../platform/pack-reader.js'"
+        if entry.read_bytes().count(hook) != 1:
+            raise ValueError('Review the Humanoit body reader')
+        entry.write_bytes(entry.read_bytes().replace(hook, b"function packFetch(){throw Error('Local model required')}"))
+        (result / 'character').mkdir()
+        for name in ('body-tree','age'):
+            (result / 'character' / f'{name}.js').write_bytes(get(f'src/character/{name}.js'))
         (result / 'sparse.js').write_bytes(get('src/rig/sparse.js'))
         (result / 'posing').mkdir()
         translate = get('src/posing/translate.js').replace(b"from 'three'", b"from '../three.js'")
@@ -117,7 +121,7 @@ def build(tmp, local):
     (pack / 'momentum.fmr').rename(result / 'momentum.fmr')
     (result / 'notices' / 'CHANGES.txt').write_text(
         f'Glitchless Human uses Humanoit {COMMIT} (MIT).\n'
-        'The local posing module imports a portable Three.js 0.181.2 build (MIT).\n'
+        'The body reader omits the browser package loader. The local posing module imports a portable Three.js 0.181.2 build (MIT).\n'
         'The offline portrait fitter adapts Humanoit auto-align, brow tracing and hair envelope fitting.\n'
         'Optional fitted clothing uses Humanoit clothing modules with local Three.js imports.\n'
         'Meta Momentum Human Rig v1.2.2 was repacked by Humanoit. Exported models adapt\n'

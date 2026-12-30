@@ -3,6 +3,7 @@ import {
   ANTIGRAVITY_DEFAULT_MODEL,
   AntigravitySettings,
   ProviderDriverKind,
+  type ProviderInstanceId,
   type ProviderInstallState,
   ProviderSetupError,
   RuntimeMode,
@@ -37,6 +38,8 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
+import * as FiberHandle from "effect/FiberHandle";
+import { HttpClient } from "effect/http";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -56,10 +59,12 @@ import { isLauncherExecutable } from "../localBinaryProbe.ts";
 import { brokenRuntimeError } from "../providerCompatibility.ts";
 import * as AntigravityUsage from "./AntigravityUsage.ts";
 import {
+  ANTIGRAVITY_GOOGLE_UNREACHABLE_MESSAGE,
   antigravityAuthConfigIssue,
   antigravityAuthLabel,
   antigravityAuthUsesBrowser,
   buildAntigravityAcpSpawnInput,
+  isAntigravityGoogleUnreachableError,
   isAntigravitySignInRequiredError,
   prepareAntigravityProfile,
   resolveAntigravityInstanceDirectories,
@@ -117,12 +122,20 @@ const isAcpRequestError = Schema.is(AcpErrors.AcpRequestError);
 const isProviderSetupError = Schema.is(ProviderSetupError);
 const isAcpErrorDetails = Schema.is(Schema.Struct({ details: Schema.String }));
 const RememberedRuntimeModes = Schema.fromJsonString(
-  Schema.Struct({ authMethod: Schema.String, modes: Schema.Array(RuntimeMode) }),
+  Schema.Struct({
+    authMethod: Schema.String,
+    modes: Schema.optionalKey(Schema.Array(RuntimeMode)),
+    /** Whether the last known account is still signed in. Files from older releases lack it. */
+    signedIn: Schema.optionalKey(Schema.Boolean),
+  }),
 );
 const decodeRememberedRuntimeModes = Schema.decodeUnknownOption(RememberedRuntimeModes);
 const encodeRememberedRuntimeModes = Schema.encodeSync(RememberedRuntimeModes);
 const REFRESH_FAILED =
   "Could not refresh Antigravity models. The previous model list is unchanged.";
+const GOOGLE_SIGN_IN_URL = "https://oauth2.googleapis.com/";
+const GOOGLE_RECHECK_DELAY_MS = 15_000;
+const GOOGLE_RECHECK_MAX_DELAY_MS = 5 * 60_000;
 const PYTHON_SOCKS_REQUIRED = "python-socks is required to use a SOCKS proxy";
 
 const INSTALLING_PHASES: ReadonlySet<ProviderInstallState["phase"]> = new Set([
@@ -355,6 +368,15 @@ function withVersionAdvisory(input: {
   };
 }
 
+// Chat shows a setup error's text, so it wraps agy's "sign in" error rather than sit beneath it.
+const googleUnreachableError = (instanceId: ProviderInstanceId, cause?: unknown) => {
+  const detail = ANTIGRAVITY_GOOGLE_UNREACHABLE_MESSAGE;
+  return new AcpErrors.AcpTransportError({
+    detail,
+    cause: new ProviderSetupError({ instanceId, operation: "check-sign-in", detail, cause }),
+  });
+};
+
 // Keep upstream diagnostics in cause; only recognized, fixed text reaches clients.
 function refreshFailureDetail(cause: unknown) {
   return isAcpRequestError(cause) &&
@@ -372,6 +394,7 @@ export type AntigravityDriverEnv =
   | Digest.Digest
   | SecureRandom.SecureRandom
   | FileSystem.FileSystem
+  | HttpClient.HttpClient
   | IdAllocator.IdAllocatorV2
   | McpProviderSessions.McpProviderSessions
   | ModelCatalog.ModelCatalog
@@ -403,6 +426,7 @@ export const AntigravityDriver: ProviderDriver<
     const path = yield* Path.Path;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const host = yield* ProviderHost.ProviderHost;
+    const httpClient = yield* HttpClient.HttpClient;
     const selfInvocation = yield* resolveSelfInvocation();
     const driverScope = yield* Effect.scope;
     const installation = yield* AntigravityInstallation.AntigravityInstallation;
@@ -448,16 +472,32 @@ export const AntigravityDriver: ProviderDriver<
     const profileDirectory = directories.profile;
     // Only a session reports whether agy offers Auto, so keep the last answer across restarts.
     const runtimeModesPath = path.join(profileDirectory, "t3-runtime-modes.json");
-    const rememberedRuntimeModes = yield* fileSystem.readFileString(runtimeModesPath).pipe(
+    const rememberedSession = yield* fileSystem.readFileString(runtimeModesPath).pipe(
       Effect.map((contents) =>
         decodeRememberedRuntimeModes(contents).pipe(
           Option.filter((saved) => saved.authMethod === auth.authMethod),
-          Option.map((saved) => saved.modes),
           Option.getOrUndefined,
         ),
       ),
       Effect.orElseSucceed(() => undefined),
     );
+    const rememberedRuntimeModes = rememberedSession?.modes;
+    let savedSession = rememberedSession ?? { authMethod: auth.authMethod };
+    const rememberSession = Effect.fn("AntigravityDriver.rememberSession")(function* (
+      patch: Partial<Omit<typeof RememberedRuntimeModes.Type, "authMethod">>,
+    ) {
+      const next = { ...savedSession, ...patch };
+      if (Equal.equals(next, savedSession)) return;
+      savedSession = next;
+      yield* writeFileStringAtomically({
+        filePath: runtimeModesPath,
+        contents: encodeRememberedRuntimeModes(next),
+      }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+        Effect.catch(() => Effect.logWarning("Could not save Antigravity session details.")),
+      );
+    });
     // The health check does not run a PATH agy, so start from the version and commands last saved.
     const cachedStatus = yield* resolveProviderStatusCachePath({
       cacheDir: host.paths.providerStatusCacheDir,
@@ -778,6 +818,21 @@ export const AntigravityDriver: ProviderDriver<
       | { readonly identity: ExternalExecutableIdentity; readonly version: string }
       | undefined;
 
+    // Any answer counts. agy reports an expired sign-in it cannot renew offline as signed out.
+    const googleReachable = httpClient.get(GOOGLE_SIGN_IN_URL).pipe(
+      Effect.timeout("5 seconds"),
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+      Effect.withSpan("AntigravityDriver.googleReachable"),
+    );
+
+    const onSignInFailure = (cause: unknown): Effect.Effect<void> =>
+      isAntigravitySignInRequiredError(cause)
+        ? provider.onAuthRequired
+        : isAntigravityGoogleUnreachableError(cause)
+          ? provider.onGoogleUnreachable.pipe(Effect.andThen(recheckSignIn()))
+          : Effect.void;
+
     const makeRuntime = Effect.fn("AntigravityDriver.makeRuntime")(function* (
       input: AntigravityAdapterV2RuntimeInput,
       textDirectory?: string,
@@ -833,12 +888,22 @@ export const AntigravityDriver: ProviderDriver<
           ),
         start: () =>
           startCompatible().pipe(
+            Effect.catchIf(
+              (cause) =>
+                runtimeInput.onAuthorizationUrl === undefined &&
+                antigravityAuthUsesBrowser(auth.authMethod) &&
+                isAntigravitySignInRequiredError(cause),
+              (cause) =>
+                googleReachable.pipe(
+                  Effect.flatMap((reachable) =>
+                    Effect.fail(reachable ? cause : googleUnreachableError(instanceId, cause)),
+                  ),
+                ),
+            ),
             Effect.tapError((cause): Effect.Effect<void> =>
-              !textDirectory &&
-              runtimeInput.onAuthorizationUrl === undefined &&
-              isAntigravitySignInRequiredError(cause)
-                ? provider.onAuthRequired
-                : Effect.void,
+              textDirectory || runtimeInput.onAuthorizationUrl !== undefined
+                ? Effect.void
+                : onSignInFailure(cause),
             ),
           ),
       };
@@ -979,6 +1044,7 @@ export const AntigravityDriver: ProviderDriver<
       >,
     ) {
       yield* provider.onSessionStarted(started);
+      yield* rememberSession({ signedIn: true });
       yield* authFlow.onSignedInElsewhere;
       yield* Stream.runForEach(runtime.getEvents(), (event) => {
         if (event._tag === "EventStreamBarrier") {
@@ -1014,7 +1080,9 @@ export const AntigravityDriver: ProviderDriver<
         Effect.suspend(() => provider.onSignedIn).pipe(
           Effect.andThen(publishCatalog(started, runtime)),
         ),
-      onSignedOut: Effect.suspend(() => provider.onSignedOut),
+      onSignedOut: Effect.suspend(() => provider.onSignedOut).pipe(
+        Effect.andThen(rememberSession({ signedIn: false })),
+      ),
       usesBrowser: antigravityAuthUsesBrowser(auth.authMethod),
       codeLogin,
     });
@@ -1187,15 +1255,7 @@ export const AntigravityDriver: ProviderDriver<
       readAccountEmail: usage.accountEmail,
       auth: { type: auth.authMethod, label: antigravityAuthLabel(auth.authMethod) },
       ...(rememberedRuntimeModes ? { rememberedRuntimeModes } : {}),
-      rememberRuntimeModes: (modes) =>
-        writeFileStringAtomically({
-          filePath: runtimeModesPath,
-          contents: encodeRememberedRuntimeModes({ authMethod: auth.authMethod, modes }),
-        }).pipe(
-          Effect.provideService(FileSystem.FileSystem, fileSystem),
-          Effect.provideService(Path.Path, path),
-          Effect.catch(() => Effect.logWarning("Could not save Antigravity permission modes.")),
-        ),
+      rememberRuntimeModes: (modes) => rememberSession({ modes }),
       ...(rememberedMetadata ? { rememberedMetadata } : {}),
       supportsTextGeneration: textProfile.pipe(
         Effect.flatMap(isAntigravityTextGenerationAvailable),
@@ -1240,7 +1300,10 @@ export const AntigravityDriver: ProviderDriver<
       onSessionStarted: (started, cwd, session) =>
         provider
           .onSessionStarted(started, cwd, session)
-          .pipe(Effect.andThen(authFlow.onSignedInElsewhere)),
+          .pipe(
+            Effect.andThen(rememberSession({ signedIn: true })),
+            Effect.andThen(authFlow.onSignedInElsewhere),
+          ),
       onSessionEvent: (event, cwd) => {
         if (event._tag === "ConfigOptionsUpdated") {
           return provider.onConfigOptionsUpdated(event.configOptions);
@@ -1293,8 +1356,8 @@ export const AntigravityDriver: ProviderDriver<
           ),
       }),
       Effect.tapError((cause) =>
-        isAntigravitySignInRequiredError(cause)
-          ? provider.onAuthRequired
+        isAntigravitySignInRequiredError(cause) || isAntigravityGoogleUnreachableError(cause)
+          ? onSignInFailure(cause)
           : // The health check reports setup failures too, so re-run it to put this one on the card.
             cause._tag === "ProviderSetupError"
             ? provider.snapshot.refresh
@@ -1308,20 +1371,67 @@ export const AntigravityDriver: ProviderDriver<
               instanceId,
               detail: isAntigravitySignInRequiredError(cause)
                 ? "Sign in to Antigravity in provider settings before refreshing models."
-                : cause._tag === "ProviderSetupError" &&
-                    (cause.operation === "configure" ||
-                      cause.operation === "resolve" ||
-                      cause.operation === "start")
-                  ? cause.detail
-                  : cause._tag === "AcpTransportError" &&
-                      isProviderSetupError(cause.cause) &&
-                      cause.cause.operation === "runtime"
-                    ? cause.cause.detail
-                    : refreshFailureDetail(cause),
+                : isAntigravityGoogleUnreachableError(cause)
+                  ? ANTIGRAVITY_GOOGLE_UNREACHABLE_MESSAGE
+                  : cause._tag === "ProviderSetupError" &&
+                      (cause.operation === "configure" ||
+                        cause.operation === "resolve" ||
+                        cause.operation === "start")
+                    ? cause.detail
+                    : cause._tag === "AcpTransportError" &&
+                        isProviderSetupError(cause.cause) &&
+                        cause.cause.operation === "runtime"
+                      ? cause.cause.detail
+                      : refreshFailureDetail(cause),
               cause,
             }),
       ),
     );
+
+    const recheck = yield* FiberHandle.make();
+    // The loop's own check calls back here, so one already running stays.
+    const recheckSignIn = Effect.fn("AntigravityDriver.recheckSignIn")(function* () {
+      // Only this method is sure not to open a browser when the account is really signed out.
+      if (auth.authMethod !== "oauth-personal") return;
+      yield* FiberHandle.run(
+        recheck,
+        Effect.gen(function* () {
+          let delay = GOOGLE_RECHECK_DELAY_MS;
+          while ((yield* provider.snapshot.getSnapshot).signInCheck === "unreachable") {
+            yield* Effect.sleep(delay);
+            if (!(yield* googleReachable)) continue;
+            if ((yield* provider.snapshot.getSnapshot).signInCheck !== "unreachable") return;
+            yield* refreshModels().pipe(Effect.ignore);
+            // Each check launches agy, so one that keeps failing online runs less often.
+            delay = Math.min(delay * 2, GOOGLE_RECHECK_MAX_DELAY_MS);
+          }
+        }),
+        { onlyIfMissing: true, startImmediately: false },
+      );
+    });
+
+    // A health check does not sign in, so an account without a saved model list would stay hidden.
+    const signedInBefore = rememberedSession !== undefined && rememberedSession.signedIn !== false;
+    const hasSavedModels =
+      cachedStatus?.instanceId === instanceId &&
+      cachedStatus.auth.status === "authenticated" &&
+      cachedStatus.models.length > 0;
+    if (
+      enabled &&
+      authConfigIssue === null &&
+      auth.authMethod === "oauth-personal" &&
+      signedInBefore &&
+      !hasSavedModels
+    ) {
+      yield* (host.awaitServerReady ?? Effect.void).pipe(
+        Effect.andThen(googleReachable),
+        Effect.flatMap((reachable) =>
+          reachable ? refreshModels() : onSignInFailure(googleUnreachableError(instanceId)),
+        ),
+        Effect.ignore({ log: true }),
+        Effect.forkIn(driverScope),
+      );
+    }
 
     return {
       instanceId,

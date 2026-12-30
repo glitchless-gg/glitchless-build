@@ -163,8 +163,10 @@ const expressions = {
   ],
 }
 export const performanceShapes = ['Blink', ...Object.keys(expressions), ...Object.keys(actingShapes), 'Tongue']
+// Keep the calibrated photo smile separate from independent upper-face poses.
+export const photoControls = ['BrowLift', 'BrowKnit', 'Squint', 'Concern', 'Downturn', 'EyesWide']
 export function facialShapes(body, spec, base, rest) {
-  const shapes = spec.dialogue.emotions ? { ...expressions, ...actingShapes } : expressions
+  const shapes = !spec.dialogue ? Object.fromEntries(photoControls.map(k => [k, expressions[k] ?? actingShapes[k]])) : spec.dialogue.emotions ? { ...expressions, ...actingShapes } : expressions
   return Object.entries(shapes).map(([name, terms]) => {
     const coefficients = base.slice()
     for (const [i, v] of terms) coefficients[i] += v

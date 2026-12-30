@@ -50,6 +50,7 @@ import {
 } from "@t3tools/provider-core/server/usageLimits";
 
 import { antigravityThinkingConfig } from "./acp/AntigravityAcpSupport.ts";
+import { ANTIGRAVITY_GOOGLE_UNREACHABLE_MESSAGE } from "./antigravityAuthSupport.ts";
 import { ANTIGRAVITY_BUILTIN_SKILL_SCOPE } from "./Drivers/AntigravitySkills.ts";
 
 const EMPTY_MODEL_CAPABILITIES = createModelCapabilities({ optionDescriptors: [] });
@@ -494,11 +495,13 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       const authenticated = draft.auth.status === "authenticated";
       const message =
         errorMessage ??
-        (authenticated
-          ? undefined
-          : draft.auth.status === "unauthenticated"
-            ? signInMessage
-            : authUncheckedMessage);
+        (draft.signInCheck === "unreachable"
+          ? ANTIGRAVITY_GOOGLE_UNREACHABLE_MESSAGE
+          : authenticated
+            ? undefined
+            : draft.auth.status === "unauthenticated"
+              ? signInMessage
+              : authUncheckedMessage);
       return {
         ...state,
         draft: {
@@ -513,7 +516,11 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
           installed: !missingInstallation,
           // Lightweight custom-launcher probes lack versions; preserve the real handshake's version.
           version: version === "unknown" ? previousVersion : version || previousVersion,
-          status: errorMessage ? "error" : authenticated ? "ready" : "warning",
+          status: errorMessage
+            ? "error"
+            : authenticated && draft.signInCheck !== "unreachable"
+              ? "ready"
+              : "warning",
           checkedAt: updatedAt,
           usageLimits:
             missingInstallation || isOtherAccount(draft.auth.email, email)
@@ -607,7 +614,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       ) {
         return [supportedRuntimeModes, state] as const;
       }
-      const { message: _previousMessage, ...draft } = state.draft;
+      const { message: _previousMessage, signInCheck: _checked, ...draft } = state.draft;
       const workspaces = draft.workspaceSnapshots ?? [];
       const workspace = cwd ? workspaces.find((entry) => entry.cwd === cwd) : undefined;
       const skills = cwd ? discoveredSkills.get(cwd) : undefined;
@@ -748,30 +755,33 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     yield* resetUsage;
     if (!settings.enabled) return;
     const updatedAt = DateTime.formatIso(yield* DateTime.now);
-    const previousModes = yield* SubscriptionRef.modify(metadata, (state) => [
-      state.draft.supportedRuntimeModes,
-      {
-        authRevision: state.authRevision + 1,
-        supportsAudioInput: false,
-        draft: {
-          ...state.draft,
-          auth: {
-            status: "unauthenticated",
-            ...(usesCredentials ? options.auth : {}),
+    const previousModes = yield* SubscriptionRef.modify(metadata, (state) => {
+      const { signInCheck: _checked, ...draft } = state.draft;
+      return [
+        draft.supportedRuntimeModes,
+        {
+          authRevision: state.authRevision + 1,
+          supportsAudioInput: false,
+          draft: {
+            ...draft,
+            auth: {
+              status: "unauthenticated",
+              ...(usesCredentials ? options.auth : {}),
+            },
+            status: "warning",
+            message: signInMessage,
+            checkedAt: updatedAt,
+            models: [],
+            slashCommands: [],
+            skills: [],
+            workspaceSnapshots: [],
+            supportedRuntimeModes: RUNTIME_MODES_WITHOUT_AUTO,
+            supportsTextGeneration: false,
+            usageLimits: undefined,
           },
-          status: "warning",
-          message: signInMessage,
-          checkedAt: updatedAt,
-          models: [],
-          slashCommands: [],
-          skills: [],
-          workspaceSnapshots: [],
-          supportedRuntimeModes: RUNTIME_MODES_WITHOUT_AUTO,
-          supportsTextGeneration: false,
-          usageLimits: undefined,
-        },
-      } satisfies AntigravityProviderState,
-    ]);
+        } satisfies AntigravityProviderState,
+      ] as const;
+    });
     yield* rememberRuntimeModes(previousModes, RUNTIME_MODES_WITHOUT_AUTO);
     // Enrichment keeps published limits, so only a health check removes the old account's.
     yield* Deferred.await(republish).pipe(
@@ -785,6 +795,29 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     thinkingLevels.clear();
     defaultModelSlug = undefined;
   });
+
+  const markGoogleUnreachable = Effect.fn("AntigravityProvider.markGoogleUnreachable")(
+    function* () {
+      if (!settings.enabled) return;
+      const checkedAt = DateTime.formatIso(yield* DateTime.now);
+      yield* SubscriptionRef.updateSome(metadata, (state) =>
+        // A known sign-out stays one until a sign-in; being offline says nothing new about it.
+        state.draft.auth.status === "unauthenticated"
+          ? Option.none()
+          : Option.some({
+              ...state,
+              draft: {
+                ...state.draft,
+                installed: true,
+                status: "warning" as const,
+                signInCheck: "unreachable" as const,
+                message: ANTIGRAVITY_GOOGLE_UNREACHABLE_MESSAGE,
+                checkedAt,
+              },
+            }),
+      );
+    },
+  );
 
   const snapshotForCwd = Effect.fn("AntigravityProvider.snapshotForCwd")(function* (
     cwd: string,
@@ -857,6 +890,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     ),
     onSignedOut: clearAccountMetadata(),
     onAuthRequired: clearAccountMetadata(),
+    onGoogleUnreachable: markGoogleUnreachable(),
     snapshotForCwd,
   };
 });

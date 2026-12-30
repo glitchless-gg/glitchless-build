@@ -89,5 +89,5 @@ if sys.argv[2] == "fit":
     ]
     vertices = estimate(head, detector, regressor, images)
     weights = np.loadtxt(root / "gnm/shape/data/landmarks/head_sparse_68.txt")
-    metrics = transfer(vertices, head.triangles, weights, request["eyes"])
+    metrics = transfer(vertices, head.triangles, weights, request["eyes"], request.get("jaw"))
     Path("metrics.json").write_text(json.dumps(metrics, allow_nan=False))

@@ -18535,6 +18535,7 @@
     ],
     " n’est pas authentifié"
   ],
+  "38b74bfb5eea49a5": "Impossible de joindre Google",
   "cb0e108b39b89905": [
     [
       "provider"
@@ -38498,6 +38499,7 @@
     ],
     " min d’inactivité"
   ],
+  "64adb188da52b936": "Votre connexion est enregistrée. Vérifiez votre connexion internet, puis réessayez.",
   "d0e96f3fe761fab8": "API personnalisée",
   "8666717172688da8": "Vérification du statut du fournisseur",
   "e855a298a345f695": "En attente des détails d’installation et d’authentification du serveur.",

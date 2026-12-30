@@ -17,7 +17,7 @@ async function verify({ root, data }) {
     (await check(['rev-parse', 'HEAD'])) !== pins.wizard.commit ||
     (await check(['diff', '--name-only', 'HEAD']))
   )
-    throw Error('Use the clean pinned Humanoit 1.2 editor.')
+    throw Error('Use the clean pinned Humanoit 1.5 editor.')
   await access(join(root, 'node_modules/vite/package.json'))
   if (data) await access(join(data, 'PrivateAssets'))
   return { root: await realpath(root), ...(data ? { data: await realpath(data) } : {}) }

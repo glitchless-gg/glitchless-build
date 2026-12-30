@@ -22,6 +22,7 @@ test('reviews require delegation, unchanged evidence, an idle graph and disabled
   for (const change of [
     { paused: true },
     { tripo: true },
+    { allowHair: true },
     { allowGeneration: true },
     { id: 'other' },
     { revision: 4 },

@@ -391,7 +391,11 @@ const carrySavedAntigravityAccount = (
     return undefined;
   }
   const status =
-    nextProvider.installed && nextProvider.status === "warning" ? "ready" : nextProvider.status;
+    nextProvider.installed &&
+    nextProvider.status === "warning" &&
+    nextProvider.signInCheck === undefined
+      ? "ready"
+      : nextProvider.status;
   return { auth: previousProvider.auth, status };
 };
 

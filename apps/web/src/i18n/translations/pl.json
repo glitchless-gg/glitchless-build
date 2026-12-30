@@ -23473,6 +23473,7 @@
     ],
     ": brak uwierzytelnienia"
   ],
+  "38b74bfb5eea49a5": "Nie można połączyć się z Google",
   "cb0e108b39b89905": [
     [
       "provider"
@@ -45625,6 +45626,7 @@
     ],
     " min bezczynności"
   ],
+  "64adb188da52b936": "Twoje logowanie jest zapisane. Sprawdź połączenie z internetem i spróbuj ponownie.",
   "d0e96f3fe761fab8": "Niestandardowy punkt końcowy API",
   "8666717172688da8": "Sprawdzanie statusu dostawcy",
   "e855a298a345f695": "Oczekiwanie, aż serwer zgłosi szczegóły instalacji i uwierzytelnienia.",

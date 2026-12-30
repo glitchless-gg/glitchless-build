@@ -18,7 +18,9 @@ const wizardFields = {
     .string()
     .regex(/^[a-z][a-z0-9-]{0,63}$/)
     .optional()
-    .describe("Read a Humanoit guide by key, e.g. wizard, face or clothing."),
+    .describe(
+      "Read a Humanoit guide by key, e.g. wizard, face, body, hands, feet, beard or clothing.",
+    ),
   schema: z
     .string()
     .regex(/^(?:list|humanoit_[a-z_]+)$/)
@@ -421,20 +423,32 @@ export async function humanRequest(game, raw, home, signal) {
     if (!args.out || Object.keys(args).some((key) => !["action", "source", "out"].includes(key)))
       throw Error("Use portrait with a new out folder and an optional source JSON.");
     const input = args.source ? await gameFile(root, args.source, [".json"], 32) : undefined;
-    const { settings, renderer, module, pose, unreal, instructions, source, bind } =
-      await invokeKit(root, [
-        NodePath.join(folder, "bin/glitchless-human"),
-        "portrait",
-        ...(input ? ["--source", input] : []),
-        "--out",
-        NodePath.join(root, args.out),
-      ]);
+    const {
+      settings,
+      renderer,
+      module,
+      pose,
+      expressions,
+      expressionHeader,
+      unreal,
+      instructions,
+      source,
+      bind,
+    } = await invokeKit(root, [
+      NodePath.join(folder, "bin/glitchless-human"),
+      "portrait",
+      ...(input ? ["--source", input] : []),
+      "--out",
+      NodePath.join(root, args.out),
+    ]);
     return {
       directory: args.out,
       settings,
       renderer,
       module,
       pose,
+      expressions,
+      expressionHeader,
       unreal,
       instructions,
       source,

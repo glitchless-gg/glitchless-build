@@ -27,7 +27,7 @@ import {
   string,
   union,
   unknown
-} from "../chunk-RJHEBLAE.mjs";
+} from "../chunk-VLZMQY52.mjs";
 
 // node_modules/ajv/dist/compile/codegen/code.js
 var require_code = __commonJS({
@@ -10637,7 +10637,7 @@ var StdioServerTransport = class {
 };
 
 // src/automation/hair-guidance.js
-var hairBrief = "Read humanoit://hair and use only advertised tools. In New Human, check nodes.hair.nextStep and measure the approved hair-front and hair-side separately. Otherwise use the supplied portrait and label inferred views. Preserve the correct base when possible. For a photo likeness follow Reconstruct a reference hairstyle in humanoit://hair. Use local reference-hair.py on calibrated views, inspect masks and trace missing fringe, temple and shoulder turns separately. Propose family reference with the resulting locks. Check applied paths with humanoit_measure_hair_guides and compare both rendered views before adding curl. For missing paths propose an editable cut with humanoit_design_hair. Check the project, asset terms and current feedback before humanoit_apply_hair_design. Use humanoit_fit_hair_groups for targeted corrections. For coherent curls on existing or explicit locks use humanoit_list_hairstyles then humanoit_curl_hair with current.revision as expected. Check both ends after shoulder contact. Use --curl-probe with local GroomLab when available. Inspect the settled result, using fit-preview in New Human. Trace both outer and face-facing edges from temples to jaw. Flag extra dents or synchronized bends even when mean width error is low. With local models, check contour warnings using photo-hair.py --wizard on the original Hair fit-preview sheet or --review on a three-view strip. Recheck after head and wardrobe changes.";
+var hairBrief = "Read humanoit://hair and use only advertised tools. Before proposing or fitting a cut, call humanoit_inspect. If access is not control or files is not true, ask the artist to enable Allow editor control and Allow project files in AI assistant settings, then inspect again. In New Human, check nodes.hair.nextStep and measure the approved hair-front and hair-side separately. Otherwise use the supplied portrait and label inferred views. Preserve the correct base when possible. For a photo likeness follow Reconstruct a reference hairstyle in humanoit://hair. Use local reference-hair.py on calibrated views, inspect masks and trace missing fringe, temple and shoulder turns separately. Propose family reference with the resulting locks. Check applied paths with humanoit_measure_hair_guides and compare both rendered views before adding curl. For missing paths propose an editable cut with humanoit_design_hair. Check the project, asset terms and current feedback before humanoit_apply_hair_design. Use humanoit_fit_hair_groups for targeted corrections. For coherent curls on existing or explicit locks use humanoit_list_hairstyles then humanoit_curl_hair with current.revision as expected. Check both ends after shoulder contact. Use --curl-probe with local GroomLab when available. Inspect the settled result, using fit-preview in New Human. Trace both outer and face-facing edges from temples to jaw. Flag extra dents or synchronized bends even when mean width error is low. With local models, check contour warnings using photo-hair.py --wizard on the original Hair fit-preview sheet or --review on a three-view strip. Recheck after head and wardrobe changes. For facial hair read humanoit://beard. Fit the latest saved head after lip edits, inspect root-review.png and compare both reopened views before import.";
 
 // mcp/paired-editor.mjs
 import { createHash, randomUUID } from "node:crypto";
@@ -10724,12 +10724,13 @@ server.setRequestHandler(ReadResourceRequestSchema, async ({ params: { uri } }) 
   return { contents: [{ uri, mimeType: "text/markdown", text: await readGuide(name) }] };
 });
 server.setRequestHandler(ListPromptsRequestSchema, () => ({ prompts: [
+  { name: "beard", description: "Fit and verify per-root beard and mustache density from front and profile photos" },
   { name: "hair", description: "Fit an editable hairstyle from approved views" },
   { name: "humanoit", description: "How to work with a paired editor" }
 ] }));
 server.setRequestHandler(GetPromptRequestSchema, async ({ params: { name } }) => {
-  if (!["hair", "humanoit"].includes(name)) throw Error("Unknown prompt.");
-  const text = name === "hair" ? catalog.hairBrief ?? hairBrief : await readGuide("guide");
+  if (!["hair", "beard", "humanoit"].includes(name)) throw Error("Unknown prompt.");
+  const text = name === "hair" ? catalog.hairBrief ?? hairBrief : await readGuide(name === "beard" ? "beard" : "guide");
   return { messages: [{ role: "user", content: { type: "text", text } }] };
 });
 var pair = {

@@ -18694,6 +18694,7 @@
     ],
     " no está autenticado"
   ],
+  "38b74bfb5eea49a5": "No se puede conectar con Google",
   "cb0e108b39b89905": [
     "Se sabe que ",
     [
@@ -38706,6 +38707,7 @@
     ],
     " min de inactividad"
   ],
+  "64adb188da52b936": "Tu inicio de sesión está guardado. Comprueba tu conexión a internet y vuelve a intentarlo.",
   "d0e96f3fe761fab8": "Endpoint de API personalizado",
   "8666717172688da8": "Comprobando el estado del proveedor",
   "e855a298a345f695": "Esperando a que el servidor informe de los detalles de instalación y autenticación.",

@@ -1,3 +1,4 @@
+import { likeness } from './likeness.mjs'
 import { portraitDetails } from './portrait.mjs'
 import { measureGroom } from './groom.mjs'
 import { noseProfile } from './nose.mjs'
@@ -381,6 +382,7 @@ export async function photoFit(paths, options) {
     fit.shape.iris = orbit.iris
   }
   if (fit.cameraViews) portraitDetails(fit, views)
+  fit.report.face.likeness = likeness(fit,views)
   fit.report.face.eyeFit = {
     method: orbit ? 'lid contours' : 'landmark fallback',
     photos: orbit?.photos ?? [],

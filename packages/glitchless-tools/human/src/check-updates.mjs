@@ -39,13 +39,13 @@ function tags(rows, truncated) {
     throw Error()
   const versions = rows.filter((t) => stable.test(t.name)).sort((a, b) => versionOrder(b.name, a.name))
   const latest = versions[0]
-  const pin = rows.find((t) => t.name === pins.tag)
+  const pin = rows.find((t) => pins.tag ? t.name === pins.tag : stable.test(t.name) && versionOrder(t.name, pins.version) === 0)
   return {
     url: repository + '/tags',
     latestStable: latest ? { tag: latest.name, commit: latest.commit.sha } : null,
     newerStable:
-      latest && versionOrder(latest.name, pins.tag) > 0 ? true : truncated || !latest ? null : false,
-    pinnedTag: !pin ? 'not-seen' : pin.commit.sha === pins.runtime ? 'matches' : 'moved',
+      latest && versionOrder(latest.name, pins.tag ?? pins.version) > 0 ? true : truncated || !latest ? null : false,
+    pinnedTag: !pin ? (pins.tag ? 'not-seen' : 'commit-only') : pin.commit.sha === pins.runtime ? 'matches' : 'moved',
     truncated,
   }
 }
@@ -54,7 +54,7 @@ const areas = [
   ['skills', /^(?:skills\/|mcp\/SKILL\.md)/],
   ['documentation', /^(?:docs\/|README)/],
   ['custom mesh fitting', /^src\/conform\/custom\//],
-  ['face fitting', /auto-align|(?:^|[-/_.])(?:face|facial|fitting|portrait|fit-reference)(?:[-/_.]|$)/],
+  ['face fitting', /auto-align|(?:^|[-/_.])(?:face|facial|fitting|portrait|fit-reference|eyes?|lids?|iris|teeth|jaw|mouth|dental)(?:[-/_.]|$)/],
   ['hair', /hair|groom/],
   ['wardrobe', /cloth|garment|wardrobe/],
   ['body and rig', /^src\/(?:body|rig|posing)\//],
@@ -99,6 +99,46 @@ function comparison(base, commit, data) {
   }
 }
 
+// Separate release candidates from branch experiments. The hints below are
+// local constants only. A GitHub subject or file name can never be a command.
+function withReview(report) {
+  const { status, runtime, editor, wizard, tags, main, dev } = report
+  const merged = main?.fromRuntimePin
+  const experiment = dev?.fromMain
+  const reasons = []
+  if (status !== 'checked') reasons.push('incomplete-check')
+  if (runtime.installed !== runtime.pinned) reasons.push('runtime-mismatch')
+  if (editor.checkout && editor.checkout !== editor.tested) reasons.push('editor-mismatch')
+  if (tags?.pinnedTag === 'moved' || tags?.pinnedTag === 'not-seen') reasons.push('verify-tag')
+  if (tags?.newerStable) reasons.push('new-stable')
+  if (main?.commit && main.commit !== runtime.pinned) reasons.push('main-changed')
+  if (main?.commit && !wizard.matchesMain) reasons.push('wizard-differs')
+  if (main?.commit && !editor.testedMatchesMain) reasons.push('tested-editor-differs')
+  if (merged?.behindBy) reasons.push('check-ancestry')
+  if (merged?.filesMayBeTruncated) reasons.push('inspect-full-diff')
+  const checks = new Set()
+  if (reasons.length) {
+    checks.add('Compare the pinned revision, editor guides and asset notices before changing the kit.')
+    for (const area of merged?.areas ?? []) {
+      if (['face fitting', 'custom mesh fitting', 'hair'].includes(area))
+        checks.add('Compare front, turn, blink, smile, speech and hair in both engines.')
+      if (['body and rig', 'wardrobe', 'export'].includes(area))
+        checks.add('Check skeleton, morphs, walk, weapon grip and clothing after import.')
+      if (['skills', 'editor automation', 'platform'].includes(area))
+        checks.add('Verify wizard tools, schemas and review permissions in an isolated editor.')
+    }
+    if (merged?.aheadBy || tags?.newerStable)
+      checks.add('Test a stock rig and a photo fit in Three.js and Unreal before adopting a new pin.')
+  }
+  const experimental = experiment?.aheadBy > 0
+  return { ...report, review: {
+    state: status !== 'checked' ? 'unknown' : reasons.length ? 'review' : experimental ? 'dev-only' : 'aligned',
+    reasons, checks: [...checks],
+    dev: !experiment ? 'unknown' : experimental && experiment.behindBy ? 'diverged' :
+      experimental ? 'experimental' : experiment.behindBy ? 'behind' : 'aligned',
+  } }
+}
+
 // Compare public pins and resolved public refs only. A local checkout may contain private commits.
 export async function checkUpdates(args, request = globalThis.fetch) {
   const { values } = parseArgs({ args, options: { offline: { type: 'boolean' }, root: { type: 'string' } } })
@@ -117,20 +157,20 @@ export async function checkUpdates(args, request = globalThis.fetch) {
         : 'Invalid runtime metadata. Comparing the source pin.',
     )
   }
-  if (!sha(pins.runtime) || !sha(pins.editor) || !sha(pins.wizard.commit) || !stable.test(pins.tag))
+  if (!sha(pins.runtime) || !sha(pins.editor) || !sha(pins.wizard.commit) || !stable.test(pins.tag ?? pins.version))
     throw Error('Invalid kit pins in src/humanoit.json.')
   const checkout = values.root === undefined ? null : await editorHead(values.root)
   const report = {
     status: 'offline',
     repository,
     kitVersion: pkg.version,
-    runtime: { tag: pins.tag, pinned: pins.runtime, installed },
+    runtime: { tag: pins.tag, version: pins.version, pinned: pins.runtime, installed },
     editor: { tested: pins.editor, checkout },
     facePorts: pins.facePorts,
     wizard: pins.wizard,
     warnings,
   }
-  if (values.offline) return report
+  if (values.offline) return withReview(report)
   const failures = []
   const signal = AbortSignal.timeout(12000)
   const get = async (path, parse, optional = false) => {
@@ -215,7 +255,7 @@ export async function checkUpdates(args, request = globalThis.fetch) {
   if (tagInfo?.truncated) warnings.push('Only the first 100 tags were checked.')
   if (failures.length)
     warnings.push('Incomplete GitHub check. Unknown results do not confirm that the kit is current.')
-  return {
+  return withReview({
     ...report,
     status:
       !main && !dev && !tagInfo && !release
@@ -234,5 +274,5 @@ export async function checkUpdates(args, request = globalThis.fetch) {
     main: { commit: main, editorVersion, fromRuntimePin: fromPin },
     dev: { commit: dev, experimental: true, fromMain },
     failures,
-  }
+  })
 }

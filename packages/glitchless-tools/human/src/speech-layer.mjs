@@ -1,3 +1,21 @@
+// Dialogue rigs have a corner-only Smile and optionally a fitted open
+// PhotoSmile. Split a single smile budget between them. Preserve jaw audio,
+// seal and rounding. A held smile after the line can reach the full fit.
+export function portraitSpeech(jaw, weights) {
+  const [blink,,, squint, smile, round, upper, lower, seal] = weights
+  const ease = x => {
+    const t = Math.max(0, Math.min(1, x))
+    return t*t*(3-2*t)
+  }
+  const permitted = (1-ease(seal/.5)) * (1-ease(round/.55))
+  const articulation = Math.max(jaw/6, upper*2, lower*2)
+  const fitted = smile * ease((smile-.12)/.74) * permitted * (1-.84*ease(articulation))
+  const out = weights.slice()
+  out[4] = (smile - fitted) * (1-ease(seal/.85))
+  out[3] = Math.max(squint, fitted * .42 * (1-blink))
+  return { weights: out, fitted }
+}
+
 // Apply after the base animation and before gaze, blinks and IK. The caller
 // owns the base pose. Sampling by the audio clock also handles seeks and skips.
 export function createSpeechLayer(model, data) {
@@ -45,11 +63,16 @@ export function createSpeechLayer(model, data) {
     eyes.forEach((eye, j) =>
       eye.rotateX(-rad * blend * value(2)).rotateY(rad * blend * (value(1) - (j ? 3.5 : 4.05))),
     )
+    const photo = surfaces.some(({o}) => o.morphTargetDictionary.PhotoSmile !== undefined)
+      ? portraitSpeech(value(0), data.shapes.map((_, j) => value(6 + j))) : null
     for (const { o, slots } of surfaces) {
+      const slot = o.morphTargetDictionary.PhotoSmile
       const weights = o.morphTargetInfluences
       slots.forEach((k, j) => {
-        weights[k] += (value(j + 6) - weights[k]) * blend
+        const goal = slot === undefined ? value(j+6) : photo.weights[j]
+        weights[k] += (goal - weights[k]) * blend
       })
+      if (slot !== undefined) weights[slot] += (photo.fitted - weights[slot]) * blend
     }
     return true
   }

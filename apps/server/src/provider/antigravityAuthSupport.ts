@@ -30,6 +30,10 @@ export const ANTIGRAVITY_AUTH_BROWSER_MARKER = "__T3_ANTIGRAVITY_AUTH_URL__";
 export const ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE =
   "Sign in to Antigravity in Settings before you continue.";
 
+/** Replaces agy's sign-in error while Google is out of reach, when the saved sign-in may be fine. */
+export const ANTIGRAVITY_GOOGLE_UNREACHABLE_MESSAGE =
+  "Could not reach Google to check your Antigravity sign-in. Check your internet connection, then try again.";
+
 const maxAuthorizationUrlLength = 16_384;
 const maxBrowserHelperLineLength =
   Math.max(ANTIGRAVITY_AUTH_BROWSER_MARKER.length, ANTIGRAVITY_AUTH_STDOUT_PREFIX.length) +
@@ -173,6 +177,10 @@ export function isAntigravitySignInRequiredError(error: unknown): boolean {
         (error.code === -32603 && error.errorMessage.startsWith(NATIVE_CLI_NO_BROWSER_PREFIX)))) ||
     (isAcpTransportError(error) && error.detail === ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE)
   );
+}
+
+export function isAntigravityGoogleUnreachableError(error: unknown): boolean {
+  return isAcpTransportError(error) && error.detail === ANTIGRAVITY_GOOGLE_UNREACHABLE_MESSAGE;
 }
 
 export interface AntigravityInstanceDirectories {

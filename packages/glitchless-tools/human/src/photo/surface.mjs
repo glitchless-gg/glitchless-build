@@ -18,6 +18,10 @@ export function photoSurface(base, spec, fit) {
   const { neutral, second, shape } = fit
   const a = register(neutral, shape),
     b = second === neutral ? null : register(second, shape)
+  const evidence = fit.report.face?.likeness?.facialHair
+  const density = clamp(spec.stubble / Math.max(.2,fit.defaults.stubble))
+  const tuft = (evidence?.chin ?? 0)*density
+  const upper = (evidence?.upper ?? 0)*density
   const skin = rgb(spec.skin),
     hair = rgb(spec.hair)
   const lowerTones = fit.lowerLids.map((tint) => skin.map((v, i) => v * (0.968 + 0.4 * tint[i])))
@@ -114,8 +118,8 @@ export function photoSurface(base, spec, fit) {
     )
     color = mix(
       color,
-      scale(skin, 0.385),
-      brow * clamp((fit.report?.face?.browTrace ? 0.76 : 0.55) + 0.4 * noise),
+      scale(skin, 0.28),
+      brow * clamp((fit.report?.face?.browTrace ? 0.91 : 0.55) + 0.52 * noise),
     )
     const flush =
       0.124 * cheek +
@@ -128,8 +132,18 @@ export function photoSurface(base, spec, fit) {
     // Keep a low-contrast transition between thinner lower lid skin and cheek.
     color = mix(color, lowerTones[Number(x > 0)], lowerLid * 0.28)
     const goateeWeight =
-      region(0, 151.63, 3.35, 1.62) * smooth(0.22, 0.58, spec.stubble) * (1 + 1.38 * (fit.chinShade ?? 0))
+      region(0, 151.63, 3.35-2.1*tuft, 1.62) * smooth(0.22, 0.58, spec.stubble) * (1 + 1.38 * (fit.chinShade ?? 0))
     color = mix(color, shadow, clamp(whiskers * (0.54 + noise * 1.47) + goateeWeight * (0.93 + noise)))
+    // Paint in anchor space so the follicles move with the lip and chin.
+    // Concentrate the hair at the chin only for a corroborated small patch.
+    if (tuft || upper || evidence?.jaw) {
+      const strand = Math.sin(69*x+8*y+3*Math.sin(y*4+x*9))*.095 + noise*.49
+      const chin = smooth(153.18,151.73,y-.09*r*r+strand*.9) * smooth(2.3,1.14,r+.26*strand) * smooth(149.8,150.8,y)
+      const arch = region(1.08,157.03-.105*r*r,1.8,.33) * smooth(3,1.95,r)
+      const edge = smooth(.02,.58,r) * (1-lip)
+      const hairMask = (chin*tuft*1.53 + upper*arch*edge*1.35 + density*beard*(evidence?.jaw??0)*.58)
+      color = mix(color,hair,clamp(hairMask*(.87+strand)))
+    }
     const upperLip = smooth(-0.18, 0.36, line)
     const pigment = fit.lipRatio == null ? lipColor : mix(lipColor, skin, 0.64 * upperLip)
     const tone = 0.95 + 0.084 * smooth(0.12, -0.56, line) + ((fit.lipRatio ?? 1) - 1) * upperLip
@@ -137,7 +151,7 @@ export function photoSurface(base, spec, fit) {
       // Transfer local reflectance, never an open smile or an illumination gradient.
       const relative = mix(fit.lipTint[1],fit.lipTint[0],upperLip)
       const tint = skin.map((k,i)=>k*relative[i])
-      const finish = mix(scale(pigment,tone),tint,.72)
+      const finish = mix(scale(pigment,tone),tint,.83)
       color=mix(color,finish,lip*.76)
     } else color = mix(color, scale(pigment, tone), 0.57 * lip)
     const lipRidge = Math.sin(38 * x + 0.67 * Math.sin(81 * x) + line * Math.sin(21 * x)) * 0.04 * lip

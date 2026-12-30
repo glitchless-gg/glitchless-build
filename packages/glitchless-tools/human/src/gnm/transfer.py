@@ -108,7 +108,31 @@ def checked_warp(warp, points, normal, indices):
     return out, n, jt
 
 
-def transfer(vertices, triangles, weights, eyes):
+def preserve_jaw(radial, base, guide):
+    """Bound the lateral residual after depth fitting, in eye-normalized units."""
+    ratio = 65 / 64
+    level = guide["height"] * ratio
+    x, y, z = radial(base).T
+    band = (np.abs(y + level) < 2.4) & (z > -66) & (np.abs(x) < 80)
+    if not np.any(band):
+        return radial, 0.0
+    # Allow for perspective and landmarks slightly inside the contour.
+    span = np.max(np.abs(x[band]) / (1 + np.maximum(0, -z[band]) / 900))
+    limit = guide["half"] * ratio * 1.038
+    inset = float(np.clip(span - limit, 0, 3.4)) * guide["confidence"]
+
+    def warp(points):
+        out = radial(points)
+        x, y, z = out.T
+        w = np.exp(-(((y + level) / 30) ** 2)) * smooth((np.abs(x) - 31) / 24)
+        w *= smooth((z + 96) / 46) * smooth((-y - 32) / 31)
+        out[:, 0] -= np.sign(x) * inset * w
+        return out
+
+    return warp, round(inset / ratio, 3)
+
+
+def transfer(vertices, triangles, weights, eyes, jaw=None):
     # This reader is for the tightly packed internal GLB from model.mjs only.
     buf = bytearray(Path("base.glb").read_bytes())
     size = struct.unpack_from("<I", buf, 12)[0]
@@ -151,6 +175,9 @@ def transfer(vertices, triangles, weights, eyes):
     base = (points - origin) / unit
     warp = displacement(base, surface, target, lip_height)
     metrics = {}
+    if jaw is not None:
+        warp, correction = preserve_jaw(warp, base, jaw)
+        metrics["jawInsetEye64"] = correction
     for part in (skin, parts["Mouth"]):
         attrs = part["attributes"]
         q = (array(attrs["POSITION"]).astype(float) - origin) / unit

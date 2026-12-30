@@ -180,7 +180,7 @@ function painter(spec) {
         const locks = Math.sin(x * 28 + z * 8 + Math.cos(y * 2) + 6 * Math.sin(z + 0.3 * x)) * 0.13
         const coverage =
           spec.look === 'photo'
-            ? smooth(-0.05, spec.cap ? 0.84 + 4.2 * smooth(169.4, 165, y) : 0.88, scalp + grain * 0.35) *
+            ? smooth(-0.05, spec.cap ? 0.84 + 4.2 * smooth(169.4, 165, y) + 1.15*spec.cap.curl*smooth(4.65,6.66,x) : 0.88, scalp + grain * 0.35) *
               smooth(7.8, 7.1, x)
             : fade * 0.79 + 0.21 * noise(u, v)
         return mix(skin, tint(hair, 1 + grain * 1.1 + locks), coverage)
@@ -356,7 +356,8 @@ export function texture(body, spec, ao, identity) {
           skin[j] =
             (spec.look === 'photo' || sports) ?
                (sports && pos(1)>165 ? Math.max(faceFinish(pos(0), pos(1), pos(2), lip, u, v), 224*smooth(166,168,pos(1))) :
-               faceFinish(pos(0), pos(1), pos(2), lip, u, v)) : 1 + Math.round(lip * 100)
+               faceFinish(pos(0), pos(1), pos(2), lip, u, v) +
+               (identity?.report?.face?.likeness ? 11 + 63*smooth(166,170,pos(1)) : 0)) : 1 + Math.round(lip * 100)
         covered[j] = 1
       }
   }

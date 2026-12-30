@@ -1943,6 +1943,14 @@ it.layer(
           merged,
         );
       });
+
+      it("keeps the saved models and the warning while Google is out of reach", () => {
+        const offline = { ...restartProbe, signInCheck: "unreachable" } as const;
+        const merged = ProviderRegistry.mergeProviderSnapshot(signedIn, offline);
+        assert.strictEqual(merged.status, "warning");
+        assert.deepStrictEqual(merged.auth, signedIn.auth);
+        assert.deepStrictEqual(merged.models, signedIn.models);
+      });
     });
 
     it("fills missing capabilities from the previous provider snapshot", () => {

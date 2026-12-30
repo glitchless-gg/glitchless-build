@@ -2,33 +2,39 @@
 
 Generate a clothed, rigged human from 2 to 6 photos or JSON with Node.js. [Humanoit](https://github.com/azakhary/humanoit) supplies the Momentum body evaluator. This adapter runs the evaluator in memory, fits the suit, eyes and hair, bakes textures, evaluates poses, and writes a binary glTF. The base path uses Node alone. For portraits, add an optional headless Blender step to improve the game mesh and produce an editable Cycles scene. Neither path opens an editor or requires a service. Viewing uses a GPU or WebGL software renderer.
 
+## Humanoit 1.5 game expressions
+
+Version 0.30.0 pins an upstream 1.5.0 source snapshot at c4ebe8837b07. Use the matching editor for New Human. A new editor pin needs its own local studio configuration. Keep existing projects and the older configuration for rollback.
+
+Run `node bin/glitchless-human portrait --out Finish` for [the two engine drivers](src/skin-eyes.md). The expression coefficients come from [the upstream VRM bindings](https://github.com/azakhary/humanoit/blob/c4ebe8837b0713fc2cd6ee58fae908f007265278/src/rig/vrm.js). Regular photo rigs now add six local Momentum controls for the brow, lid and lip movements. The photo fitter, optional GNM pass and dialogue rigs remain separate. A neutral likeness can stay identical across this upgrade. The CLI still writes game GLBs. Use the native editor for VRM export and review its metadata and asset terms there.
+
 ## Optional Google GNM
 
 [Local GNM setup and comparison](skills/realistic-humans/head-fit.md#optional-local-gnm-face-fit) adds a CPU refinement pass to photo rigs. Standard fitting and packaging need no GNM installation. Only `install-gnm` fetches the pinned [Google GNM](https://github.com/google/GNM) source, GLR, GMR and GNM head weights, and isolated Python dependencies. Files live under `~/.cache/glitchless-human/gnm` or an absolute `GLITCHLESS_GNM_HOME`. With fitting stopped, remove the versioned head folder to reclaim space. Keep the emitted notices with the character.
 
 ## One local start
 
-Run `glitchless-human studio --status`. On a new machine prepare a trusted clean Humanoit checkout at b995bd48d308169952dcdb6736ffc3e80d6711f3 with its locked dependencies. Run `glitchless-human studio --configure --root /absolute/editor --data /absolute/Humanoit` once. The data root contains the creator’s separately installed and licensed PrivateAssets. Omit data for the default. No keys, personal references or licensed character packs belong in the kit.
+Run `glitchless-human studio --status`. On a new machine prepare a trusted clean Humanoit checkout at c4ebe8837b0713fc2cd6ee58fae908f007265278 with its locked dependencies. Run `glitchless-human studio --configure --root /absolute/editor --data /absolute/Humanoit` once. The data root contains the creator’s separately installed and licensed PrivateAssets. Omit data for the default. No keys, personal references or licensed character packs belong in the kit.
 
 Use `studio --reference front.png --reference left.png --brief "Match the coat" --auto-review`. The agent can handle reviews when the creator starts the displayed session. Omit the flag for manual review. The [studio guide](skills/realistic-humans/wizard.md) covers supplying images from connected generation tools, in-memory GLB fitting, private CLI control and closing the session. Serving ends after 30 idle minutes. Save wanted work first. Project file operations, cloud jobs and blanket approvals are unavailable on this connection.
 
-## Native Humanoit 1.2 New Human wizard
+## Native Humanoit 1.5 New Human wizard
 
 For a guided likeness use the [editor](https://humanoit.dev/) and [wizard workflow](skills/realistic-humans/wizard.md). Open New Human, add an authorized reference and a brief, then Start and Copy LLM instructions. Glitchless Build includes the local pairing tool and the wizard action. Keep the editor open for approvals. Before approving previews, check Tripo settings because approval can start a paid scan.
 
 - `glitchless-human wizard` prints setup and readiness without contacting the editor. `wizard --state POLL.json` plans the next step from a private snapshot.
 - For a standalone client, configure `glitchless-human wizard-mcp https://humanoit.dev` as a stdio MCP server. Use the exact trusted local origin for local development. Keep the profile from the editor when provided. Keep credentials out of CLI flags.
-- Prepared packages include the [official server and guides](https://github.com/azakhary/humanoit/tree/b995bd48d308169952dcdb6736ffc3e80d6711f3/mcp) with licenses in `runtime/wizard/NOTICES.txt`. For a new source build, install dependencies in a separate clean checkout at `src/humanoit.json` → `wizard.commit` with `npm ci --ignore-scripts`, then run `node prepare_wizard.mjs /absolute/path/to/checkout` here. The bridge needs no editor asset pack. It loads on demand.
+- Prepared packages include the [official server and guides](https://github.com/azakhary/humanoit/tree/c4ebe8837b0713fc2cd6ee58fae908f007265278/mcp) with licenses in `runtime/wizard/NOTICES.txt`. For a new source build, install dependencies in a separate clean checkout at `src/humanoit.json` → `wizard.commit` with `npm ci --ignore-scripts`, then run `node prepare_wizard.mjs /absolute/path/to/checkout` here. The bridge needs no editor asset pack. It loads on demand.
 
 ## What the offline kit uses
 
-The offline kit uses the Humanoit v1.1 body evaluator, selected clothing modules and the local Momentum rig. Its portrait adapter fits the generated mesh using Humanoit’s [camera registration and bounded solver](https://github.com/azakhary/humanoit/tree/v1.1/src/app/auto-align), [brow tracing](https://github.com/azakhary/humanoit/blob/v1.1/src/app/auto-align/brow-trace.js) and [hair silhouette fitting](https://github.com/azakhary/humanoit/blob/v1.1/src/hair-studio/design/fit.js). The matching modules and MIT notice live in `src/photo/upstream`. The solver runs synchronously on the local bind pose. The kit supplies the masks, Momentum controls, curl estimate, skinned hair and Blender fibers. The [editor wizard](https://github.com/azakhary/humanoit/blob/v1.1/docs/browser-and-mcp.md), native GroomLab, paid services and MetaHuman export remain separate.
+The offline kit uses the Humanoit 1.5 body evaluator, selected clothing modules and the local Momentum rig. Its separately adapted portrait code fits the generated mesh using Humanoit’s [camera registration and bounded solver](https://github.com/azakhary/humanoit/tree/v1.1/src/app/auto-align), [brow tracing](https://github.com/azakhary/humanoit/blob/v1.1/src/app/auto-align/brow-trace.js) and [hair silhouette fitting](https://github.com/azakhary/humanoit/blob/v1.1/src/hair-studio/design/fit.js). The matching modules and MIT notice live in `src/photo/upstream`. The solver runs synchronously on the local bind pose. The kit supplies the masks, Momentum controls, curl estimate, skinned hair and Blender fibers. The [editor wizard](https://github.com/azakhary/humanoit/blob/c4ebe8837b0713fc2cd6ee58fae908f007265278/docs/browser-and-mcp.md), native GroomLab, paid services and MetaHuman export remain separate.
 
 The headless fitter adapts Humanoit's [whole-head refinement and lip checks](https://github.com/azakhary/humanoit/commit/0f3a4af18d94998182c4ec52c0a38a1b4dd73022) and [42-view verification](https://github.com/azakhary/humanoit/commit/42207b15e8525b55b7588a8add58c85f92c6d60b) to the Momentum rig. See the [head fit guide](skills/realistic-humans/head-fit.md) for the optional registered scan format, photo-only limits and matched engine review. To compare edits offline, run `glitchless-human verify-head --baseline Actor01/character.glb --source Actor02/character.glb --out HeadReview`.
 
 ## Check Humanoit updates
 
-Run `glitchless-human check-updates` once when you need to know what changed upstream. Inside the kit, use these commands.
+Run `glitchless-human check-updates` for Humanoit integration work and before each Build handoff. See [release review](skills/realistic-humans/updates.md) for the advisory report. Inside the kit, use these commands.
 
 ```sh
 node bin/glitchless-human check-updates
@@ -48,7 +54,7 @@ The tested version, runtime commit, source digest and editor revision live in [s
 
 Use this workflow to see an assistant change an open character and keep manual control and Undo. The full editor can use a different face, hair, skin and lighting system from the Momentum generator. Opening a window does not change a GLB. A `.humanoit` project is separate from a kit recipe. Check what carries through to the game after export.
 
-If the editor is already open, use [Humanoit's built-in MCP connection](https://github.com/azakhary/humanoit/blob/main/docs/browser-and-mcp.md). The hosted site uses Companion. For an optional local WebMCP tab, use a trusted [editor checkout](https://github.com/azakhary/humanoit/tree/29ef3b4d429ff6211194d36fe369158e784d0e1c) with Node 22.12+ and run `npm ci` there first. Prepare the [character packages](https://github.com/azakhary/humanoit/blob/main/docs/packages.md) locally under their own terms. The kit includes neither the editor nor its private files.
+If the editor is already open, use [Humanoit's built-in MCP connection](https://github.com/azakhary/humanoit/blob/main/docs/browser-and-mcp.md). The hosted site uses Companion. For an optional local WebMCP tab, use a trusted [editor checkout](https://github.com/azakhary/humanoit/tree/c4ebe8837b0713fc2cd6ee58fae908f007265278) with Node 22.12+ and run `npm ci` there first. Prepare the [character packages](https://github.com/azakhary/humanoit/blob/main/docs/packages.md) locally under their own terms. The kit includes neither the editor nor its private files.
 
 From this kit run
 
@@ -167,7 +173,17 @@ printf '%s\n' '{"name":"Mira","body":{"height":171,"frame":-24},"iris":"#417154"
   node bin/glitchless-human make --recipe - --out Mira-01
 ```
 
+## Talking photo rigs
+
+Generate with photos and --audio to get the fitted PhotoSmile curve in Dialogue. For directed timing, edit the smile column in dialogue.json and pass it with --dialogue and the same audio. Review a held grin, blink and consonant closure. The frame-level blend also ships in speech-layer.mjs for live line banks. See [portrait checks](skills/realistic-humans/head-fit.md).
+
+## Match portrait framing
+
+Use `MatchHumanPortraitCamera` on a dedicated Unreal review camera with Three.js effective vertical FOV and the active render size. Follow the [lens comparison](src/skin-eyes.md) before changing a jawline. Photo fits now check eyelid clearance through a blink and, when the smile is clear, estimate four individual upper incisors. The [photo guide](skills/realistic-humans/head-fit.md) covers confidence and fallbacks.
+
 ## Make a rigged likeness from 2 to 6 photos
+
+The local photo path uses Humanoit 1.5 iris and facial hair analysis with the kit’s own multi-view contour, glasses and smile fitting. Check `face.likeness` in `fit.json` and [review the fit](skills/realistic-humans/head-fit.md) before replacing a rig.
 
 Use 2 to 6 different photos of one authorized adult in any order. Include a clear front view with both eyes visible. A second, slightly angled photo helps with color and shape. Try a relaxed mouth and an optional smile under even light. Use JPEG or PNG files at least 96 pixels on each side, up to 25 megapixels and 32 MiB per file.
 
@@ -534,6 +550,6 @@ Walk, Run, Jump, Leap and the five Arc variations derive from [Carnegie Mellon G
 
 The prepared kit includes the normalized sports samples. To rebuild them as a maintainer, place the five MotionBuilder BVH files named above in a directory as `124_01.bvh` and so on. Run `node blender/prepare_variations.mjs DIRECTORY` with Blender 5.3 available. Check the source hashes in `src/sports.json` and review the resulting motions in both players.
 
-The adapter code is MIT licensed. [Humanoit v1.1 at d808f7e](https://github.com/azakhary/humanoit/tree/d808f7e7489907dcfe56f89d9ce6b816b25e8b45), Three.js 0.181.2 and pngjs 7.0.0 are MIT licensed. [Momentum Human Rig v1.2.2](https://github.com/facebookresearch/MHR/releases/tag/v1.2.2) uses Apache-2.0. The pinned packer transforms its common rig and LOD0 data. The kit includes their licenses and change notices and copies them with each export. It uses the standalone body path described in [Humanoit's licenses](https://github.com/azakhary/humanoit/blob/main/LICENSES.md). There are no Epic MetaHuman, game or Unreal Engine binaries in the generator.
+The adapter code is MIT licensed. [Humanoit 1.5 at c4ebe88](https://github.com/azakhary/humanoit/tree/c4ebe8837b0713fc2cd6ee58fae908f007265278), Three.js 0.181.2 and pngjs 7.0.0 are MIT licensed. [Momentum Human Rig v1.2.2](https://github.com/facebookresearch/MHR/releases/tag/v1.2.2) uses Apache-2.0. The pinned packer transforms its common rig and LOD0 data. The kit includes their licenses and change notices and copies them with each export. It uses the standalone body path described in [Humanoit's licenses](https://github.com/azakhary/humanoit/blob/main/LICENSES.md). There are no Epic MetaHuman, game or Unreal Engine binaries in the generator.
 
 The voice runtime packages [the quantized English HuBERT model](https://huggingface.co/ron-jo/hubert-base-phoneme-en-onnx) and [minimp3-wasm](https://www.npmjs.com/package/minimp3-wasm) with [ONNX Runtime Web](https://github.com/microsoft/onnxruntime/tree/v1.22.0). The [quantized SUPERB model](https://huggingface.co/onnx-community/wav2vec2-base-superb-er-ONNX) is distributed with its Apache-2.0 notice. Version pins, checksums and attribution are in prepare_voice.py and prepare_emotion.py. Retain the license and notice files under runtime/voice when distributing the kit. The exported game assets contain no model weights or speech runtime. The example voices are synthetic. Use recordings and references you have permission to use.

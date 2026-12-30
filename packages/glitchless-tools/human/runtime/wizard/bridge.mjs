@@ -4,7 +4,7 @@ import {
   discovery,
   guidePaths,
   pairInput
-} from "./chunk-RJHEBLAE.mjs";
+} from "./chunk-VLZMQY52.mjs";
 export {
   createBridge,
   discovery,

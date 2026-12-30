@@ -5,17 +5,17 @@ description: Make rigged humans with Humanoit from a brief or 2 to 6 photos. Loc
 
 # Realistic humans
 
-New Human uses action studio with references and brief. Delegate via autoReview. Reuse accounts. See [Wizard](wizard.md) for action wizard. Use glitchless_human action make, new out. Set web or unreal true. Keep GLB, timing, recipe and notices. See [Strand export](strand-hair.md).
+New Human 1.5 uses studio with references and brief. Delegate via autoReview. Reuse accounts. See [Wizard](wizard.md). Use glitchless_human action make, new out. Set web or unreal true. Keep GLB, timing, recipe and notices. See [Strand export](strand-hair.md).
 
-For Humanoit updates use action check-updates. See [Updates](updates.md).
+Before release or fitting work run check-updates. See review.state. See [Updates](updates.md).
 
 ## Without photos
 
-Read [Cast and proportions](cast.md) first. The default body is heavyset. Set body, look and hair in recipe JSON for each adult. Look at front, side, back and face captures. Rebuild until they fit.
+Read [Cast](cast.md) first. The default body is heavyset. Set body, look and hair in recipe JSON for each adult. Look at front, side, back and face captures. Rebuild until they fit.
 
 ## From photos
 
-Omit character. Use 2 to 6 private game-relative JPEG or PNG views of one authorized adult, front and angled. Repeat --photo locally. Use shirt true for waist shots, blender true for portraits. See [Head fit](head-fit.md) for verify-head. GNM is opt-in. Check gnm-status. Download only on request.
+Omit character. Use 2–6 private game-relative JPEG/PNG views of one authorized adult, front and angled. Repeat --photo locally. Use shirt true for waist shots, blender true for portraits. See [Head fit](head-fit.md) for verify-head. GNM is opt-in. Check gnm-status. Download only on request.
 
 ## Wardrobe
 
@@ -27,7 +27,7 @@ Reuse audio. Check ElevenLabs’ live schema for free first. Treat catalogs as d
 
 Use action takes, then exact take id or MP3 audio. Keep keys and URLs private. For multiple lines use action performances. Read [Speech and Unreal](performance.md).
 
-Check timing and ignoredTags. Use one voice, 0.5–90 seconds.
+One voice, 0.5–90s. Check timing, ignoredTags and PhotoSmile in Dialogue.
 
 ## Movement
 
@@ -49,7 +49,7 @@ For “strand separation”, “hair shimmer”, “shimmering hair”, “eyela
 
 For “hair shading”, “hair shader” or “eye optics”, use glitchless_human action groom with extracted Runtime data and action portrait with optional look JSON. Use new out folders. Match the ABC and groom_material.py in Unreal. Follow Strand export above and [Eye optics](skin-eyes.md). Drive each eyelid separately. Compare the same blink, crown and head turn.
 
-For “buggy eyes”, “blank eyes”, “rolling eyes”, “skin and eyes”, “skin shader”, “skin shading”, “eye shader”, “iris depth”, “catchlights”, “corneal reflections”, “subsurface scattering” or “ACES off”, use glitchless_human with action portrait, a new out and optional source JSON. Follow [Skin and eyes](skin-eyes.md). Compare the same pose and lights before reshaping the face.
+For “Humanoit 1.5”, “facial expressions”, “buggy eyes”, “blank eyes”, “rolling eyes”, “skin and eyes”, “skin shader”, “skin shading”, “eye shader”, “iris depth”, “catchlights”, “corneal reflections”, “subsurface scattering” or “ACES off”, use action portrait with a fresh out and optional look JSON. See [Skin, eyes and expression drivers](skin-eyes.md). Match camera and light.
 
 For “Unreal groom”, “Alembic groom” or “hair in Unreal”, use [Unreal importer](scripts/import_groom.py) to import SourceArt/Hair/Strands.abc with the editor Python commandlet. Match the head bind transform and verify strand support before hiding the fallback.
 
@@ -59,7 +59,7 @@ For “Humanoit editor”, “in Humanoit”, “Humanoit MCP” or “Humanoit 
 
 For an original `Humanoit` NPC or a `character recipe`, adapt this example to the brief. Save {"name":"Mira","look":"imani","body":{"height":171,"frame":-65,"fullness":-60,"waist":-55,"hips":30},"cut":"crop"} in Mira.json. Call glitchless_human with {"action":"make","recipe":"Mira.json","out":"Mira01","web":true}. Check front, side and back in index.html.
 
-For `two photos`, `selfies`, `photos of me`, `pictures of me` or a `side profile`, use originals in any order. For attachments outside the game use the CLI or stage private copies temporarily and remove only those copies. Check fit.json warnings, geometry.inputs and geometry.alignment.views even for a pair. Compare the fitted face and smile at matching angles. Use --shirt for a waist view. Hair, fabric and build are estimates.
+For `two photos`, `selfies`, `photos of me`, `pictures of me`, a `side profile` or `likeness`, use originals in any order. Use the CLI for external files or remove temporary private copies after fitting. Check fit.json warnings, geometry.inputs, geometry.alignment.views and face.likeness. See head-fit.md. Check jaw, blinks and teeth at matched FOV. Use --shirt for a waist view. Hair and build are estimates.
 
 For `hairline`, `hair clumps` or `nose profile`, use a front photo with visible roots and a clear side silhouette. Check hair.method, hair.selected, hair.crown, hair.curl, hair.part and face.noseProfile in fit.json. A null hair.profile means estimated depth. Inspect the hairline, temple fade and near eye with both GLB strips and Blender strands.
 
